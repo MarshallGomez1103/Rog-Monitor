@@ -9,6 +9,9 @@ const fs = require('fs');
 const os = require('os');
 const priv = require('./priv');
 const smartCache = require('./smart');
+const { brighten } = require('./aura-color');
+const { settingsNeedBackendRestart } = require('./settings-model');
+const { cleanGpuPending, cleanGpuAction } = require('./gpu-pending');
 const { createBackendBridge } = require('./backend-bridge');
 const overlayWin = require('./overlay-window');
 const mango = require('./mangohud-block');
@@ -287,21 +290,6 @@ ipcMain.handle('set-profile', async (_e, profile) => {
 
 const GPU_MODES = new Set(['Integrated', 'Hybrid', 'AsusMuxDgpu']);
 
-function cleanGpuPending(value, current) {
-  const raw = String(value || '').trim();
-  const norm = raw.toLowerCase();
-  if (!raw || norm === 'none' || norm === 'unknown' || norm === String(current || '').toLowerCase()) {
-    return null;
-  }
-  return raw;
-}
-
-function cleanGpuAction(value) {
-  const raw = String(value || '').trim();
-  const norm = raw.toLowerCase();
-  if (!raw || norm === 'none' || norm === 'noaction' || norm === 'unknown') return null;
-  return raw;
-}
 
 async function readGpuModeState() {
   const current = await run('supergfxctl', ['-g'], 10000);
@@ -824,10 +812,6 @@ ipcMain.handle('readSmart', async (_e, device) => {
 ipcMain.handle('get-settings', async () =>
   runJsonModule('rog_monitor.settings', ['get'], 6000));
 
-function settingsNeedBackendRestart(payload = {}) {
-  return ['alerts', 'temp_colors', 'notifications', 'lang']
-    .some((key) => Object.prototype.hasOwnProperty.call(payload || {}, key));
-}
 
 ipcMain.handle('save-settings', async (_e, payload) => {
   const res = await runJsonModule('rog_monitor.settings', ['update', '--json', JSON.stringify(payload)], 6000);
@@ -883,32 +867,6 @@ ipcMain.handle('delete-aura-profile', async (_e, name) =>
 ipcMain.handle('set-aura-startup', async (_e, { name, enabled }) =>
   runJsonModule('rog_monitor.aura', ['set-startup', '--name', name || '', ...(enabled ? ['--enabled'] : [])], 8000));
 
-function hexToRgb(hex) {
-  const clean = String(hex || 'ff5500').replace('#', '');
-  return {
-    r: parseInt(clean.slice(0, 2), 16) || 0,
-    g: parseInt(clean.slice(2, 4), 16) || 0,
-    b: parseInt(clean.slice(4, 6), 16) || 0,
-  };
-}
-
-function rgbToHex({ r, g, b }) {
-  return [r, g, b].map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('');
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-function brighten(hex, factor) {
-  const base = hexToRgb(hex);
-  const mixed = {
-    r: lerp(base.r, 255, factor),
-    g: lerp(base.g, 255, factor * 0.55),
-    b: lerp(base.b, 255, factor * 0.2),
-  };
-  return rgbToHex(mixed);
-}
 
 // Ruta D-Bus del teclado Aura (para escribir Brightness directo: ~20 ms
 // contra ~1 s de spawnear asusctl — la música necesita esa velocidad).
