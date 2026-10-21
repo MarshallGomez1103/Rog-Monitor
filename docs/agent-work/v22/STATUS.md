@@ -1,4 +1,5 @@
 # STATUS v22 — leer PRIMERO
+2026-10-21 S09 F2-08/F2-09/F2-10/N-F2-SCHEMA-01/02/N-F2-PERF-01 · schema2 compatible, fixtures y aislamiento · Python 1037 OK (1 skip), 94,60 %; Node 374/374, 98,84 %; e2e simulado 31/31; bytes/tick −69,04 % · TESTED; ficha S09-SCHEMA2.md.
 2026-10-21 BUG-EVENTS-CLOSE · event-detail.js, event-detail.test.js · Node integrado 370/370 (98,83 % líneas), CDP 43/43 con fixture e Input real · TESTED; ficha BUG-EVENTS-CLOSE.md.
 Plan: `docs/agent-work/v22/PLAN_MAESTRO_ROG_MONITOR.md` (histórico) y `PLAN-SIGUIENTE.md` (vigente). Los 90 CP anteriores ya se ejecutaron: no repetir.
 Rama de trabajo: `feat/v22` (pusheada; se publica a master por PR con CI verde, con permiso del propietario). 2026-10-14: PR #7/#8 fusionados, 5 PR de Dependabot fusionados (checkout/setup-node/setup-python/upload-artifact v7, Electron 44.7.0 probado local e2e 31/31), PR #9 = arreglo ventiladores.

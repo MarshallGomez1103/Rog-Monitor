@@ -89,6 +89,24 @@ class ValidateChanges(unittest.TestCase):
 
 
 class ApplyRefusesBeforeAnyWrite(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = mock.patch.dict(os.environ, {"ROG_FW_ATTRS_DIR": tmp.name})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_invalid_apply_never_reads_real_sysfs(self):
+        original = pc._read_attr
+
+        def guarded(attr, field):
+            if pc._attrs_dir().startswith("/sys/"):
+                raise AssertionError("host sysfs")
+            return original(attr, field)
+
+        with mock.patch.object(pc, "_read_attr", guarded):
+            self.test_apply_does_not_spawn_anything_when_invalid()
+
     def test_apply_does_not_spawn_anything_when_invalid(self):
         pcl = pc.PowerControl()
         with mock.patch.object(pc, "_active_profile_entry", return_value=ENTRY), \

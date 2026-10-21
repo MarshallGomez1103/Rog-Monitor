@@ -16,9 +16,6 @@ a path under a null parent (e.g. gpu.active when the dGPU is off) is skipped.
 """
 import json
 import os
-import subprocess
-import sys
-import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -162,15 +159,65 @@ class SnapshotContract(unittest.TestCase):
             if len(ev) > 4:
                 self.assertEqual(check(ev[4], EVENT_CTX), [])
 
-    def test_live_producer_matches_spec(self):
-        env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
-        proc = subprocess.run([sys.executable, "-m", "rog_monitor", "--json"],
-                              capture_output=True, text=True, timeout=60, env=env)
-        self.assertEqual(proc.returncode, 0, proc.stderr[-500:])
-        live = json.loads(proc.stdout.strip().splitlines()[-1])
+    def fake_producer(self):
+        # Reuse the isolated readers/clock used by the orchestration suite.
+        try:
+            from test_app_orchestration import AppCase
+        except ImportError:
+            from tests.test_app_orchestration import AppCase
+        case = AppCase()
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        with open(FIXTURE) as fh:
+            fixture = json.load(fh)
+        a = case.app
+        for attr, method, field in (
+            ("cpu", "read", "cpu"), ("gpu", "read", "gpu"),
+            ("sys", "read", "sys"), ("battery", "read", "battery"),
+            ("fans", "read", "fans"), ("fans", "meta", "fan_meta"),
+            ("procs", "read", "procs"), ("procs", "by_core", "procs_by_core"),
+            ("procs", "top_memory", "procs_mem"),
+            ("gpu", "vram_processes", "procs_vram"),
+        ):
+            getattr(getattr(a, attr), method).return_value = fixture[field]
+        return a, case.clock
+
+    def test_fake_producer_matches_spec_and_timestamp_is_sample_time(self):
+        producer, clock = self.fake_producer()
+        live = json.loads(producer.snapshot_json())
         self.assertEqual(live["schema"], EXPECTED_SCHEMA)
         self.assertEqual(check(live, REQUIRED), [])
-        self.assertLess(abs(live["ts"] - time.time()), 120)       # F2-08: hora de la muestra
+        self.assertEqual(live["ts"], round(clock.time(), 3))
+        clock.now += 8
+        self.assertEqual(round(clock.time() - live["ts"], 3), 8)
+        fresh = json.loads(producer.snapshot_json())
+        self.assertEqual(fresh["ts"] - live["ts"], 8)
+
+    def test_source_missing_keeps_tick_and_null_gaps(self):
+        producer, clock = self.fake_producer()
+        for name in ("cpu", "gpu", "sys"):
+            getattr(producer, name).read.side_effect = OSError("unavailable")
+        producer.rapl.read_watts.return_value = None
+        live = json.loads(producer.snapshot_json())
+        self.assertEqual(check(live, REQUIRED), [])
+        self.assertEqual(live["ts"], round(clock.time(), 3))
+        self.assertIsNone(live["cpu"]["usage"])
+        self.assertIsNone(live["gpu"]["active"])
+        for name in ("cpu_temp", "gpu_temp", "cpu_power", "gpu_power",
+                     "cpu_usage", "ram_used", "swap_used", "ram_gb", "swap_gb", "gpu_util"):
+            self.assertEqual(live["series"][name], [None], name)
+
+    def test_zero_is_a_valid_sample(self):
+        producer, _ = self.fake_producer()
+        producer.cpu.read.return_value.update(avg=0, usage=0)
+        producer.sys.read.return_value.update(ram_percent=0, ram_used_gb=0,
+                                             swap_percent=0, swap_used_gb=0, swap_total_gb=1)
+        producer.gpu.read.return_value["active"] = {"temp": 0, "power": 0, "util": 0}
+        producer.rapl.read_watts.return_value = 0
+        live = json.loads(producer.snapshot_json())
+        for name, values in live["series"].items():
+            self.assertEqual(values, [0], name)
+        self.assertEqual(live["cpu"]["usage"], 0)
 
     def test_checker_catches_breakage(self):
         self.assertTrue(check({"a": {}}, {"a.b": "num"}))           # missing key

@@ -172,7 +172,7 @@ const sendToWin = (channel, ...a) => { if (win && !win.isDestroyed()) win.webCon
 const bridge = createBackendBridge({
   spawn,
   command: PYTHON,
-  args: ['-m', 'rog_monitor', '--json-stream', '--interval', '1'],
+  args: ['-m', 'rog_monitor', '--json-stream', '--interval', '1', '--telemetry-schema', '2'],
   env: PY_ENV,
   recordError: appendErrorLog,
   hasWindow: () => !!(win && !win.isDestroyed()),

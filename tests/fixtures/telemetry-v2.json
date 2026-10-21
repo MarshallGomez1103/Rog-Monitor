@@ -1,0 +1,64 @@
+[
+  {
+    "schema": 2,
+    "type": "snapshot",
+    "stream": "fixture-stream",
+    "seq": 0,
+    "data": {
+      "series": {
+        "cpu_temp": [
+          0,
+          null
+        ],
+        "gpu_temp": [
+          null,
+          null
+        ]
+      },
+      "schema": 1,
+      "ts": 1700000000
+    }
+  },
+  {
+    "schema": 2,
+    "type": "delta",
+    "stream": "fixture-stream",
+    "seq": 1,
+    "data": {
+      "schema": 1,
+      "ts": 1700000001
+    },
+    "series": {
+      "cpu_temp": {
+        "drop": 0,
+        "append": [
+          55
+        ]
+      },
+      "gpu_temp": {
+        "drop": 0,
+        "append": [
+          null
+        ]
+      }
+    }
+  },
+  {
+    "schema": 2,
+    "type": "delta",
+    "stream": "fixture-stream",
+    "seq": 2,
+    "data": {
+      "schema": 1,
+      "ts": 1700000002
+    },
+    "series": {
+      "cpu_temp": {
+        "drop": 1,
+        "append": [
+          0
+        ]
+      }
+    }
+  }
+]

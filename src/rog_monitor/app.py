@@ -316,12 +316,19 @@ class App:
         time.sleep(0.5)
         console.print(ui.build(self.sample(), self.t, console.width))
 
-    def run_json(self, stream: bool) -> None:
+    def run_json(self, stream: bool, schema: int = 1) -> None:
+        from uuid import uuid4
+        from .telemetry_protocol import TelemetryEncoder
+
+        encoder = TelemetryEncoder(uuid4().hex) if schema == 2 else None
+        def encode(line):
+            return json.dumps(encoder.encode(json.loads(line)), separators=(',', ':'), allow_nan=False) if encoder else line
+
         if not stream:
             self.procs.read()
             self.rapl.read_watts()
             time.sleep(0.5)
-            print(self.snapshot_json())
+            print(encode(self.snapshot_json()))
             return
         # Cebar lectores por delta (CPU% de procesos, vatios RAPL) como en el
         # camino no-stream, para que la primera línea no salga vacía.
@@ -332,7 +339,7 @@ class App:
         try:
             while True:
                 try:
-                    line = self.snapshot_json()
+                    line = encode(self.snapshot_json())
                 except BrokenPipeError:
                     raise  # el lector de la tubería se fue: terminar limpio, no reintentar
                 except Exception:

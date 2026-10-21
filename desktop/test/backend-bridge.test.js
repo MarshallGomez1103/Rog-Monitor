@@ -152,6 +152,51 @@ function harness(over = {}) {
 
 const line = (o) => JSON.stringify(o) + '\n';
 
+test('schema2 se reconstruye; un gap o línea rota no refresca muestras hasta resync', () => {
+  const h = harness(); h.bridge.start(); const c = h.children[0];
+  const snap = (seq) => ({schema: 2, type: 'snapshot', stream: 'a', seq,
+    data: {schema: 1, ts: 1700000000 + seq, series: {cpu_temp: [0, null]}}});
+  const delta = (seq) => ({schema: 2, type: 'delta', stream: 'a', seq,
+    data: {schema: 1, ts: 1700000000 + seq}, series: {cpu_temp: {drop: 1, append: [seq]}}});
+  c.stdout.emit('data', line(snap(0)) + line(delta(1)));
+  assert.deepStrictEqual(h.calls.stats.at(-1).series.cpu_temp, [null, 1]);
+  h.clock.tick(1000);
+  c.stdout.emit('data', line(delta(3)));
+  assert.strictEqual(h.calls.stats.length, 2);
+  assert.strictEqual(h.bridge.lastStatsAt, 0);
+  assert.ok(h.calls.reconnecting);
+  c.stdout.emit('data', line(delta(2)));
+  assert.strictEqual(h.calls.stats.length, 2);
+  c.stdout.emit('data', line(snap(30)));
+  assert.strictEqual(h.calls.stats.length, 3);
+  c.stdout.emit('data', 'broken\n' + line(delta(31)));
+  assert.strictEqual(h.calls.stats.length, 3);
+  c.stdout.emit('data', line(snap(60)));
+  assert.strictEqual(h.calls.stats.length, 4);
+});
+
+test('schema2 reinicia estado con backend nuevo e ignora envelopes desconocidos', () => {
+  const h = harness(); h.bridge.start();
+  const s = {schema: 2, type: 'snapshot', stream: 'x', seq: 0, data: {schema: 1, series: {}}};
+  h.children[0].stdout.emit('data', line(s));
+  h.children[0].stdout.emit('data', line({schema: 42}));
+  assert.strictEqual(h.calls.stats.length, 1);
+  h.bridge.restart();
+  h.children[1].stdout.emit('data', line(s));
+  assert.strictEqual(h.calls.stats.length, 2);
+});
+
+test('snapshot antes de corrupción en el mismo chunk no resincroniza deltas posteriores', () => {
+  const h = harness(); h.bridge.start();
+  const s = {schema: 2, type: 'snapshot', stream: 'x', seq: 0, data: {schema: 1, series: {}}};
+  h.children[0].stdout.emit('data', line(s) + 'broken\n');
+  h.children[0].stdout.emit('data', line({schema: 2, type: 'delta', stream: 'x', seq: 1, data: {schema: 1}, series: {}}));
+  assert.strictEqual(h.calls.stats.length, 1);
+  h.children[0].stdout.emit('data', 'broken\n' + line({...s, seq: 30}));
+  h.children[0].stdout.emit('data', line({schema: 2, type: 'delta', stream: 'x', seq: 31, data: {schema: 1}, series: {}}));
+  assert.strictEqual(h.calls.stats.length, 3);
+});
+
 // ---------------------------------------------------------------- arranque y datos
 test('start spawnea una vez con comando, args, env y stdio, e idempotente', () => {
   const h = harness();

@@ -48,6 +48,11 @@ class ParseArgs(unittest.TestCase):
         self.assertIsNone(a.interval)
         self.assertIsNone(a.theme)
         self.assertIsNone(a.lang)
+        self.assertEqual(a.telemetry_schema, 1)
+
+    def test_schema_is_explicit_and_rejects_unknown_versions(self):
+        self.assertEqual(cli.parse_args(['--telemetry-schema', '2']).telemetry_schema, 2)
+        self.assertEqual(parse_fail(['--telemetry-schema', '3'])[0], 2)
 
     def test_each_boolean_flag_sets_only_itself(self):
         flags = {
@@ -185,6 +190,30 @@ class MainModes(unittest.TestCase):
         app.procs.read.assert_called_once_with()
         app.rapl.read_watts.assert_called_once_with()
         self.sleep.assert_called_once_with(0.5)
+
+    def test_json_schema_two_is_opt_in_and_legacy_still_works(self):
+        snap = {'schema': 1, 'ts': 0, 'series': {'cpu_temp': [0, None]}}
+        self.FakeApp.snapshots = iter([json.dumps(snap)])
+        rc, out, _ = run_main(['--json', '--telemetry-schema', '2'])
+        self.assertEqual(rc, 0)
+        message = json.loads(out)
+        self.assertEqual((message['schema'], message['type'], message['seq']), (2, 'snapshot', 0))
+        self.assertEqual(message['data'], snap)
+
+    def test_json_stream_schema_two_survives_sampler_failure_and_resyncs(self):
+        from tests.test_telemetry_protocol import reconcile
+        snapshots = [{'schema': 1, 'ts': 1700000000 + n, 'series': {'cpu_temp': list(range(max(0, n - 3), n + 1))}} for n in range(35)]
+        self.FakeApp.snapshots = iter([json.dumps(s) for s in snapshots[:10]] + [OSError('failed sample')] + [json.dumps(s) for s in snapshots[10:]] + [KeyboardInterrupt()])
+        rc, out, _ = run_main(['--json-stream', '--telemetry-schema', '2'])
+        self.assertEqual(rc, 0)
+        messages = [json.loads(line) for line in out.splitlines()]
+        rebuilt = None
+        for n, message in enumerate(messages):
+            rebuilt = reconcile(rebuilt, message)
+            self.assertEqual(rebuilt, snapshots[n])
+            self.assertEqual(message['seq'], n)
+        self.assertEqual(messages[30]['type'], 'snapshot')
+        self.assertEqual(len({m['stream'] for m in messages}), 1)
 
     def test_json_passes_parsed_args_to_app(self):
         self.FakeApp.snapshots = iter(["{}"])

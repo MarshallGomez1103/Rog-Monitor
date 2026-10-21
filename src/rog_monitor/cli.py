@@ -18,6 +18,8 @@ def parse_args(argv=None):
                         help="print one snapshot as JSON and exit")
     parser.add_argument("--json-stream", action="store_true",
                         help="emit one JSON snapshot per interval (NDJSON)")
+    parser.add_argument("--telemetry-schema", type=int, choices=[1, 2], default=1,
+                        help="JSON transport version (default: 1; 2 enables deltas)")
     parser.add_argument("--procs-all", action="store_true",
                         help="print the full active-process list as JSON and exit "
                              "(on-demand; lighter than spinning up the full app)")
@@ -63,7 +65,7 @@ def main(argv=None) -> int:
 
     app = App(args)
     if args.json or args.json_stream:
-        app.run_json(stream=args.json_stream)
+        app.run_json(stream=args.json_stream, schema=args.telemetry_schema)
     elif args.once:
         app.run_once()
     else:

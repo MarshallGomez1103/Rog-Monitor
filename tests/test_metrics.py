@@ -8,11 +8,14 @@ las pruebas les inyectan tests/fixtures/proc/. Fixtures:
   t2/  stat                               (cpu2 vuelve con contadores más bajos)
   noswap/meminfo                          (sin swap y sin MemAvailable)
 """
+import builtins
+import io
 import os
 import shutil
 import tempfile
 import unittest
 from collections import namedtuple
+from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
@@ -20,6 +23,26 @@ from rog_monitor import cpu, procs, sysinfo
 
 FX = Path(__file__).resolve().parent / "fixtures" / "proc"
 Usage = namedtuple("Usage", "total used free")
+
+
+def setUpModule():
+    stack = ExitStack()
+    unittest.addModuleCleanup(stack.close)
+    root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+    for target, name, value in (
+        (cpu, "CPUFREQ", root / "cpufreq"),
+        (cpu, "THROTTLE_GLOB", str(root / "cpu*/thermal_throttle/package_throttle_count")),
+    ):
+        stack.enter_context(mock.patch.object(target, name, value))
+    for target, name, value in (
+        (cpu.CpuReader, "_model_name", "Fake CPU"),
+        (cpu.CpuReader, "_read_topology", {}),
+        (cpu.CpuReader, "_read_per_cpu_freq", {}),
+        (sysinfo, "get_dmi", {}),
+        (sysinfo, "_read_smart_file", {}),
+        (sysinfo.os, "getloadavg", (0.0, 0.0, 0.0)),
+    ):
+        stack.enter_context(mock.patch.object(target, name, return_value=value))
 
 
 def merged_proc(tmp: Path, *dirs: str) -> str:
@@ -330,6 +353,23 @@ class Disks(unittest.TestCase):
 
     def test_unescape_mount(self):
         self.assertEqual(sysinfo._unescape_mount(r"/a\040b\011c"), "/a b\tc")
+
+
+class HostIsolation(unittest.TestCase):
+    def test_cpu_and_memory_samples_never_open_host_metrics(self):
+        def guard(opener):
+            def checked(path, *args, **kwargs):
+                if not isinstance(path, int) and os.fsdecode(path).startswith(("/proc/", "/sys/")):
+                    raise AssertionError("host metrics path")
+                return opener(path, *args, **kwargs)
+            return checked
+
+        with mock.patch("builtins.open", guard(builtins.open)), \
+                mock.patch("io.open", guard(io.open)), \
+                mock.patch("os.scandir", guard(os.scandir)), \
+                mock.patch.object(sysinfo, "dmi_info", side_effect=AssertionError("host DMI")):
+            CpuStat().test_reader_warmup_offline_and_return()
+            Memory().test_used_is_total_minus_available()
 
 
 if __name__ == "__main__":

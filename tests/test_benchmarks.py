@@ -130,6 +130,11 @@ class _Rapl:
 
 
 class RunRepetitions(unittest.TestCase):
+    def test_conditions_never_read_the_host_driver(self):
+        with mock.patch.object(bm, "read_str", side_effect=AssertionError("host driver")):
+            run, _ = self._run(40.0)
+        self.assertEqual(run["conditions"]["gpu_driver"], "fake-driver")
+
     def _run(self, start_temp, reps=1):
         class Cpu:
             def read(self):
@@ -148,6 +153,7 @@ class RunRepetitions(unittest.TestCase):
             mock.patch.object(bm, "asus_profile", lambda: "performance"),
             mock.patch.object(bm, "ppd_profile", lambda: "performance"),
             mock.patch.object(bm, "load_caps", lambda p=None: {"cpu_fan": 6700}),
+            mock.patch.object(bm, "_nvidia_driver", return_value="fake-driver"),
             mock.patch.object(bm.time, "sleep", lambda s: None),
             mock.patch.object(bm.time, "monotonic", lambda: next(clock)),
         ]

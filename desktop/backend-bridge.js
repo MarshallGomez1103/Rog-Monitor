@@ -4,6 +4,7 @@
 // watchdog y parada limpia). Sin Electron: spawn, reloj, temporizadores y log se inyectan,
 // así se prueba en Node con un proceso y un reloj falsos (F3-03 corte 1 + F3-04).
 const { StringDecoder } = require('string_decoder');
+const { createTelemetryDecoder } = require('./telemetry-protocol');
 
 const DEFAULT_MAX_BUFFER = 1024 * 1024; // una línea de stats pesa unos KB; 1 MiB es holgado
 const MAX_LOGGED_BAD_LINES = 5; // por proceso, para no inundar errors.jsonl si el stream se corrompe
@@ -19,13 +20,14 @@ function createParserState() {
 function parseNdjson(state, text, maxBuffer = DEFAULT_MAX_BUFFER) {
   const messages = [];
   const bad = [];
+  const frames = [];
   let overflow = false;
   let buffer = state.buffer;
   let discarding = state.discarding;
   let data = text;
   if (discarding) {
     const nl = data.indexOf('\n');
-    if (nl < 0) return { state: { buffer: '', discarding: true }, messages, bad, overflow };
+    if (nl < 0) return { state: { buffer: '', discarding: true }, messages, bad, overflow, frames };
     data = data.slice(nl + 1); // cola de la línea gigante: no se interpreta
     discarding = false;
   }
@@ -36,17 +38,18 @@ function parseNdjson(state, text, maxBuffer = DEFAULT_MAX_BUFFER) {
     buffer = buffer.slice(idx + 1);
     const line = raw.trim();
     if (!line) continue;
-    if (raw.length > maxBuffer) { overflow = true; continue; }
+    if (raw.length > maxBuffer) { overflow = true; frames.push(null); continue; }
     try {
       const obj = JSON.parse(line);
-      if (obj && typeof obj === 'object' && !Array.isArray(obj)) messages.push(obj);
-      else bad.push({ line: line.slice(0, 200), message: 'no es un objeto JSON' });
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) { messages.push(obj); frames.push(obj); }
+      else { bad.push({ line: line.slice(0, 200), message: 'no es un objeto JSON' }); frames.push(null); }
     } catch (err) {
       bad.push({ line: line.slice(0, 200), message: String(err.message) });
+      frames.push(null);
     }
   }
-  if (buffer.length > maxBuffer) { overflow = true; buffer = ''; discarding = true; }
-  return { state: { buffer, discarding }, messages, bad, overflow };
+  if (buffer.length > maxBuffer) { overflow = true; buffer = ''; discarding = true; frames.push(null); }
+  return { state: { buffer, discarding }, messages, bad, overflow, frames };
 }
 
 const noop = () => {};
@@ -130,6 +133,7 @@ function createBackendBridge(opts) {
     }
     child = proc;
     let parser = createParserState();
+    const telemetry = createTelemetryDecoder();
     const decoder = new StringDecoder('utf8'); // un carácter multibyte puede partirse entre chunks
     let badLogged = 0;
     let settled = false;
@@ -149,7 +153,13 @@ function createBackendBridge(opts) {
           recordError('backend-bad-line', { message: b.message, line: b.line });
         }
       }
-      for (const stats of r.messages) {
+      for (const message of r.frames) {
+        if (message === null) { telemetry.invalidate(); onReconnecting(); continue; }
+        const stats = telemetry.accept(message);
+        if (!stats) {
+          if (message.schema === 2 && ['snapshot', 'delta'].includes(message.type)) onReconnecting();
+          continue;
+        }
         lastStatsAt = now(); // watchdog: se reinicia con cada línea buena
         statsCount += 1;
         // Umbrales de temperatura vivos (cpu/gpu): el overlay colorea con los MISMOS valores
