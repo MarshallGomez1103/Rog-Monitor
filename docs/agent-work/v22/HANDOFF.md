@@ -1,4 +1,12 @@
 # HANDOFF v22
+Actualizado: 2026-10-21. Rama `feat/v22`, VERSION 22.0.0.
+- Último checkpoint: BUG-EVENTS-CLOSE TESTED (ficha correspondiente); CDP integrado 43/43 y Node 370/370, 98,83 % líneas.
+- En curso: S09, gate F2-08 con lectores falsos y schema2 compatible; cambios de protocolo todavía sin commit.
+- Bloqueos del propietario: juegos/overlay, VM, despliegue privilegiado y cargas térmicas; se conserva el diseño del overlay.
+- Los cambios permanecen locales; el remoto conserva la versión anterior.
+- Siguiente comando seguro: `git status --short --branch && node --test desktop/test/event-detail.test.js desktop/test/telemetry-protocol.test.js`.
+
+## Estado anterior
 Actualizado: 2026-10-16 · Claude terminó el overlay; **sigue Codex**: leer `docs/agent-work/v22/CODEX-TRASPASO.md` primero.
 - Rama `feat/v22`, HEAD = origin/feat/v22 (ver `git log -1`). VERSION 22.0.0. origin/master = 45cb9dc.
 - Último CP: S11b overlay v2 (merge d0e3adf + 4d6dea2). Overlay TERMINADO. CP en curso: ninguno. Archivos sin commit: ninguno. Worktrees: ninguno.

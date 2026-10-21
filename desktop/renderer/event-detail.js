@@ -195,6 +195,8 @@
   /* Filtros combinables: un Set vacío = sin filtrar por ese eje */
   const _filters = { src: new Set(), sev: new Set() };
   let _lastEvents = [];
+  let _boundModal = null;
+  let _modalReturnFocus = null;
 
   let _loaded = false;
   function _loadFilters() {
@@ -317,30 +319,43 @@
       const [ts, level, msg, rawKey, ctx] = e;
       const key = _resolveKey(rawKey);
       const type = ctx && ctx.type ? ctx.type : 'telemetry';
-      return `<li class="${_esc(level)} event-item" data-key="${_esc(key)}" data-source="${_esc(_sourceOf(e))}" data-type="${_esc(type)}" style="cursor:pointer" title="${_esc(_t(`event.explain.${key}.title`))}">` +
+      return `<li class="${_esc(level)} event-item" role="button" tabindex="0" data-key="${_esc(key)}" data-source="${_esc(_sourceOf(e))}" data-type="${_esc(type)}" style="cursor:pointer" title="${_esc(_t(`event.explain.${key}.title`))}">` +
         `<time>${_esc(ts)}</time>${_esc(msg)}` +
         `<span class="event-key-badge">${_esc(_t(`event.filter.${key}`))}</span>` +
         `</li>`;
     }).join('');
 
     ul.querySelectorAll('.event-item').forEach((li) => {
-      li.addEventListener('click', () => _openModal(li.dataset.key));
+      li.addEventListener('click', () => _openModal(li.dataset.key, li));
+      li.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          _openModal(li.dataset.key, li);
+        }
+      });
     });
   }
 
   /* ------------------------------------------------------------------ modal */
   function _ensureModal() {
-    if (document.getElementById('event-detail-modal')) return;
-    const div = document.createElement('div');
-    div.id = 'event-detail-modal';
-    div.className = 'modal hidden';
-    div.innerHTML = `
+    let div = document.getElementById('event-detail-modal');
+    if (!div) {
+      div = document.createElement('div');
+      div.id = 'event-detail-modal';
+      div.className = 'modal hidden';
+      div.setAttribute('role', 'dialog');
+      div.setAttribute('aria-modal', 'true');
+      div.setAttribute('aria-labelledby', 'event-detail-title');
+      div.innerHTML = `
       <div class="modal-card event-detail-card">
         <h3 id="event-detail-title"></h3>
         <div class="event-detail-body" id="event-detail-body"></div>
         <button class="ghost modal-close" id="event-detail-close">${_esc(_t('event.detail.close'))}</button>
       </div>`;
-    document.body.appendChild(div);
+      document.body.appendChild(div);
+    }
+    if (_boundModal === div) return;
+    _boundModal = div;
     div.querySelector('#event-detail-close').addEventListener('click', _closeModal);
     div.addEventListener('click', (e) => { if (e.target === div) _closeModal(); });
     window.addEventListener('keydown', (e) => {
@@ -348,19 +363,30 @@
     });
   }
 
-  function _openModal(key) {
+  function _openModal(key, trigger) {
     _ensureModal();
     const resolvedKey = _resolveKey(key);
     const modal = document.getElementById('event-detail-modal');
+    const opening = modal.classList.contains('hidden');
+    if (opening) _modalReturnFocus = trigger || document.activeElement;
     document.getElementById('event-detail-title').textContent = _t(`event.explain.${resolvedKey}.title`);
+    document.getElementById('event-detail-title').dataset.currentKey = resolvedKey;
     document.getElementById('event-detail-body').innerHTML = _t(`event.explain.${resolvedKey}.body`);
     document.getElementById('event-detail-close').textContent = _t('event.detail.close');
     modal.classList.remove('hidden');
+    if (opening) document.getElementById('event-detail-close').focus();
   }
 
   function _closeModal() {
     const modal = document.getElementById('event-detail-modal');
-    if (modal) modal.classList.add('hidden');
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    const target = _modalReturnFocus && _modalReturnFocus.isConnected
+      ? _modalReturnFocus : document.getElementById('events');
+    if (target) {
+      if (target.id === 'events') target.setAttribute('tabindex', '-1');
+      target.focus();
+    }
   }
 
   /* ------------------------------------------------------------------ public API */

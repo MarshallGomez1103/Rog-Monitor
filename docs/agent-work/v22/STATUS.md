@@ -1,4 +1,5 @@
 # STATUS v22 — leer PRIMERO
+2026-10-21 BUG-EVENTS-CLOSE · event-detail.js, event-detail.test.js · Node integrado 370/370 (98,83 % líneas), CDP 43/43 con fixture e Input real · TESTED; ficha BUG-EVENTS-CLOSE.md.
 Plan: `docs/agent-work/v22/PLAN_MAESTRO_ROG_MONITOR.md` (histórico) y `PLAN-SIGUIENTE.md` (vigente). Los 90 CP anteriores ya se ejecutaron: no repetir.
 Rama de trabajo: `feat/v22` (pusheada; se publica a master por PR con CI verde, con permiso del propietario). 2026-10-14: PR #7/#8 fusionados, 5 PR de Dependabot fusionados (checkout/setup-node/setup-python/upload-artifact v7, Electron 44.7.0 probado local e2e 31/31), PR #9 = arreglo ventiladores.
 Respaldo: `~/MyFiles/Backups/rog-monitor/2026-10-11-pre-v22/` (bundle + ignorados + ZIP, SHA256SUMS).
