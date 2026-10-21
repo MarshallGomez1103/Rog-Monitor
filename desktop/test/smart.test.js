@@ -62,6 +62,7 @@ test('recordSmart escribe 0600 atómico, conserva discos y no pisa con fallos', 
     assert.deepStrictEqual(Object.keys(got).sort(), ['/dev/nvme0n1', '/dev/sda']);
     assert.strictEqual(got['/dev/sda'].ts_epoch, 6);
     assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
+    assert.strictEqual(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
     assert.deepStrictEqual(fs.readdirSync(path.dirname(file)), ['smart.json']); // sin .tmp
     // caché corrupta previa: se reemplaza sin lanzar
     fs.writeFileSync(file, '{no json');
@@ -98,3 +99,33 @@ test('recordSmart no lanza si el directorio no es escribible', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('writeAtomic SMART usa fsync antes de rename y mantiene permisos', () => {
+  const calls = [];
+  const fsImpl = {
+    mkdirSync: (dir, opts) => calls.push(['mkdir', dir, opts]),
+    openSync: (file, flag, mode) => { calls.push(['open', file, flag, mode]); return 9; },
+    writeFileSync: (fd, data) => calls.push(['write', fd, data]),
+    fsyncSync: (fd) => calls.push(['fsync', fd]),
+    closeSync: (fd) => calls.push(['close', fd]),
+    renameSync: (source, dest) => calls.push(['rename', source, dest]),
+  };
+  smart.writeAtomic('/cache/rog-monitor/smart.json', { good: true }, fsImpl);
+  assert.deepStrictEqual(calls.map(([name]) => name), ['mkdir', 'open', 'write', 'fsync', 'close', 'rename']);
+  assert.deepStrictEqual(calls[0][2], { recursive: true, mode: 0o700 });
+  assert.strictEqual(calls[1][3], 0o600);
+  assert.strictEqual(calls[2][2], '{"good":true}\n');
+});
+
+for (const failure of ['fsyncSync', 'renameSync']) {
+  test(`recordSmart conserva caché y limpia temporal al fallar ${failure}`, (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rogsmart-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const file = path.join(dir, 'smart.json');
+    fs.writeFileSync(file, '{"previous":true}\n');
+    const fsImpl = { ...fs, [failure]: () => { throw new Error(failure); } };
+    assert.strictEqual(smart.recordSmart('/dev/sda', ATA, { file, fsImpl }), false);
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), '{"previous":true}\n');
+    assert.deepStrictEqual(fs.readdirSync(dir), ['smart.json']);
+  });
+}

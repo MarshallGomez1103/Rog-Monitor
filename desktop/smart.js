@@ -12,6 +12,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const fsutil = require('./fsutil');
 
 function cachePath(env = process.env, home = os.homedir()) {
   const base = env.XDG_CACHE_HOME || path.join(home, '.cache');
@@ -51,17 +52,10 @@ function mergeEntry(cache, device, entry) {
   return entry ? { ...base, [device]: entry } : base;
 }
 
-// Escritura atómica: temporal 0600 en el mismo directorio + rename. Directorio 0700.
+// Directorio 0700; fsutil sincroniza el temporal 0600 antes de rename.
 function writeAtomic(file, obj, fsImpl = fs) {
   fsImpl.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    fsImpl.writeFileSync(tmp, JSON.stringify(obj) + '\n', { mode: 0o600 });
-    fsImpl.renameSync(tmp, file);
-  } catch (e) {
-    try { fsImpl.unlinkSync(tmp); } catch (_) { /* ya no existe */ }
-    throw e;
-  }
+  fsutil.writeAtomic(file, JSON.stringify(obj) + '\n', { mode: 0o600 }, fsImpl);
 }
 
 function readCache(file, fsImpl = fs) {

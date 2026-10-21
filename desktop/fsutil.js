@@ -4,19 +4,21 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-function writeAtomic(file, data, opts) {
+function writeAtomic(file, data, opts, fsImpl = fs) {
   const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`);
-  const fd = fs.openSync(tmp, 'w', opts && opts.mode);
+  let fd;
   try {
-    fs.writeSync(fd, data);
-    fs.fsyncSync(fd);
+    fd = fsImpl.openSync(tmp, 'w', opts && opts.mode);
+    fsImpl.writeFileSync(fd, data);
+    fsImpl.fsyncSync(fd);
+    fsImpl.closeSync(fd);
+    fd = undefined;
+    fsImpl.renameSync(tmp, file);
   } catch (e) {
-    fs.closeSync(fd);
-    try { fs.unlinkSync(tmp); } catch (_) {}
+    if (fd !== undefined) { try { fsImpl.closeSync(fd); } catch (_) {} }
+    try { fsImpl.unlinkSync(tmp); } catch (_) {}
     throw e;
   }
-  fs.closeSync(fd);
-  fs.renameSync(tmp, file);
 }
 
 module.exports = { writeAtomic };

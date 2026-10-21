@@ -1,4 +1,5 @@
 # STATUS v22 — leer PRIMERO
+2026-10-21 S18-SMART · smart.js/fsutil.js y tests · fsync y limpieza ante fallo, 19/19 Node, producto 100 % líneas · TESTED.
 2026-10-21 S09 F2-08/F2-09/F2-10/N-F2-SCHEMA-01/02/N-F2-PERF-01 · schema2 compatible, fixtures y aislamiento · Python 1037 OK (1 skip), 94,60 %; Node 374/374, 98,84 %; e2e simulado 31/31; bytes/tick −69,04 % · TESTED; ficha S09-SCHEMA2.md.
 2026-10-21 BUG-EVENTS-CLOSE · event-detail.js, event-detail.test.js · Node integrado 370/370 (98,83 % líneas), CDP 43/43 con fixture e Input real · TESTED; ficha BUG-EVENTS-CLOSE.md.
 Plan: `docs/agent-work/v22/PLAN_MAESTRO_ROG_MONITOR.md` (histórico) y `PLAN-SIGUIENTE.md` (vigente). Los 90 CP anteriores ya se ejecutaron: no repetir.

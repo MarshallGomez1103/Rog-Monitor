@@ -1,7 +1,8 @@
 # HANDOFF v22
 Actualizado: 2026-10-21. Rama `feat/v22`, VERSION 22.0.0.
 - Últimos checkpoints: BUG-EVENTS-CLOSE `e7cc7b9` y S09-SCHEMA2 TESTED; Python 1037 OK (1 skip), 94,60 %; Node 374/374, 98,84 %; e2e simulado 31/31, CDP Eventos 43/43.
-- En curso: S18-SMART, S08 utilidades y razones i18n; módulos preparados, integración pendiente.
+- Último avance: S18-SMART TESTED, 19/19 Node; S09 en `8d0b772`.
+- En curso: S08 utilidades, tokens CSS y razones i18n; módulos preparados, integración pendiente.
 - Bloqueos del propietario: juegos/overlay, VM, despliegue privilegiado y cargas térmicas; se conserva el diseño del overlay.
 - Los cambios permanecen locales; el remoto conserva la versión anterior.
 - Siguiente comando seguro: `git status --short --branch && node --test desktop/test/smart.test.js desktop/test/fsutil.test.js`.
