@@ -168,3 +168,4 @@ Siguientes candidatos: F2-08 (ts/stale), F2-09 schema 2 deltas, F3-06 timeout VR
 2026-10-21 S18-PROCESS · IPC con confirmación y revalidación UID/starttime/exe · Node 19/19, CDP 2/2 sin señales reales, i18n 1118×8 · TESTED.
 2026-10-21 S18-PROCESS CP-2 · locale automático del diálogo · Node IPC RED 0/1 → GREEN 1/1, rc=0 · TESTED.
 2026-10-21 S08-UTILS CP-2 · arnés de escape clásico con RogUiUtils real · RED 0/3 → GREEN 3/3; Node completo 441/441, 99,05 % · TESTED.
+2026-10-21 S15-CPU · collector/presenters y detalle escritorio/TUI · Python específico 115 OK; Node 7/7; CDP 27/27; i18n 1142×8 · TESTED.

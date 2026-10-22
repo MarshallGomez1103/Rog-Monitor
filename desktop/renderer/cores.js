@@ -249,6 +249,11 @@
   let latest = null;          // stats.cpu del último frame
   let latestProcs = null;     // stats.procs del último frame (top global)
   let latestByCore = null;    // stats.procs_by_core: {cpuLogico: [procs...]}
+  let latestSnapshot = null;
+  let selectedTab = 'grid';
+  let infoHtml = '';
+  let modalReturnFocus = null;
+  let detailReturnFocus = null;
   // Huella de la última estructura pintada en la rejilla. Si no cambia (mismos
   // cpus + mismo modo hetero), parcheamos las celdas EN SITIO en vez de
   // reconstruir innerHTML cada segundo: así no se pierde el hover/foco ni
@@ -304,10 +309,18 @@
     modal = document.createElement('div');
     modal.id = 'cores-modal';
     modal.className = 'modal hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'cores-title');
     modal.innerHTML = `
       <div class="modal-card cores-card">
-        <h3 data-i18n="cores.title">${t('cores.title', 'Núcleos de la CPU')}</h3>
+        <h3 id="cores-title" data-i18n="cores.title">${t('cores.title', 'Núcleos de la CPU')}</h3>
+        <div class="segment cores-tabs" id="cores-tabs" role="tablist" aria-labelledby="cores-title">
+          <button type="button" id="cores-tab-grid" data-cpu-tab="grid" role="tab" aria-selected="true" aria-controls="cores-panel-grid" tabindex="0" data-i18n="cpu.info.tab_grid">${t('cpu.info.tab_grid')}</button>
+          <button type="button" id="cores-tab-info" data-cpu-tab="info" role="tab" aria-selected="false" aria-controls="cores-panel-info" tabindex="-1" data-i18n="cpu.info.tab_info">${t('cpu.info.tab_info')}</button>
+        </div>
         <p class="sub" id="cores-sub"></p>
+        <div id="cores-panel-grid" role="tabpanel" aria-labelledby="cores-tab-grid">
         <div class="cores-refresh" id="cores-refresh">
           <span class="cores-refresh-label" data-i18n="cores.refresh">${t('cores.refresh', 'Actualizar cada:')}</span>
           <span class="cores-refresh-btns" id="cores-refresh-btns">
@@ -321,6 +334,8 @@
         <div class="cores-grid" id="cores-grid"></div>
         <p class="cores-legend" id="cores-legend"></p>
         <p class="cores-note" id="cores-note" data-i18n="cores.note">${t('cores.note', '')}</p>
+        </div>
+        <div id="cores-panel-info" class="hidden" role="tabpanel" aria-labelledby="cores-tab-info" tabindex="0"></div>
         <div class="cores-close-row">
           <button class="ghost modal-close" id="cores-close" data-i18n="common.close">${t('common.close', 'Cerrar')}</button>
         </div>
@@ -332,6 +347,17 @@
 
     modal.querySelector('#cores-close').addEventListener('click', closeModal);
     modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+    const tabs = modal.querySelector('#cores-tabs');
+    tabs.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-cpu-tab]');
+      if (tab) selectTab(tab.dataset.cpuTab);
+    });
+    tabs.addEventListener('keydown', (e) => {
+      const tab = e.target.closest('[data-cpu-tab]');
+      if (!tab) return;
+      const next = window.RogCpuInfo.tabAfterKey(e.key, tab.dataset.cpuTab);
+      if (next) { e.preventDefault(); selectTab(next, true); }
+    });
 
     // Selector de refresco (solo afecta a este modal)
     const rbWrap = modal.querySelector('#cores-refresh-btns');
@@ -369,6 +395,9 @@
     detail = document.createElement('div');
     detail.id = 'core-detail-modal';
     detail.className = 'modal hidden';
+    detail.setAttribute('role', 'dialog');
+    detail.setAttribute('aria-modal', 'true');
+    detail.setAttribute('aria-labelledby', 'core-detail-title');
     detail.innerHTML = `
       <div class="modal-card core-detail-card">
         <h3 id="core-detail-title"></h3>
@@ -385,33 +414,59 @@
     detail.addEventListener('click', (e) => { if (e.target === detail) closeDetail(); });
   }
 
+  function selectTab(id, focus = false) {
+    selectedTab = id;
+    for (const key of ['grid', 'info']) {
+      const tab = modal.querySelector('#cores-tab-' + key);
+      tab.setAttribute('aria-selected', key === id ? 'true' : 'false');
+      tab.tabIndex = key === id ? 0 : -1;
+      tab.classList.toggle('active', key === id);
+      modal.querySelector('#cores-panel-' + key).classList.toggle('hidden', key !== id);
+    }
+    subEl.classList.toggle('hidden', id !== 'grid');
+    render();
+    if (focus) modal.querySelector('#cores-tab-' + id).focus();
+  }
+
   function openModal() {
     if (!modal) return;
+    if (!isOpen) modalReturnFocus = document.activeElement;
     modal.classList.remove('hidden');
     isOpen = true;
-    render();
+    selectTab(selectedTab, true);
   }
   function closeModal() {
+    if (!isOpen) return;
+    closeDetail();
     if (modal) modal.classList.add('hidden');
     isOpen = false;
-    closeDetail();
+    if (modalReturnFocus?.isConnected) modalReturnFocus.focus();
   }
 
   function openDetail(cpu) {
     if (!detail) return;
+    detailReturnFocus = document.activeElement;
     detailCpu = cpu;
     detail.classList.remove('hidden');
     detailOpen = true;
     renderDetail();
+    detail.querySelector('#core-detail-close').focus();
   }
   function closeDetail() {
+    if (!detailOpen) return;
     if (detail) detail.classList.add('hidden');
     detailOpen = false;
     detailCpu = null;
+    if (detailReturnFocus?.isConnected) detailReturnFocus.focus();
   }
 
   function render() {
     if (!isOpen || !gridEl) return;
+    if (selectedTab === 'info') {
+      const html = window.RogCpuInfo.render(latestSnapshot);
+      if (html !== infoHtml) { modal.querySelector('#cores-panel-info').innerHTML = html; infoHtml = html; }
+      return;
+    }
     const grid = latest && latest.core_grid;
     if (!grid || !grid.length) {
       gridEl.innerHTML = `<p class="sub">${t('cores.none', 'Sin datos de núcleos todavía…')}</p>`;
@@ -564,6 +619,7 @@
   }
 
   function onStats(stats) {
+    latestSnapshot = stats;
     if (stats && stats.cpu && stats.cpu.core_grid) latest = stats.cpu;
     if (stats && stats.procs) latestProcs = stats.procs;
     if (stats && stats.procs_by_core) latestByCore = stats.procs_by_core;

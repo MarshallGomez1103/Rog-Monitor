@@ -6,10 +6,11 @@ Actualizado: 2026-10-21. Rama `feat/v22`, VERSION 22.0.0.
 - S18-TOKENS TESTED: CDP 216/216. S18-REASONS/S08-UTILS TESTED: Python 175, Node 9/9, CDP 11/11, i18n 1114×8.
 - S16-NO-WAKE TESTED: PowerControl solo consulta NVML con PCI confirmado activo; --no-gpu lo desactiva.
 - S18-PROCESS TESTED: 19/19 Node y 2/2 CDP con señales simuladas.
-- En curso: integración de detalle CPU; preparados GPU y agrupación de procesos.
+- S15-CPU TESTED: 115 Python, 7 Node y CDP 27/27; TUI i y páginas [ / ].
+- En curso: integración GPU; preparados árbol y vista previa de procesos; benchmarks simulados.
 - Bloqueos del propietario: juegos/overlay, VM, despliegue privilegiado y cargas térmicas; se conserva el diseño del overlay.
 - Los cambios permanecen locales; el remoto conserva la versión anterior.
-- Siguiente comando seguro: `git status --short --branch && node --test desktop/test/smart.test.js desktop/test/fsutil.test.js`.
+- Siguiente comando seguro: `git status --short --branch && node --test desktop/test/cpu-info.test.js`.
 
 ## Estado anterior
 Actualizado: 2026-10-16 · Claude terminó el overlay; **sigue Codex**: leer `docs/agent-work/v22/CODEX-TRASPASO.md` primero.

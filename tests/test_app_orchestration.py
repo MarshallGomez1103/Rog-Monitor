@@ -121,6 +121,9 @@ class AppCase(unittest.TestCase):
         a.t = Translator("en")
         a.interval = 1.0
         a.cpu = reader(read=dict(CPU))
+        a.cpu_info = reader(read={})
+        a.detail_page = 0
+        a.detail_view = None
         a.gpu = reader(read=dict(GPU, active=dict(GPU["active"])),
                        vram_processes=dict(VRAM), invalidate=None)
         a.fans = reader(read=[dict(f) for f in FANS], meta=dict(FAN_META), persist_max=None)
@@ -168,7 +171,7 @@ class NextDeadline(unittest.TestCase):
 
 
 class AppInit(unittest.TestCase):
-    NAMES = ("CpuReader", "GpuReader", "FanReader", "RaplReader", "BatteryReader",
+    NAMES = ("CpuReader", "CpuInfoReader", "GpuReader", "FanReader", "RaplReader", "BatteryReader",
              "SysReader", "ProcReader", "AlertEngine", "AuraManager", "PowerControl")
 
     def build(self, config, **args):
@@ -218,13 +221,19 @@ class AppInit(unittest.TestCase):
 
 
 class Sample(AppCase):
+    def test_cpu_info_is_exposed_and_fails_without_losing_the_tick(self):
+        self.app.cpu_info = reader(read={"physical_cores": 4, "logical_cpus": 8})
+        self.assertEqual(self.app.sample()["cpu"]["info"]["physical_cores"], 4)
+        self.app.cpu_info.read.side_effect = OSError("unavailable")
+        self.assertEqual(self.app.sample()["cpu"]["info"], {})
+
     def test_devuelve_las_claves_del_estado_con_los_valores_de_los_lectores(self):
         s = self.app.sample()
         self.assertEqual(set(s), {
             "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available",
             "asus_profile", "ppd_profile", "battery", "sys", "procs", "procs_by_core",
             "procs_mem", "procs_vram", "aura", "power_control", "fps", "series", "events",
-            "limits", "theme", "help_visible", "events_visible", "events_filter", "message"})
+            "limits", "theme", "detail_view", "detail_page", "help_visible", "events_visible", "events_filter", "message"})
         self.assertEqual(s["cpu"]["avg"], 55.0)
         self.assertEqual(s["cpu_watts"], 14.5)
         self.assertIs(s["rapl_available"], True)

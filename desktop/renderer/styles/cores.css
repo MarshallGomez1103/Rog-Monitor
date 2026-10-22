@@ -17,6 +17,20 @@
   width: min(720px, 94vw);
   max-height: 88vh;
 }
+.cores-tabs { margin: 12px 0; }
+.cpu-info-list { margin: 0; }
+.cpu-info-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.cpu-info-row dt { color: var(--dim); }
+.cpu-info-row dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cpu-info-row small { display: block; margin-top: 4px; color: var(--dim); font-size: 12px; }
 /* Título del modal con acento neón (más legible / vistoso). */
 #cores-modal .cores-card h3 {
   color: var(--accent);

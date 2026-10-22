@@ -25,13 +25,14 @@ from .keys import ESC, KeyReader
 from .power import BatteryReader, RaplReader, asus_profile, ppd_profile
 from .power_control import PowerControl
 from .procs import ProcReader
+from .cpu_info import CpuInfoReader
 from .sysinfo import SysReader
 
 THEME_CYCLE = list(ui.THEMES)
 ERROR_LOG = DATA_DIR / "error.log"
 # El escritorio muestra los procesos que quepan en su bloque (hasta PROCS_TOP); la TUI, 5.
 PROCS_TOP = 25
-BOUND_KEYS = frozenset("qhvtpgef")  # teclas con acción; cualquier otra se ignora
+BOUND_KEYS = frozenset("qhvtpgefi[]")  # teclas con acción; cualquier otra se ignora
 EVENT_FILTERS = ("all", "warn", "crit")  # filtro de severidad del panel de eventos (f)
 
 
@@ -100,6 +101,7 @@ class App:
 
         chips = hwmon.scan()
         self.cpu = CpuReader(chips)
+        self.cpu_info = CpuInfoReader()
         self.gpu = GpuReader(chips, enabled=not args.no_gpu)
         self.fans = FanReader(chips, self.config)
         self.rapl = RaplReader()
@@ -127,6 +129,8 @@ class App:
             "gpu_util": Series(secs),
         }
         self.theme = self.config["theme"]
+        self.detail_view = None
+        self.detail_page = 0
         self.help_visible = False
         self.events_visible = False
         self.events_filter = "all"
@@ -169,6 +173,7 @@ class App:
     def sample(self) -> dict:
         safe = self._safe
         cpu = safe("cpu", self.cpu.read, _cpu_unavailable)
+        cpu["info"] = safe("cpu_info", self.cpu_info.read, dict)
         gpu = safe("gpu", self.gpu.read, _gpu_unavailable)
         active_profile = safe("asus_profile", asus_profile, None)
         fans = safe("fans", lambda: self.fans.read(active_profile), list)
@@ -219,6 +224,8 @@ class App:
             "events": self.alerts.events,
             "limits": self.config["temp_colors"],
             "theme": self.theme,
+            "detail_view": getattr(self, "detail_view", None),
+            "detail_page": getattr(self, "detail_page", 0),
             "help_visible": self.help_visible,
             "events_visible": self.events_visible,
             "events_filter": self.events_filter,
@@ -229,7 +236,7 @@ class App:
         """Serializable snapshot for --json / --json-stream (Electron backend)."""
         state = state or self.sample()
         payload = {k: v for k, v in state.items()
-                   if k not in ("series", "events", "help_visible",
+                   if k not in ("series", "events", "detail_view", "detail_page", "help_visible",
                                 "events_visible", "events_filter", "message", "theme")}
         payload["series"] = {name: serie.values() for name, serie in self.series.items()}
         payload["events"] = [list(e) for e in self.alerts.events]
@@ -249,10 +256,19 @@ class App:
             return False
         if key == ESC:  # Esc cierra ayuda/eventos (no hace nada si no hay overlay)
             self.help_visible = self.events_visible = False
+            self.detail_view = None
+        elif key in ("[", "]"):
+            self.detail_page = max(0, getattr(self, "detail_page", 0) + (1 if key == "]" else -1))
+        elif key == "i":
+            self.detail_page = 0
+            self.detail_view = None if getattr(self, "detail_view", None) == "cpu" else "cpu"
+            self.help_visible = self.events_visible = False
         elif key == "h":
+            self.detail_view = None
             self.help_visible = not self.help_visible
             self.events_visible = False
         elif key == "v":
+            self.detail_view = None
             self.events_visible = not self.events_visible
             self.help_visible = False
         elif key == "f":  # filtro de severidad: todos -> warn+ -> crit
@@ -406,6 +422,8 @@ class App:
                             # Sin sample(): sólo se refresca lo que cambió la tecla.
                             # Muestrear aquí avanzaba las gráficas y rompía los deltas.
                             state.update(theme=self.theme,
+                                         detail_view=self.detail_view,
+                                         detail_page=self.detail_page,
                                          help_visible=self.help_visible,
                                          events_visible=self.events_visible,
                                          events_filter=self.events_filter,

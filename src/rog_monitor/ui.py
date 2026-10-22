@@ -537,6 +537,19 @@ def build(state, t, console_width: int, console_height: int | None = None):
                   border_style=th["border"]),
         )
 
+    if state.get("detail_view") == "cpu":
+        from .cpu_info_view import rows
+        table = Table.grid(expand=True)
+        table.add_column(ratio=1, no_wrap=True, overflow="ellipsis")
+        table.add_column(ratio=2, no_wrap=True, overflow="ellipsis")
+        entries = rows(state, t)
+        size = max(1, (console_height or 40) - 7)
+        pages = max(1, (len(entries) + size - 1) // size)
+        page = state.get("detail_page", 0) % pages
+        for _, label, value, source in entries[page * size:(page + 1) * size]:
+            table.add_row(Text(label), Text(str(value) + (" · " + source if source else "")))
+        return Group(header, bar_line, Panel(table, title="CPU", subtitle=f"[ / ] · {page + 1}/{pages}", border_style=th["border"]))
+
     if state.get("events_visible"):
         return Group(header, bar_line, events_panel(state, t, th, full=True))
 

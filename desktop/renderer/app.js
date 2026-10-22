@@ -3774,3 +3774,14 @@ $('export-events').addEventListener('click', async (e) => {
   const res = await window.rog.exportEvents(text);
   toast(res.ok ? t('events.exported', { path: res.path }) : t('events.export_failed', { err: res.err }));
 });
+
+/* La tarjeta comparte el detalle CPU existente. */
+$('cpu-block').setAttribute('tabindex', '0');
+$('cpu-block').addEventListener('click', (event) => {
+  if (!event.target.closest('button,a,input')) window.RogCores.open();
+});
+$('cpu-block').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault(); window.RogCores.open(event.currentTarget);
+  }
+});

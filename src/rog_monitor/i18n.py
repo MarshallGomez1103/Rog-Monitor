@@ -1008,6 +1008,17 @@ STRINGS = {
 }
 
 
+from .cpu_info_view import LABELS as CPU_INFO_LABELS
+for _key, _translations in CPU_INFO_LABELS.items():
+    for _lang, _value in _translations.items():
+        STRINGS[_lang][_key] = _value
+for _lang, _strings in STRINGS.items():
+    _label = 'CPU: ' + _strings['cpu.info.tab_info']
+    _strings['keys_pairs'].append(['i', _label])
+    _strings['help_body'] += '\ni  ' + _label
+    _strings['keys_pairs'].extend([['[', '‹ CPU'], [']', 'CPU ›']])
+    _strings['help_body'] += '\n[  ‹ CPU\n]  CPU ›'
+
 def detect_lang() -> str:
     lang = os.environ.get("LANG", "")
     code = lang.lower()[:2]
