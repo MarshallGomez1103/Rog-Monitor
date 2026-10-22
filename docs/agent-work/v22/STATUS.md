@@ -166,3 +166,4 @@ Siguientes candidatos: F2-08 (ts/stale), F2-09 schema 2 deltas, F3-06 timeout VR
 2026-10-21 S18-REASONS/S08-UTILS · módulos compartidos y reason_code compatible · Python 175 OK, Node 9/9, CDP 11/11, i18n 1114×8 · TESTED.
 2026-10-21 S16-NO-WAKE · PowerControl y --no-gpu · Python 173 OK con fixtures/guard, sin consultas NVML reales · TESTED; validación física BLOCKED_OWNER.
 2026-10-21 S18-PROCESS · IPC con confirmación y revalidación UID/starttime/exe · Node 19/19, CDP 2/2 sin señales reales, i18n 1118×8 · TESTED.
+2026-10-21 S18-PROCESS CP-2 · locale automático del diálogo · Node IPC RED 0/1 → GREEN 1/1, rc=0 · TESTED.

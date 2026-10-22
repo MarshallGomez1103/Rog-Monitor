@@ -21,3 +21,6 @@ Verificación integrada:
 Límite: process.kill no ofrece la atomicidad de pidfd; existe una carrera entre
 la última revalidación y SIGTERM. No se enviaron señales a procesos reales.
 Reversión: revertir el commit de este checkpoint.
+
+Regresión de idioma automático: con `lang=auto` y locale `es-CO`, el diálogo
+usaba inglés. Test IPC RED 0/1 → GREEN 1/1; ahora resuelve el locale antes de traducir.

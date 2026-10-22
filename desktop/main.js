@@ -1110,7 +1110,8 @@ ipcMain.handle('kill-process', (_e, pid) => terminateProcess(pid, {
   uid: typeof process.getuid === 'function' ? process.getuid() : undefined,
   readIdentity: readProcessIdentity,
   confirm: async (target) => {
-    const lang = readAppConfig().lang || app.getLocale();
+    const configured = readAppConfig().lang;
+    const lang = configured && configured !== 'auto' ? configured : app.getLocale();
     const { response } = await dialog.showMessageBox(win || undefined, {
       type: 'warning', title: 'ROG Monitor',
       message: processActionText('confirm.kill_proc', lang, target),

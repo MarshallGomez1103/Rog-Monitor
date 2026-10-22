@@ -16,7 +16,7 @@ test('IPC real exige confirmación main con Cancelar por defecto y revalida ante
     ipcMain:{handle:(_key,fn)=>{handler=fn;}}, terminateProcess,
     process:{getuid:()=>1000,kill:(pid,signal)=>sent.push([pid,signal])},win:null,
     readProcessIdentity:pid=>{reads++;return{pid,name:'editor',exe:'/usr/bin/editor',uids:[1000,1000,1000,1000],starttime:'99'};},
-    readAppConfig:()=>({lang:'es'}),app:{getLocale:()=> 'en'},processActionText:text,
+    readAppConfig:()=>({lang:'auto'}),app:{getLocale:()=> 'es-CO'},processActionText:text,
     dialog:{showMessageBox:async(_win,options)=>{
       dialogs++; assert.equal(options.defaultId,1); assert.equal(options.cancelId,1);
       assert.match(options.message,/editor/); assert.match(options.message,/SIGTERM/);
