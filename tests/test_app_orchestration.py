@@ -194,6 +194,7 @@ class AppInit(unittest.TestCase):
         m["scan"].assert_called_once_with()
         m["CpuReader"].assert_called_once_with(["chipA"])
         m["GpuReader"].assert_called_once_with(["chipA"], enabled=True)
+        m["PowerControl"].assert_called_once_with(enabled=True)
         self.assertFalse(a.help_visible or a.events_visible)
         self.assertEqual((a.events_filter, a.message), ("all", ""))
         self.assertEqual(a._reader_errors, set())
@@ -206,6 +207,7 @@ class AppInit(unittest.TestCase):
         self.assertEqual(a.theme, "midnight")
         m["Translator"].assert_called_once_with("fr")
         m["GpuReader"].assert_called_once_with(["chipA"], enabled=False)
+        m["PowerControl"].assert_called_once_with(enabled=False)
 
     def test_lang_auto_deja_que_el_traductor_detecte(self):
         _, m = self.build(FakeConfig(lang="auto"))

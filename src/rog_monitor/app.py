@@ -108,7 +108,7 @@ class App:
         self.procs = ProcReader()
         self.alerts = AlertEngine(self.config, self.t)
         self.aura = AuraManager()
-        self.power = PowerControl()
+        self.power = PowerControl(enabled=not args.no_gpu)
 
         secs = int(self.config["history_seconds"])
         self.series = {

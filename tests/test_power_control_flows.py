@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from rog_monitor import power_control as pc
+from rog_monitor import gpu, gpu_clocks, power_control as pc
 
 # attr -> (min, max, default_value de fábrica, current_value actual)
 FAKE_ATTRS = {
@@ -81,6 +81,9 @@ class PcCase(unittest.TestCase):
         self.attrs = self.root / "attrs"
         self.cfg = self.root / "cfg"
         self.cfg.mkdir()
+        self.pci = self.root / "pci" / "0000:01:00.0"
+        (self.pci / "power").mkdir(parents=True)
+        (self.pci / "power" / "runtime_status").write_text("active\n")
         for attr, (lo, hi, dflt, cur) in FAKE_ATTRS.items():
             d = self.attrs / attr
             d.mkdir(parents=True)
@@ -101,6 +104,7 @@ class PcCase(unittest.TestCase):
         self.runner = Runner()
         self.runner.handler = self._emulated_script
         for target, kw in (
+            (gpu, {"_nvidia_pci": mock.Mock(return_value=[self.pci])}),
             (pc, {"_dmi_product": mock.Mock(side_effect=lambda: self.dmi)}),
             (pc, {"_read_nvml_offsets": mock.Mock(side_effect=lambda: self.nvml)}),
             (pc.os, {"geteuid": mock.Mock(return_value=1000)}),
@@ -306,6 +310,53 @@ class SnapshotFlows(PcCase):
         self.assertEqual((s["wayland"], s["display"]), (True, ":1"))
         os.environ["XDG_SESSION_TYPE"] = "x11"
         self.assertFalse(pc.PowerControl().state()["session"]["wayland"])
+
+
+class SnapshotNoWake(PcCase):
+    def test_runtime_suspended_or_unknown_never_reads_nvml(self):
+        self.nvml = NVML_OK
+        for status in ("suspended", "suspending", "resuming", "unknown", ""):
+            (self.pci / "power" / "runtime_status").write_text(status)
+            pc._read_nvml_offsets.reset_mock()
+            with mock.patch.object(gpu_clocks, "read_offsets") as read_offsets, \
+                    mock.patch.object(gpu_clocks, "_nvml_init") as nvml_init:
+                snap = pc.PowerControl().snapshot()
+                pc._read_nvml_offsets.assert_not_called()
+                read_offsets.assert_not_called()
+                nvml_init.assert_not_called()
+            self.assertFalse(snap["session"]["nvml_ok"])
+            self.assertEqual(snap["controls"]["base_clock_offset"]["reason_code"], "nvml_unavailable")
+            self.assertEqual(snap["controls"]["pl1"]["value"], 80)
+
+    def test_missing_runtime_status_or_no_nvidia_never_reads_nvml(self):
+        (self.pci / "power" / "runtime_status").unlink()
+        pc.PowerControl().snapshot()
+        pc._read_nvml_offsets.assert_not_called()
+        gpu._nvidia_pci.return_value = []
+        pc.PowerControl().snapshot()
+        pc._read_nvml_offsets.assert_not_called()
+
+    def test_active_gpu_preserves_current_nvml_controls(self):
+        self.nvml = NVML_OK
+        snap = pc.PowerControl().snapshot()
+        pc._read_nvml_offsets.assert_called_once_with()
+        self.assertTrue(snap["session"]["nvml_ok"])
+        self.assertEqual(snap["controls"]["base_clock_offset"]["value"], 50)
+
+    def test_gpu_disabled_skips_pci_and_nvml_but_keeps_power_controls(self):
+        snap = pc.PowerControl(enabled=False).snapshot()
+        gpu._nvidia_pci.assert_not_called()
+        pc._read_nvml_offsets.assert_not_called()
+        self.assertFalse(snap["session"]["nvml_ok"])
+        self.assertEqual(snap["controls"]["pl1"]["value"], 80)
+
+    def test_one_suspended_nvidia_device_blocks_global_nvml_init(self):
+        other = self.root / "pci" / "0000:02:00.0"
+        (other / "power").mkdir(parents=True)
+        (other / "power" / "runtime_status").write_text("suspended")
+        gpu._nvidia_pci.return_value.append(other)
+        pc.PowerControl().snapshot()
+        pc._read_nvml_offsets.assert_not_called()
 
 
 class ReadNvmlOffsets(unittest.TestCase):

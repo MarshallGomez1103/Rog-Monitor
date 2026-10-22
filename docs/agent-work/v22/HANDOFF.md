@@ -4,6 +4,7 @@ Actualizado: 2026-10-21. Rama `feat/v22`, VERSION 22.0.0.
 - Último avance: S18-SMART TESTED, 19/19 Node; S09 en `8d0b772`.
 - Último avance: S08-PURE TESTED (11/11 Node); main.js importa color, reinicios y estado pendiente GPU.
 - S18-TOKENS TESTED: CDP 216/216. S18-REASONS/S08-UTILS TESTED: Python 175, Node 9/9, CDP 11/11, i18n 1114×8.
+- S16-NO-WAKE TESTED: PowerControl solo consulta NVML con PCI confirmado activo; --no-gpu lo desactiva.
 - En curso: integración de terminación segura y detalle CPU.
 - Bloqueos del propietario: juegos/overlay, VM, despliegue privilegiado y cargas térmicas; se conserva el diseño del overlay.
 - Los cambios permanecen locales; el remoto conserva la versión anterior.

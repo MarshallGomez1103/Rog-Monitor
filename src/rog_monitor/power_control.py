@@ -44,6 +44,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import gpu, hwmon
+
 # ---------------------------------------------------------------------------
 # Constants / paths
 # ---------------------------------------------------------------------------
@@ -494,7 +496,8 @@ def _auto_profile(db: dict, wayland: bool) -> dict:
 class PowerControl:
     """Read-only sensor + write-via-script power/clock control backend."""
 
-    def __init__(self):
+    def __init__(self, enabled: bool = True):
+        self.enabled = enabled
         self._cache: dict | None = None
         self._cache_ts: float = 0.0
 
@@ -691,8 +694,13 @@ class PowerControl:
         wayland = _is_wayland()
         product = _dmi_product()
 
-        # Read NVML offsets once (unprivileged; works in Wayland).
-        nvml_data = _read_nvml_offsets()
+        # NVML init can wake a suspended dGPU. Only probe confirmed-active PCI
+        # devices, using the same read-only runtime_status source as GpuReader.
+        nvml_data = None
+        if self.enabled:
+            devices = gpu._nvidia_pci()
+            if devices and all(hwmon.read_str(p / "power/runtime_status") == "active" for p in devices):
+                nvml_data = _read_nvml_offsets()
 
         # Check for custom user override first.
         custom = _load_custom_profile()
