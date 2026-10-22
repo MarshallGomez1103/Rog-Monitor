@@ -21,3 +21,7 @@ RED integrado: dos suites no cargan al faltar los módulos. GREEN:
 - `node --check desktop/renderer/app.js`: rc=0.
 
 Sin órdenes de Aura ni consultas NVML reales. Reversión: revertir el commit.
+
+Regresión del arnés heredado: escape.test.js evaluaba el adaptador sin window.
+Se inyecta RogUiUtils real; conserva las tres aserciones de escape existentes.
+RED 0/3 → GREEN 3/3. Suite Node completa: 441/441, 99,05 % líneas, rc=0.
