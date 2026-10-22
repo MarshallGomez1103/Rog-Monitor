@@ -161,8 +161,6 @@ if (window.i18n && window.i18n.register) {
     'confirm.fan_calibrate': { es: 'Calibrar ventiladores (medir máximos reales):\n\nLos ventiladores pasarán por 7 velocidades (1-3 min: espera a que\nestabilicen en cada una, va a sonar fuerte) midiendo sus RPM reales.\nCon esa tabla el tope de RPM cae exacto. Al terminar se restaura solo.\nPedirá tu contraseña.\n\n¿Continuar?', en: 'Calibrate fans (measure real maxima):\n\nThe fans will run through 7 speeds (1-3 min: wait for them to\nsettle at each one, it will get loud) measuring their real RPM.\nWith that table the RPM cap lands exact. It restores itself when done.\nIt will ask for your password.\n\nContinue?', fr: 'Calibrer les ventilateurs (mesurer les maxima réels) :\n\nLes ventilateurs passeront par 7 vitesses (1-3 min : attendez qu\'ils\nse stabilisent à chacune, ce sera bruyant) en mesurant leurs RPM réels.\nAvec cette table, la limite RPM est exacte. Tout se restaure à la fin.\nVotre mot de passe sera demandé.\n\nContinuer ?', it: 'Calibrare le ventole (misurare i massimi reali):\n\nLe ventole passeranno per 7 velocità (1-3 min: attendi che\nsi stabilizzino su ciascuna, sarà rumoroso) misurando gli RPM reali.\nCon quella tabella il limite RPM è esatto. Al termine si ripristina da solo.\nVerrà richiesta la password.\n\nContinuare?', pt: 'Calibrar ventoinhas (medir máximos reais):\n\nAs ventoinhas passarão por 7 velocidades (1-3 min: espera que\nestabilizem em cada uma, vai ficar barulhento) medindo as RPM reais.\nCom essa tabela o cap de RPM fica exato. No fim restaura-se sozinho.\nPedirá a tua senha.\n\nContinuar?', zh: '校准风扇（测量真实最大值）：\n\n风扇将经过 7 个速度（1-3 分钟：请等待每个速度\n稳定，声音会很大）测量其真实 RPM。\n有了该表格，RPM 上限将非常精确。完成后会自动恢复。\n将要求输入密码。\n\n是否继续？', ja: 'ファンを校正（実際の最大値を測定）：\n\nファンが 7 段階の速度を通過し（1〜3 分：各段階で安定するまで\n待ってください、大きな音がします）、実際の RPM を測定します。\nその表で RPM 上限が正確になります。終了時に自動で元に戻ります。\nパスワードが要求されます。\n\n続行しますか？', ko: '팬 보정 (실제 최대값 측정):\n\n팬이 7가지 속도를 거치며 (1-3분: 각 속도에서 안정될 때까지\n기다리세요, 소리가 커집니다) 실제 RPM을 측정합니다.\n그 표로 RPM 상한이 정확해집니다. 완료되면 자동으로 복원됩니다.\n비밀번호를 요청합니다.\n\n계속하시겠습니까?' },
     'confirm.fan_risk': { es: 'ADVERTENCIA: dejaste los ventiladores por debajo del 60% en los puntos más calientes en: {labels}.\n\nEsto puede sobrecalentar y dañar tu equipo bajo carga.\n\n¿Entiendes el riesgo y quieres continuar?', en: 'WARNING: you left the fans below 60% at the hottest points in: {labels}.\n\nThis can overheat and damage your machine under load.\n\nDo you understand the risk and want to continue?', fr: 'AVERTISSEMENT : vous avez laissé les ventilateurs sous 60 % aux points les plus chauds dans : {labels}.\n\nCela peut surchauffer et endommager votre machine sous charge.\n\nComprenez-vous le risque et voulez-vous continuer ?', it: 'ATTENZIONE: hai lasciato le ventole sotto il 60% nei punti più caldi in: {labels}.\n\nQuesto può surriscaldare e danneggiare il tuo computer sotto carico.\n\nCapisci il rischio e vuoi continuare?', pt: 'AVISO: deixaste as ventoinhas abaixo de 60% nos pontos mais quentes em: {labels}.\n\nIsto pode sobreaquecer e danificar o teu equipamento sob carga.\n\nCompreendes o risco e queres continuar?', zh: '警告：您在以下配置的最热点将风扇设置低于 60%：{labels}。\n\n这可能在高负载下导致过热并损坏您的设备。\n\n您是否了解风险并希望继续？', ja: '警告：最も高温になる箇所でファンを 60% 未満にしました：{labels}。\n\n高負荷時に過熱し、機器を損傷する可能性があります。\n\nリスクを理解した上で続行しますか？', ko: '경고: 가장 뜨거운 지점에서 팬을 60% 미만으로 설정했습니다: {labels}.\n\n부하 시 과열되어 장비가 손상될 수 있습니다.\n\n위험을 이해하고 계속하시겠습니까?' },
     'confirm.import_config': { es: 'Importar una configuración reemplaza tus curvas, cap, calibración, perfiles Aura y umbrales actuales (se guarda un respaldo .pre-import).\n\n¿Continuar?', en: 'Importing a configuration replaces your current curves, cap, calibration, Aura profiles and thresholds (a .pre-import backup is saved).\n\nContinue?', fr: 'Importer une configuration remplace vos courbes, limite, calibration, profils Aura et seuils actuels (une sauvegarde .pre-import est créée).\n\nContinuer ?', it: 'Importare una configurazione sostituisce le tue curve, cap, calibrazione, profili Aura e soglie attuali (viene salvato un backup .pre-import).\n\nContinuare?', pt: 'Importar uma configuração substitui as tuas curvas, cap, calibração, perfis Aura e limiares atuais (é guardado um backup .pre-import).\n\nContinuar?', zh: '导入配置将替换您当前的曲线、上限、校准、Aura 配置和阈值（会保存 .pre-import 备份）。\n\n是否继续？', ja: '設定をインポートすると、現在のカーブ、上限、校正、Aura プロファイル、しきい値が置き換わります（.pre-import バックアップが保存されます）。\n\n続行しますか？', ko: '구성을 가져오면 현재 커브, 상한, 보정, Aura 프로파일 및 임계값이 대체됩니다 (.pre-import 백업이 저장됩니다).\n\n계속하시겠습니까?' },
-    'confirm.kill_proc': { es: '¿Cerrar el proceso "{name}" (PID {pid})?\n\nSe le pedirá terminar de forma ordenada (SIGTERM). Si es una app, perderás lo que no hayas guardado en ella.', en: 'Close the process "{name}" (PID {pid})?\n\nIt will be asked to terminate gracefully (SIGTERM). If it is an app, you will lose anything unsaved in it.', fr: 'Fermer le processus « {name} » (PID {pid}) ?\n\nIl recevra une demande d\'arrêt propre (SIGTERM). Si c\'est une appli, vous perdrez tout ce qui n\'y est pas enregistré.', it: 'Chiudere il processo "{name}" (PID {pid})?\n\nGli verrà chiesto di terminare in modo ordinato (SIGTERM). Se è un\'app, perderai ciò che non hai salvato.', pt: 'Fechar o processo "{name}" (PID {pid})?\n\nSerá pedido para terminar de forma ordenada (SIGTERM). Se for uma app, perderás o que não tiveres guardado nela.', zh: '关闭进程“{name}”（PID {pid}）？\n\n将请求其正常终止（SIGTERM）。如果是应用程序，您将丢失其中未保存的内容。', ja: 'プロセス「{name}」（PID {pid}）を終了しますか？\n\n正常終了（SIGTERM）が要求されます。アプリの場合、保存していない内容が失われます。', ko: '프로세스 "{name}"(PID {pid})을(를) 종료하시겠습니까?\n\n정상 종료(SIGTERM)를 요청합니다. 앱인 경우 저장하지 않은 내용을 잃게 됩니다.' },
-    'confirm.kill_proc_short': { es: '¿Cerrar "{name}" (PID {pid})? Perderás lo no guardado en esa app.', en: 'Close "{name}" (PID {pid})? You will lose anything unsaved in that app.', fr: 'Fermer « {name} » (PID {pid}) ? Vous perdrez tout ce qui n\'est pas enregistré dans cette appli.', it: 'Chiudere "{name}" (PID {pid})? Perderai ciò che non hai salvato in quell\'app.', pt: 'Fechar "{name}" (PID {pid})? Perderás o que não tiveres guardado nessa app.', zh: '关闭“{name}”（PID {pid}）？您将丢失该应用中未保存的内容。', ja: '「{name}」（PID {pid}）を終了しますか？そのアプリの未保存の内容が失われます。', ko: '"{name}"(PID {pid})을(를) 종료하시겠습니까? 해당 앱의 저장하지 않은 내용을 잃게 됩니다.' },
     'confirm.bench_cpu': { es: 'La CPU se irá al 100% durante 45 segundos. Puede subir bastante la temperatura. ¿Continuar?', en: 'The CPU will hit 100% for 45 seconds. The temperature may rise quite a bit. Continue?', fr: 'Le CPU passera à 100 % pendant 45 secondes. La température peut beaucoup monter. Continuer ?', it: 'La CPU andrà al 100% per 45 secondi. La temperatura può salire parecchio. Continuare?', pt: 'A CPU irá a 100% durante 45 segundos. A temperatura pode subir bastante. Continuar?', zh: 'CPU 将在 45 秒内达到 100%。温度可能会大幅上升。是否继续？', ja: 'CPU が 45 秒間 100% になります。温度がかなり上昇する可能性があります。続行しますか？', ko: 'CPU가 45초 동안 100%로 작동합니다. 온도가 상당히 오를 수 있습니다. 계속하시겠습니까?' },
     'confirm.bench_gpu': { es: 'La GPU se pondrá al máximo durante 45 segundos (se abrirán varias ventanas de carga que se cierran al terminar). Va a subir la temperatura. ¿Continuar?', en: 'The GPU will run at maximum for 45 seconds (several load windows will open and close when done). The temperature will rise. Continue?', fr: 'Le GPU tournera au maximum pendant 45 secondes (plusieurs fenêtres de charge s\'ouvriront et se fermeront à la fin). La température va monter. Continuer ?', it: 'La GPU andrà al massimo per 45 secondi (si apriranno varie finestre di carico che si chiudono alla fine). La temperatura salirà. Continuare?', pt: 'A GPU irá ao máximo durante 45 segundos (abrir-se-ão várias janelas de carga que fecham no fim). A temperatura vai subir. Continuar?', zh: 'GPU 将在 45 秒内全力运行（会打开多个负载窗口，结束时关闭）。温度将会上升。是否继续？', ja: 'GPU が 45 秒間最大で動作します（複数の負荷ウィンドウが開き、終了時に閉じます）。温度が上昇します。続行しますか？', ko: 'GPU가 45초 동안 최대로 작동합니다 (여러 부하 창이 열렸다가 완료 시 닫힙니다). 온도가 오릅니다. 계속하시겠습니까?' },
 
@@ -2792,9 +2790,7 @@ $('procs-body').addEventListener('click', async (e) => {
   const row = e.target.closest('tr[data-pid]');
   if (!row) return;
   const { pid, name } = row.dataset;
-  if (!(await confirmT('confirm.kill_proc', { name, pid }))) return;
-  const res = await window.rog.killProcess(pid);
-  toast(res.ok ? t('proc.kill_sent', { name }) : t('proc.kill_failed', { err: res.err }));
+  const res = await window.RogProcessActionView.request(pid, name);
 });
 
 /* ---------- fan control center — con selector de perfil (Task 1 / C3) ---------- */
@@ -3446,9 +3442,7 @@ $('ram-procs-body').addEventListener('click', async (e) => {
   const row = e.target.closest('tr[data-pid]');
   if (!row) return;
   const { pid, name } = row.dataset;
-  if (!(await confirmT('confirm.kill_proc_short', { name, pid }))) return;
-  const res = await window.rog.killProcess(pid);
-  toast(res.ok ? t('proc.kill_sent', { name }) : t('proc.kill_failed', { err: res.err }));
+  const res = await window.RogProcessActionView.request(pid, name);
 });
 
 /* ---------- VRAM detail ---------- */
@@ -3488,9 +3482,7 @@ $('vram-procs-body').addEventListener('click', async (e) => {
   const row = e.target.closest('tr[data-pid]');
   if (!row) return;
   const { pid, name } = row.dataset;
-  if (!(await confirmT('confirm.kill_proc_short', { name, pid }))) return;
-  const res = await window.rog.killProcess(pid);
-  toast(res.ok ? t('proc.kill_sent', { name }) : t('proc.kill_failed', { err: res.err }));
+  const res = await window.RogProcessActionView.request(pid, name);
 });
 
 /* ---------- disk health ----------
@@ -3760,9 +3752,7 @@ document.querySelectorAll('#ram-procs th.sortable').forEach((th) => th.addEventL
     const row = e.target.closest('tr[data-pid]');
     if (!row) return;
     const { pid, name } = row.dataset;
-    if (!(await confirmT('confirm.kill_proc', { name, pid }))) return;
-    const res = await window.rog.killProcess(pid);
-    toast(res.ok ? t('proc.kill_sent', { name }) : t('proc.kill_failed', { err: res.err }));
+    const res = await window.RogProcessActionView.request(pid, name);
     if (res.ok) { allRows = allRows.filter((p) => String(p.pid) !== String(pid)); render(); }
   });
 })();

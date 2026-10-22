@@ -13,6 +13,8 @@ const { brighten } = require('./aura-color');
 const { settingsNeedBackendRestart } = require('./settings-model');
 const { cleanGpuPending, cleanGpuAction } = require('./gpu-pending');
 const { createBackendBridge } = require('./backend-bridge');
+const { terminateProcess, readProcessIdentity } = require('./process-actions');
+const { text: processActionText } = require('./renderer/process-action-view');
 const overlayWin = require('./overlay-window');
 const mango = require('./mangohud-block');
 
@@ -1104,16 +1106,21 @@ ipcMain.handle('export-benchmark', async (_e, { kind, text, csv }) => {
   }
 });
 
-ipcMain.handle('kill-process', (_e, pid) => {
-  pid = parseInt(pid, 10);
-  if (!pid || pid <= 1) return { ok: false, err: 'PID inválido' };
-  try {
-    process.kill(pid, 'SIGTERM');
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, err: err.code === 'EPERM' ? 'sin permiso (proceso de otro usuario)' : String(err.message) };
-  }
-});
+ipcMain.handle('kill-process', (_e, pid) => terminateProcess(pid, {
+  uid: typeof process.getuid === 'function' ? process.getuid() : undefined,
+  readIdentity: readProcessIdentity,
+  confirm: async (target) => {
+    const lang = readAppConfig().lang || app.getLocale();
+    const { response } = await dialog.showMessageBox(win || undefined, {
+      type: 'warning', title: 'ROG Monitor',
+      message: processActionText('confirm.kill_proc', lang, target),
+      buttons: [processActionText('common.ok', lang), processActionText('common.cancel', lang)],
+      defaultId: 1, cancelId: 1, noLink: true,
+    });
+    return response === 0;
+  },
+  sendSignal: (target, signal) => process.kill(target, signal),
+}));
 
 ipcMain.handle('export-events', async (_e, text) => {
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
