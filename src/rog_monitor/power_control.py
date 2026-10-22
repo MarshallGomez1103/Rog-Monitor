@@ -423,6 +423,7 @@ def _controls_from_profile(entry: dict, wayland: bool,
             "default": live_default if live_default is not None else ctrl.get("default"),
             "writable": ctrl.get("writable", False),
             "reason": ctrl.get("reason"),
+            "reason_code": None,
         }
 
         # GPU clock offsets: inject NVML-live data and enable writable.
@@ -446,6 +447,7 @@ def _controls_from_profile(entry: dict, wayland: bool,
                 # NVML unavailable: show locked with explanation
                 c["writable"] = False
                 c["nvml_ok"] = False
+                c["reason_code"] = "nvml_unavailable"
                 c["reason"] = (
                     "NVML unavailable (is the NVIDIA driver loaded?). "
                     "Restart the app when the driver is active."

@@ -682,14 +682,18 @@ class Snapshot(AuraCase):
         for tid in ("static", "breathe", "pulse", "rainbow-cycle", "rainbow-wave"):
             self.assertTrue(grid[tid]["supported"], tid)
             self.assertIsNone(grid[tid]["reason"])
+            self.assertIsNone(grid[tid]["reason_code"])
         # asusd no lo anuncia (mode 4 no está en "0 1 2 3 10")
         self.assertFalse(grid["stars"]["supported"])
         self.assertIn("not supported", grid["stars"]["reason"])
+        self.assertEqual(grid["stars"]["reason_code"], "internal_keyboard_unsupported")
         self.assertTrue(grid["music"]["supported"])
+        self.assertIsNone(grid["music"]["reason_code"])
         self.assertEqual(grid["music"]["kind"], "software")
         for tid in ("smart", "adaptive"):
             self.assertFalse(grid[tid]["supported"])
             self.assertIn("coming later", grid[tid]["reason"])
+            self.assertEqual(grid[tid]["reason_code"], "external_keyboard_required")
         self.assertEqual(snap["music"], {"available": True, "source": "pw-record"})
 
     def test_music_unavailable_without_audio_source(self):
@@ -697,6 +701,7 @@ class Snapshot(AuraCase):
         music = next(t for t in snap["mode_grid"] if t["id"] == "music")
         self.assertFalse(music["supported"])
         self.assertEqual(music["reason"], "PipeWire / pw-record unavailable")
+        self.assertEqual(music["reason_code"], "pipewire_unavailable")
         self.assertEqual(snap["music"], {"available": False, "source": None})
 
     def test_asusd_unreachable_keeps_all_effects_and_flags_unknown(self):
@@ -710,6 +715,7 @@ class Snapshot(AuraCase):
         static = next(t for t in snap["mode_grid"] if t["id"] == "static")
         self.assertFalse(static["supported"])
         self.assertIn("asusctl is not responding", static["reason"])
+        self.assertEqual(static["reason_code"], "asusctl_unavailable")
 
     def test_basic_and_extra_effects_split(self):
         snap = aura.AuraManager().snapshot(force=True)

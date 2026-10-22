@@ -265,17 +265,11 @@
   let detailCpu = null;       // cpu lógico que se está inspeccionando
 
   function escapeHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
-      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-    ));
+    return window.RogUiUtils.escapeHtml(s);
   }
 
   function tempClass(temp) {
-    if (temp == null) return 'c-na';
-    if (temp < 60) return 'c-cold';
-    if (temp < 78) return 'c-normal';
-    if (temp < 90) return 'c-hot';
-    return 'c-crit';
+    return window.RogUiUtils.tempClass(temp, [60, 78, 90], ['c-cold', 'c-normal', 'c-hot', 'c-crit'], 'c-na');
   }
 
   // core_id que aparece en >=2 hilos => P-core (HyperThreading); 1 hilo => E-core.

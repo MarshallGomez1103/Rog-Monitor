@@ -555,11 +555,15 @@ class AuraManager:
         mode_grid = []
         for tile in MODE_GRID_DEFINITION:
             tile_id = tile["id"]
+            reason_code = None
             if tile["kind"] == "hardware":
                 hw = tile["hw_id"]
                 # supported when hw_id appears in the hardware's available effects
                 tile_supported = hw is not None and hw in hw_ids_available
                 reason = tile["reason"] if not tile_supported else None
+                if not tile_supported:
+                    reason_code = ("asusctl_unavailable" if supported is None and reason is None
+                                   else "internal_keyboard_unsupported")
                 # If hw_id is not in SupportedBasicModes, refine the message.
                 if not tile_supported and reason is None:
                     if supported is not None:
@@ -569,9 +573,11 @@ class AuraManager:
             elif tile["kind"] == "software":
                 tile_supported = bool(self.music_source)
                 reason = None if tile_supported else "PipeWire / pw-record unavailable"
+                reason_code = None if tile_supported else "pipewire_unavailable"
             else:  # future
                 tile_supported = False
                 reason = tile["reason"]
+                reason_code = "external_keyboard_required"
 
             mode_grid.append({
                 "id": tile_id,
@@ -580,6 +586,7 @@ class AuraManager:
                 "kind": tile["kind"],
                 "supported": tile_supported,
                 "reason": reason,
+                "reason_code": reason_code,
             })
 
         result = {

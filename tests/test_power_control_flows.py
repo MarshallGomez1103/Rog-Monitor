@@ -265,6 +265,19 @@ class SnapshotFlows(PcCase):
         self.assertIn("NVML unavailable", base["reason"])
         self.assertFalse(st["session"]["nvml_ok"])
 
+    def test_reason_codes_are_additive_and_clear_when_available(self):
+        controls = pc.PowerControl().snapshot()["controls"]
+        for key in pc._CLOCK_KEYS:
+            self.assertEqual(controls[key]["reason_code"], "nvml_unavailable")
+            self.assertIn("NVML unavailable", controls[key]["reason"])
+        for key in pc._ATTR_KEYS:
+            self.assertIsNone(controls[key]["reason_code"])
+        self.nvml = NVML_OK
+        controls = pc.PowerControl().snapshot()["controls"]
+        for key in pc._CLOCK_KEYS:
+            self.assertIsNone(controls[key]["reason_code"])
+            self.assertIsNone(controls[key]["reason"])
+
     def test_nvml_data_enables_and_ranges_clock_controls(self):
         self.nvml = NVML_OK
         st = pc.PowerControl().state()

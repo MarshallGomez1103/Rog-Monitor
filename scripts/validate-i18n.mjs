@@ -67,6 +67,7 @@ function run(file) {
 
 // i18n.js primero (define window.i18n); su fallo es fatal.
 run('i18n.js');
+run('ui-utils.js');
 run('procs-table.js');   // app.js la desestructura al cargar (N-A2-01); no registra claves
 run('widget-status-view.js');   // app.js la desestructura al cargar (N-A4-03); no registra claves
 run('chart-editor-model.js');   // app.js usa window.RogChartEditor al cargar (N-A3-01); no registra claves

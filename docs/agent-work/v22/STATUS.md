@@ -161,3 +161,6 @@ Siguientes candidatos: F2-08 (ts/stale), F2-09 schema 2 deltas, F3-06 timeout VR
 - **feat/v22 pusheado a origin (2026-10-12, orden del propietario "commit y push")**; CI remoto run 38300860771 VERDE completo (incl. e2e: D-01 resuelto). master sigue en v21 (7d49333). Siguiente: PR feat/v22 → master cuando el propietario lo pida.
 | BUG ventiladores no reactivos en quiet/balanced + curva no aplicada fuera del punto 8 + quiet sin PL1/PL2 | TESTED (196+8 py, prueba térmica real); requiere sudo install-system.sh | 2b6d9d6, 8e8f523 |
 | Cobertura en CI (py ≥50 %, node ≥90 % líneas) | TESTED | 2b6d9d6 |
+
+2026-10-21 S18-TOKENS · tokens.css y comprobación CDP · 216/216 valores calculados, 12 temas × 2 modos, rc=0 · TESTED.
+2026-10-21 S18-REASONS/S08-UTILS · módulos compartidos y reason_code compatible · Python 175 OK, Node 9/9, CDP 11/11, i18n 1114×8 · TESTED.

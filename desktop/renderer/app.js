@@ -432,11 +432,11 @@ let persistedSettings = null;
 let settingsLangHydrating = false;
 
 function lsGet(key) {
-  try { return localStorage.getItem(key); } catch (_) { return null; }
+  return window.RogUiUtils.lsGet(key);
 }
 
 function lsSet(key, value) {
-  try { localStorage.setItem(key, value); } catch (_) {}
+  return window.RogUiUtils.lsSet(key, value);
 }
 
 function lsJson(key) {
@@ -581,12 +581,7 @@ function fmtMb(value) {
 //   t-hot       mid <= temp < hi
 //   t-critical  temp >= hi
 function tempClass(temp, limits) {
-  if (temp == null) return '';
-  const [lo, mid, hi] = limits || [70, 85, 92];
-  if (temp < lo) return 't-cold';
-  if (temp < mid) return 't-normal';
-  if (temp < hi) return 't-hot';
-  return 't-critical';
+  return window.RogUiUtils.tempClass(temp, limits);
 }
 
 let toastTimer = null;
@@ -968,12 +963,13 @@ function renderModeGrid(selectedValue) {
     } else {
       stateClass = 'mode-idle';
     }
-    const title = tile.reason ? escapeHtml(tile.reason) : escapeHtml(tile.label);
+    const reason = window.RogCapabilityReasons.reasonText(tile);
+    const title = escapeHtml(reason || tile.label);
     const ariaDisabled = (!tile.supported) ? ' aria-disabled="true"' : '';
     return `<button class="mode-tile ${stateClass}" data-mode="${escapeHtml(tile.id)}" data-kind="${escapeHtml(tile.kind)}" title="${title}"${ariaDisabled}>
       <span class="mode-icon">${escapeHtml(tile.icon)}</span>
       <span class="mode-label">${escapeHtml(tile.label)}</span>
-      ${tile.reason && !tile.supported ? `<span class="mode-reason">${escapeHtml(tile.reason)}</span>` : ''}
+      ${reason && !tile.supported ? `<span class="mode-reason">${escapeHtml(reason)}</span>` : ''}
     </button>`;
   }).join('');
 }
@@ -1206,8 +1202,7 @@ function renderAuraProfileList(profiles, selected, startupProfile) {
 /* Global compartido (disks.js también lo usa en runtime): escapa todo valor
    que viene del sistema antes de interpolarlo en innerHTML / atributos. */
 function escapeHtml(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return window.RogUiUtils.escapeHtml(s);
 }
 
 async function applyAuraState(state, successMessage) {

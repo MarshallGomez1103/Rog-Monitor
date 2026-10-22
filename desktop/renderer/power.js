@@ -366,7 +366,7 @@
         // modo bloqueado: solo mostrar el valor y el motivo, sin slider
         const reasonEl = document.createElement('span');
         reasonEl.className = 'power-control-reason';
-        reasonEl.textContent = ctrl.reason || (isOffset
+        reasonEl.textContent = window.RogCapabilityReasons.reasonText(ctrl, isOffset
           ? t('power.nvmlUnavailable')
           : tf('power.notAvailableConfig', 'No disponible en esta configuración'));
         block.appendChild(reasonEl);
@@ -1184,9 +1184,7 @@
 
   function escapeHtmlLocal(s) {
     if (typeof escapeHtml === 'function') return escapeHtml(s);
-    return String(s).replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    }[c]));
+    return window.RogUiUtils.escapeHtml(s, false);
   }
 
   function showPowerError(msg) {
@@ -1808,6 +1806,13 @@
         const modal = $('power-modal');
         if (!modal || modal.classList.contains('hidden')) return;
         try { window.i18n.apply(modal); } catch (_) {}
+        document.querySelectorAll('#power-modal .power-control.locked').forEach((block) => {
+          const ctrl = powerState?.controls?.[block.dataset.key];
+          if (!ctrl) return;
+          block.querySelector('.power-control-reason').textContent = window.RogCapabilityReasons.reasonText(ctrl,
+            CLOCK_OFFSET_KEYS.includes(block.dataset.key) ? t('power.nvmlUnavailable')
+              : tf('power.notAvailableConfig', 'No disponible en esta configuración'));
+        });
         try { renderThermalGuardian(); } catch (_) {}
       });
     }

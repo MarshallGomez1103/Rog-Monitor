@@ -927,10 +927,9 @@
   const COST_DEFAULT_COP = 850;                // tasa COP/kWh orientativa, editable
 
   function lsGet(key, fallback) {
-    try { const v = localStorage.getItem(key); return v == null ? fallback : v; }
-    catch (_) { return fallback; }
+    return window.RogUiUtils.lsGet(key, fallback);
   }
-  function lsSet(key, val) { try { localStorage.setItem(key, String(val)); } catch (_) { /* noop */ } }
+  function lsSet(key, val) { return window.RogUiUtils.lsSet(key, val); }
 
   function isColombiaLocale() {
     try {
@@ -1681,9 +1680,7 @@
   }
 
   function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (c) => (
-      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-    ));
+    return window.RogUiUtils.escapeHtml(s, false);
   }
 
   function cssEscape(s) {
