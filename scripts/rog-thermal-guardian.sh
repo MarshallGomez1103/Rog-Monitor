@@ -243,6 +243,7 @@ read_gpu_temp() {
     if command -v nvidia-smi &>/dev/null; then
         local t
         t=$(timeout 3 nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ' || true)
+        t="${t%%.*}"   # driver 620+ prints decimals ("48.82")
         if [[ "$t" =~ ^[0-9]+$ ]]; then
             echo "$t"
             return 0

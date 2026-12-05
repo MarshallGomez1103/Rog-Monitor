@@ -390,5 +390,23 @@ class ProfileLimitsCli(unittest.TestCase):
             pc._active_profile_entry = orig
 
 
+class GuardianGpuTempParse(unittest.TestCase):
+    """bug 2026-12-01: driver 620 prints the GPU temperature as "48.82"."""
+
+    def test_decimal_nvidia_smi_output_is_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d) / "nvidia-smi"
+            fake.write_text("#!/usr/bin/env bash\necho ' 48.82'\n")
+            fake.chmod(0o755)
+            funcs = re.findall(r"^(?:plausible_temp|read_gpu_temp)\(\) \{.*?^\}",
+                               SCRIPT.read_text(), re.S | re.M)
+            self.assertEqual(len(funcs), 2)
+            r = subprocess.run(
+                ["bash", "-c", "\n".join(funcs) + f'\nHWMON_GLOB="{d}/none"\nplausible_temp "$(read_gpu_temp)"'],
+                capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                env={**os.environ, "PATH": f"{d}:{os.environ['PATH']}"})
+            self.assertEqual(r.stdout.strip(), "48", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
