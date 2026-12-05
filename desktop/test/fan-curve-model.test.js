@@ -166,3 +166,51 @@ test('app.js solo cablea el modelo (sin copias de la matemática) y este se carg
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(scripts.indexOf('fan-curve-model.js') >= 0 && scripts.indexOf('fan-curve-model.js') < scripts.indexOf('app.js'));
 });
+
+// pctToRpm: what each curve % means in real rpm (measured calibration, 1 Dec 2026 laptop data).
+const CPU_REAL = {
+  max_rpm: { cpu: 7000 },
+  calibration: { cpu: [[90, 3600], [120, 4300], [150, 4800], [180, 5400], [210, 6000], [235, 6600], [255, 7000]] },
+};
+
+test('pctToRpm: real cpu calibration, rounded to 100 rpm', () => {
+  assert.strictEqual(M.pctToRpm(CPU_REAL, 'cpu', 50), 4400);    // pwm 127.5 -> 4425
+  assert.strictEqual(M.pctToRpm(CPU_REAL, 'cpu', 18), 2800);    // pwm 45.9, below the lowest point -> floor line
+  assert.strictEqual(M.pctToRpm(CPU_REAL, 'cpu', 100), 7000);
+});
+
+test('pctToRpm: below the measured floor (pwm 40) there is no measurement -> null', () => {
+  assert.strictEqual(M.pctToRpm(CPU_REAL, 'cpu', 0), null);
+  assert.strictEqual(M.pctToRpm(CPU_REAL, 'cpu', 15), null);    // pwm 38.25
+});
+
+test('pctToRpm: uncalibrated fan or missing cfg -> null (never invents numbers)', () => {
+  assert.strictEqual(M.pctToRpm(null, 'cpu', 50), null);
+  assert.strictEqual(M.pctToRpm(CPU_REAL, 'gpu', 50), null);
+  assert.strictEqual(M.pctToRpm({ calibration: { cpu: [[50, 1000]] } }, 'cpu', 50), null);
+});
+
+test('pctToRpm: clamps at max_rpm and at 0-100 %', () => {
+  const low = { max_rpm: { cpu: 5000 }, calibration: CPU_REAL.calibration };
+  assert.strictEqual(M.pctToRpm(low, 'cpu', 100), 5000);
+  assert.strictEqual(M.pctToRpm(CPU_REAL, 'cpu', 150), 7000);
+  assert.strictEqual(M.pctToRpm(CPU_REAL, 'cpu', 'x'), null);
+});
+
+test('pctRpmLabel: measured, interpolated below the calibration (~), under the floor (<2700), uncalibrated (blank)', () => {
+  assert.strictEqual(M.pctRpmLabel(CPU_REAL, 'cpu', 50), '4400');   // inside the measured table
+  assert.strictEqual(M.pctRpmLabel(CPU_REAL, 'cpu', 30), '~3400');  // pwm 76: between the 40 floor and the 90 point
+  assert.strictEqual(M.pctRpmLabel(CPU_REAL, 'cpu', 10), '<2700');  // below the slowest speed measured
+  assert.strictEqual(M.pctRpmLabel({}, 'cpu', 50), '');
+});
+
+test('pctToRpm: a low calibration never maps a pwm >= 40 under the measured floor', () => {
+  const low = { max_rpm: { cpu: 7000 }, calibration: { cpu: [[90, 2500], [255, 7000]] } };
+  assert.ok(M.pctToRpm(low, 'cpu', 16) >= 2700);
+});
+
+test('pctRpmLabel: zero-rpm calibration entries or a non-numeric % give a blank label', () => {
+  const zeros = { max_rpm: { cpu: 7000 }, calibration: { cpu: [[90, 0], [255, 0]] } };
+  assert.strictEqual(M.pctRpmLabel(zeros, 'cpu', 50), '');
+  assert.strictEqual(M.pctRpmLabel(CPU_REAL, 'cpu', 'x'), '');
+});

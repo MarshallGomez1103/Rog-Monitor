@@ -1390,6 +1390,7 @@ input[type="number"] {
 .curve-table { display: grid; grid-template-columns: 70px repeat(8, 1fr); gap: 4px; align-items: center; }
 .curve-table span { font-size: 11px; color: var(--dim); }
 .curve-table input { width: 100%; padding: 4px 4px; font-size: 12px; text-align: center; }
+.curve-table .fan-rpm-cell { text-align: center; }
 .warn-note { margin-top: 12px; }
 
 /* ---------- v7.1: layout & polish ---------- */

@@ -67,6 +67,31 @@
     return Math.round((pwm / 255) * fanMaxRpm(cfg, fan));
   }
 
+  // Hardware measurement (1 Dec 2026, flat curve on fan 1: 2,500-2,700 rpm): the slowest speed the
+  // fans hold. Between it and the lowest calibration point the rpm is interpolated, not measured.
+  const FLOOR_PWM = 40;
+  const FLOOR_RPM = 2700;
+
+  /* Real rpm (rounded to 100) of a curve %, only with a measured calibration; below the
+     measured floor (pwm 40) or uncalibrated -> null. */
+  function pctToRpm(cfg, fan, pct) {
+    const pwm = Number(pct) / 100 * 255;
+    const pts = calPoints(cfg, fan);
+    if (!Number.isFinite(pwm) || pts.length < 2 || pwm < FLOOR_PWM) return null;
+    const anchored = pts[0][0] > FLOOR_PWM && pts[0][1] > FLOOR_RPM ? [[FLOOR_PWM, FLOOR_RPM], ...pts] : pts;
+    const rpm = Math.min(pwmToRpm({ calibration: { [fan]: anchored } }, Math.min(255, pwm), fan), fanMaxRpm(cfg, fan));
+    return Math.max(FLOOR_RPM, Math.round(rpm / 100) * 100);
+  }
+
+  /* Editor label: "4400" measured range, "~3400" interpolated toward the floor,
+     "<2700" under the slowest measured speed, "" when the fan is not calibrated. */
+  function pctRpmLabel(cfg, fan, pct) {
+    if (!fanCalibrated(cfg, fan) || calPoints(cfg, fan).length < 2 || !Number.isFinite(Number(pct))) return '';
+    const rpm = pctToRpm(cfg, fan, pct);
+    if (rpm === null) return `<${FLOOR_RPM}`;
+    return Number(pct) / 100 * 255 < calPoints(cfg, fan)[0][0] ? `~${rpm}` : `${rpm}`;
+  }
+
   function estimateFanDba(cfg, fan, rpm) {
     const max = Math.max(1, fanMaxRpm(cfg, fan));
     const ratio = Math.max(0, Math.min(1, rpm / max));
@@ -132,7 +157,7 @@
   }
 
   const api = {
-    FAN_NAMES, FAN_GRAPH, fanKeys, fanCalibrated, fanMaxRpm, capToPwm, pwmToRpm,
+    FAN_NAMES, FAN_GRAPH, fanKeys, fanCalibrated, fanMaxRpm, capToPwm, pwmToRpm, pctToRpm, pctRpmLabel,
     estimateFanDba, combinedDba, capMapFromSource, capValues, fanCapDisplay,
     tempToGraphX, pwmToGraphY, graphXToTemp, graphYToPercent,
   };

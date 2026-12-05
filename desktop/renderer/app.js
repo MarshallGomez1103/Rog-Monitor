@@ -2837,6 +2837,8 @@ const fanCalibrated = (fan) => FM.fanCalibrated(fanCfg, fan);
 const fanMaxRpm = (fan) => FM.fanMaxRpm(fanCfg, fan);
 const capToPwm = (cap, fan) => FM.capToPwm(fanCfg, cap, fan);
 const pwmToRpm = (pwm, fan) => FM.pwmToRpm(fanCfg, pwm, fan);
+// Real rpm of a curve % on this laptop ("~" interpolated, "<2700" under the floor, "" uncalibrated).
+const pctRpmLabel = (pct, fan) => FM.pctRpmLabel(fanCfg, fan, pct);
 const estimateFanDba = (fan, rpm) => FM.estimateFanDba(fanCfg, fan, rpm);
 const capMapFromSource = (caps, keys = fanKeys()) => FM.capMapFromSource(caps, keys);
 const capValues = (caps = fanCapDraft) => FM.capValues(caps);
@@ -2972,6 +2974,8 @@ function renderCurves() {
           ${c.temps.map((v, i) => `<input type="number" min="0" max="105" data-kind="temps" data-i="${i}" value="${Math.min(105, v)}">`).join('')}
           <span title="${escapeHtml(t('fan.speed_hint'))}">${escapeHtml(t('fan.speed_short'))}</span>
           ${c.pwms.map((v, i) => `<input type="number" min="0" max="100" data-kind="pwms" data-i="${i}" value="${Math.round(v / 255 * 100)}">`).join('')}
+          <span>≈RPM</span>
+          ${c.pwms.map((v, i) => `<span class="fan-rpm-cell" data-i="${i}">${pctRpmLabel(Math.round(v / 255 * 100), fan)}</span>`).join('')}
         </div>
       </div>`;
   }).join('');
@@ -3036,9 +3040,10 @@ function fanTooltipEl() {
   }
   return fanPointTip;
 }
-function showFanPointTip(clientX, clientY, temp, pct) {
+function showFanPointTip(clientX, clientY, temp, pct, fan) {
   const el = fanTooltipEl();
-  el.textContent = `${temp}°C · ${pct}%`;
+  const rpm = pctRpmLabel(pct, fan);
+  el.textContent = `${temp}°C · ${pct}%` + (rpm ? ` · ${rpm} rpm` : '');
   el.style.left = `${clientX}px`;
   el.style.top = `${clientY - 34}px`;
   el.classList.remove('hidden');
@@ -3060,7 +3065,7 @@ function attachFanGraphDrag(box) {
     const temps = [...box.querySelectorAll('input[data-kind="temps"]')];
     const pwms = [...box.querySelectorAll('input[data-kind="pwms"]')];
     showFanPointTip(event.clientX, event.clientY,
-      Math.round(+temps[i].value), Math.round(+pwms[i].value));
+      Math.round(+temps[i].value), Math.round(+pwms[i].value), box.dataset.fan);
   });
   graph.addEventListener('pointerleave', hideFanPointTip);
 
@@ -3085,7 +3090,7 @@ function attachFanGraphDrag(box) {
       // Tooltip vivo mientras arrastras: ves el °C/% exacto del punto.
       showFanPointTip(moveEvent.clientX, moveEvent.clientY,
         Math.round(+tempInputs[pointIndex].value),
-        Math.round(+pwmInputs[pointIndex].value));
+        Math.round(+pwmInputs[pointIndex].value), box.dataset.fan);
       markFanDirty();
     };
     const up = () => {
@@ -3147,6 +3152,9 @@ function updateFanCurveCard(box) {
   const rpm = box.querySelector('.fan-curve-rpm');
   const noise = box.querySelector('.fan-curve-dba');
   if (rpm) rpm.textContent = `${maxRpm} RPM`;
+  box.querySelectorAll('.fan-rpm-cell').forEach((el, i) => {
+    el.textContent = pctRpmLabel(Math.round(curve.pwms[i] / 255 * 100), fan);
+  });
   if (noise) noise.textContent = t('fan.dba_est', { v: dba.toFixed(1) });
   updateFanAcousticNote();
 }
@@ -3783,5 +3791,15 @@ $('cpu-block').addEventListener('click', (event) => {
 $('cpu-block').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault(); window.RogCores.open(event.currentTarget);
+  }
+});
+
+$('gpu-block').setAttribute('tabindex', '0');
+$('gpu-block').addEventListener('click', (event) => {
+  if (!event.target.closest('button,a,input,[role="button"]')) window.RogGpuInfo.open(event.currentTarget);
+});
+$('gpu-block').addEventListener('keydown', (event) => {
+  if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault(); window.RogGpuInfo.open(event.currentTarget);
   }
 });

@@ -268,6 +268,8 @@ async function runJsonModule(module, args, timeoutMs = 10000) {
 
 // Lista COMPLETA de procesos bajo demanda (modal "ver todos"): el stream 1 Hz
 // solo trae el top 5; esto spawnea un one-shot ligero que muestrea dos veces.
+ipcMain.handle('get-gpu-apis', () => runJsonModule('rog_monitor.gpu_info', ['--json', '--apis'], 12000));
+
 ipcMain.handle('list-all-procs', () =>
   runJsonModule('rog_monitor', ['--procs-all'], 8000));
 
