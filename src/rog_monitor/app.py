@@ -26,13 +26,14 @@ from .power import BatteryReader, RaplReader, asus_profile, ppd_profile
 from .power_control import PowerControl
 from .procs import ProcReader
 from .cpu_info import CpuInfoReader
+from .gpu_info import GpuInfoReader
 from .sysinfo import SysReader
 
 THEME_CYCLE = list(ui.THEMES)
 ERROR_LOG = DATA_DIR / "error.log"
 # El escritorio muestra los procesos que quepan en su bloque (hasta PROCS_TOP); la TUI, 5.
 PROCS_TOP = 25
-BOUND_KEYS = frozenset("qhvtpgefi[]")  # teclas con acción; cualquier otra se ignora
+BOUND_KEYS = frozenset("qhvtpgefiu[]")  # teclas con acción; cualquier otra se ignora
 EVENT_FILTERS = ("all", "warn", "crit")  # filtro de severidad del panel de eventos (f)
 
 
@@ -103,6 +104,7 @@ class App:
         self.cpu = CpuReader(chips)
         self.cpu_info = CpuInfoReader()
         self.gpu = GpuReader(chips, enabled=not args.no_gpu)
+        self.gpu_info = GpuInfoReader(enabled=not args.no_gpu)
         self.fans = FanReader(chips, self.config)
         self.rapl = RaplReader()
         self.battery = BatteryReader()
@@ -175,6 +177,7 @@ class App:
         cpu = safe("cpu", self.cpu.read, _cpu_unavailable)
         cpu["info"] = safe("cpu_info", self.cpu_info.read, dict)
         gpu = safe("gpu", self.gpu.read, _gpu_unavailable)
+        gpu["info"] = safe("gpu_info", self.gpu_info.read, dict)
         active_profile = safe("asus_profile", asus_profile, None)
         fans = safe("fans", lambda: self.fans.read(active_profile), list)
         watts = safe("rapl", self.rapl.read_watts, None)
@@ -259,9 +262,10 @@ class App:
             self.detail_view = None
         elif key in ("[", "]"):
             self.detail_page = max(0, getattr(self, "detail_page", 0) + (1 if key == "]" else -1))
-        elif key == "i":
+        elif key in ("i", "u"):
             self.detail_page = 0
-            self.detail_view = None if getattr(self, "detail_view", None) == "cpu" else "cpu"
+            target = "cpu" if key == "i" else "gpu"
+            self.detail_view = None if getattr(self, "detail_view", None) == target else target
             self.help_visible = self.events_visible = False
         elif key == "h":
             self.detail_view = None
@@ -448,11 +452,11 @@ class App:
             if sys.stdout.isatty():
                 sys.stdout.write("\x1b[?25h")  # asegurar cursor visible
                 sys.stdout.flush()
-            print("Saliendo…")
+            print(self.t("exiting"))
         except KeyboardInterrupt:
             # Ctrl-C: salida limpia igual que 'q'
             self.fans.persist_max()
             if sys.stdout.isatty():
                 sys.stdout.write("\x1b[?25h")
                 sys.stdout.flush()
-            print("Saliendo…")
+            print(self.t("exiting"))

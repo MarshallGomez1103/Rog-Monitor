@@ -1,7 +1,11 @@
 """Dashboard rendering with Rich: panels, bars, graphs, themes."""
 
+import io
+import time
+
 from rich.align import Align
-from rich.console import Group
+from rich.cells import cell_len
+from rich.console import Console, Group
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
@@ -99,29 +103,91 @@ def _grid() -> Table:
     return table
 
 
-def keys_bar(t, th, message: str = "") -> Text:
-    text = Text(justify="center")
-    if message:
-        text.append(message + "   ", style="bold yellow")
+# Labels are dropped in this order (key letter kept) when the bar is wider than the terminal.
+KEYS_DROP_ORDER = ("u", "i", "f", "e", "t", "g", "p", "v", "q")  # h keeps its label
+
+
+def keys_bar(t, th, message: str = "", width: int | None = None) -> Text:
     pairs = t("keys_pairs")
-    for i, (key, label) in enumerate(pairs):
-        if i:
-            text.append("  ·  ", style="grey30")
-        text.append(key, style=th["key"])
-        text.append(f" {label}", style="grey58")
-    return text
+    unlabelled: set[str] = set()
+
+    def make(sep: str) -> Text:
+        text = Text(justify="center")
+        if message:
+            text.append(message + "   ", style="bold yellow")
+        for i, (key, label) in enumerate(pairs):
+            if i:
+                text.append(sep, style="grey30")
+            text.append(key, style=th["key"])
+            if key not in unlabelled:
+                text.append(f" {label}", style="grey58")
+        return text
+
+    text = make("  ·  ")
+    if width is None or cell_len(text.plain) <= width:
+        return text
+    for key in (None, *KEYS_DROP_ORDER):
+        if key:
+            unlabelled.add(key)
+        text = make(" · ")
+        if cell_len(text.plain) <= width:
+            break
+    return text  # shortcut: still wraps below ~40 columns, under the 60-column gate anyway
 
 
-def cpu_panel(state, t, th) -> Panel:
+def _gpu_off_reason(info, t) -> str:
+    return t("gpu_off") if info.get("mode") == "Integrated" else t("gpu_suspended")
+
+
+def _clip(text: str, width: int) -> str:
+    """`text` cut to `width` cells with an ellipsis (cell-width aware)."""
+    if cell_len(text) <= width:
+        return text
+    clipped = Text(text)
+    clipped.truncate(width, overflow="ellipsis")
+    return clipped.plain
+
+
+def _power_controls(state) -> dict:
+    pc = state.get("power_control")
+    if not pc:
+        return {}
+    raw = pc.get("controls", {})
+    return raw if isinstance(raw, dict) else {c["key"]: c for c in raw}
+
+
+def _control_value(controls: dict, key: str, t) -> str | None:
+    """"140 W", t("power_na") when the control has no value, None when it is absent."""
+    ctrl = controls.get(key)
+    if ctrl is None:
+        return None
+    if ctrl.get("value") is None:
+        return t("power_na")
+    return f"{ctrl['value']} {ctrl.get('unit', '')}".strip()
+
+
+def cpu_panel(state, t, th, width: int | None = None) -> Panel:
+    """CPU details. Temperature and usage headline values live in hero_strip()."""
     cpu = state["cpu"]
     limits = state["limits"]["cpu"]
     table = _grid()
     na = t("na_sensor")
-    avg = cpu["avg"]
-    _kv(table, t("avg"), Text(f"{avg}°C", style=temp_style(avg, limits)) if avg is not None else _fmt(None, na=na))
-    _kv(table, t("max"), _fmt(cpu["max"], "°C", na=na))
-    _kv(table, t("min"), _fmt(cpu["min"], "°C", na=na))
-    _kv(table, t("package"), _temp_text(cpu["package"], limits, na))
+    temps = Text()
+    stats = [(t("graph_avg"), cpu["avg"]), (t("graph_max"), cpu["max"]),
+             (t("graph_min"), cpu["min"])]
+    narrow = width is not None and width < 60  # package gets its own row instead of wrapping
+    if not narrow:
+        stats.append(("pkg", cpu["package"]))
+    for i, (label, val) in enumerate(stats):
+        if i:
+            temps.append(" · ", style="grey30")
+        temps.append(f"{label} ", style="grey58")
+        temps.append("N/A" if val is None else f"{val:.0f}",
+                     style="grey58" if val is None else (temp_style(val, limits) if i == 0 else ""))
+    temps.append(" °C", style="grey58")
+    _kv(table, t("temp"), temps)
+    if narrow:
+        _kv(table, t("package"), _temp_text(cpu["package"], limits, na))
     hot = cpu["hot90"]
     _kv(table, t("hot_cores"), _fmt(None, na=na) if hot is None else f"{hot} {t('cores_suffix')}")
     _kv(table, t("freq"), _fmt(cpu["freq_ghz"], " GHz", 2, na))
@@ -133,16 +199,27 @@ def cpu_panel(state, t, th) -> Panel:
         _kv(table, t("power"), _fmt(watts, " W", na=na))
     thr = cpu["throttle_count"]
     _kv(table, t("throttle"), _fmt(None, na=na) if thr is None else f"{thr} {t('events_suffix')}")
+    # Power limits (formerly the standalone POWER line): read-only, only when the backend has them
+    controls = _power_controls(state)
+    pl1, pl2 = _control_value(controls, "pl1", t), _control_value(controls, "pl2", t)
+    if pl1 is not None or pl2 is not None:
+        _kv(table, "PL1 / PL2", Text(" / ".join(v or t("power_na") for v in (pl1, pl2)),
+                                     style=th["dim"]))
+    for key, label_key in (("dynamic_boost", "power_dboost"), ("thermal_target", "power_thermal")):
+        value = _control_value(controls, key, t)
+        if value is not None:
+            _kv(table, t(label_key), Text(value, style=th["dim"]))
 
     title = Text(f" {t('cpu')} ", style=th["title"])
-    subtitle = Text((cpu["model"] or "N/A")[:40], style=th["dim"])
+    model = cpu["model"] or "N/A"
+    subtitle = Text(_clip(model, 40 if width is None else max(8, width - 8)), style=th["dim"])
     return Panel(table, title=title, subtitle=subtitle, border_style=th["border"])
 
 
 def gpu_panel(state, t, th) -> Panel:
+    """GPU details. Temperature, usage and VRAM headline values live in hero_strip()."""
     info = state["gpu"]
     active = info.get("active")
-    limits = state["limits"]["gpu"]
     table = _grid()
 
     na = t("na_sensor")
@@ -155,14 +232,9 @@ def gpu_panel(state, t, th) -> Panel:
         _kv(table, t("gpu_modes_avail"), Text(" · ".join(info["supported"]), style="grey58"))
 
     if active:
-        _kv(table, t("model"), active.get("name") or _fmt(None, na=na))
-        _kv(table, t("temp"), _temp_text(active.get("temp"), limits, na))
-        util = active.get("util")
-        if util is not None:
-            row = Text()
-            row.append_text(bar(util, 14, th["bar"]))
-            row.append(f" {util:.0f}%")
-            _kv(table, t("usage"), row)
+        name = active.get("name")
+        _kv(table, t("model"), Text(name, no_wrap=True, overflow="ellipsis") if name
+            else _fmt(None, na=na))
         _kv(table, t("power"), _fmt(active.get("power"), " W", na=na))
         clock, vclock = active.get("clock_mhz"), active.get("vram_clock_mhz")
         if clock is not None:
@@ -175,19 +247,19 @@ def gpu_panel(state, t, th) -> Panel:
             _kv(table, t("vram"), f"{used:.0f} / {total:.0f} MiB")
     else:
         # dGPU sin lectura: apagada (Integrated) o suspendida (Hybrid, ahorro de energía)
-        reason = t("gpu_off") if info.get("mode") == "Integrated" else t("gpu_suspended")
-        _kv(table, "N/A", Text(reason, style="grey58"))
+        _kv(table, t("state"), Text(_gpu_off_reason(info, t), style="grey58"))
     return Panel(table, title=Text(f" {t('gpu')} ", style=th["title"]), border_style=th["border"])
 
 
-def fans_panel(state, t, th) -> Panel:
+def fans_panel(state, t, th, width: int | None = None) -> Panel:
     table = Table.grid(padding=(0, 1))
     table.add_column(min_width=9)
     table.add_column()
-    table.add_column(justify="right", min_width=10)
+    table.add_column(justify="right")
     if not state["fans"]:
         body = Text(f"N/A · {t('fans_none')}", style="grey58")
         return Panel(body, title=Text(f" {t('fans')} ", style=th["title"]), border_style=th["border"])
+    rows = []
     for fan in state["fans"]:
         label = (fan.get("label") or "?").replace("_fan", "").upper()
         rpm_text = Text(f"{fan['rpm']} RPM")
@@ -195,11 +267,15 @@ def fans_panel(state, t, th) -> Panel:
             rpm_text = _fmt(None, na=t("na_sensor"))
         elif fan["rpm"] == 0:
             rpm_text = Text(f"0 RPM ({t('fan_stopped')})", style="grey58")
-        table.add_row(
-            Text(label, style="grey74"),
-            bar(fan["percent"], 18, th["bar"]),
-            rpm_text,
-        )
+        rows.append((label, fan["percent"], rpm_text))
+    # Bar shrinks so label + bar + RPM always fit the panel (60-column RPM clipping).
+    bar_w = 18
+    if width is not None:
+        label_w = max(9, *(cell_len(r[0]) for r in rows))
+        rpm_w = max(cell_len(r[2].plain) for r in rows)
+        bar_w = max(4, min(18, width - 4 - label_w - rpm_w - 2))
+    for label, percent, rpm_text in rows:
+        table.add_row(Text(label, style="grey74"), bar(percent, bar_w, th["bar"]), rpm_text)
     return Panel(table, title=Text(f" {t('fans')} ", style=th["title"]), border_style=th["border"])
 
 
@@ -235,66 +311,114 @@ def profile_panel(state, t, th) -> Panel:
         if battery.get("health_percent") is not None:
             health = battery["health_percent"]
             style = "green" if health >= 80 else ("yellow" if health >= 60 else "bold red")
-            text.append(f"  salud {health}%", style=style)
+            text.append(f"  {t('battery_health')} {health}%", style=style)
         if battery.get("cycle_count") is not None:
-            text.append(f"  {battery['cycle_count']} ciclos", style="grey58")
+            text.append(f"  {battery['cycle_count']} {t('battery_cycles')}", style="grey58")
         _kv(table, t("battery"), text)
     else:
         _kv(table, t("battery"), Text(f"N/A ({t('battery_none')})", style="grey58"))
     return Panel(table, title=Text(f" {t('profile')} ", style=th["title"]), border_style=th["border"])
 
 
-def _graph_block(title: str, serie, width: int, style: str, th) -> Group:
+# (i18n title key, series key, theme style, scale lo, scale hi)
+# hi None = watts: scale 0..max(window max, WATTS_FLOOR)
+GRAPHS = (
+    ("cpu_temp_graph", "cpu_temp", "graph_cpu", 30, 100),
+    ("gpu_temp_graph", "gpu_temp", "graph_gpu", 30, 100),
+    ("cpu_usage_graph", "cpu_usage", "graph_cpu", 0, 100),
+    ("gpu_util_graph", "gpu_util", "graph_gpu", 0, 100),
+    ("cpu_power_graph", "cpu_power", "graph_power", 0, None),
+    ("gpu_power_graph", "gpu_power", "graph_gpu", 0, None),
+    ("ram_usage_graph", "ram_used", "graph_power", 0, 100),
+)
+WATTS_FLOOR = 60
+Y_LABEL = 5  # width of the y-axis label column ("100 ")
+
+
+def _graph_block(t, spec, serie, width: int, th, now: float) -> Group:
+    """One graph of exactly `width` cells: one-line title, 4 chart rows, time axis."""
     from . import graph
 
-    values = serie.values()
-    rows = graph.render(values, width - 6, height=4)
-    hi, lo = graph.axis_labels(values, width - 6)
-    header = Text(title, style=th["dim"])
-    last = serie.last()
+    label, _, style, lo, hi = spec
+    samples = [(ts, v) for ts, v in serie.samples if ts >= now - serie.max_seconds]
+    nums = [v for _, v in samples if v is not None]
+    digits = 1 if hi is None else 0  # watts show a decimal
+    if hi is None:
+        hi = max(max(nums, default=0), WATTS_FLOOR)
+    chart_w = width - Y_LABEL
+    values = graph.resample(samples, now, chart_w)
+    rows = graph.render(values, chart_w, 4, lo, hi)
+
+    # Title parts, dropped from the right until the line fits; never wraps.
+    last = samples[-1][1] if samples else None
+    parts = [(t(label), th["dim"])]
     if last is not None:
-        header.append(f"  {last:.1f}", style="bold")
-        for label, secs in (("1m", 60), ("5m", 300), ("15m", 900)):
-            avg = serie.avg(secs)
-            if avg is not None:
-                header.append(f"  {label}:{avg:.0f}", style="grey58")
-    lines = [header]
+        parts.append((f"{last:.{digits}f}", "bold"))
+    if len(nums) >= 2:
+        for key, v in (("graph_min", min(nums)), ("graph_avg", sum(nums) / len(nums)),
+                       ("graph_max", max(nums))):
+            parts.append((f"{t(key)} {v:.{digits}f}", "grey58"))
+    while True:
+        title = Text()
+        for i, (txt, st) in enumerate(parts):
+            title.append(("  " if i else "") + txt, style=st)
+        if cell_len(title.plain) <= width or len(parts) == 1:
+            break
+        parts.pop()
+    title.truncate(width, overflow="ellipsis")
+
+    left = graph.span_text(now - samples[0][0]) if len(samples) > 1 else ""
+    now_txt = t("graph_now")
+    fill = chart_w - cell_len(left) - cell_len(now_txt) - 2
+    if not left or fill < 1:
+        axis = " " * max(chart_w - cell_len(now_txt), 0) + now_txt
+    else:
+        axis = f"{left} {'─' * fill} {now_txt}"
+    lines = [title]
     for i, row in enumerate(rows):
-        prefix = f"{hi:>4} " if i == 0 else (f"{lo:>4} " if i == len(rows) - 1 else "     ")
-        line = Text(prefix, style="grey58")
-        line.append(row, style=style)
+        text = f"{hi:.0f}" if i == 0 else (f"{lo:.0f}" if i == len(rows) - 1 else "")
+        line = Text(f"{text:>{Y_LABEL - 1}} ", style="grey58")
+        line.append(row, style=th[style])
         lines.append(line)
+    lines.append(Text(" " * Y_LABEL + axis, style="grey58"))
     return Group(*lines)
 
 
-def history_panel(state, t, th, console_width: int) -> Panel:
+def _history_layout(state, console_width: int, max_rows: int | None = None):
+    """Graphs drawn and columns used. `max_rows` = rows of graphs allowed (None: default cap)."""
     series = state["series"]
-    blocks = [("cpu_temp_graph", "cpu_temp", "graph_cpu")]
-    if series["gpu_temp"].has_data():
-        blocks.append(("gpu_temp_graph", "gpu_temp", "graph_gpu"))
-    if series["cpu_power"].has_data():
-        blocks.append(("cpu_power_graph", "cpu_power", "graph_power"))
-    if series["gpu_power"].has_data():
-        blocks.append(("gpu_power_graph", "gpu_power", "graph_gpu"))
-    # Uso % al final: el recorte por ancho de abajo conserva primero temp/potencia.
-    if series.get("cpu_usage") and series["cpu_usage"].has_data():
-        blocks.append(("cpu_usage_graph", "cpu_usage", "graph_cpu"))
-    if series.get("ram_used") and series["ram_used"].has_data():
-        blocks.append(("ram_usage_graph", "ram_used", "graph_power"))
+    # cpu_temp is always drawn; the rest only when the series has data (dGPU asleep, no RAPL...).
+    specs = [g for g in GRAPHS
+             if g[1] == "cpu_temp" or (series.get(g[1]) and series[g[1]].has_data())]
+    cols = next((n for n, w in ((4, 140), (3, 100), (2, 60)) if console_width >= w), 1)
+    # Height budget: default cap is 2 rows of graphs (<= 14 rows) and only the first 2 graphs
+    # below 100 columns; otherwise SYSTEM falls off a 40-row terminal. build() passes max_rows
+    # from the rows it really has.
+    limit = 2 if max_rows is None and console_width < 100 else cols * (max_rows or 2)
+    specs = specs[:limit]
+    return specs, min(cols, len(specs))
 
-    # Cada gráfica necesita >=24 columnas: en terminales estrechas se muestran
-    # sólo las primeras que caben (si no, las filas se parten y se ven rotas).
-    blocks = blocks[:max(1, (console_width - 8) // 24)]
-    width = max(24, (console_width - 8) // len(blocks))
-    table = Table.grid(padding=(0, 2))
-    for _ in blocks:
+
+def history_height(state, console_width: int, max_rows: int | None = None) -> int:
+    """Rows history_panel() takes: border + 6 per row of graphs (title, 4 chart rows, axis)."""
+    specs, cols = _history_layout(state, console_width, max_rows)
+    return 2 + 6 * -(-len(specs) // cols)
+
+
+def history_panel(state, t, th, console_width: int, max_rows: int | None = None) -> Panel:
+    series = state["series"]
+    specs, cols = _history_layout(state, console_width, max_rows)
+    gap = 2
+    # shortcut: up to cols-1 spare cells at the right edge, spread them if it ever shows.
+    width = (console_width - 4 - gap * (cols - 1)) // cols
+    now = time.monotonic()
+    table = Table.grid(padding=(0, gap))
+    for _ in range(cols):
         table.add_column()
-    table.add_row(
-        *[
-            _graph_block(t(label), series[key], width, th[style], th)
-            for label, key, style in blocks
-        ]
-    )
+    blocks = [_graph_block(t, g, series[g[1]], width, th, now) for g in specs]
+    for i in range(0, len(blocks), cols):
+        row = blocks[i:i + cols]
+        table.add_row(*row, *[""] * (cols - len(row)))
     return Panel(table, title=Text(f" {t('history')} ", style=th["title"]), border_style=th["border"])
 
 
@@ -337,7 +461,7 @@ def smart_line(disk: dict, t) -> Text | None:
     return line
 
 
-def system_panel(state, t, th) -> Panel:
+def system_panel(state, t, th, smart: bool = True) -> Panel:
     info = state["sys"]
     table = Table.grid(padding=(0, 2))
     for _ in range(3):
@@ -393,16 +517,16 @@ def system_panel(state, t, th) -> Panel:
             bar(disk.get("percent"), 18, th["bar"]),
             usage,
         )
-        smart = smart_line(disk, t)
-        if smart is not None:  # fuera de la rejilla: el texto largo no desplaza las columnas
+        line = smart_line(disk, t) if smart else None
+        if line is not None:  # fuera de la rejilla: el texto largo no desplaza las columnas
             smart_rows.append(Text(f"{disk.get('label') or '?':<12}", style="grey74", no_wrap=True,
-                                   overflow="ellipsis") + smart)
+                                   overflow="ellipsis") + line)
 
     return Panel(Group(table, disks, *smart_rows), title=Text(f" {t('system')} ", style=th["title"]),
                  border_style=th["border"])
 
 
-def processes_panel(state, t, th) -> Panel:
+def processes_panel(state, t, th, limit: int = 5) -> Panel:
     table = Table.grid(padding=(0, 2))
     table.add_column(min_width=7, justify="right")
     table.add_column(min_width=26, no_wrap=True, overflow="ellipsis")
@@ -412,7 +536,7 @@ def processes_panel(state, t, th) -> Panel:
         Text("PID", style="grey42"), Text(t("proc_name"), style="grey42"),
         Text(t("proc_cpu"), style="grey42"), Text(t("proc_ram"), style="grey42"),
     )
-    for proc in state["procs"][:5]:
+    for proc in state["procs"][:limit]:
         table.add_row(
             Text(str(proc["pid"]), style="grey58"),
             Text(proc.get("name") or "?"),
@@ -450,51 +574,160 @@ def events_panel(state, t, th, full: bool = False) -> Panel:
                  subtitle=subtitle, border_style=th["border"])
 
 
-def power_control_line(state, t, th) -> Text | None:
-    """Compact read-only one-liner showing live power/thermal knob values.
+BADGE_WINDOW_S = 600  # a warn/crit event older than 10 minutes no longer raises the badge
 
-    Returns None when no power_control data is available (so build() can skip it).
-    Format:  POTENCIA  PL1 140 W  ·  PL2 175 W  ·  Dynamic Boost 25 W  ·  Techo térmico 87 °C
-    GPU clock offsets are omitted (they are always locked on Wayland).
-    """
-    pc = state.get("power_control")
-    if not pc:
+
+def _event_age(event, now: float) -> float | None:
+    """Seconds since `event` (hora, nivel, msg, cat, ctx); None when it cannot be dated."""
+    ctx = event[4] if len(event) > 4 and isinstance(event[4], dict) else {}
+    if isinstance(ctx.get("ts_epoch"), (int, float)):
+        return now - ctx["ts_epoch"]
+    # shortcut: only the "HH:MM:SS" stamp exists (older producers); it is compared with the
+    # local clock modulo 24 h, so an event of exactly 24 h ago looks new. Drop when every
+    # producer sends ts_epoch.
+    try:
+        h, m, sec = (int(x) for x in str(event[0]).split(":"))
+    except ValueError:
         return None
+    local = time.localtime(now)
+    now_s = local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec
+    return (now_s - (h * 3600 + m * 60 + sec)) % 86400
 
-    raw = pc.get("controls", {})
-    controls = raw if isinstance(raw, dict) else {c["key"]: c for c in raw}
 
-    def _fmt_ctrl(key: str, label_key: str) -> str | None:
-        ctrl = controls.get(key)
-        if ctrl is None:
-            return None
-        val = ctrl.get("value")
-        unit = ctrl.get("unit", "")
-        if val is None:
-            return f"{t(label_key)} {t('power_na')}"
-        return f"{t(label_key)} {val} {unit}".strip()
-
-    parts = []
-    for key, label_key in (
-        ("pl1", "power_pl1"),
-        ("pl2", "power_pl2"),
-        ("dynamic_boost", "power_dboost"),
-        ("thermal_target", "power_thermal"),
-    ):
-        s = _fmt_ctrl(key, label_key)
-        if s is not None:
-            parts.append(s)
-
-    if not parts:
+def alert_badge(state, t, th, width: int | None = None, now: float | None = None) -> Text | None:
+    """One line for the main screen: warn/crit events of the last 10 minutes; None if none.
+    The full list (key v) is events_panel(full=True)."""
+    now = time.time() if now is None else now
+    recent = []
+    for event in state["events"]:
+        if event[1] not in ("warn", "crit"):
+            continue
+        age = _event_age(event, now)
+        if age is not None and 0 <= age <= BADGE_WINDOW_S:
+            recent.append(event)
+    if not recent:
         return None
-
-    line = Text()
-    line.append(f" {t('power_control')} ", style=th["title"])
-    for i, part in enumerate(parts):
-        if i:
-            line.append("  ·  ", style="grey30")
-        line.append(part, style=th["dim"])
+    style = "bold red" if any(e[1] == "crit" for e in recent) else "yellow"
+    count = t("alert_badge_one" if len(recent) == 1 else "alert_badge_many", n=len(recent))
+    head = Text(f"⚠ {count} · ", style=style)
+    stamp = recent[-1][0]
+    tail = Text(f" {stamp} · ", style="grey58")
+    tail.append("v", style=th["key"])
+    message = recent[-1][2]
+    if width is not None:
+        message = _clip(message, max(1, width - cell_len(head.plain) - cell_len(tail.plain)))
+    line = Text(no_wrap=True, overflow="ellipsis")
+    line.append_text(head)
+    line.append(message, style=style)
+    line.append_text(tail)
     return line
+
+
+PCT_LIMITS = [50, 75, 90]  # colour breakpoints for usage percentages (temp_style scale)
+PROFILE_ABBR = {"performance": "perf", "balanced": "bal", "power-saver": "saver"}
+
+
+def _hero_readings(state, t, th) -> list[tuple]:
+    """Six headline readings: (label, text|None, bar percent|None, style, extra, gpu-off reason).
+    text None = N/A (never a made-up 0)."""
+    cpu, gpu = state["cpu"], state["gpu"]
+    active = gpu.get("active")
+    reason = None if active else _gpu_off_reason(gpu, t)
+    active = active or {}
+    crit_cpu = (state["limits"]["cpu"] or DEFAULT_LIMITS)[2]
+
+    def pct(value):
+        return None if value is None else (f"{value:.0f}%", value, temp_style(value, PCT_LIMITS))
+
+    def reading(label, shown, off=None, extra=None):
+        text, percent, style = shown or (None, None, "grey58")
+        return (label, text, percent, style, extra, off)
+
+    avg = cpu["avg"]
+    cpu_temp = None if avg is None else (
+        f"{avg:.0f}°C", avg / crit_cpu * 100, temp_style(avg, state["limits"]["cpu"]))
+    pkg = cpu["package"]
+    gtemp = active.get("temp")
+    gpu_temp = None if gtemp is None else (
+        f"{gtemp:.0f}°C", gtemp / (state["limits"]["gpu"] or DEFAULT_LIMITS)[2] * 100,
+        temp_style(gtemp, state["limits"]["gpu"]))
+    used, total = active.get("vram_used"), active.get("vram_total")
+    vram = None
+    if used is not None and total:
+        vram = (f"{used / 1024:.1f}/{total / 1024:.0f} GB", used / total * 100,
+                temp_style(used / total * 100, PCT_LIMITS))
+
+    battery = state["battery"] or {}
+    cap = battery.get("capacity")
+    extra = "N/A"
+    if cap is not None:
+        icon = {True: "⚡ ", False: "🔋 "}.get(battery.get("on_ac"), "")
+        extra = f"{icon}{cap}%"
+    profile = state["asus_profile"]
+    return [
+        reading(t("cpu_temp_graph"), cpu_temp, extra=None if pkg is None else f"pkg {pkg:.0f}°C"),
+        reading(t("cpu_usage_graph"), pct(cpu["usage"])),
+        reading(t("gpu_temp_graph"), gpu_temp, reason),
+        reading(t("gpu_util_graph"), pct(active.get("util")), reason),
+        reading(t("vram"), vram, reason),
+        (t("profile"), profile, None, th["accent"], extra, None),
+    ]
+
+
+def hero_strip(state, t, th, console_width: int):
+    """Headline readings under the keys bar: six tiles from 100 columns, a 3x2 grid of
+    one-line cells below. CPU temperature is cpu["avg"], the value the header state and the
+    History CPU graph use."""
+    readings = _hero_readings(state, t, th)
+    if console_width < 100:
+        grid = Table.grid(expand=True)
+        for _ in range(3):
+            grid.add_column(ratio=1)
+        cells = []
+        for label, text, _, style, extra, off in readings:
+            if label == t("profile"):
+                short = PROFILE_ABBR.get(text, (text or "")[:6])
+                cell = Text(f"{short} {extra}" if text else "N/A", style=style)
+            elif off:
+                cell = Text(f"{label.split()[0]} {off if label == t('gpu_temp_graph') else '—'}",
+                            style="grey58")
+            else:
+                cell = Text(f"{label.split()[0]} ", style="grey74")
+                cell.append("N/A" if text is None else text, style="grey58" if text is None
+                            else f"bold {style}")
+            cell.no_wrap, cell.overflow = True, "ellipsis"
+            cells.append(cell)
+        grid.add_row(*cells[:3])
+        grid.add_row(*cells[3:])
+        return grid
+
+    inner = console_width // 6 - 4  # tile width minus border and padding
+    grid = Table.grid(expand=True)
+    tiles = []
+    for label, text, percent, style, extra, off in readings:
+        grid.add_column(ratio=1)
+        if off:
+            body = Text(off, style="grey58")  # wraps; the tile height crops it to 2 lines
+            border = th["border"]
+        else:
+            big = Text("N/A" if text is None else text, style="grey58" if text is None
+                       else f"bold {style}", no_wrap=True, overflow="ellipsis")
+            second = Text("")
+            if text is None:
+                border = th["border"]
+            else:
+                border = style
+                if percent is None:  # profile: AC/battery under the name
+                    second = Text(extra, style="grey74")
+                else:
+                    if extra and cell_len(big.plain) + 1 + cell_len(extra) <= inner:
+                        big.append(f" {extra}", style="grey58")
+                    second = bar(percent, max(4, inner), style)
+            body = Group(big, second)
+        tiles.append(Panel(body, title=Text(f" {label} ", style="grey74"), title_align="left",
+                           border_style=border, height=4))
+    grid.add_row(*tiles)
+    return grid
 
 
 def thermal_state(avg: float | None, t, limits) -> Text:
@@ -508,6 +741,51 @@ def thermal_state(avg: float | None, t, limits) -> Text:
     if avg < hi:
         return Text(t("state_hot"), style="bold dark_orange")
     return Text(t("state_critical"), style="bold red")
+
+
+_MEASURE = Console(file=io.StringIO(), force_terminal=False, color_system=None)
+
+
+def _height(renderable, width: int) -> int:
+    """Rows `renderable` takes at `width` cells."""
+    return len(_MEASURE.render_lines(renderable, _MEASURE.options.update_width(width), pad=False))
+
+
+def _columns(groups, col_w: int) -> Table:
+    """Side-by-side columns of stacked panels; the last panel of each column is stretched so
+    the bottoms line up."""
+    heights = [[_height(p, col_w) for p in g] for g in groups]
+    target = max(sum(h) for h in heights)
+    grid = Table.grid(expand=True)
+    for _ in groups:
+        grid.add_column(ratio=1)
+    for g, h in zip(groups, heights):
+        g[-1].height = h[-1] + target - sum(h)
+    grid.add_row(*(Group(*g) for g in groups))
+    return grid
+
+
+def _budget(rem: int, sys_full: int, sys_lean: int, hist: dict) -> tuple[int, bool, int]:
+    """Split the `rem` rows left under the panels: (history rows of graphs, SMART lines,
+    process rows). History keeps one row of graphs before anything else is cut; extras are
+    added SMART first, then Processes (>= 4 rows with the border), then more graph rows.
+    Cut order when short is the reverse. History 0 = dropped (SYSTEM lean still shown).
+    shortcut: if even SYSTEM does not fit, Rich crops the tail; one-column terminals under
+    ~50 rows lose SYSTEM. Upgrade by paging the panels."""
+    if rem >= sys_full + hist[1]:
+        smart, left = True, rem - sys_full - hist[1]
+    elif rem >= sys_lean + hist[1]:
+        smart, left = False, rem - sys_lean - hist[1]
+    else:
+        return 0, False, 0
+    procs = min(5, left - 3) if left >= 4 else 0
+    left -= procs + 3 if procs else 0
+    k = 1
+    for n in (2, 3):
+        if hist[n] > hist[k] and left >= hist[n] - hist[k]:
+            left -= hist[n] - hist[k]
+            k = n
+    return k, smart, procs
 
 
 MIN_COLS, MIN_ROWS = 60, 20  # por debajo, el layout se rompe: mostrar un aviso
@@ -527,7 +805,7 @@ def build(state, t, console_width: int, console_height: int | None = None):
     header.append("   ")
     header.append_text(thermal_state(state["cpu"]["avg"], t, state["limits"]["cpu"]))
 
-    bar_line = keys_bar(t, th, state.get("message", ""))
+    bar_line = keys_bar(t, th, state.get("message", ""), console_width)
 
     if state.get("help_visible"):
         return Group(
@@ -537,8 +815,11 @@ def build(state, t, console_width: int, console_height: int | None = None):
                   border_style=th["border"]),
         )
 
-    if state.get("detail_view") == "cpu":
-        from .cpu_info_view import rows
+    if state.get("detail_view") in ("cpu", "gpu"):
+        if state["detail_view"] == "cpu":
+            from .cpu_info_view import rows
+        else:
+            from .gpu_info_view import rows
         table = Table.grid(expand=True)
         table.add_column(ratio=1, no_wrap=True, overflow="ellipsis")
         table.add_column(ratio=2, no_wrap=True, overflow="ellipsis")
@@ -548,25 +829,37 @@ def build(state, t, console_width: int, console_height: int | None = None):
         page = state.get("detail_page", 0) % pages
         for _, label, value, source in entries[page * size:(page + 1) * size]:
             table.add_row(Text(label), Text(str(value) + (" · " + source if source else "")))
-        return Group(header, bar_line, Panel(table, title="CPU", subtitle=f"[ / ] · {page + 1}/{pages}", border_style=th["border"]))
+        return Group(header, bar_line, Panel(table, title=state["detail_view"].upper(), subtitle=f"[ / ] · {page + 1}/{pages}", border_style=th["border"]))
 
     if state.get("events_visible"):
         return Group(header, bar_line, events_panel(state, t, th, full=True))
 
-    top = Table.grid(expand=True)
-    top.add_column(ratio=1)
-    top.add_column(ratio=1)
-    top.add_row(cpu_panel(state, t, th), gpu_panel(state, t, th))
-    top.add_row(fans_panel(state, t, th), profile_panel(state, t, th))
+    n_cols = 3 if console_width >= 140 else (2 if console_width >= 100 else 1)
+    col_w = console_width // n_cols  # floor: the narrowest a column can be
+    cpu = cpu_panel(state, t, th, col_w)
+    gpu = gpu_panel(state, t, th)
+    fans = fans_panel(state, t, th, col_w)
+    profile = profile_panel(state, t, th)
+    groups = {3: [[cpu], [gpu], [fans, profile]], 2: [[cpu, fans], [gpu, profile]],
+              1: [[cpu, gpu, fans, profile]]}[n_cols]
+    top = _columns(groups, col_w)
+    hero = hero_strip(state, t, th, console_width)
+    badge = alert_badge(state, t, th, console_width)
 
-    power_line = power_control_line(state, t, th)
-    bottom_rows = [
-        history_panel(state, t, th, console_width),
-        system_panel(state, t, th),
-        events_panel(state, t, th),
-        processes_panel(state, t, th),
-    ]
-    if power_line is not None:
-        bottom_rows.insert(0, power_line)
+    k, with_smart, procs = None, True, 5  # one-shot print (no height): default caps, no budget
+    if console_height is not None:
+        fixed = (1 + sum(_height(r, console_width) for r in (bar_line, hero, top))
+                 + (badge is not None))
+        k, with_smart, procs = _budget(
+            console_height - fixed,
+            _height(system_panel(state, t, th), console_width),
+            _height(system_panel(state, t, th, smart=False), console_width),
+            {n: history_height(state, console_width, n) for n in (1, 2, 3)})
 
-    return Group(header, bar_line, top, *bottom_rows)
+    rows = [header, bar_line, hero] + ([badge] if badge is not None else []) + [top]
+    if k != 0:
+        rows.append(history_panel(state, t, th, console_width, k))
+    rows.append(system_panel(state, t, th, with_smart))
+    if procs:
+        rows.append(processes_panel(state, t, th, procs))
+    return Group(*rows)

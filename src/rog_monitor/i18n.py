@@ -43,6 +43,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "mín",
+        "graph_avg": "prom",
+        "graph_max": "máx",
+        "graph_now": "ahora",
         "avg_1m": "1m",
         "avg_5m": "5m",
         "avg_15m": "15m",
@@ -121,6 +126,12 @@ STRINGS = {
         "fans_none": "sin ventiladores detectados",
         "gpu_suspended": "dGPU suspendida (ahorro de energía)",
         "gpu_mode_na": "supergfxd no disponible",
+        "state": "Estado",
+        "battery_health": "salud",
+        "battery_cycles": "ciclos",
+        "exiting": "Saliendo…",
+        "alert_badge_one": "{n} aviso",
+        "alert_badge_many": "{n} avisos",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% usado",
         "smart_ago_min": "hace {n} min",
@@ -168,6 +179,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "min",
+        "graph_avg": "avg",
+        "graph_max": "max",
+        "graph_now": "now",
         "avg_1m": "1m",
         "avg_5m": "5m",
         "avg_15m": "15m",
@@ -246,6 +262,12 @@ STRINGS = {
         "fans_none": "no fans detected",
         "gpu_suspended": "dGPU suspended (power saving)",
         "gpu_mode_na": "supergfxd unavailable",
+        "state": "State",
+        "battery_health": "health",
+        "battery_cycles": "cycles",
+        "exiting": "Exiting…",
+        "alert_badge_one": "{n} warning",
+        "alert_badge_many": "{n} warnings",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% used",
         "smart_ago_min": "{n} min ago",
@@ -293,6 +315,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "min",
+        "graph_avg": "moy",
+        "graph_max": "max",
+        "graph_now": "maint.",
         "avg_1m": "1m",
         "avg_5m": "5m",
         "avg_15m": "15m",
@@ -371,6 +398,12 @@ STRINGS = {
         "fans_none": "aucun ventilateur détecté",
         "gpu_suspended": "dGPU suspendue (économie d'énergie)",
         "gpu_mode_na": "supergfxd indisponible",
+        "state": "État",
+        "battery_health": "santé",
+        "battery_cycles": "cycles",
+        "exiting": "Fermeture…",
+        "alert_badge_one": "{n} alerte",
+        "alert_badge_many": "{n} alertes",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% utilisé",
         "smart_ago_min": "il y a {n} min",
@@ -418,6 +451,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "min",
+        "graph_avg": "media",
+        "graph_max": "max",
+        "graph_now": "ora",
         "avg_1m": "1m",
         "avg_5m": "5m",
         "avg_15m": "15m",
@@ -496,6 +534,12 @@ STRINGS = {
         "fans_none": "nessuna ventola rilevata",
         "gpu_suspended": "dGPU sospesa (risparmio energetico)",
         "gpu_mode_na": "supergfxd non disponibile",
+        "state": "Stato",
+        "battery_health": "salute",
+        "battery_cycles": "cicli",
+        "exiting": "Uscita…",
+        "alert_badge_one": "{n} avviso",
+        "alert_badge_many": "{n} avvisi",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% usato",
         "smart_ago_min": "{n} min fa",
@@ -543,6 +587,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "mín",
+        "graph_avg": "méd",
+        "graph_max": "máx",
+        "graph_now": "agora",
         "avg_1m": "1m",
         "avg_5m": "5m",
         "avg_15m": "15m",
@@ -621,6 +670,12 @@ STRINGS = {
         "fans_none": "nenhuma ventoinha detectada",
         "gpu_suspended": "dGPU suspensa (economia de energia)",
         "gpu_mode_na": "supergfxd indisponível",
+        "state": "Estado",
+        "battery_health": "saúde",
+        "battery_cycles": "ciclos",
+        "exiting": "Saindo…",
+        "alert_badge_one": "{n} aviso",
+        "alert_badge_many": "{n} avisos",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% usado",
         "smart_ago_min": "há {n} min",
@@ -668,6 +723,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "最小",
+        "graph_avg": "平均",
+        "graph_max": "最大",
+        "graph_now": "现在",
         "avg_1m": "1分",
         "avg_5m": "5分",
         "avg_15m": "15分",
@@ -745,6 +805,12 @@ STRINGS = {
         "fans_none": "未检测到风扇",
         "gpu_suspended": "dGPU 已挂起（节能）",
         "gpu_mode_na": "supergfxd 不可用",
+        "state": "状态",
+        "battery_health": "健康度",
+        "battery_cycles": "循环次数",
+        "exiting": "正在退出…",
+        "alert_badge_one": "{n} 条警告",
+        "alert_badge_many": "{n} 条警告",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "已用 {p}%",
         "smart_ago_min": "{n} 分钟前",
@@ -792,6 +858,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "最小",
+        "graph_avg": "平均",
+        "graph_max": "最大",
+        "graph_now": "今",
         "avg_1m": "1分",
         "avg_5m": "5分",
         "avg_15m": "15分",
@@ -870,6 +941,12 @@ STRINGS = {
         "fans_none": "ファンが検出されません",
         "gpu_suspended": "dGPU 一時停止中（省電力）",
         "gpu_mode_na": "supergfxd 利用不可",
+        "state": "状態",
+        "battery_health": "健全性",
+        "battery_cycles": "サイクル",
+        "exiting": "終了中…",
+        "alert_badge_one": "警告 {n} 件",
+        "alert_badge_many": "警告 {n} 件",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "使用 {p}%",
         "smart_ago_min": "{n}分前",
@@ -917,6 +994,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "최소",
+        "graph_avg": "평균",
+        "graph_max": "최대",
+        "graph_now": "지금",
         "avg_1m": "1분",
         "avg_5m": "5분",
         "avg_15m": "15분",
@@ -995,6 +1077,12 @@ STRINGS = {
         "fans_none": "팬이 감지되지 않음",
         "gpu_suspended": "dGPU 일시 중지됨 (절전)",
         "gpu_mode_na": "supergfxd 사용 불가",
+        "state": "상태",
+        "battery_health": "건강도",
+        "battery_cycles": "사이클",
+        "exiting": "종료 중…",
+        "alert_badge_one": "경고 {n}건",
+        "alert_badge_many": "경고 {n}건",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% 사용",
         "smart_ago_min": "{n}분 전",
@@ -1009,15 +1097,16 @@ STRINGS = {
 
 
 from .cpu_info_view import LABELS as CPU_INFO_LABELS
-for _key, _translations in CPU_INFO_LABELS.items():
+from .gpu_info_view import LABELS as GPU_INFO_LABELS
+for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS).items():
     for _lang, _value in _translations.items():
         STRINGS[_lang][_key] = _value
 for _lang, _strings in STRINGS.items():
     _label = 'CPU: ' + _strings['cpu.info.tab_info']
     _strings['keys_pairs'].append(['i', _label])
     _strings['help_body'] += '\ni  ' + _label
-    _strings['keys_pairs'].extend([['[', '‹ CPU'], [']', 'CPU ›']])
-    _strings['help_body'] += '\n[  ‹ CPU\n]  CPU ›'
+    _strings['keys_pairs'].extend([['[', '‹'], [']', '›'], ['u', _strings['gpu.info.title']]])
+    _strings['help_body'] += '\n[  ‹\n]  ›\nu  ' + _strings['gpu.info.title']
 
 def detect_lang() -> str:
     lang = os.environ.get("LANG", "")

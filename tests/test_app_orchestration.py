@@ -124,6 +124,7 @@ class AppCase(unittest.TestCase):
         a.cpu_info = reader(read={})
         a.detail_page = 0
         a.detail_view = None
+        a.gpu_info = reader(read={})
         a.gpu = reader(read=dict(GPU, active=dict(GPU["active"])),
                        vram_processes=dict(VRAM), invalidate=None)
         a.fans = reader(read=[dict(f) for f in FANS], meta=dict(FAN_META), persist_max=None)
@@ -171,7 +172,7 @@ class NextDeadline(unittest.TestCase):
 
 
 class AppInit(unittest.TestCase):
-    NAMES = ("CpuReader", "CpuInfoReader", "GpuReader", "FanReader", "RaplReader", "BatteryReader",
+    NAMES = ("CpuReader", "CpuInfoReader", "GpuReader", "GpuInfoReader", "FanReader", "RaplReader", "BatteryReader",
              "SysReader", "ProcReader", "AlertEngine", "AuraManager", "PowerControl")
 
     def build(self, config, **args):
@@ -198,6 +199,7 @@ class AppInit(unittest.TestCase):
         m["CpuReader"].assert_called_once_with(["chipA"])
         m["GpuReader"].assert_called_once_with(["chipA"], enabled=True)
         m["PowerControl"].assert_called_once_with(enabled=True)
+        m["GpuInfoReader"].assert_called_once_with(enabled=True)
         self.assertFalse(a.help_visible or a.events_visible)
         self.assertEqual((a.events_filter, a.message), ("all", ""))
         self.assertEqual(a._reader_errors, set())
@@ -211,6 +213,7 @@ class AppInit(unittest.TestCase):
         m["Translator"].assert_called_once_with("fr")
         m["GpuReader"].assert_called_once_with(["chipA"], enabled=False)
         m["PowerControl"].assert_called_once_with(enabled=False)
+        m["GpuInfoReader"].assert_called_once_with(enabled=False)
 
     def test_lang_auto_deja_que_el_traductor_detecte(self):
         _, m = self.build(FakeConfig(lang="auto"))
@@ -221,6 +224,12 @@ class AppInit(unittest.TestCase):
 
 
 class Sample(AppCase):
+    def test_gpu_info_is_exposed_and_fails_without_losing_the_tick(self):
+        self.app.gpu_info = reader(read={"state": "asleep"})
+        self.assertEqual(self.app.sample()["gpu"]["info"]["state"], "asleep")
+        self.app.gpu_info.read.side_effect = OSError("unavailable")
+        self.assertEqual(self.app.sample()["gpu"]["info"], {})
+
     def test_cpu_info_is_exposed_and_fails_without_losing_the_tick(self):
         self.app.cpu_info = reader(read={"physical_cores": 4, "logical_cpus": 8})
         self.assertEqual(self.app.sample()["cpu"]["info"]["physical_cores"], 4)
@@ -938,7 +947,7 @@ class RunTui(AppCase):
     def test_q_sale_persiste_fans_y_se_despide(self):
         self.keys("q")
         out = self.run_app()
-        self.assertEqual(out, "Saliendo…\n")
+        self.assertEqual(out, self.app.t("exiting") + "\n")
         self.app.fans.persist_max.assert_called_once_with()
         live = FakeLive.instances[0]
         self.assertEqual(live.kwargs, {"console": mock.ANY, "screen": True,
@@ -1011,13 +1020,13 @@ class RunTui(AppCase):
 
         FakeKeyReader.script = interrupt
         out = self.run_app()
-        self.assertEqual(out, "Saliendo…\n")
+        self.assertEqual(out, self.app.t("exiting") + "\n")
         self.app.fans.persist_max.assert_called_once_with()
 
     def test_en_terminal_real_restaura_el_cursor(self):
         self.keys("q")
         out = self.run_app(stdout=TtyStringIO())
-        self.assertEqual(out, "\x1b[?25hSaliendo…\n")
+        self.assertEqual(out, "\x1b[?25h" + self.app.t("exiting") + "\n")
 
     def test_ctrl_c_en_terminal_real_restaura_el_cursor(self):
         def interrupt():
@@ -1025,7 +1034,7 @@ class RunTui(AppCase):
 
         FakeKeyReader.script = interrupt
         out = self.run_app(stdout=TtyStringIO())
-        self.assertEqual(out, "\x1b[?25hSaliendo…\n")
+        self.assertEqual(out, "\x1b[?25h" + self.app.t("exiting") + "\n")
 
     def test_senales_resize_y_term(self):
         self.keys("q")
@@ -1041,7 +1050,7 @@ class RunTui(AppCase):
     def test_run_arranca_aunque_un_lector_este_caido(self):
         self.app.sys.read.side_effect = OSError("getloadavg")
         self.keys("q")
-        self.assertEqual(self.run_app(), "Saliendo…\n")
+        self.assertEqual(self.run_app(), self.app.t("exiting") + "\n")
         self.assertEqual(self.build.call_args_list[0].args[0]["sys"]["load"], None)
 
 
