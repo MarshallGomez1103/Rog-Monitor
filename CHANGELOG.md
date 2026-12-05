@@ -2,10 +2,12 @@
 
 ## 22.0.0 — 2026-10-14
 
+- TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.
+- Fans (`rog-profile-sync.sh`): the service follows the curve and the rpm cap (6000 rpm in Performance by default) and no longer pins the fans: the slow-fan interlock raises each fan to its cap, not to full speed, and releases after 30 s without a slow fan. Two narrow steps cover real emergencies only: 6500 rpm when the CPU or dGPU median stays at 97 °C or more for 6 s (released below 96 °C, at least 20 s), and full speed (pwm 255, about 7000 rpm) at 99 °C or more for 6 s (released below 98 °C, at least 20 s). At idle (CPU and dGPU utilization under 20 %) the fans stay near 4100 rpm unless the sensor is hot. Reinstall the service to apply it.
 - Overlay: botón OVERLAY en la barra (Ctrl+Shift+O, bandeja); modo compatibilidad XWayland que respeta monitor y esquina (requiere reiniciar); modo juego MangoHud; rediseño. Parcial hasta probarlo con juegos reales.
 - Overlay v2: estilo MangoHud de alto contraste (fondo negro 85 %, números blancos en negrita, color por fila, contraste ≥ 4.5:1 comprobado), tamaños S/M/L/XL en vivo (M por defecto), disposición vertical y cada métrica activable por separado (uso %, temperatura, W y frecuencia de CPU/GPU, RAM, VRAM, FPS, ventiladores). El modo juego MangoHud usa las mismas métricas y tamaño.
 
-After the post-90 audit (`docs/audits/post90/`). **Root-side scripts changed** in this
+After the post-90 audit (`docs/audits/2026-10-11_post90/`). **Root-side scripts changed** in this
 release (`rog-profile-sync.sh`, `rog-ctl.sh` paths and the fan watchdog) and `VERSION` is
 now **22.0.0**, so the app detects the old installed copies and asks you to reinstall them:
 run `sudo bash scripts/install-system.sh` once after updating (`--dry-run` first). Short

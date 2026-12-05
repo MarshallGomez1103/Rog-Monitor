@@ -1,6 +1,6 @@
 # 10 - Instalador, desinstalador, unidades y seguridad del SO (auditoría post-90)
 
-> **Nota del orquestador (Opus, revisión cruzada):** INS-01 se rebaja de P0 a **P2**. El propietario ejecuta a mano `sudo bash <repo>/uninstall.sh`, y en ese momento todo el script ya es código del repo corriendo como root. ADR-0001 protege las rutas automáticas (systemd, pkexec), no un sudo manual. Se mantiene como incoherencia, porque existe una copia root en libexec que la documentación no usa. No hay ningún P0 confirmado en la auditoría.
+> **Nota de la revisión cruzada:** INS-01 se rebaja de P0 a **P2**. El propietario ejecuta a mano `sudo bash <repo>/uninstall.sh`, y en ese momento todo el script ya es código del repo corriendo como root. ADR-0001 protege las rutas automáticas (systemd, pkexec), no un sudo manual. Se mantiene como incoherencia, porque existe una copia root en libexec que la documentación no usa. No hay ningún P0 confirmado en la auditoría.
 
 Repo: `~/MyFiles/Dev/Rog-Monitor`, HEAD `7d49333`.
 Host: Bazzite (Fedora 44 ostree), `/usr/local` es un symlink a `../var/usrlocal` (PROBADO con `ls -ld`).

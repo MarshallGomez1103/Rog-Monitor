@@ -39,7 +39,7 @@ Comando: `git show --stat <sha>` y `git show <sha> -- scripts systemd desktop/pr
 | Suite en un venv limpio | ☐ | GIT-05 |
 
 ## Gate 5 · Validación local por el propietario (manual)
-Ver también `docs/agent-work/checkpoints/CP-8.10.md` y `PENDIENTE-MARSHALL.md`, aunque tienen cifras obsoletas.
+Ver también `docs/agent-work/checkpoints/CP-8.10.md` y `PENDIENTE-PROPIETARIO.md`, aunque tienen cifras obsoletas.
 
 - ☐ **TUI:** `PYTHONPATH=src python3 -m rog_monitor`. Clic, rueda y teclas basura durante 30 s: la pantalla no salta. `e` exporta un CSV: a los 80 s debe tener unas 80 filas. Pasos completos en 08 §5.
 - ☐ **Escritorio:** minimizar 1 min y restaurar, y comprobar que los datos siguen vivos (`2701aaa`).

@@ -17,7 +17,7 @@ Fecha de la auditoría: 2026-10-10 (America/Bogota). Todo lo de abajo es **OBSER
 | Rama | `master` | `git status --short --branch` |
 | HEAD | `7d49333` docs(changelog): SMART cache, usage series and translations in 21.0.0 | `git log -1` |
 | Upstream | `origin/master` = `fbfee52` (v20.0.0, 2026-08-12 14:33) | `git branch -vv` |
-| Remoto | `origin https://github.com/MarshallGomez1103/Rog-Monitor.git` (sin credenciales en la URL) | `git remote -v` |
+| Remoto | `origin https://github.com/<owner>/Rog-Monitor.git` (sin credenciales en la URL) | `git remote -v` |
 | Divergencia | **54 commits por delante, 0 por detrás** (según la última copia local de `origin/master`; no se hizo fetch) | `git rev-list --left-right --count origin/master...HEAD` → `0 54` |
 | Working tree | **limpio** (solo archivos ignorados) | `git status --short` vacío |
 | Stash | 0 entradas | `git stash list` |
@@ -37,7 +37,7 @@ Fecha de la auditoría: 2026-10-10 (America/Bogota). Todo lo de abajo es **OBSER
 
 ## Los 54 commits
 - **34 commits con contenido y 20 merges** (`--no-ff` de worktrees de agentes Sonnet). **Ningún commit vacío**: se comprobó con `git diff-tree` en cada commit que no es merge.
-- **Autoría:** los 54 están firmados como "Marshall Gomez" con el email institucional del propietario (valor no impreso). Hay 55 líneas `Co-Authored-By: Claude …` en los mensajes. **El autor de Git es el propietario, pero el código lo escribieron agentes.** Conviene saberlo para la revisión humana.
+- **Autoría:** los 54 comparten la autoría del propietario (nombre y correo no impresos). Hay 55 líneas de coautoría de asistente en los mensajes. **El autor de Git es el propietario, pero el código lo escribieron asistentes.** Conviene saberlo para la revisión humana.
 - **No hay 90 commits para 90 checkpoints.** La relación es N:M: un merge cubre rangos (p. ej. `CP-6.02..6.05`, `CP-7.05..7.10`) y algunos commits no citan ningún CP (`96e99d8`, `616cf00`, `1e89ecb`, `2701aaa`, `32b3cbb`). La matriz está en `02-CHECKPOINTS-90-TRACEABILITY.md`.
 
 Lista completa con fecha y asunto: `evidencia/commits-locales.txt`. Con `--stat`: `evidencia/commits-locales-stat.txt`.

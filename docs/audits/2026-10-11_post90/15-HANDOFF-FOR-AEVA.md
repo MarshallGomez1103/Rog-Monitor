@@ -1,6 +1,6 @@
 # 15 · Handoff para AEVA
 
-Síntesis para que AEVA o ChatGPT reconstruya el estado real de ROG Monitor sin adivinar. Cada afirmación remite a un informe del paquete (01–16) con la evidencia archivo:línea.
+Síntesis para que la revisión externa reconstruya el estado real de ROG Monitor sin adivinar. Cada afirmación remite a un informe del paquete (01–16) con la evidencia archivo:línea.
 
 - Leyenda: **PROBADO** = ejecutado en esta auditoría; **OBSERVADO** = leído en el código; **NO PROBADO** = sin evidencia de ejecución.
 - Fecha 2026-10-10, HEAD `7d49333`, base `fbfee52` (v20.0.0).
@@ -39,7 +39,7 @@ Ejecutó el plan maestro de 9 fases en una sola tarde (2026-10-10, 17:55 → 23:
 Solo 21 de los 90 CP tienen archivo de evidencia, y toda esa evidencia está fuera de Git (`.gitignore:29-30`).
 
 ### 2. ¿Cuántos commits hay y cuáles están solo en local?
-**54 commits, todos solo en local** (34 con contenido y 20 merges), 0 detrás de `origin/master`. Suman 124 archivos y +11 744/−1 598 líneas. No hay commits vacíos, tags ni stash, y el árbol está limpio. Están firmados con la identidad del propietario, con trailer `Co-Authored-By: Claude`. Lista en `evidencia/commits-locales.txt` (informe 01).
+**54 commits, todos solo en local** (34 con contenido y 20 merges), 0 detrás de `origin/master`. Suman 124 archivos y +11 744/−1 598 líneas. No hay commits vacíos, tags ni stash, y el árbol está limpio. Están firmados con la identidad del propietario, con trailer de coautoría de asistente. Lista en `evidencia/commits-locales.txt` (informe 01).
 
 ### 3. ¿Qué funciona, qué falla, qué es simulación y qué falta probar?
 | Funciona (PROBADO en esta auditoría) | Falla o es engañoso (OBSERVADO o PROBADO) | Solo simulación o mock | Falta probar |

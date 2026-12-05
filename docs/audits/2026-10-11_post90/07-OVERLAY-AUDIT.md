@@ -273,7 +273,7 @@ Estados: **implementado + test** / **implementado no probado** / **ausente**.
 
 ## 4. Diseño SIN IMPLEMENTAR: editor simple de overlay
 
-Objetivo: que Marshall pueda activar el overlay, elegir métricas, ordenarlas, fijar tamaño y posición, ver una vista previa y volver a los valores por defecto. Nada de esto está implementado; es una propuesta.
+Objetivo: que el propietario pueda activar el overlay, elegir métricas, ordenarlas, fijar tamaño y posición, ver una vista previa y volver a los valores por defecto. Nada de esto está implementado; es una propuesta.
 
 ### 4.1 Mockup (ASCII)
 
@@ -392,7 +392,7 @@ Migración desde `overlayPrefs` (app.js:3482-3487): `show.cpu` → `cpu_temp` + 
 | AC-12 | JSON corrupto o `localStorage` corrupto → defaults sin romper el arranque | Test con valor `{` (OVL-10) |
 | AC-13 | Click-through y no-foco se mantienen (regresión) | Revisión de `main.js` + prueba manual |
 | AC-14 | Con backend caído, el overlay muestra "--" o estado de reconexión en menos de 2 s | Matar backend en prueba manual (OVL-04) |
-| AC-15 | En KDE Plasma (Bazzite) con juego a pantalla completa: posición, encima y click-through verificados y anotados en CP-8.10 | Prueba visual de Marshall; si falla, la UI muestra la limitación |
+| AC-15 | En KDE Plasma (Bazzite) con juego a pantalla completa: posición, encima y click-through verificados y anotados en CP-8.10 | Prueba visual del propietario; si falla, la UI muestra la limitación |
 
 Fuera de alcance: arrastrar el overlay (rompe click-through), overclock/undervolt desde el overlay, FPS medidos por la app (solo MangoHud).
 

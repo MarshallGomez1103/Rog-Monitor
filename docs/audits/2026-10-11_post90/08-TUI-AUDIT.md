@@ -5,7 +5,7 @@
 Fecha: 2026-10-10
 Repo: ~/MyFiles/Dev/Rog-Monitor, rama master, HEAD 7d49333 (sin push).
 Commits auditados: 4a65b87 `fix(tui): drop mouse/escape input and stop resampling on keypress` y a34df01 `feat(tui): Phase 4 ...`.
-Alcance: solo lectura del repo. El repo queda sin cambios (`git status` limpio). Los scripts de prueba viven en /tmp/claude-1000/tui-audit/, fuera del repo. No se tocó sysfs, ventiladores, GPU ni perfiles de energía, y no se pulsaron `p` ni `g`.
+Alcance: solo lectura del repo. El repo queda sin cambios (`git status` limpio). Los scripts de prueba viven en un directorio temporal, fuera del repo. No se tocó sysfs, ventiladores, GPU ni perfiles de energía, y no se pulsaron `p` ni `g`.
 
 ## Veredicto corto
 
@@ -92,7 +92,7 @@ Escenarios NO cubiertos por el repo:
 
 ## 4. Pruebas propias con pty (PROBADO)
 
-Scripts en /tmp/claude-1000/tui-audit/ (pty_check.py, pty_check_c.py, pty_check_e.py, pty_check_f.py, launcher.py). Ninguno dentro del repo. XDG_CONFIG/DATA/CACHE apuntan a un directorio temporal. Flags: `--no-gpu`, intervalo por defecto.
+Scripts en un directorio temporal (pty_check.py, pty_check_c.py, pty_check_e.py, pty_check_f.py, launcher.py). Ninguno dentro del repo. XDG_CONFIG/DATA/CACHE apuntan a un directorio temporal. Flags: `--no-gpu`, intervalo por defecto.
 
 **A. TTY 80x24: clic, rueda, z, x, F5, luego q** (pty_check.py). Resultado:
 - Sale con código **0** tras `q` (el proceso seguía vivo tras la entrada basura: `junk_alive: True`).
@@ -117,7 +117,7 @@ Scripts en /tmp/claude-1000/tui-audit/ (pty_check.py, pty_check_c.py, pty_check_
 
 Nota: las ventanas de 2 s no separan una muestra extra de la fase del temporizador. La prueba E sí lo hace, porque 63 eventos de muestreo por tecla darían ~63 muestras.
 
-## 5. Prueba manual reproducible para Marshall
+## 5. Prueba manual reproducible para el propietario
 
 Requisito: terminal sin tmux, de 80x24 o mayor, sin modificar nada del sistema.
 
