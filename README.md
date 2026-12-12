@@ -178,13 +178,14 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
   **S/M/L/XL** (100–200 %, applied live), look (**Classic**, the default;
   **Plain**, text only with a black outline; **Compact row**, everything on one
   line), the **row order** (↑ ↓ buttons) and each metric on its own (CPU/GPU
-  usage, temperature, watts and clock; RAM; VRAM; FPS; fan RPM; disk read/write;
-  battery % and W; a missing reading shows `—`). On KDE Wayland the compositor
+  usage, temperature, watts and clock; RAM; VRAM; FPS and its 1% low, off by
+  default; fan RPM; disk read/write; battery % and W; a missing reading shows
+  `—`). On KDE Wayland the compositor
   ignores the position and the offset, so the settings offer an **overlay
   compatibility mode (XWayland)** that restarts the app and then honours monitor,
   corner and offset (measured on 2 monitors). A **game mode** writes its own
   marked block to `~/.config/MangoHud/MangoHud.conf` so MangoHud draws the same
-  metrics inside the game (`mangohud %command%`; no fans, disk or battery, and
+  metrics inside the game (`mangohud %command%`; no fans, disk, battery or 1% low, and
   MangoHud keeps its own row order). It dims and shows `NO DATA` when samples
   stop for 6 s. Not yet verified over real fullscreen games (see roadmap and
   ADR-0007).

@@ -17,7 +17,7 @@ from .aura import AuraManager
 from .config import DATA_DIR, Config
 from .cpu import CpuReader
 from .fans import FanReader
-from .fps import read_fps
+from .fps import read_fps, read_fps_low1
 from .gpu import GpuReader
 from .history import Series
 from .i18n import Translator
@@ -328,6 +328,8 @@ class App:
             "aura": safe("aura", self.aura.snapshot, None),
             "power_control": safe("power_control", self.power.snapshot, None),
             "fps": None if IS_WINDOWS else safe("fps", read_fps, None),
+            # 1% low del mismo log de MangoHud (aditivo; cacheado 2 s en fps.py)
+            "fps_low1": None if IS_WINDOWS else safe("fps_low1", read_fps_low1, None),
             # «Mi sistema» (procedencia): aditivo, cacheado (60 s / 10 min / 1 h)
             "provenance": None if IS_WINDOWS else safe("provenance", self.provenance.read, None),
             "series": self.series,

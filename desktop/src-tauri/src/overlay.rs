@@ -21,7 +21,7 @@ pub const ROWS: [Row; 6] = [
     Row { id: "gpu", color: "#42d77d", metrics: &["gpu_usage", "gpu_temp", "gpu_power", "gpu_freq"] },
     Row { id: "ram", color: "#ff85c0", metrics: &["ram"] },
     Row { id: "vram", color: "#c4a1ff", metrics: &["vram"] },
-    Row { id: "fps", color: "#ffd84d", metrics: &["fps"] },
+    Row { id: "fps", color: "#ffd84d", metrics: &["fps", "fps_low1"] },
     Row { id: "fan", color: "#4fe3e8", metrics: &["fan"] },
 ];
 pub const DEFAULT_METRICS: [&str; 8] = ["cpu_usage", "cpu_temp", "cpu_power", "gpu_usage", "gpu_temp", "gpu_power", "fps", "fan"];
@@ -359,12 +359,17 @@ pub fn game_mode_lines(cfg: &OverlayCfg) -> Vec<String> {
     lines
 }
 
+/// Filas que el modo juego (MangoHud) no refleja: RPM de ASUS y el 1% low (su `fps_metrics`
+/// depende de la versión de MangoHud; mangohud-block.js missingRows).
 pub fn missing_rows(metrics: &[String]) -> Vec<&'static str> {
+    let mut out = vec![];
     if metrics.iter().any(|m| m == "fan") {
-        vec!["fans"]
-    } else {
-        vec![]
+        out.push("fans");
     }
+    if metrics.iter().any(|m| m == "fps_low1") {
+        out.push("low1");
+    }
+    out
 }
 
 pub fn read_enabled(file: &Path, m: &Markers) -> bool {
@@ -433,6 +438,11 @@ mod tests {
         assert_eq!(c.corner, "top-right");
         assert_eq!(c.offset_x, 2000.0);
         assert_eq!(c.metrics, vec!["cpu_temp", "fps"]);
+        // 1% low: métrica conocida en la fila FPS (el overlay la recibe tal cual)
+        let low = normalize_cfg(&json!({"metrics": ["fps_low1", "fps"]}), &prev);
+        assert_eq!(low.metrics, vec!["fps", "fps_low1"]);
+        assert_eq!(missing_rows(&low.metrics), vec!["low1"]);
+        assert!(!game_mode_lines(&low).iter().any(|l| l.contains("low")));
         assert_eq!(c.scale, "M");
         let c2 = normalize_cfg(&json!({"monitor": null}), &OverlayCfg { monitor: Some(2), ..prev.clone() });
         assert_eq!(c2.monitor, None);

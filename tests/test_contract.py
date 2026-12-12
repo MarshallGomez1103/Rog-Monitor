@@ -48,6 +48,7 @@ REQUIRED = {
     "platform_profile": "dict|null", "platform_profile.asus_wmi": "bool",
     "platform_profile.choices": "list",
     "rapl_available": "bool", "cpu_watts": "num|null", "fps": "num|null",
+    "fps_low1": "num|null",  # aditivo: 1% low (overlay-metrics.js)
     "power_control": "dict|null",
     # fans
     "fans": "list", "fans[].label": "str", "fans[].rpm": "num|null",

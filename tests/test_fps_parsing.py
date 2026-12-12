@@ -256,5 +256,138 @@ class ReadFps(FpsBase):
         self.assertIsNone(fps.read_fps())
 
 
+# --------------------------------------------------------------------------- 1% low
+
+LOW_HEADER = "fps,frametime,cpu_load,gpu_load,elapsed\n"
+
+
+def low_rows(frametimes, step_ms=100, t0_ns=0, elapsed=True):
+    """Filas MangoHud con `elapsed` en ns (una cada step_ms) o sin esa columna."""
+    out = []
+    for i, ft in enumerate(frametimes):
+        fpsv = 1000.0 / ft if isinstance(ft, (int, float)) and ft > 0 else 0
+        cells = [f"{fpsv:.2f}", str(ft), "10", "90"]
+        if elapsed:
+            cells.append(str(t0_ns + i * step_ms * 1_000_000))
+        out.append(",".join(cells))
+    return "\n".join(out) + "\n"
+
+
+class Low1FromCsv(FpsBase):
+    def test_hundred_steady_rows_give_the_steady_fps(self):
+        p = self.write_csv("a.csv", PREAMBLE + LOW_HEADER + low_rows([10.0] * 100))
+        self.assertEqual(fps._low1_from_csv(p), 100.0)
+
+    def test_slowest_one_percent_is_averaged(self):
+        # 200 filas: k = 2 -> media de 40 ms y 60 ms = 50 ms -> 20 FPS
+        fts = [8.0] * 198 + [40.0, 60.0]
+        p = self.write_csv("a.csv", PREAMBLE + LOW_HEADER + low_rows(fts, step_ms=50))
+        self.assertEqual(fps._low1_from_csv(p), 20.0)
+
+    def test_window_is_the_last_ten_seconds_once_there_are_enough_rows(self):
+        # un tirón viejo (hace > 10 s) no cuenta si la ventana reciente ya tiene 100 filas
+        fts = [100.0] + [10.0] * 150  # 100 ms por fila: el tirón está a 15 s
+        p = self.write_csv("a.csv", LOW_HEADER + low_rows(fts, step_ms=100))
+        self.assertEqual(fps._low1_from_csv(p), 100.0)
+
+    def test_window_grows_back_to_min_rows_at_slow_log_interval(self):
+        # log_interval=500 (lo que configura la app): 10 s son 20 filas, se extiende
+        # hasta 100 filas (50 s) sin pasar de 60 s
+        fts = [25.0] + [10.0] * 99
+        p = self.write_csv("a.csv", LOW_HEADER + low_rows(fts, step_ms=500))
+        self.assertEqual(fps._low1_from_csv(p), 40.0)
+
+    def test_rows_older_than_max_span_never_count(self):
+        # 100 filas cada 1 s = 99 s de log: solo 61 caben en 60 s -> None
+        p = self.write_csv("a.csv", LOW_HEADER + low_rows([10.0] * 100, step_ms=1000))
+        self.assertIsNone(fps._low1_from_csv(p))
+
+    def test_too_few_rows_is_none(self):
+        p = self.write_csv("a.csv", PREAMBLE + LOW_HEADER + low_rows([10.0] * 99))
+        self.assertIsNone(fps._low1_from_csv(p))
+
+    def test_no_frametime_column_is_none(self):
+        rows = "".join(f"{60 + i % 3},10,90\n" for i in range(300))
+        p = self.write_csv("a.csv", PREAMBLE + "fps,cpu_load,gpu_load\n" + rows)
+        self.assertIsNone(fps._low1_from_csv(p))
+
+    def test_without_elapsed_uses_the_last_min_rows(self):
+        fts = [50.0] * 20 + [10.0] * 99 + [20.0]
+        p = self.write_csv("a.csv", HEADER.replace("\n", "") + "\n" + low_rows(fts, elapsed=False))
+        self.assertEqual(fps._low1_from_csv(p), 50.0)  # peor de las últimas 100 = 20 ms
+
+    def test_preamble_numbers_are_not_rows(self):
+        # el preámbulo trae un número en la columna frametime: no es una muestra
+        pre = "os,frametime_hint\nBazzite,999\n"
+        p = self.write_csv("a.csv", pre + LOW_HEADER + low_rows([10.0] * 100))
+        self.assertEqual(fps._low1_from_csv(p), 100.0)
+
+    def test_nan_inf_zero_negative_and_garbage_are_skipped(self):
+        bad = "\n".join(f"60,{v},1,1,{i}" for i, v in
+                        enumerate(("nan", "inf", "-inf", "0", "-3", "abc", "")))
+        p = self.write_csv("a.csv", LOW_HEADER + bad + "\n" + low_rows([10.0] * 99, t0_ns=10))
+        self.assertIsNone(fps._low1_from_csv(p))  # 99 válidas: no llega al mínimo
+        p = self.write_csv("b.csv", LOW_HEADER + bad + "\n" + low_rows([10.0] * 100, t0_ns=10))
+        self.assertEqual(fps._low1_from_csv(p), 100.0)
+
+    def test_nan_elapsed_falls_back_to_row_count(self):
+        body = low_rows([10.0] * 99) + "100,10.0,1,1,nan\n"
+        p = self.write_csv("a.csv", LOW_HEADER + body)
+        self.assertEqual(fps._low1_from_csv(p), 100.0)
+
+    def test_partial_last_line_is_dropped(self):
+        # "9" podría ser "99.5" cortado: no cuenta como muestra de 9 ms
+        p = self.write_csv("a.csv", LOW_HEADER + low_rows([20.0] * 100) + "50,9")
+        self.assertEqual(fps._low1_from_csv(p), 50.0)
+
+    def test_partial_first_line_of_tail_is_dropped(self):
+        rows = low_rows([10.0] * 2000)
+        p = self.write_csv("big.csv", PREAMBLE + LOW_HEADER + rows)
+        self.assertGreater(p.stat().st_size, fps._LOW1_TAIL_BYTES)
+        self.assertEqual(fps._low1_from_csv(p), 100.0)
+
+    def test_out_of_order_elapsed_stops_the_window(self):
+        # una fila con elapsed mayor que la última (log reescrito) corta la ventana
+        body = low_rows([10.0], t0_ns=999_000_000_000) + low_rows([10.0] * 100)
+        p = self.write_csv("a.csv", LOW_HEADER + body)
+        self.assertEqual(fps._low1_from_csv(p), 100.0)
+
+    def test_header_only_and_missing_file_are_none(self):
+        self.assertIsNone(fps._low1_from_csv(self.write_csv("h.csv", PREAMBLE + LOW_HEADER)))
+        self.assertIsNone(fps._low1_from_csv(self.logs / "nada.csv"))
+
+
+class ReadFpsLow1(FpsBase):
+    def setUp(self):
+        super().setUp()
+        fps._low1_cache.clear()
+        self.addCleanup(fps._low1_cache.clear)
+        self.mono = [100.0]
+        p = mock.patch.object(fps.time, "monotonic", side_effect=lambda: self.mono[0])
+        p.start()
+        self.addCleanup(p.stop)
+        self.conf.write_text(f"output_folder={self.logs}\n")
+
+    def test_reads_the_freshest_log(self):
+        self.write_csv("run.csv", PREAMBLE + LOW_HEADER + low_rows([16.0] * 100))
+        self.assertEqual(fps.read_fps_low1(), 62.5)
+
+    def test_no_fresh_log_is_none(self):
+        self.write_csv("run.csv", LOW_HEADER + low_rows([16.0] * 100), age=60)
+        self.assertIsNone(fps.read_fps_low1())
+
+    def test_result_is_cached_for_the_ttl(self):
+        self.write_csv("run.csv", LOW_HEADER + low_rows([16.0] * 100))
+        with mock.patch.object(fps, "_low1_from_csv", wraps=fps._low1_from_csv) as spy:
+            self.assertEqual(fps.read_fps_low1(), 62.5)
+            self.mono[0] += fps.LOW1_TTL_S / 2
+            self.write_csv("run.csv", LOW_HEADER + low_rows([20.0] * 100))
+            self.assertEqual(fps.read_fps_low1(), 62.5)  # aún en caché
+            self.assertEqual(spy.call_count, 1)
+            self.mono[0] += fps.LOW1_TTL_S
+            self.assertEqual(fps.read_fps_low1(), 50.0)
+            self.assertEqual(spy.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -15,7 +15,8 @@ test('catálogo: 8 filas (orden de catálogo); CPU y GPU con uso, temperatura, v
   assert.deepStrictEqual(M.ROWS[1].metrics, ['gpu_usage', 'gpu_temp', 'gpu_power', 'gpu_freq']);
   assert.deepStrictEqual(M.ROWS[6].metrics, ['disk_read', 'disk_write']);
   assert.deepStrictEqual(M.ROWS[7].metrics, ['bat_pct', 'bat_power']);
-  assert.strictEqual(M.METRICS.length, 16);
+  assert.deepStrictEqual(M.ROWS[4].metrics, ['fps', 'fps_low1']);
+  assert.strictEqual(M.METRICS.length, 17);
   assert.deepStrictEqual(M.DEFAULT_ORDER, M.ROW_IDS);
 });
 
@@ -75,10 +76,32 @@ test('rows: cada métrica elegida es una celda con su unidad; valores del contra
   assert.deepStrictEqual(cellsOf(rows, 'gpu'), [['55', '%'], ['71', '°C'], ['95', 'W'], ['1830', 'MHz']]);
   assert.deepStrictEqual(cellsOf(rows, 'ram'), [['11.5', 'GB']]);
   assert.deepStrictEqual(cellsOf(rows, 'vram'), [['3.5', 'GB']]);
-  assert.deepStrictEqual(cellsOf(rows, 'fps'), [['144', '']]);
+  assert.deepStrictEqual(cellsOf(rows, 'fps'), [['144', ''], ['—', '']]); // FULL sin fps_low1
   assert.deepStrictEqual(cellsOf(rows, 'fan'), [['3200', 'RPM'], ['0', 'RPM']]);
   assert.deepStrictEqual(rows.find((r) => r.id === 'fan').cells.map((c) => c.key), ['CPU', 'GPU']);
   assert.deepStrictEqual(rows[0].cells.map((c) => c.metric), ['cpu_usage', 'cpu_temp', 'cpu_power', 'cpu_freq']);
+});
+
+test('1% low: celda propia en la fila FPS con clave «1% LOW», entera, "—" sin dato; no va por defecto', () => {
+  assert.ok(!M.DEFAULT_METRICS.includes('fps_low1'));
+  const fpsRow = (stats, metrics) => plain(M.rows(stats, metrics)).find((r) => r.id === 'fps');
+  const row = fpsRow({ fps: 143.7, fps_low1: 97.6 }, ['fps', 'fps_low1']);
+  assert.deepStrictEqual(row.cells.map((c) => [c.metric, c.key, c.text, c.unit, c.level]),
+    [['fps', undefined, '144', '', null], ['fps_low1', '1% LOW', '98', '', null]]);
+  // solo el 1% low (sin FPS): la fila sigue siendo FPS, con una celda
+  assert.deepStrictEqual(fpsRow({ fps_low1: 40 }, ['fps_low1']).cells.map((c) => c.text), ['40']);
+  for (const bad of [null, undefined, NaN, 'x', Infinity]) {
+    assert.strictEqual(fpsRow({ fps: 60, fps_low1: bad }, ['fps_low1']).cells[0].text, '—', String(bad));
+  }
+  assert.strictEqual(fpsRow({ fps_low1: 0 }, ['fps_low1']).cells[0].text, '0');
+  // el orden de filas elegido se respeta y la celda va detrás del FPS dentro de la fila
+  const ids = plain(M.rows({ fps: 60, fps_low1: 45 }, ['fps_low1', 'cpu_temp', 'fps'], null, ['fps', 'cpu']));
+  assert.deepStrictEqual(ids.map((r) => r.id), ['fps', 'cpu']);
+  assert.deepStrictEqual(ids[0].cells.map((c) => c.metric), ['fps', 'fps_low1']);
+  assert.strictEqual(M.metricKey('fps_low1'), 'overlay.m_low1');
+  for (const l of LANGS) assert.ok(M.STRINGS['overlay.m_low1'][l], l);
+  assert.strictEqual(M.SAMPLE_STATS.fps_low1, 98);
+  assert.ok(M.SAMPLE_STATS.fps_low1 <= M.SAMPLE_STATS.fps);
 });
 
 test('rows: una fila sin métricas elegidas no se pinta; solo la métrica elegida aparece', () => {
@@ -135,7 +158,7 @@ test('MangoHud: cada métrica tiene su clave equivalente (FAN no existe en Mango
   assert.deepStrictEqual(plain(M.MANGO_KEYS), {
     cpu_usage: 'cpu_stats', cpu_temp: 'cpu_temp', cpu_power: 'cpu_power', cpu_freq: 'cpu_mhz',
     gpu_usage: 'gpu_stats', gpu_temp: 'gpu_temp', gpu_power: 'gpu_power', gpu_freq: 'gpu_core_clock',
-    ram: 'ram', vram: 'vram', fps: 'fps', fan: null,
+    ram: 'ram', vram: 'vram', fps: 'fps', fps_low1: null, fan: null,
     disk_read: null, disk_write: null, bat_pct: null, bat_power: null,
   });
 });

@@ -21,7 +21,7 @@
     { id: 'gpu', label: 'GPU', color: '#42d77d', metrics: ['gpu_usage', 'gpu_temp', 'gpu_power', 'gpu_freq'] },
     { id: 'ram', label: 'RAM', color: '#ff85c0', metrics: ['ram'] },
     { id: 'vram', label: 'VRAM', color: '#c4a1ff', metrics: ['vram'] },
-    { id: 'fps', label: 'FPS', color: '#ffd84d', metrics: ['fps'] },
+    { id: 'fps', label: 'FPS', color: '#ffd84d', metrics: ['fps', 'fps_low1'] },
     { id: 'fan', label: 'FAN', color: '#4fe3e8', metrics: ['fan'] },
     { id: 'disk', label: 'DISK', color: PALETTE.unit, metrics: ['disk_read', 'disk_write'] },
     { id: 'bat', label: 'BAT', color: PALETTE.unit, metrics: ['bat_pct', 'bat_power'] },
@@ -30,6 +30,8 @@
   const ROW_BY_ID = Object.fromEntries(ROWS.map((r) => [r.id, r]));
   const DEFAULT_ORDER = ROW_IDS.slice();
   const METRICS = ROWS.flatMap((r) => r.metrics);
+  // 1% low (fps_low1) no va por defecto: necesita ≥ 100 filas del log de MangoHud (≈ 50 s con el
+  // registro a 500 ms que configura la app), así que al empezar solo pintaría «—»; se activa en el editor.
   const DEFAULT_METRICS = ['cpu_usage', 'cpu_temp', 'cpu_power', 'gpu_usage', 'gpu_temp', 'gpu_power', 'fps', 'fan'];
   const SCALES = { S: 1, M: 1.25, L: 1.5, XL: 2 };
   const SCALE_IDS = Object.keys(SCALES);
@@ -50,13 +52,14 @@
   const SKIN_IDS = Object.keys(SKINS);
   const DEFAULT_SKIN = 'mango';
 
-  // MangoHud: clave equivalente de cada métrica (no tiene RPM de ventiladores ASUS). Disco: los
+  // MangoHud: clave equivalente de cada métrica (no tiene RPM de ventiladores ASUS). 1% low: su
+  // `fps_metrics` solo existe en versiones recientes de MangoHud, así que no se emite. Disco: los
   // io_read/io_write de MangoHud son del proceso del juego, no del disco. Batería: no se emite para
   // no apagar (con `=0`) lo que el usuario tenga en su propio MangoHud.conf.
   const MANGO_KEYS = {
     cpu_usage: 'cpu_stats', cpu_temp: 'cpu_temp', cpu_power: 'cpu_power', cpu_freq: 'cpu_mhz',
     gpu_usage: 'gpu_stats', gpu_temp: 'gpu_temp', gpu_power: 'gpu_power', gpu_freq: 'gpu_core_clock',
-    ram: 'ram', vram: 'vram', fps: 'fps', fan: null,
+    ram: 'ram', vram: 'vram', fps: 'fps', fps_low1: null, fan: null,
     disk_read: null, disk_write: null, bat_pct: null, bat_power: null,
   };
 
@@ -171,11 +174,13 @@
       case 'disk_write': return [diskSum(s, 'write_mbps'), 'MB/s', 1];
       case 'bat_pct': return [(s.battery || {}).capacity, '%', 0];
       case 'bat_power': return [(s.battery || {}).watts, 'W', 1];
+      case 'fps_low1': return [s.fps_low1, '', 0]; // 1% low (backend: fps.py, None sin log suficiente)
       default: return [s.fps, '', 0]; // fps
     }
   }
 
-  const DISK_KEYS = { disk_read: 'RD', disk_write: 'WR' };
+  // Clave corta delante del valor cuando una fila tiene varias celdas del mismo tipo.
+  const CELL_KEYS = { disk_read: 'RD', disk_write: 'WR', fps_low1: '1% LOW' };
 
   // Filas a pintar en el orden elegido: solo las que tienen alguna métrica activa; una celda por
   // métrica (dentro de la fila el orden es el del catálogo).
@@ -201,7 +206,7 @@
         if (m.endsWith('_temp')) level = tempLevel(v, lim[r.id] || DEFAULT_LIMITS[r.id]);
         else if (m === 'bat_pct') level = batteryLevel(v, s.battery);
         const cell = { metric: m, text: fmt(v, d), unit, level };
-        if (DISK_KEYS[m]) cell.key = DISK_KEYS[m];
+        if (CELL_KEYS[m]) cell.key = CELL_KEYS[m];
         cells.push(cell);
       }
       if (cells.length) out.push({ id: r.id, label: r.label, color: r.color, cells });
@@ -251,7 +256,7 @@
     gpu: { active: { util: 97, temp: 74, power: 115, clock_mhz: 2280, vram_used: 6656 } },
     sys: { ram_used_gb: 14.2, disk_io: [{ read_mbps: 38.5, write_mbps: 4.1 }] },
     battery: { capacity: 86, watts: 0, status: 'Full', on_ac: true },
-    fps: 144,
+    fps: 144, fps_low1: 98,
     fans: [{ label: 'cpu_fan', rpm: 4300 }, { label: 'gpu_fan', rpm: 4600 }],
   };
 
@@ -269,6 +274,7 @@
     'overlay.m_ram': { es: 'RAM usada (GB)', en: 'RAM used (GB)', fr: 'RAM utilisée (Go)', it: 'RAM usata (GB)', pt: 'RAM usada (GB)', zh: '已用内存 (GB)', ja: '使用中の RAM (GB)', ko: '사용 중인 RAM (GB)' },
     'overlay.m_vram': { es: 'VRAM usada (GB)', en: 'VRAM used (GB)', fr: 'VRAM utilisée (Go)', it: 'VRAM usata (GB)', pt: 'VRAM usada (GB)', zh: '已用显存 (GB)', ja: '使用中の VRAM (GB)', ko: '사용 중인 VRAM (GB)' },
     'overlay.m_fps': { es: 'FPS del juego (MangoHud)', en: 'Game FPS (MangoHud)', fr: 'FPS du jeu (MangoHud)', it: 'FPS del gioco (MangoHud)', pt: 'FPS do jogo (MangoHud)', zh: '游戏 FPS（MangoHud）', ja: 'ゲームの FPS（MangoHud）', ko: '게임 FPS (MangoHud)' },
+    'overlay.m_low1': { es: '1% low (FPS mínimos, MangoHud)', en: '1% low (MangoHud)', fr: '1 % low (FPS minimum, MangoHud)', it: '1% low (FPS minimi, MangoHud)', pt: '1% low (FPS mínimos, MangoHud)', zh: '1% low（最低帧率，MangoHud）', ja: '1% low（最低 FPS、MangoHud）', ko: '1% low (최저 FPS, MangoHud)' },
     'overlay.m_fan': { es: 'Ventiladores (RPM)', en: 'Fans (RPM)', fr: 'Ventilateurs (tr/min)', it: 'Ventole (RPM)', pt: 'Ventoinhas (RPM)', zh: '风扇（转速）', ja: 'ファン（回転数）', ko: '팬 (RPM)' },
     'overlay.m_disk_read': { es: 'Lectura de disco (MB/s)', en: 'Disk read (MB/s)', fr: 'Lecture disque (Mo/s)', it: 'Lettura disco (MB/s)', pt: 'Leitura de disco (MB/s)', zh: '磁盘读取 (MB/s)', ja: 'ディスク読み込み (MB/s)', ko: '디스크 읽기 (MB/s)' },
     'overlay.m_disk_write': { es: 'Escritura de disco (MB/s)', en: 'Disk write (MB/s)', fr: 'Écriture disque (Mo/s)', it: 'Scrittura disco (MB/s)', pt: 'Escrita de disco (MB/s)', zh: '磁盘写入 (MB/s)', ja: 'ディスク書き込み (MB/s)', ko: '디스크 쓰기 (MB/s)' },

@@ -15,7 +15,8 @@ except ImportError:  # unittest desde la raíz del repositorio
 def tui_backend():
     with ExitStack() as stack:
         for name, value in (("asus_profile", "performance"),
-                            ("ppd_profile", "balanced"), ("read_fps", 59.5)):
+                            ("ppd_profile", "balanced"), ("read_fps", 59.5),
+                            ("read_fps_low1", 41.2)):
             stack.enter_context(mock.patch.object(app, name, return_value=value))
         for name in ("run", "Popen"):
             stack.enter_context(mock.patch(

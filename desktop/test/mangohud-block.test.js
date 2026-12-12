@@ -117,6 +117,8 @@ test('missingRows: lo que MangoHud no puede mostrar (ventiladores ASUS) se dice,
   assert.deepStrictEqual(M.missingRows(null), ['fans'], 'sin prefs: defaults (incluyen FAN)');
   // disco (io_read de MangoHud es del proceso) y batería (no se emite) tampoco se reflejan
   assert.deepStrictEqual(M.missingRows(['disk_write', 'bat_power', 'fan']), ['fans', 'disk', 'bat']);
+  assert.deepStrictEqual(M.missingRows(['fps', 'fps_low1']), ['low1'], '1% low: MangoHud no lo garantiza');
+  assert.ok(!M.gameModeLines({ metrics: ['fps_low1'] }).some((l) => /low/.test(l)), 'sin clave de MangoHud para el 1% low');
 });
 
 test('gameModeLines: disco y batería no añaden líneas (no se pisa lo que el usuario tenga en su MangoHud.conf)', () => {
