@@ -138,6 +138,54 @@ DEFAULTS = {
 # only visible in its text output. These markers mean "it did not apply".
 FAILURE_MARKERS = ("not supported", "error:", "failed", "no such")
 
+# Zonas básicas del teclado según asusd (AuraZone, propiedad D-Bus
+# SupportedBasicZones): 0=None (todo el teclado), 1..4=Key1..Key4 (izquierda a
+# derecha), 5=Logo, 6/7=barra de luz. El modo música por zonas SOLO usa Key1..Key4
+# y solo si asusctl además acepta `--zone` en `aura effect static`. El token que
+# se pasa a `--zone` es el número de la zona ("1".."4"), la forma que documenta
+# la ayuda de asusctl ("e.g, 0, 1, one, logo"). Cualquier otro valor se ignora:
+# nunca se manda una zona que asusd no haya anunciado.
+KEY_ZONE_NUMS = (1, 2, 3, 4)
+
+
+def _parse_dbus_uint_array(out: str) -> list[int] | None:
+    """Parse `busctl get-property` output of type `au` ("au 3 1 2 3").
+
+    Devuelve la lista de números o None si la salida no tiene esa forma (tipo
+    distinto, cuenta que no cuadra): ante la duda, nada.
+    """
+    toks = (out or "").split()
+    if len(toks) < 2 or toks[0] != "au" or not all(t.isdigit() for t in toks[1:]):
+        return None
+    nums = [int(t) for t in toks[1:]]
+    if nums[0] != len(nums) - 1:
+        return None
+    return nums[1:]
+
+
+def zone_support(zone_nums: list[int] | None, static_help: str | None) -> dict:
+    """Decide si el modo música puede direccionar zonas (función pura).
+
+    - zone_nums: números de SupportedBasicZones (None = asusd no respondió).
+    - static_help: salida de `asusctl aura effect static --help` (None = no hay).
+    Requiere >= 2 zonas Key1..Key4 Y `--zone` en la ayuda; si no, una sola zona
+    (comportamiento de siempre) con un reason_code para la UI.
+    """
+    keys = sorted({n for n in (zone_nums or []) if n in KEY_ZONE_NUMS})
+    if zone_nums is None:
+        reason = "zones_unknown"
+    elif static_help is None or "--zone" not in static_help.lower():
+        reason = "zone_flag_missing"
+    elif len(keys) < 2:
+        reason = "single_zone"
+    else:
+        reason = None
+    if reason:
+        return {"supported": False, "count": 1, "ids": [], "reason_code": reason}
+    return {"supported": True, "count": len(keys), "ids": [str(n) for n in keys],
+            "reason_code": None}
+
+
 # asusctl `aura effect` subcommands listed in AuraModeNum order (9 is unused).
 MODE_NUM_TO_ID = {
     0: "static", 1: "breathe", 2: "rainbow-cycle", 3: "rainbow-wave",
@@ -438,22 +486,50 @@ class AuraManager:
             caps = dict(caps, **override)
         return caps
 
+    @staticmethod
+    def _aura_dbus_path() -> str | None:
+        """Ruta D-Bus del teclado Aura en asusd (lectura, sin root)."""
+        ok, out = _run(
+            ["busctl", "--system", "tree", "xyz.ljones.Asusd"], timeout=2.0)
+        if not ok:
+            return None
+        for line in out.splitlines():
+            match = re.search(r"/xyz/ljones/aura/[A-Za-z0-9_]+", line)
+            if match:
+                return match.group(0)
+        return None
+
+    def _zone_support(self) -> dict:
+        """Zonas que el modo música puede direccionar (solo lecturas).
+
+        busctl get-property SupportedBasicZones + `asusctl aura effect static
+        --help`; no escribe nada al teclado.
+        """
+        if not self.asusctl:
+            return zone_support(None, None)
+        path = self._aura_dbus_path()
+        nums = None
+        if path:
+            ok, out = _run([
+                "busctl", "--system", "get-property", "xyz.ljones.Asusd", path,
+                "xyz.ljones.Aura", "SupportedBasicZones",
+            ], timeout=2.0)
+            nums = _parse_dbus_uint_array(out) if ok else None
+        if nums is None:
+            return zone_support(None, None)
+        # La ayuda de asusctl no cambia mientras corre la app: se lee una vez.
+        if getattr(self, "_static_help", False) is False:
+            ok, help_text = _run([self.asusctl, "aura", "effect", "static", "--help"], timeout=3.0)
+            self._static_help = help_text if ok else None
+        return zone_support(nums, self._static_help)
+
     def _supported_effect_ids(self) -> set[str] | None:
         """Effect ids the keyboard firmware actually accepts, via asusd D-Bus.
 
         Returns None when asusd can't be queried, so callers keep the full
         list and fall back to learn-on-failure.
         """
-        ok, out = _run(
-            ["busctl", "--system", "tree", "xyz.ljones.Asusd"], timeout=2.0)
-        if not ok:
-            return None
-        path = None
-        for line in out.splitlines():
-            match = re.search(r"/xyz/ljones/aura/[A-Za-z0-9_]+", line)
-            if match:
-                path = match.group(0)
-                break
+        path = self._aura_dbus_path()
         if not path:
             return None
         ok, out = _run([
@@ -616,6 +692,8 @@ class AuraManager:
             "music": {
                 "available": bool(self.music_source),
                 "source": os.path.basename(self.music_source) if self.music_source else None,
+                # Zonas para el modo música por bandas (1 = comportamiento de siempre).
+                "zones": self._zone_support(),
             },
             "peripherals": self._detect_peripherals(),
             "profiles": store.get("profiles", []),
@@ -673,6 +751,12 @@ def apply_state(raw: dict) -> dict:
         low = out.lower()
         failed = (not ok) or any(marker in low for marker in FAILURE_MARKERS)
         if failed:
+            if state["zone"]:
+                # Un fallo con --zone habla de la ZONA, no del efecto: no se marca
+                # «static» como no soportado (dejaría el teclado sin modo básico).
+                # El modo música vuelve a una sola zona al recibir zone_failed.
+                return {"ok": False, "err": _clean_error(out) or "Falló el comando Aura.",
+                        "command": command, "raw": out, "zone_failed": True}
             # asusctl may accept the syntax but the keyboard rejects the mode;
             # remember it so we stop offering it, and report a clear message.
             if "not supported" in low or "not support" in low:
@@ -687,9 +771,12 @@ def apply_state(raw: dict) -> dict:
         if out:
             outputs.append(out)
 
-    store = _load_store()
-    store["last_applied"] = state
-    _save_store(store)
+    # persist=False: fotogramas del modo música (transitorios). No pisan
+    # last_applied, así el arranque restaura lo que eligió el usuario.
+    if raw.get("persist", True) is not False:
+        store = _load_store()
+        store["last_applied"] = state
+        _save_store(store)
     return {"ok": True, "state": state, "out": "\n".join(outputs).strip()}
 
 
@@ -787,6 +874,14 @@ def apply_startup_profile() -> dict:
     return {"ok": True, "skipped": True}
 
 
+def zone_info() -> dict:
+    """Zonas para el modo música, leídas en el momento (CLI `zones`)."""
+    mgr = AuraManager.__new__(AuraManager)
+    # Sin _discover_effects: solo hace falta asusctl y las dos lecturas de zonas.
+    mgr.asusctl = _find_binary(ASUSCTL_CANDIDATES)
+    return mgr._zone_support()
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m rog_monitor.aura")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -808,6 +903,7 @@ def main(argv=None) -> int:
     start_p.add_argument("--enabled", action="store_true")
 
     sub.add_parser("apply-startup")
+    sub.add_parser("zones")
 
     args = parser.parse_args(argv)
     payload = None
@@ -835,6 +931,9 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "apply-startup":
         print(json.dumps(apply_startup_profile()))
+        return 0
+    if args.cmd == "zones":
+        print(json.dumps(zone_info()))
         return 0
     return 1
 
