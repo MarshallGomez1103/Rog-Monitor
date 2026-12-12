@@ -329,7 +329,7 @@ class App:
             "power_control": safe("power_control", self.power.snapshot, None),
             "fps": None if IS_WINDOWS else safe("fps", read_fps, None),
             # «Mi sistema» (procedencia): aditivo, cacheado (60 s / 10 min / 1 h)
-            "provenance": safe("provenance", self.provenance.read, None),
+            "provenance": None if IS_WINDOWS else safe("provenance", self.provenance.read, None),
             "series": self.series,
             "events": self.alerts.events,
             "limits": self.config["temp_colors"],
