@@ -62,7 +62,7 @@ class GetSettings(SettingsBase):
         self.assertEqual(out["lang"], "es")
         self.assertEqual(out["alerts"]["cpu_temp_warn"], 80)
         self.assertEqual(out["alerts"]["gpu_temp_warn"], 85)
-        self.assertEqual(out["appearance"], {"theme": "magma", "mode": "dark", "zoom_level": 0})
+        self.assertEqual(out["appearance"], {"theme": "thomas", "mode": "dark", "zoom_level": 0})
         self.assertEqual(out["dashboard_layout"], {})
         self.assertEqual(out["aura_draft"], {})
         self.assertIs(out["ui_prefs_migrated"], False)
@@ -306,6 +306,10 @@ class Appearance(SettingsBase):
     def test_valid_theme_mode_zoom(self):
         res = settings.update_settings({"appearance": {"theme": "aurora", "mode": "light", "zoom_level": 1.5}})
         self.assertEqual(res["appearance"], {"theme": "aurora", "mode": "light", "zoom_level": 1.5})
+
+    def test_thomas_theme_is_valid(self):
+        res = settings.update_settings({"appearance": {"theme": "thomas"}})
+        self.assertEqual(res["appearance"]["theme"], "thomas")
 
     def test_unknown_theme_and_mode_are_dropped_keeping_current(self):
         settings.update_settings({"appearance": {"theme": "aurora"}})

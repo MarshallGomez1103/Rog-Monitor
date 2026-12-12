@@ -20,7 +20,7 @@ DEFAULTS = {
     "close_action": "quit",
     "ui_prefs_migrated": False,
     "appearance": {
-        "theme": "magma",
+        "theme": "thomas",
         "mode": "dark",
         "zoom_level": 0,
     },
