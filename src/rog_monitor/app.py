@@ -11,7 +11,7 @@ import traceback
 from rich.console import Console
 from rich.live import Live
 
-from . import actions, hwmon, ui
+from . import actions, history_store, hwmon, ui
 from .alerts import AlertEngine
 from .aura import AuraManager
 from .config import DATA_DIR, Config
@@ -33,8 +33,9 @@ THEME_CYCLE = list(ui.THEMES)
 ERROR_LOG = DATA_DIR / "error.log"
 # El escritorio muestra los procesos que quepan en su bloque (hasta PROCS_TOP); la TUI, 5.
 PROCS_TOP = 25
-BOUND_KEYS = frozenset("qhvtpgefiu[]")  # teclas con acción; cualquier otra se ignora
+BOUND_KEYS = frozenset("qhvtpgefiul[]")  # teclas con acción; cualquier otra se ignora
 EVENT_FILTERS = ("all", "warn", "crit")  # filtro de severidad del panel de eventos (f)
+LONG_HISTORY_TTL = 60.0  # s: la vista de 24 h (tecla l) relee SQLite como mucho una vez por minuto
 
 
 def _next_deadline(prev: float, interval: float, now: float) -> float:
@@ -142,6 +143,10 @@ class App:
         self._gpu_results: queue.Queue = queue.Queue()
         self._resized = False  # bandera para SIGWINCH
         self._reader_errors: set[str] = set()  # lectores que fallan ahora (log único)
+        # Historial persistente: se abre solo en los bucles largos (run / run_json stream).
+        self.history: history_store.HistoryStore | None = None
+        self._long_history = None
+        self._long_history_at = 0.0
 
     def flash(self, message: str) -> None:
         self.message = message
@@ -172,6 +177,64 @@ class App:
         self._reader_errors.discard(name)
         return value
 
+    def _start_history(self) -> None:
+        """Abre el historial SQLite si config.history.enabled. Nunca lanza.
+
+        Config real siempre trae el dict `history` (DEFAULTS); sin él (fakes) no se abre."""
+        hist = getattr(self, "config", None) and self.config.get("history")
+        if not isinstance(hist, dict) or not hist.get("enabled", True):
+            return
+        try:
+            self.history = history_store.HistoryStore(
+                retention_days=hist.get("retention_days", history_store.DEFAULT_RETENTION_DAYS),
+                warn=self._log_line)
+        except Exception:
+            self.history = None
+
+    def _stop_history(self) -> None:
+        store, self.history = getattr(self, "history", None), None
+        if store is not None:
+            try:
+                store.close()
+            except Exception:
+                pass
+
+    def _log_line(self, text: str) -> None:
+        """Una línea en error.log, sin aviso en pantalla (degradación silenciosa)."""
+        try:
+            ERROR_LOG.parent.mkdir(parents=True, exist_ok=True)
+            with open(ERROR_LOG, "a") as fh:
+                fh.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
+        except OSError:
+            pass
+
+    def _record_history(self, cpu, active, sysd, fans, watts) -> None:
+        """Hook por tick: solo acumula en memoria (una fila por minuto la escribe el store)."""
+        store = getattr(self, "history", None)
+        if store is None:
+            return
+        try:
+            store.add(history_store.tick_values(cpu, active, sysd, fans, watts), now=time.time())
+        except Exception:
+            # Un fallo del historial jamás tumba el tick: se registra una vez y se apaga.
+            self.history = None
+            self._log_line("history: unexpected error, history disabled\n"
+                           + traceback.format_exc())
+
+    def long_history(self, force: bool = False):
+        """Resumen de 24 h para la TUI (tecla l), cacheado LONG_HISTORY_TTL segundos."""
+        now = time.monotonic()
+        cached = getattr(self, "_long_history", None)
+        if force or cached is None or now - getattr(self, "_long_history_at", 0.0) >= LONG_HISTORY_TTL:
+            hist = getattr(self, "config", None) and self.config.get("history")
+            enabled = isinstance(hist, dict) and bool(hist.get("enabled", True))
+            try:
+                self._long_history = {**history_store.summary(), "enabled": enabled}
+            except Exception:
+                self._long_history = {"ok": False, "rows": 0, "metrics": {}, "enabled": enabled}
+            self._long_history_at = now
+        return self._long_history
+
     def sample(self) -> dict:
         safe = self._safe
         cpu = safe("cpu", self.cpu.read, _cpu_unavailable)
@@ -197,12 +260,13 @@ class App:
         self.series["swap_gb"].push(_gib(sysd.get("swap_used_gb")) if sysd.get("swap_total_gb") else None)
         self.series["gpu_util"].push(active.get("util"))
 
+        self._record_history(cpu, active, sysd, fans, watts)
         safe("alerts", lambda: self.alerts.check(cpu, gpu, fans, watts, sysd), None)
         safe("gpu_results", self._drain_gpu_results, None)
         if time.monotonic() > self._message_until:
             self.message = ""
 
-        return {
+        state = {
             "cpu": cpu,
             "gpu": gpu,
             "fans": fans,
@@ -234,13 +298,17 @@ class App:
             "events_filter": self.events_filter,
             "message": self.message,
         }
+        if state["detail_view"] == "history":
+            state["long_history"] = self.long_history()
+        return state
 
     def snapshot_json(self, state: dict | None = None) -> str:
         """Serializable snapshot for --json / --json-stream (Electron backend)."""
         state = state or self.sample()
         payload = {k: v for k, v in state.items()
                    if k not in ("series", "events", "detail_view", "detail_page", "help_visible",
-                                "events_visible", "events_filter", "message", "theme")}
+                                "events_visible", "events_filter", "message", "theme",
+                                "long_history")}
         payload["series"] = {name: serie.values() for name, serie in self.series.items()}
         payload["events"] = [list(e) for e in self.alerts.events]
         payload["version"] = __import__("rog_monitor").__version__
@@ -267,6 +335,12 @@ class App:
             target = "cpu" if key == "i" else "gpu"
             self.detail_view = None if getattr(self, "detail_view", None) == target else target
             self.help_visible = self.events_visible = False
+        elif key == "l":  # historial persistente: resumen de las últimas 24 h
+            self.detail_page = 0
+            self.detail_view = None if getattr(self, "detail_view", None) == "history" else "history"
+            self.help_visible = self.events_visible = False
+            if self.detail_view == "history":
+                state["long_history"] = self.long_history(force=True)
         elif key == "h":
             self.detail_view = None
             self.help_visible = not self.help_visible
@@ -356,6 +430,7 @@ class App:
         self.rapl.read_watts()
         time.sleep(0.5)
         next_tick = time.monotonic()
+        self._start_history()
         try:
             while True:
                 try:
@@ -372,9 +447,18 @@ class App:
                 time.sleep(max(0.0, next_tick - time.monotonic()))
         except (KeyboardInterrupt, BrokenPipeError):
             pass
+        finally:
+            self._stop_history()
 
     def run(self) -> None:
         console = Console()
+        self._start_history()
+        try:
+            self._run_tui(console)
+        finally:
+            self._stop_history()
+
+    def _run_tui(self, console) -> None:
         state = self.sample()
 
         # Manejador de SIGWINCH: sólo activa la bandera (reentrancy-safe).
