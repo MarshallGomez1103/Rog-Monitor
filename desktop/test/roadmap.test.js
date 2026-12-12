@@ -216,7 +216,7 @@ const TODO_MAP = [
   { id: 'guardian2', state: 'future', phase: 'P1', md: /\*\*Guardian 2\.0\*\*/, js: /^Guardian 2\.0$/ },
   { id: 'helper', state: 'future', phase: 'P1', md: /\*\*Single privileged helper\*\*/, js: /^Single privileged helper$/ },
   { id: 'amd', state: 'todo', phase: 'P2', md: /\*\*AMD\*\*/, js: /^AMD$/ },
-  { id: 'flatpak', state: 'todo', phase: 'P2', md: /Packaging — Flatpak/, js: /Flatpak/ },
+  { id: 'flatpak', state: 'partial', phase: 'P2', md: /Packaging — Flatpak/, js: /Flatpak/ },
   { id: 'disk-depth', state: 'todo', phase: 'P2', md: /\*\*Disk depth\*\*/, js: /^Disk depth/ },
   { id: 'provenance', state: 'todo', phase: 'P2', md: /System provenance/, js: /provenance/i },
   { id: 'drivers', state: 'todo', phase: 'P2', md: /\*\*Driver manager\*\*/, js: /^Driver manager$/ },
@@ -225,7 +225,7 @@ const TODO_MAP = [
   { id: 'rgb', state: 'todo', phase: 'P2', md: /\*\*Full RGB\*\*/, js: /^Full RGB$/ },
   { id: 'history', state: 'todo', phase: 'P3', md: /\*\*Persistent history\*\*/, js: /^Persistent history/ },
   { id: 'crowd', state: 'todo', phase: 'P3', md: /Crowdsourced device profiles/, js: /^Crowdsourced/ },
-  { id: 'plasma', state: 'todo', phase: 'P3', md: /\*\*Plasma widget\*\*/, js: /^Plasma widget/ },
+  { id: 'plasma', state: 'partial', phase: 'P3', md: /\*\*Plasma widget\*\*/, js: /^Plasma widget/ },
   { id: 'windows', state: 'todo', phase: 'P3', md: /\*\*Windows app\*\*/, js: /^Windows app$/ },
 ];
 
@@ -376,4 +376,22 @@ test('lo parcial/pendiente de v22 no se cuela como hecho: nada de Guardian real,
   assert.ok(!/Guardian 2\.0|polkit|Path Tracing|themes\/skins/i.test(v22en));
   const mdV22 = MD.filter((b) => /^Done — v22/.test(b.section)).map((b) => b.text).join(' ');
   assert.ok(!/Guardian 2\.0|polkit|Path Tracing|themes\/skins/i.test(mdV22));
+});
+
+test('Flatpak y widget de Plasma: PARCIALES, dicen qué falta y lo hecho existe en el repo', () => {
+  const fp = MD.find((b) => /Packaging — Flatpak/.test(b.text));
+  assert.strictEqual(fp.mark, '~');
+  assert.match(fp.text, /\*partial\*/);
+  assert.match(fp.text, /Missing:[^]*flatpak-builder[^]*not wired/);
+  const pl = MD.find((b) => /\*\*Plasma widget\*\*/.test(b.text));
+  assert.strictEqual(pl.mark, '~');
+  assert.match(pl.text, /Missing:[^]*real Plasma session[^]*OEM/);
+  const jsFp = findTodo(/Flatpak/)[0].points[0].en;
+  assert.match(jsFp, /Missing:[^]*not wired/);
+  const jsPl = findTodo(/^Plasma widget/)[0].points[0].en;
+  assert.match(jsPl, /Missing:[^]*real Plasma session/);
+  for (const rel of ['packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json', 'docs/FLATPAK.md',
+    'packaging/plasma/metadata.json', 'packaging/plasma/contents/ui/main.qml', 'desktop/renderer/modal-focus.js']) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), rel);
+  }
 });

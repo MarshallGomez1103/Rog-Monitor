@@ -146,9 +146,13 @@ The standout features that make ROG Monitor unique.
 
 * [ ] **AMD**: CPU via ryzenadj / RAPL, CoreCtrl-style amdgpu, more ASUS SKUs, and a
   generic read-only fallback.
-* [ ] **Packaging — Flatpak**: optional package format. Needs real hardware testing
-  because Flatpak's sandbox conflicts with direct `/sys`, udev, `pkexec`, and systemd
-  workflows unless permissions/portals are designed carefully.
+* [~] **Packaging — Flatpak** — *partial*. **Done:** a monitoring-only manifest
+  (`packaging/flatpak/`, freedesktop 25.08 + Electron base app, pinned sources), `.desktop`
+  and AppStream metainfo validated in CI, and `docs/FLATPAK.md` with what works inside the
+  sandbox (read-only `/sys` sensors) and what does not. **Missing:** a real `flatpak-builder`
+  build and a test on ASUS hardware, the power profile inside the sandbox, and privileged
+  actions through `flatpak-spawn --host` (opt-in, not wired): the sandbox conflicts with
+  `/sys` writes, udev, `pkexec`, and systemd.
 * [ ] **Disk depth**: SMART self-tests, predictive-failure alerts and per-disk temperature
   history (live read-only stats + on-demand SMART shipped in v18).
 * [ ] **System provenance / anti-scam report**: a new **My System Info** view that
@@ -176,7 +180,11 @@ The standout features that make ROG Monitor unique.
   optional Prometheus / Grafana exporter.
 * [ ] **Crowdsourced device profiles**: community `device_profiles.json` plus a simple
   web to share calibrated profiles.
-* [ ] **Plasma widget**, an accessibility pass, and broader OEM support
+* [~] **Plasma widget**, an accessibility pass, and broader OEM support — *partial*.
+  **Done:** a Plasma 6 widget (`packaging/plasma/`: CPU/GPU temperature and usage plus the
+  profile, read from `rog-monitor --json-summary`) and an accessibility pass on the desktop
+  app (named controls, labelled dialogs, focus kept inside modals, state not shown by colour
+  alone). **Missing:** testing the widget in a real Plasma session, and broader OEM support
   (Lenovo Legion, HP Omen, Acer Predator, MSI) via a generic `platform_profile` backend.
 * [ ] **Windows app**: a companion build for Windows to control the same machine
   (power / fans / RGB / overlay) where the vendor tools are heavy or intrusive —

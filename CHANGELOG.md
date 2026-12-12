@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Flatpak (experimental, monitoring only): manifest `packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json` (freedesktop 25.08 + Electron base app, pinned `rich` wheels and Electron zip), `.desktop` and AppStream metainfo, and `docs/FLATPAK.md` with build steps, permissions and what works inside the sandbox. Default permissions exclude `org.freedesktop.Flatpak`, host/home, network and `--device=all`; privileged actions through `flatpak-spawn --host` are documented as an opt-in that is not wired yet. Not built with `flatpak-builder` nor tested on hardware. CI validates the manifest JSON, the `.desktop` file and the metainfo.
+- Plasma 6 widget (`packaging/plasma/`): CPU/GPU temperature and usage plus the active profile, square in the panel, amber/red only at the alert thresholds (with a text cue). It reads the new `--json-summary` CLI mode every 5 s (configurable). Not tested in a real Plasma session yet.
+- CLI: `--json-summary` prints a small one-shot JSON (CPU/GPU temperature, usage, `na`/`ok`/`hot`/`crit` level, profile) for panel widgets.
+- Accessibility: every modal is a labelled `role="dialog"`; focus moves into an opened modal, Tab stays inside it and focus returns to the opener on close; unlabeled inputs and the nav-collapse button got translated names; active profile/GPU/theme/language/Aura-mode buttons expose `aria-pressed` and the top-bar menus `aria-expanded`.
+- `scripts/bump-version.mjs` also bumps the plasmoid version and checks the Flatpak metainfo release.
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.

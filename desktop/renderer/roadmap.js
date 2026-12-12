@@ -2186,6 +2186,16 @@ const ROADMAP_TODO = [
         },
         points: [
           {
+            es: 'Estado: PARCIAL — hecho: manifiesto Flatpak solo de monitorización (packaging/flatpak, freedesktop 25.08 + base de Electron, fuentes fijadas), .desktop y metainfo validados en CI, y docs/FLATPAK.md con lo que funciona en el sandbox (sensores de /sys en solo lectura). Falta: compilarlo de verdad y probarlo en un ASUS, el perfil de energía dentro del sandbox y las acciones privilegiadas vía flatpak-spawn --host (opcional, sin conectar)',
+            en: 'Status: PARTIAL — done: a monitoring-only Flatpak manifest (packaging/flatpak, freedesktop 25.08 + Electron base app, pinned sources), .desktop and metainfo validated in CI, and docs/FLATPAK.md with what works in the sandbox (read-only /sys sensors). Missing: a real build and a test on an ASUS laptop, the power profile inside the sandbox, and privileged actions through flatpak-spawn --host (opt-in, not wired)',
+            fr: 'État : PARTIEL — fait : manifeste Flatpak de surveillance seule (packaging/flatpak, freedesktop 25.08 + base Electron, sources épinglées), .desktop et metainfo validés en CI, et docs/FLATPAK.md avec ce qui marche dans le sandbox (capteurs /sys en lecture seule). Manque : une vraie compilation et un test sur un ASUS, le profil d\'énergie dans le sandbox et les actions privilégiées via flatpak-spawn --host (optionnel, non câblé)',
+            it: 'Stato: PARZIALE — fatto: manifest Flatpak di solo monitoraggio (packaging/flatpak, freedesktop 25.08 + base Electron, sorgenti fissate), .desktop e metainfo validati in CI, e docs/FLATPAK.md con cosa funziona nel sandbox (sensori /sys in sola lettura). Manca: una build reale e un test su un ASUS, il profilo energetico nel sandbox e le azioni privilegiate via flatpak-spawn --host (opzionale, non collegato)',
+            pt: 'Estado: PARCIAL — feito: manifesto Flatpak só de monitorização (packaging/flatpak, freedesktop 25.08 + base Electron, fontes fixadas), .desktop e metainfo validados na CI, e docs/FLATPAK.md com o que funciona no sandbox (sensores /sys só de leitura). Falta: uma compilação real e um teste num ASUS, o perfil de energia dentro do sandbox e as ações privilegiadas via flatpak-spawn --host (opcional, não ligado)',
+            zh: '状态：部分完成 — 已完成：仅监控的 Flatpak 清单（packaging/flatpak，freedesktop 25.08 + Electron 基础应用，固定来源）、在 CI 中验证的 .desktop 与 metainfo，以及说明沙箱内可用内容（只读 /sys 传感器）的 docs/FLATPAK.md。待完成：真实构建并在 ASUS 上测试、沙箱内的电源模式，以及通过 flatpak-spawn --host 的特权操作（可选，尚未接入）',
+            ja: '状態：一部完了 — 済み：監視専用の Flatpak マニフェスト（packaging/flatpak、freedesktop 25.08 + Electron ベースアプリ、ソース固定）、CI で検証した .desktop と metainfo、sandbox 内で動くもの（読み取り専用の /sys センサー）をまとめた docs/FLATPAK.md。未完：実際のビルドと ASUS での実機テスト、sandbox 内の電源プロファイル、flatpak-spawn --host 経由の特権操作（オプトイン、未接続）',
+            ko: '상태: 부분 완료 — 완료: 모니터링 전용 Flatpak 매니페스트(packaging/flatpak, freedesktop 25.08 + Electron 기본 앱, 고정된 소스), CI에서 검증한 .desktop과 metainfo, sandbox 안에서 되는 것(읽기 전용 /sys 센서)을 정리한 docs/FLATPAK.md. 남음: 실제 빌드와 ASUS 실기 테스트, sandbox 안의 전원 프로필, flatpak-spawn --host를 통한 특권 작업(옵트인, 미연결)',
+          },
+          {
             es: 'Formato opcional; requiere pruebas en hardware real porque el sandbox choca con /sys, udev, pkexec y systemd si no se diseñan bien permisos/portales',
             en: 'Optional format; needs real-hardware testing because the sandbox conflicts with /sys, udev, pkexec and systemd unless permissions/portals are designed carefully',
             fr: 'Format optionnel ; nécessite des tests sur matériel réel car le sandbox entre en conflit avec /sys, udev, pkexec et systemd si permissions/portails ne sont pas conçus soigneusement',
@@ -2455,6 +2465,16 @@ const ROADMAP_TODO = [
           ko: 'Plasma 위젯, 접근성, 더 많은 OEM',
         },
         points: [
+          {
+            es: 'Estado: PARCIAL — hecho: widget de Plasma 6 (packaging/plasma: temperatura y uso de CPU/GPU y el perfil, desde rog-monitor --json-summary) y un pase de accesibilidad en la app (controles con nombre, diálogos etiquetados, foco atrapado en los modales, estado no solo por color). Falta: probar el widget en una sesión real de Plasma y más OEMs',
+            en: 'Status: PARTIAL — done: a Plasma 6 widget (packaging/plasma: CPU/GPU temperature and usage plus the profile, from rog-monitor --json-summary) and an accessibility pass on the app (named controls, labelled dialogs, focus kept inside modals, state not shown by colour alone). Missing: testing the widget in a real Plasma session and more OEMs',
+            fr: 'État : PARTIEL — fait : widget Plasma 6 (packaging/plasma : température et utilisation CPU/GPU et le profil, via rog-monitor --json-summary) et une passe d\'accessibilité sur l\'app (contrôles nommés, dialogues étiquetés, focus gardé dans les modales, état pas seulement par la couleur). Manque : tester le widget dans une vraie session Plasma et plus d\'OEM',
+            it: 'Stato: PARZIALE — fatto: widget Plasma 6 (packaging/plasma: temperatura e utilizzo CPU/GPU e il profilo, da rog-monitor --json-summary) e un passaggio di accessibilità sull\'app (controlli con nome, dialoghi etichettati, focus tenuto nei modali, stato non solo a colori). Manca: provare il widget in una vera sessione Plasma e più OEM',
+            pt: 'Estado: PARCIAL — feito: widget do Plasma 6 (packaging/plasma: temperatura e uso de CPU/GPU e o perfil, a partir de rog-monitor --json-summary) e uma passagem de acessibilidade na app (controlos com nome, diálogos rotulados, foco mantido nos modais, estado não só pela cor). Falta: testar o widget numa sessão real do Plasma e mais OEMs',
+            zh: '状态：部分完成 — 已完成：Plasma 6 小部件（packaging/plasma：CPU/GPU 温度与使用率及电源模式，来自 rog-monitor --json-summary），以及应用的无障碍改进（控件有名称、对话框有标题、焦点保持在模态框内、状态不只靠颜色）。待完成：在真实 Plasma 会话中测试小部件，以及更多 OEM',
+            ja: '状態：一部完了 — 済み：Plasma 6 ウィジェット（packaging/plasma：CPU/GPU の温度と使用率、プロファイルを rog-monitor --json-summary から表示）とアプリのアクセシビリティ改善（名前付きのコントロール、ラベル付きダイアログ、モーダル内のフォーカス保持、色だけに頼らない状態表示）。未完：実際の Plasma セッションでのウィジェット検証と、より多くの OEM',
+            ko: '상태: 부분 완료 — 완료: Plasma 6 위젯(packaging/plasma: rog-monitor --json-summary로 CPU/GPU 온도와 사용률, 프로필 표시)과 앱 접근성 개선(이름 있는 컨트롤, 레이블이 붙은 대화상자, 모달 안 포커스 유지, 색에만 의존하지 않는 상태 표시). 남음: 실제 Plasma 세션에서 위젯 테스트, 더 많은 OEM',
+          },
           {
             es: 'Widget de Plasma, accesibilidad, más OEMs (Legion/Omen/Predator/MSI) vía platform_profile genérico',
             en: 'Plasma widget, accessibility, more OEMs (Legion/Omen/Predator/MSI) via generic platform_profile',
