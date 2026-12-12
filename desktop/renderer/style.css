@@ -1,5 +1,5 @@
 /* ROG Monitor desktop.
-   Theme system: 8 palettes × light/dark, set via data-theme / data-mode on <html>.
+   Theme system: 13 palettes × light/dark, set via data-theme / data-mode on <html>.
    Semantic state colors (cold/normal/hot/critical) are shared by every theme.
    Identidad visual: esquinas cortadas en diagonal (clip-path), chips numerados
    inclinados y textura de fondo sutil — NO tarjetas redondeadas genéricas. */
@@ -35,6 +35,13 @@ html[data-mode="dark"] {
   --lvl-crit: #ff4d4d;
   /* líneas de rejilla de las gráficas — en oscuro: igual que --hair (ya tenue) */
   --chart-grid: var(--hair);
+}
+/* Thomas — grafito frío y un solo acento «señal» (Thomas Design System): sin brillo,
+   el color queda para el estado (ámbar / rojo). */
+html[data-mode="dark"][data-theme="thomas"] {
+  --bg: #0e1011; --panel: #141719; --hair: #30373b;
+  --accent: #4fb8c6; --accent2: #86d3dd; --chip: #212629;
+  --ink: #e7e9ea; --dim: #a9b0b5; --glow: transparent;
 }
 /* Magma — rojo volcánico sobre negro carbón (firma ROG) */
 html[data-mode="dark"][data-theme="magma"] {
@@ -131,6 +138,12 @@ html[data-mode="light"] {
      (las 3 líneas horizontales molestaban mucho sobre fondos claros tintados).
      color-mix al 18% con transparent → casi invisibles, solo orientativas. */
   --chart-grid: color-mix(in srgb, var(--hair) 18%, transparent);
+}
+/* Thomas claro — blanco y grafito, acento señal profundo */
+html[data-mode="light"][data-theme="thomas"] {
+  --bg: #eff1f2; --panel: #ffffff; --hair: #a7aeb3;
+  --accent: #136e7b; --accent2: #0c5560; --chip: #eff1f2;
+  --ink: #14181b; --dim: #49525a;
 }
 /* Magma claro — ladrillo ascua sobre lienzo casi blanco con susurro rojizo */
 html[data-mode="light"][data-theme="magma"] {
@@ -1597,3 +1610,18 @@ body.hist-dragging, body.hist-dragging * { cursor: grabbing !important; user-sel
 .hist-seg-btn:hover { background: color-mix(in srgb, var(--accent) 16%, var(--chip)); }
 .hist-seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .hist-edit-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Thomas Design System: retoques de forma (sólo tema thomas) ----------
+   Pedido del dueño: nada de círculos, elipses ni brillos "de IA". Fondo plano con el
+   rayado de fibra, indicadores cuadrados y el icono de "sin datos" como un cuadro
+   punteado en vez de un círculo. Los ventiladores y su animación no se tocan. */
+html[data-theme="thomas"] body {
+  background:
+    repeating-linear-gradient(-45deg,
+      transparent 0 16px,
+      color-mix(in srgb, var(--ink) 2%, transparent) 16px 17px),
+    var(--bg);
+  background-attachment: fixed;
+}
+html[data-theme="thomas"] :is(.lamp, .dot, .periph-dot) { border-radius: 1px; box-shadow: none; }
+html[data-theme="thomas"] #gpu-block .widget-empty-msg .empty-icon::before { content: "\2B1A"; }
