@@ -217,7 +217,7 @@ const TODO_MAP = [
   { id: 'helper', state: 'future', phase: 'P1', md: /\*\*Single privileged helper\*\*/, js: /^Single privileged helper$/ },
   { id: 'amd', state: 'todo', phase: 'P2', md: /\*\*AMD\*\*/, js: /^AMD$/ },
   { id: 'flatpak', state: 'todo', phase: 'P2', md: /Packaging — Flatpak/, js: /Flatpak/ },
-  { id: 'disk-depth', state: 'todo', phase: 'P2', md: /\*\*Disk depth\*\*/, js: /^Disk depth/ },
+  { id: 'disk-depth', state: 'partial', phase: 'P2', md: /\*\*Disk depth\*\*/, js: /^Disk depth/ },
   { id: 'provenance', state: 'todo', phase: 'P2', md: /System provenance/, js: /provenance/i },
   { id: 'drivers', state: 'todo', phase: 'P2', md: /\*\*Driver manager\*\*/, js: /^Driver manager$/ },
   { id: 'layout', state: 'todo', phase: 'P2', md: /Smarter, space-aware layout/, js: /space/i },

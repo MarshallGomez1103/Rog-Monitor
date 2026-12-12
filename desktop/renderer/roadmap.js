@@ -2210,6 +2210,16 @@ const ROADMAP_TODO = [
         },
         points: [
           {
+            es: 'Estado: PARCIAL — hecho: vista de uso de espacio bajo demanda y de solo lectura (treemap tipo WizTree con navegación por carpetas, archivos más grandes y totales por extensión) desde el panel de Discos; el análisis corre en otro proceso. Falta: lo de abajo y abrir en el gestor de archivos',
+            en: 'Status: PARTIAL — done: on-demand, read-only disk space view (WizTree-like treemap with folder drill-down, largest files and per-extension totals) from the Disks panel; the scan runs in a separate process. Missing: the item below and open in file manager',
+            fr: 'État : PARTIEL — fait : vue de l’espace disque à la demande et en lecture seule (treemap façon WizTree avec navigation par dossier, plus gros fichiers et totaux par extension) depuis le panneau Disques ; l’analyse tourne dans un processus séparé. Manque : ce qui suit et ouvrir dans le gestionnaire de fichiers',
+            it: 'Stato: PARZIALE — fatto: vista dello spazio su disco su richiesta e in sola lettura (treemap stile WizTree con navigazione per cartelle, file più grandi e totali per estensione) dal pannello Dischi; l’analisi gira in un processo separato. Manca: quanto sotto e apri nel file manager',
+            pt: 'Estado: PARCIAL — feito: vista de uso de espaço a pedido e só de leitura (treemap estilo WizTree com navegação por pastas, maiores ficheiros e totais por extensão) a partir do painel Discos; a análise corre noutro processo. Falta: o abaixo e abrir no gestor de ficheiros',
+            zh: '状态：部分完成 — 已完成：从磁盘面板按需打开的只读磁盘空间视图（WizTree 式矩形树图，可逐级进入文件夹，含最大文件与按扩展名统计），扫描在独立进程中运行。待完成：以下各项以及在文件管理器中打开',
+            ja: '状態：一部完了 — 済み：ディスクパネルから開くオンデマンド・読み取り専用の容量ビュー（WizTree 風ツリーマップ、フォルダーの掘り下げ、最大ファイル、拡張子別合計）。スキャンは別プロセスで実行。未完：以下とファイルマネージャーで開く',
+            ko: '상태: 부분 완료 — 완료: 디스크 패널에서 여는 온디맨드·읽기 전용 공간 사용량 보기(WizTree식 트리맵, 폴더 탐색, 가장 큰 파일, 확장자별 합계). 분석은 별도 프로세스에서 실행. 남음: 아래 항목과 파일 관리자에서 열기',
+          },
+          {
             es: 'Autotests SMART, alertas de fallo predictivo e historial de temperatura por disco (las estadísticas en vivo de solo lectura y el SMART bajo demanda ya están desde v18)',
             en: 'SMART self-tests, predictive-failure alerts and per-disk temperature history (live read-only stats and on-demand SMART already shipped in v18)',
             fr: 'Auto-tests SMART, alertes de défaillance prédictive et historique de température par disque (statistiques en direct en lecture seule et SMART à la demande déjà livrés en v18)',

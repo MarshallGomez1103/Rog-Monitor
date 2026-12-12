@@ -149,8 +149,12 @@ The standout features that make ROG Monitor unique.
 * [ ] **Packaging — Flatpak**: optional package format. Needs real hardware testing
   because Flatpak's sandbox conflicts with direct `/sys`, udev, `pkexec`, and systemd
   workflows unless permissions/portals are designed carefully.
-* [ ] **Disk depth**: SMART self-tests, predictive-failure alerts and per-disk temperature
-  history (live read-only stats + on-demand SMART shipped in v18).
+* [~] **Disk depth**: SMART self-tests, predictive-failure alerts and per-disk temperature
+  history (live read-only stats + on-demand SMART shipped in v18). **Done:** on-demand,
+  read-only disk space view (WizTree-like squarified treemap with drill-down, largest files
+  and per-extension totals) from the Disks panel; the scan runs in a separate process.
+  **Missing:** SMART self-tests, predictive-failure alerts, temperature history, and
+  "open in file manager" from the treemap.
 * [ ] **System provenance / anti-scam report**: a new **My System Info** view that
   collects hardware-reported usage signals in one place: disk/NVMe power-on hours,
   battery cycles and wear, BIOS/DMI model and date, and any CPU/GPU/fan/runtime

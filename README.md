@@ -120,6 +120,8 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
   cores used (for example `2.35` instead of `235 %`) and RAM, and confirmation
   before closing a process.
 - **SMART health**: `smartctl` through one explicit `pkexec` prompt.
+- **Disk space view** (desktop app): on-demand, read-only treemap of a folder you pick,
+  with drill-down, largest files and per-extension totals. It never deletes files.
 - **FPS overlay**: MangoHud log integration, opt-in.
 
 ### Desktop app (Electron + Python)

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Disks: new read-only **disk space view** (WizTree-like) from the Disks panel (SPACE USAGE). You press a button and pick a folder (home by default); `python -m rog_monitor.disk_usage` scans it in a separate, niced process (iterative `os.scandir`, allocated sizes from `lstat`, no symlinks followed, one filesystem only, /proc /sys /dev /run skipped, permission errors counted, time/entry budget, cancel keeps a partial result). The modal shows a neutral squarified treemap with drill-down and breadcrumb, the largest files of the current folder and per-extension totals, 10 rows at a time. It never deletes files. New IPC: `disk-usage-pick-folder`, `disk-usage-start`, `disk-usage-cancel`, events `disk-usage-progress` / `disk-usage-done`.
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.
