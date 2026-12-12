@@ -127,6 +127,19 @@ if [[ -f "$UNITS/rog-power-source.service" ]]; then
     act install -m 0644 "$REPO/systemd/rog-power-source.service" "$UNITS/rog-power-source.service"
 fi
 
+# 3b) Política polkit: una contraseña cubre varias acciones seguidas (auth_admin_keep) y
+#     solo para los ayudantes exactos de $LIBEXEC. polkit solo lee /usr/share/polkit-1/actions;
+#     en sistemas con /usr de solo lectura (Fedora Atomic) se omite y pkexec pide como siempre.
+POLKIT_DIR="$PREFIX/usr/share/polkit-1/actions"
+POLKIT_FILE="org.rogmonitor.helpers.policy"
+if (( DRY )); then
+    act install -D -m 0644 "$REPO/polkit/$POLKIT_FILE" "$POLKIT_DIR/$POLKIT_FILE"
+elif mkdir -p -- "$POLKIT_DIR" 2>/dev/null && [[ -w "$POLKIT_DIR" ]]; then
+    act install -D -m 0644 "$REPO/polkit/$POLKIT_FILE" "$POLKIT_DIR/$POLKIT_FILE"
+else
+    printf 'aviso: %s no es escribible; se omite la política polkit (pkexec seguirá pidiendo cada vez).\n' "$POLKIT_DIR"
+fi
+
 # 4) Etiquetas SELinux para lo recién copiado (no fatal).
 if command -v restorecon >/dev/null 2>&1; then
     sysact restorecon -R "$LIBEXEC" "$PYLIB" || true

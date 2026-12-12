@@ -43,6 +43,7 @@ which asks first and runs the same script through `pkexec`):
 | Python package `rog_monitor` | `/usr/local/lib/rog-monitor/rog_monitor/` | `root:root`, dirs 0755, files 0644 |
 | systemd units | `/etc/systemd/system/rog-*.service` | `root:root`, 0644 (`ExecStart` points into libexec) |
 | Resume hook for the charge limit | `/etc/systemd/system-sleep/rog-battery-limit` | `root:root`, 0755 (calls the libexec copy) |
+| polkit policy for those helpers | `/usr/share/polkit-1/actions/org.rogmonitor.helpers.policy` | `root:root`, 0644 (skipped when `/usr` is read-only) |
 
 - Root Python always runs isolated through `rog-py.sh`
   (`/usr/bin/python3 -I`, `sys.path` fixed to `/usr/local/lib/rog-monitor`), so
@@ -57,6 +58,13 @@ which asks first and runs the same script through `pkexec`):
   in `desktop/priv.js`. Arguments are validated (integer ranges, enums, a device
   regex such as `^/dev/(nvme\d+n\d+|sd[a-z]+)$`) in the app and again by the
   helper. No `pkexec sh -c "<string>"` is built any more.
+- The polkit policy matches each action by the exact `exec.path` of a helper in
+  `/usr/local/libexec/rog-monitor/`. It still asks for the administrator
+  password (`auth_admin_keep`): polkit only remembers it for a few minutes in the
+  active local session, so several settings in a row need one prompt. Remote and
+  inactive sessions get no shortcut, and `calibrate-fans.sh` is not listed, so
+  fan calibration keeps polkit's default prompt. Delete the file to go back to
+  one prompt per action.
 - Before every privileged call the app checks that the helper exists, that its
   `VERSION` matches the app, and that the helper and its directory are owned by
   uid 0 and not group/world-writable. Otherwise it returns `needsInstall` and

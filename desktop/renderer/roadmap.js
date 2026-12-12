@@ -2104,14 +2104,14 @@ const ROADMAP_TODO = [
         },
         points: [
           {
-            es: 'Estado: FUTURO — decisión del propietario, sin fecha. Ya existe (v21): un único punto de entrada de root (rog-ctl.sh) con argumentos validados y lista permitida en la app. Pendiente a futuro: política polkit para no pedir contraseña en cada acción',
-            en: 'Status: FUTURE — owner’s decision, not scheduled. Already in place (v21): a single root entry point (rog-ctl.sh) with validated arguments and an allowlist in the app. Future work: a polkit policy so each action does not ask for the password',
-            fr: 'État : FUTUR — décision du propriétaire, non planifié. Déjà en place (v21) : un seul point d’entrée root (rog-ctl.sh) avec arguments validés et liste autorisée dans l’app. À venir : une politique polkit pour ne pas demander le mot de passe à chaque action',
-            it: 'Stato: FUTURO — decisione del proprietario, non pianificato. Già presente (v21): un unico punto d’ingresso root (rog-ctl.sh) con argomenti validati e allowlist nell’app. In futuro: una policy polkit per non chiedere la password a ogni azione',
-            pt: 'Estado: FUTURO — decisão do proprietário, sem data. Já existe (v21): um único ponto de entrada root (rog-ctl.sh) com argumentos validados e lista permitida no app. No futuro: uma política polkit para não pedir a senha a cada ação',
-            zh: '状态：未来计划 — 由所有者决定，尚未排期。已有（v21）：唯一的 root 入口（rog-ctl.sh），参数校验并在应用中设白名单。未来工作：polkit 策略，避免每次操作都要密码',
-            ja: '状態：将来対応 — 所有者の判断で、予定は未定。既存（v21）：引数を検証する単一の root 入口（rog-ctl.sh）とアプリ内の許可リスト。将来の作業：操作ごとにパスワードを求めない polkit ポリシー',
-            ko: '상태: 향후 계획 — 소유자 결정, 일정 없음. 이미 있음(v21): 인수를 검증하는 단일 root 진입점(rog-ctl.sh)과 앱 내 허용 목록. 향후 작업: 작업마다 비밀번호를 묻지 않는 polkit 정책',
+            es: 'Estado: PARCIAL — hecho (v21): un único punto de entrada de root (rog-ctl.sh) con argumentos validados y lista permitida en la app; hecho (v23): política polkit que pide la contraseña una vez y la recuerda unos minutos en la sesión activa (no en remoto; la calibración de ventiladores sigue igual). Falta: un helper único residente (D-Bus) y Fedora Atomic',
+            en: 'Status: PARTIAL — done (v21): a single root entry point (rog-ctl.sh) with validated arguments and an allowlist in the app; done (v23): a polkit policy that asks for the password once and keeps it for a few minutes in the active session (never remote; fan calibration unchanged). Missing: a single resident helper (D-Bus) and Fedora Atomic',
+            fr: 'État : PARTIEL — fait (v21) : un seul point d’entrée root (rog-ctl.sh) avec arguments validés et liste autorisée dans l’app ; fait (v23) : une politique polkit qui demande le mot de passe une fois et le garde quelques minutes dans la session active (jamais à distance ; calibrage des ventilateurs inchangé). Manque : un helper unique résident (D-Bus) et Fedora Atomic',
+            it: 'Stato: PARZIALE — fatto (v21): un unico punto d’ingresso root (rog-ctl.sh) con argomenti validati e allowlist nell’app; fatto (v23): una policy polkit che chiede la password una volta e la ricorda per qualche minuto nella sessione attiva (mai da remoto; calibrazione ventole invariata). Manca: un helper unico residente (D-Bus) e Fedora Atomic',
+            pt: 'Estado: PARCIAL — feito (v21): um único ponto de entrada root (rog-ctl.sh) com argumentos validados e lista permitida no app; feito (v23): política polkit que pede a senha uma vez e a guarda alguns minutos na sessão ativa (nunca remota; calibração das ventoinhas igual). Falta: um helper único residente (D-Bus) e Fedora Atomic',
+            zh: '状态：部分完成 — 已完成（v21）：唯一的 root 入口（rog-ctl.sh），参数校验并在应用中设白名单；已完成（v23）：polkit 策略，只问一次密码并在当前会话中保留几分钟（远程会话不适用；风扇校准不变）。缺少：常驻的单一助手（D-Bus）和 Fedora Atomic',
+            ja: '状態：一部完了 — 完了（v21）：引数を検証する単一の root 入口（rog-ctl.sh）とアプリ内の許可リスト；完了（v23）：パスワードを一度だけ求め、アクティブなセッションで数分間保持する polkit ポリシー（リモートは対象外、ファン校正は変更なし）。未対応：常駐する単一ヘルパー（D-Bus）と Fedora Atomic',
+            ko: '상태: 부분 완료 — 완료(v21): 인수를 검증하는 단일 root 진입점(rog-ctl.sh)과 앱 내 허용 목록; 완료(v23): 비밀번호를 한 번만 묻고 활성 세션에서 몇 분간 유지하는 polkit 정책(원격 제외, 팬 보정은 그대로). 남은 것: 상주형 단일 헬퍼(D-Bus)와 Fedora Atomic',
           },
           {
             es: 'Reemplazar prompts pkexec dispersos por un helper polkit auditado, manteniendo transparencia, límites seguros y ruta de recuperación',
