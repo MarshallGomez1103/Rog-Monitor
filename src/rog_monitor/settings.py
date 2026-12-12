@@ -36,7 +36,7 @@ COLOR_BOUNDS = {
     "gpu": (40, 105),
 }
 APPEARANCE_THEMES = {
-    "magma", "nebula", "oceano", "glaciar", "reactor", "grafito",
+    "thomas", "magma", "nebula", "oceano", "glaciar", "reactor", "grafito",
     "neon", "atardecer", "neon-nights", "cyberpunk", "aurora", "alba",
 }
 APPEARANCE_MODES = {"light", "dark", "system"}
