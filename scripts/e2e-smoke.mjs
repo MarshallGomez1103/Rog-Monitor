@@ -165,6 +165,7 @@ const MODALS = [
   { name: 'config',      modal: '#config-modal',    open: '#config-btn',    close: '#config-close' },
   { name: 'alerts',      modal: '#alerts-modal',    open: '#alerts-btn',    close: '#alerts-close' },  // sin GUARDAR Y APLICAR
   { name: 'benchmarks',  modal: '#benchmark-modal', open: '#benchmark-btn', close: '#benchmark-close' }, // sin lanzar benchmark
+  { name: 'overlay',     modal: '#overlay-modal',   open: '#overlay-settings', close: '#overlay-close' }, // sin encender overlay ni modo juego
 ];
 
 /* ---------------- ejecución ---------------- */
@@ -223,6 +224,18 @@ try {
         const back = await waitFor(async () => (await ev(`document.documentElement.dataset.theme`)) === orig, 3000, 80);
         check(`tema restaurado a ${orig}`, !!back);
       } else check('tema: hay tarjetas', false);
+    }
+    if (m.name === 'overlay' && opened) {
+      // vista previa = mismos nodos que el overlay; subir/bajar reordena y deja el foco en el botón
+      const rowsOf = () => ev(`[...document.querySelectorAll('#ov-preview-rows .row')].map(r=>r.dataset.row).join(',')`);
+      const before = await rowsOf();
+      check('overlay: la vista previa pinta filas', before.length > 0, before);
+      await click('#ov-mv-gpu-up');
+      const after = await waitFor(async () => { const v = await rowsOf(); return v !== before && v; }, 2000, 80);
+      check('overlay: subir GPU reordena la vista previa', !!after && after.startsWith('gpu'), `${before} -> ${after}`);
+      check('overlay: el foco sigue en un botón de orden', /^ov-mv-gpu-/.test(await ev(`document.activeElement && document.activeElement.id`)));
+      await click('#ov-mv-gpu-down'); // restaurar
+      await waitFor(async () => (await rowsOf()) === before, 2000, 80);
     }
     if (opened) {
       await click(m.close);

@@ -10,6 +10,7 @@ const vm = require('node:vm');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'overlay.js'), 'utf8');
 const METRICS_SRC = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'overlay-metrics.js'), 'utf8');
+const VIEW_SRC = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'overlay-view.js'), 'utf8');
 
 function el() {
   return { style: {}, textContent: '', innerHTML: '', children: [], dataset: {}, classList: { toggle() {}, add() {}, remove() {} },
@@ -44,6 +45,7 @@ function load({ withObserver = true, withFit = true } = {}) {
   }
   vm.createContext(sandbox);
   vm.runInContext(METRICS_SRC, sandbox);
+  vm.runInContext(VIEW_SRC, sandbox);
   vm.runInContext(SRC, sandbox);
   return { card, fits, fire: () => observers.forEach((cb) => cb([])), sandbox };
 }

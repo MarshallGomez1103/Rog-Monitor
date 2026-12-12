@@ -10,8 +10,8 @@ const LANGS = ['en', 'es', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
 const t = (k, v) => (v ? `${k}${JSON.stringify(v)}` : k);
 
 const OM = require('../renderer/overlay-metrics.js');
-const DEF = { v: 2, enabled: false, monitor: null, displayId: null, corner: 'top-right', offsetX: 0, offsetY: 0,
-  metrics: OM.DEFAULT_METRICS, scale: 'M' };
+const DEF = { v: 3, enabled: false, monitor: null, displayId: null, corner: 'top-right', offsetX: 0, offsetY: 0,
+  metrics: OM.DEFAULT_METRICS, scale: 'M', order: OM.DEFAULT_ORDER, skin: 'mango' };
 
 test('parse: JSON corrupto o vacío -> defaults seguros (arriba-derecha, métricas por defecto, tamaño M)', () => {
   for (const raw of [null, '', '{', '[]', '42', '"x"']) assert.deepStrictEqual(P.parse(raw), DEF, String(raw));
@@ -43,6 +43,47 @@ test('normalize: valores fuera de rango o de tipo incorrecto se corrigen', () =>
   assert.deepStrictEqual(P.normalize({ metrics: [] }).metrics, [], 'todo apagado es una elección válida');
   // las métricas guardadas mandan sobre un show viejo que quedara al lado
   assert.deepStrictEqual(P.normalize({ metrics: ['ram'], show: { cpu: true } }).metrics, ['ram']);
+});
+
+test('v3: prefs v2 (sin orden ni piel) se migran al overlay de siempre: orden de catálogo y piel clásica', () => {
+  const v2 = { v: 2, enabled: true, monitor: 1, displayId: null, corner: 'bottom-left', offsetX: -40, offsetY: 25,
+    metrics: ['cpu_temp', 'gpu_temp', 'fps'], scale: 'L' };
+  assert.deepStrictEqual(P.parse(JSON.stringify(v2)), { ...v2, v: 3, order: OM.DEFAULT_ORDER, skin: 'mango' });
+  // v3 guardadas se conservan; basura se corrige campo a campo
+  const v3 = P.normalize({ ...v2, v: 3, order: ['fps', 'gpu', 'cpu'], skin: 'compact' });
+  assert.deepStrictEqual(v3.order, ['fps', 'gpu', 'cpu', 'ram', 'vram', 'fan', 'disk', 'bat']);
+  assert.strictEqual(v3.skin, 'compact');
+  const bad = P.normalize({ order: 'fps', skin: 'glow' });
+  assert.deepStrictEqual(bad.order, OM.DEFAULT_ORDER);
+  assert.strictEqual(bad.skin, 'mango');
+  // ida y vuelta por JSON (lo que hace localStorage) no pierde nada
+  assert.deepStrictEqual(P.parse(JSON.stringify(v3)), v3);
+  assert.strictEqual(P.VERSION, 3);
+});
+
+test('clampOffset: acota al rango real del monitor (o a ±2000 sin rango); texto no numérico -> 0', () => {
+  const range = { x: [-1282, 0], y: [0, 752] };
+  assert.strictEqual(P.clampOffset(-5000, range, 'x'), -1282);
+  assert.strictEqual(P.clampOffset('40', range, 'x'), 0);
+  assert.strictEqual(P.clampOffset(12.6, range, 'y'), 13);
+  assert.strictEqual(P.clampOffset(900, range, 'y'), 752);
+  assert.strictEqual(P.clampOffset('abc', range, 'y'), 0);
+  assert.strictEqual(P.clampOffset(99999, null, 'x'), 2000);
+  assert.strictEqual(P.clampOffset(-99999, {}, 'y'), -2000);
+  // rango roto (invertido, NaN, longitud mala) -> tope global, nunca un campo bloqueado
+  assert.strictEqual(P.clampOffset(300, { x: [10, -10] }, 'x'), 300);
+  assert.strictEqual(P.clampOffset(300, { x: [NaN, 5] }, 'x'), 300);
+  assert.strictEqual(P.clampOffset(300, { x: [5] }, 'x'), 300);
+  // un rango más ancho que el tope global se recorta al tope
+  assert.strictEqual(P.clampOffset(9000, { x: [-9000, 9000] }, 'x'), 2000);
+});
+
+test('offsetLimits / offsetRangeText: min/max de los campos y la frase que los explica', () => {
+  const range = { x: [-1282, 0], y: [0, 752] };
+  assert.deepStrictEqual(P.offsetLimits(range), { x: { min: -1282, max: 0 }, y: { min: 0, max: 752 } });
+  assert.deepStrictEqual(P.offsetLimits(null), { x: { min: -2000, max: 2000 }, y: { min: -2000, max: 2000 } });
+  assert.strictEqual(P.offsetRangeText(range, t), 'overlay.offset_range{"x0":-1282,"x1":0,"y0":0,"y1":752}');
+  assert.strictEqual(P.offsetRangeText(null, t), '');
 });
 
 test('monitorOptions: "Monitor N" por índice estable, tamaño, conector y principal', () => {
@@ -84,6 +125,8 @@ test('noticeView: lo que pinta el modal (texto, nivel, acción, si ofrece compat
 
 test('missingText: filas que MangoHud no muestra, traducidas; vacío si no falta nada', () => {
   assert.strictEqual(P.missingText(['fans'], t), 'overlay.game_missing{"rows":"overlay.row_fans"}');
+  assert.strictEqual(P.missingText(['fans', 'disk', 'bat'], t),
+    'overlay.game_missing{"rows":"overlay.row_fans, overlay.row_disk, overlay.row_bat"}');
   assert.strictEqual(P.missingText([], t), '');
   assert.strictEqual(P.missingText(undefined, t), '');
 });
@@ -104,5 +147,6 @@ test('STRINGS: cada clave nueva tiene los 8 idiomas, sin vacíos', () => {
     for (const L of LANGS) assert.ok(String(P.STRINGS[k][L] || '').trim(), `${k} [${L}]`);
   }
   for (const k of ['overlay.notice_wayland', 'overlay.notice_restart', 'overlay.notice_restart_off', 'overlay.notice_no_xwayland',
-    'overlay.notice_compat_on', 'overlay.monitor_n', 'overlay.primary']) assert.ok(P.STRINGS[k], k);
+    'overlay.notice_compat_on', 'overlay.monitor_n', 'overlay.primary', 'overlay.row_disk', 'overlay.row_bat',
+    'overlay.offset_range', 'overlay.offset_reset']) assert.ok(P.STRINGS[k], k);
 });

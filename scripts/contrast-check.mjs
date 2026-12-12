@@ -1,9 +1,13 @@
 #!/usr/bin/env node
-// ROG Monitor — WCAG contrast check for the 12 themes x dark/light.
-// Parses the palette variables straight out of desktop/renderer/style.css (no deps).
+// ROG Monitor — WCAG contrast check for the 12 themes x dark/light, plus the overlay skins.
+// Parses the palette variables straight out of desktop/renderer/style.css (no deps). The overlay
+// card has its own fixed palette (desktop/renderer/overlay-metrics.js, skinContrast()): every text
+// colour of every skin is checked against its worst background (85 % panel over a white scene, or
+// the black glyph outline for the "plain" skin, which has no panel).
 //   node scripts/contrast-check.mjs          -> table + summary, exit 1 if any text pair < 4.5
 //   node scripts/contrast-check.mjs --all    -> print every pair, not only the failures
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -84,6 +88,21 @@ for (const r of rows) if (!byPair[r.pair] || r.r < byPair[r.pair].r) byPair[r.pa
 for (const [p, r] of Object.entries(byPair)) {
   console.log(`  ${p.padEnd(33)} min ${f(r.r)} (${r.mode}/${r.theme}) need ${r.min} ${r.ok ? 'ok' : 'FAIL'}`);
 }
+// ---- overlay skins (fixed palette, independent of the app theme) ----
+const OM = createRequire(import.meta.url)(join(root, 'desktop/renderer/overlay-metrics.js'));
+const overlayRows = OM.SKIN_IDS.flatMap((skin) => OM.skinContrast(skin).map((p) => ({ skin, ...p, ok: p.ratio >= 4.5 })));
+const overlayFails = overlayRows.filter((r) => !r.ok);
+console.log(`\noverlay skins: ${OM.SKIN_IDS.join(', ')} — ${overlayRows.length} text pairs`);
+for (const skin of OM.SKIN_IDS) {
+  const mine = overlayRows.filter((r) => r.skin === skin);
+  const worst = mine.reduce((a, b) => (b.ratio < a.ratio ? b : a));
+  console.log(`  ${skin.padEnd(8)} worst ${worst.name.padEnd(14)} ${worst.fg} on ${worst.bg} ${f(worst.ratio)} need 4.5 ${worst.ok ? 'ok' : 'FAIL'}`);
+}
+for (const r of (showAll ? overlayRows : overlayFails)) {
+  console.log(`  ${r.skin.padEnd(8)} ${r.name.padEnd(14)} ${r.fg} on ${r.bg} ${f(r.ratio)}${r.ok ? '' : '  FAIL'}`);
+}
+
 const textFails = fails.filter((r) => r.kind === 'text');
 console.log(`\n${rows.length - fails.length}/${rows.length} pass; ${fails.length} fail (${textFails.length} text, ${fails.length - textFails.length} ui/large)`);
-process.exit(textFails.length ? 1 : 0);
+console.log(`overlay: ${overlayRows.length - overlayFails.length}/${overlayRows.length} pass`);
+process.exit(textFails.length || overlayFails.length ? 1 : 0);

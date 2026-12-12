@@ -11,9 +11,11 @@
   const ANCHORS = ['top-left', 'top-center', 'top-right', 'center', 'bottom-left', 'bottom-center', 'bottom-right'];
   const OFFSET_MAX = 2000;
 
+  const VERSION = 3;
+
   function defaults() {
-    return { v: 2, enabled: false, monitor: null, displayId: null, corner: 'top-right', offsetX: 0, offsetY: 0,
-      metrics: OM.DEFAULT_METRICS.slice(), scale: OM.DEFAULT_SCALE };
+    return { v: VERSION, enabled: false, monitor: null, displayId: null, corner: 'top-right', offsetX: 0, offsetY: 0,
+      metrics: OM.DEFAULT_METRICS.slice(), scale: OM.DEFAULT_SCALE, order: OM.DEFAULT_ORDER.slice(), skin: OM.DEFAULT_SKIN };
   }
 
   function offset(v) {
@@ -25,11 +27,13 @@
   // displayId como pista y main.js lo resuelve; el selector guarda desde ahora el índice estable.
   // S11b: `show` (filas enteras) se migra a `metrics`; `layout` (fila/cuadro) se ignora: siempre
   // vertical, una métrica por fila; sin `scale` -> M.
+  // v3: `order` (orden de filas) y `skin` (aspecto); v1/v2 sin ellos -> orden de catálogo y la piel
+  // clásica, o sea, el overlay se ve exactamente como antes de actualizar.
   function normalize(raw) {
     const d = defaults();
     const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     return {
-      v: 2,
+      v: VERSION,
       enabled: r.enabled === true,
       monitor: Number.isInteger(r.monitor) && r.monitor >= 0 ? r.monitor : null,
       displayId: Number.isFinite(r.displayId) ? r.displayId : null,
@@ -38,7 +42,37 @@
       offsetY: offset(r.offsetY),
       metrics: Array.isArray(r.metrics) ? OM.normalizeMetrics(r.metrics) : OM.migrateShow(r.show),
       scale: OM.normalizeScale(r.scale),
+      order: OM.normalizeOrder(r.order),
+      skin: OM.normalizeSkin(r.skin),
     };
+  }
+
+  // ---- desplazamiento libre desde el anclaje ----
+  // range = { x: [min, max], y: [min, max] } que calcula main (overlay-window.js offsetRange) para el
+  // monitor, el anclaje y el tamaño actuales; sin range solo vale el tope global ±OFFSET_MAX.
+  function axis(range, k) {
+    const r = range && Array.isArray(range[k]) ? range[k].map(Number) : null;
+    if (!r || r.length !== 2 || !r.every(Number.isFinite) || r[0] > r[1]) return [-OFFSET_MAX, OFFSET_MAX];
+    return [Math.max(-OFFSET_MAX, Math.round(r[0])), Math.min(OFFSET_MAX, Math.round(r[1]))];
+  }
+
+  function clampOffset(v, range, k) {
+    const [lo, hi] = axis(range, k);
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : 0;
+  }
+
+  // Límites para los campos numéricos (min/max) y el texto que los explica.
+  function offsetLimits(range) {
+    const [x0, x1] = axis(range, 'x');
+    const [y0, y1] = axis(range, 'y');
+    return { x: { min: x0, max: x1 }, y: { min: y0, max: y1 } };
+  }
+
+  function offsetRangeText(range, t) {
+    if (!range) return '';
+    const l = offsetLimits(range);
+    return t('overlay.offset_range', { x0: l.x.min, x1: l.x.max, y0: l.y.min, y1: l.y.max });
   }
 
   function parse(json) {
@@ -116,6 +150,10 @@
     'overlay.game_mode': { es: 'Activar modo juego', en: 'Turn on game mode', fr: 'Activer le mode jeu', it: 'Attiva modalità gioco', pt: 'Ativar modo jogo', zh: '开启游戏模式', ja: 'ゲームモードを有効にする', ko: '게임 모드 켜기' },
     'overlay.game_hint': { es: 'Para juegos donde la ventana no queda encima (pantalla completa exclusiva, gamescope). Añade un bloque propio al final de tu MangoHud.conf con las mismas métricas y posición; tus líneas no se tocan. En Steam: Propiedades → Opciones de lanzamiento → <code>mangohud %command%</code>. Sigue a la ventana del juego (no elige monitor) y «Centro» pasa a «Arriba centro». Mostrar/ocultar en juego: Shift derecho + F12.', en: 'For games where the window does not stay on top (exclusive full screen, gamescope). Adds its own block at the end of your MangoHud.conf with the same metrics and position; your lines are left untouched. In Steam: Properties → Launch options → <code>mangohud %command%</code>. It follows the game window (no monitor choice) and "Center" becomes "Top center". Show/hide in game: Right Shift + F12.', fr: "Pour les jeux où la fenêtre ne reste pas au-dessus (plein écran exclusif, gamescope). Ajoute son propre bloc à la fin de votre MangoHud.conf avec les mêmes métriques et la même position ; vos lignes ne sont pas modifiées. Dans Steam : Propriétés → Options de lancement → <code>mangohud %command%</code>. Il suit la fenêtre du jeu (pas de choix d'écran) et « Centre » devient « En haut au centre ». Afficher/masquer en jeu : Maj droite + F12.", it: 'Per i giochi in cui la finestra non resta sopra (schermo intero esclusivo, gamescope). Aggiunge un proprio blocco alla fine del tuo MangoHud.conf con le stesse metriche e posizione; le tue righe non vengono toccate. In Steam: Proprietà → Opzioni di avvio → <code>mangohud %command%</code>. Segue la finestra del gioco (nessuna scelta del monitor) e «Centro» diventa «In alto al centro». Mostra/nascondi in gioco: Maiusc destro + F12.', pt: 'Para jogos em que a janela não fica por cima (ecrã inteiro exclusivo, gamescope). Acrescenta um bloco próprio no fim do teu MangoHud.conf com as mesmas métricas e posição; as tuas linhas não são alteradas. No Steam: Propriedades → Opções de arranque → <code>mangohud %command%</code>. Segue a janela do jogo (sem escolha de monitor) e «Centro» passa a «Cima centro». Mostrar/ocultar no jogo: Shift direito + F12.', zh: '用于窗口无法保持在上方的游戏（独占全屏、gamescope）。会在你的 MangoHud.conf 末尾添加独立的配置块，使用相同的指标和位置；你自己的配置行不会被修改。Steam 中：属性 → 启动选项 → <code>mangohud %command%</code>。它跟随游戏窗口（不能选择显示器），“中央”会改为“上中”。游戏中显示/隐藏：右 Shift + F12。', ja: 'ウィンドウが最前面に残らないゲーム（排他フルスクリーン、gamescope）向け。MangoHud.conf の末尾に同じ指標と位置の専用ブロックを追加します。あなたの設定行は変更しません。Steam：プロパティ → 起動オプション → <code>mangohud %command%</code>。ゲームウィンドウに追従し（モニターは選べません）、「中央」は「上中央」になります。ゲーム中の表示/非表示：右 Shift + F12。', ko: '창이 위에 남지 않는 게임(독점 전체 화면, gamescope)용입니다. MangoHud.conf 끝에 같은 지표와 위치로 전용 블록을 추가하며, 사용자의 줄은 건드리지 않습니다. Steam: 속성 → 실행 옵션 → <code>mangohud %command%</code>. 게임 창을 따라가며(모니터 선택 불가) "가운데"는 "위 가운데"가 됩니다. 게임 중 표시/숨기기: 오른쪽 Shift + F12.' },
     'overlay.game_missing': { es: 'No disponible en MangoHud: {rows}.', en: 'Not available in MangoHud: {rows}.', fr: 'Non disponible dans MangoHud : {rows}.', it: 'Non disponibile in MangoHud: {rows}.', pt: 'Não disponível no MangoHud: {rows}.', zh: 'MangoHud 中不可用：{rows}。', ja: 'MangoHud では表示できません：{rows}。', ko: 'MangoHud에서 표시할 수 없음: {rows}.' },
+    'overlay.row_disk': { es: 'disco (lectura/escritura)', en: 'disk (read/write)', fr: 'disque (lecture/écriture)', it: 'disco (lettura/scrittura)', pt: 'disco (leitura/escrita)', zh: '磁盘（读/写）', ja: 'ディスク（読み/書き）', ko: '디스크 (읽기/쓰기)' },
+    'overlay.row_bat': { es: 'batería', en: 'battery', fr: 'batterie', it: 'batteria', pt: 'bateria', zh: '电池', ja: 'バッテリー', ko: '배터리' },
+    'overlay.offset_range': { es: 'Con este monitor y anclaje cabe entre X {x0}…{x1} px e Y {y0}…{y1} px; fuera de eso se ajusta al borde.', en: 'With this monitor and anchor it fits between X {x0}…{x1} px and Y {y0}…{y1} px; beyond that it is held at the edge.', fr: "Avec cet écran et cet ancrage, il tient entre X {x0}…{x1} px et Y {y0}…{y1} px ; au-delà, il reste collé au bord.", it: "Con questo monitor e ancoraggio sta tra X {x0}…{x1} px e Y {y0}…{y1} px; oltre resta sul bordo.", pt: 'Com este monitor e âncora cabe entre X {x0}…{x1} px e Y {y0}…{y1} px; para lá disso fica encostado à borda.', zh: '在此显示器和锚点下可在 X {x0}…{x1} px、Y {y0}…{y1} px 之间；超出时停在屏幕边缘。', ja: 'このモニターと基準位置では X {x0}…{x1} px、Y {y0}…{y1} px の範囲に収まります。それを超えると画面の端で止まります。', ko: '이 모니터와 기준 위치에서는 X {x0}…{x1} px, Y {y0}…{y1} px 사이에 들어갑니다. 그 밖으로는 화면 가장자리에 붙습니다.' },
+    'overlay.offset_reset': { es: 'Volver al anclaje', en: 'Back to the anchor', fr: "Revenir à l'ancrage", it: "Torna all'ancoraggio", pt: 'Voltar à âncora', zh: '回到锚点', ja: '基準位置に戻す', ko: '기준 위치로 되돌리기' },
     'overlay.row_fans': { es: 'ventiladores (RPM de ASUS)', en: 'fans (ASUS RPM)', fr: 'ventilateurs (tr/min ASUS)', it: 'ventole (RPM ASUS)', pt: 'ventoinhas (RPM da ASUS)', zh: '风扇（ASUS 转速）', ja: 'ファン（ASUS 回転数）', ko: '팬 (ASUS RPM)' },
     'overlay.no_mangohud': { es: 'MangoHud no está instalado: el modo juego y los FPS no están disponibles.', en: 'MangoHud is not installed: game mode and FPS are not available.', fr: "MangoHud n'est pas installé : le mode jeu et les FPS ne sont pas disponibles.", it: 'MangoHud non è installato: modalità gioco e FPS non disponibili.', pt: 'O MangoHud não está instalado: o modo jogo e os FPS não estão disponíveis.', zh: '未安装 MangoHud：游戏模式和 FPS 不可用。', ja: 'MangoHud がインストールされていないため、ゲームモードと FPS は使えません。', ko: 'MangoHud가 설치되어 있지 않아 게임 모드와 FPS를 사용할 수 없습니다.' },
     'overlay.mango_failed': { es: 'No se pudo editar la configuración de MangoHud', en: 'Could not edit the MangoHud configuration', fr: 'Impossible de modifier la configuration de MangoHud', it: 'Impossibile modificare la configurazione di MangoHud', pt: 'Não foi possível editar a configuração do MangoHud', zh: '无法编辑 MangoHud 配置', ja: 'MangoHud の設定を編集できませんでした', ko: 'MangoHud 설정을 편집할 수 없습니다' },
@@ -127,7 +165,8 @@
 
   if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(STRINGS);
 
-  const api = { ANCHORS, STRINGS, defaults, normalize, parse, monitorOptions, notice, noticeView, missingText, isToggleShortcut };
+  const api = { ANCHORS, OFFSET_MAX, VERSION, STRINGS, defaults, normalize, parse, monitorOptions, notice, noticeView, missingText,
+    isToggleShortcut, clampOffset, offsetLimits, offsetRangeText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.RogOverlayPrefs = api;
 })(typeof window !== 'undefined' ? window : null);
