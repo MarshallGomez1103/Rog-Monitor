@@ -183,6 +183,21 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
   toast offers **Undo** and puts it back where it was.
 - Draggable modals, full JSON export/import, and configurable text size.
 
+#### Tauri shell (preview, opt-in)
+
+`desktop/src-tauri/` is a second desktop shell built with Tauri 2 and the system
+WebKitGTK instead of a bundled Chromium. It loads the **same renderer** and the
+same Python backend, and answers the same 67 IPC channels as `desktop/main.js`
+(`renderer/tauri-bridge.js` defines `window.rog` with the exact preload API;
+`desktop/test/tauri-bridge.test.js` checks that). Electron stays the default
+until the Tauri shell has been used on real hardware.
+
+- Measured in CI conditions (Xvfb, no GPU, same 40 s window, `scripts/measure.py`,
+  PSS of the whole process tree): **~240 MB** for Tauri vs **~437 MB** for Electron.
+  On a real GPU both numbers change; re-measure with `scripts/measure.py --pid`.
+- Build and run: `cd desktop/src-tauri && cargo build --release && ./target/release/rog-monitor`
+  (needs `webkit2gtk-4.1` and `libayatana-appindicator3`; see `desktop/src-tauri/README.md`).
+
 #### Widget states and NO DATA
 
 Each dashboard panel resolves to one of six states, so a blank value has a

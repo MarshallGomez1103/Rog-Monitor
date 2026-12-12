@@ -8,6 +8,11 @@
 - TUI: `p` no longer freezes the screen while power-profiles-daemon answers (the change runs in a worker, like `g`), and its error now names the profile instead of the GPU mode.
 - Backend: one `/proc` scan per tick (top-memory reuses the CPU scan) and the schema-2 encoder reuses its validation JSON instead of two deep copies: 6.3 ms to 4.1 ms of CPU per tick with 93 processes.
 - CI: new Windows job (real WinAPI tests, `--once`, `--json`, `--procs-all`) and Fedora/Arch container jobs; workflow token is read-only.
+- Tauri 2 desktop shell (preview, opt-in) in `desktop/src-tauri/`: same renderer, same
+  backend and the same 67 IPC channels as the Electron shell; ~240 MB vs ~437 MB PSS in
+  the same Xvfb test. Electron stays the default.
+- CI: new `tauri-shell` job (rustfmt, clippy with warnings as errors, Rust tests, release
+  build, launch under Xvfb with a RAM check).
 
 ## 22.0.0 — 2026-10-14
 
