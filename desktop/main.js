@@ -1311,12 +1311,15 @@ function createOverlay() {
   overlay.on('closed', () => { overlay = null; });
 }
 
-// El overlay pinta las métricas elegidas (vertical, una por fila) a la escala S/M/L/XL (S11b).
+// El overlay pinta las métricas elegidas a la escala S/M/L/XL (S11b), en el orden de filas y con la
+// piel elegidos (mismo canal overlay-config: nada nuevo por tick).
 function pushOverlayConfig() {
   if (overlay && !overlay.isDestroyed()) {
     overlay.webContents.send('overlay-config', {
       metrics: overlayCfg.metrics,
       scale: overlayCfg.scale,
+      order: overlayCfg.order,
+      skin: overlayCfg.skin,
       // Umbrales de color por nivel (cpu/gpu); sin stats aún va null y el overlay usa sus defaults.
       temp_colors: lastTempLimits || null,
     });
@@ -1345,8 +1348,10 @@ ipcMain.handle('list-displays', () => {
   const primaryId = screen.getPrimaryDisplay().id;
   const all = screen.getAllDisplays();
   const pick = overlayWin.pickDisplay(all, overlayCfg, primaryId);
+  // límites del desplazamiento para el editor (tamaño medido de la tarjeta, o el por defecto)
+  const offsetRange = pick ? overlayWin.offsetRange(pick.display.bounds, overlayWin.fitSize(overlayFitSize), overlayCfg.corner) : null;
   return { ok: true, displays: overlayWin.displaySummary(all, primaryId), current: overlayCfg,
-    active: pick && pick.index, fallback: !!(pick && pick.fallback), mode: overlayMode() };
+    active: pick && pick.index, fallback: !!(pick && pick.fallback), mode: overlayMode(), offsetRange };
 });
 
 ipcMain.handle('set-overlay', (_e, cfg) => {

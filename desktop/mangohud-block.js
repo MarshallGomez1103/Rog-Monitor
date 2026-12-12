@@ -73,9 +73,15 @@ function gameModeLines(prefs) {
   return lines;
 }
 
-// Métricas del overlay que MangoHud no puede mostrar (no tiene RPM de ventiladores ASUS).
+// Filas del overlay que el modo juego no refleja: MangoHud no tiene RPM de ventiladores ASUS, su
+// io_read/io_write es del proceso (no del disco) y la batería no se emite (ver MANGO_KEYS).
 function missingRows(metrics) {
-  return OM.normalizeMetrics(metrics).includes('fan') ? ['fans'] : [];
+  const on = OM.normalizeMetrics(metrics);
+  const out = [];
+  if (on.includes('fan')) out.push('fans');
+  if (on.some((m) => m.startsWith('disk_'))) out.push('disk');
+  if (on.some((m) => m.startsWith('bat_'))) out.push('bat');
+  return out;
 }
 
 function readEnabled(file, m) {

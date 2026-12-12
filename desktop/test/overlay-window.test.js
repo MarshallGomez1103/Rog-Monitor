@@ -117,19 +117,46 @@ test('needsX11Relaunch: solo Linux + Wayland + XWayland + preferencia activa + a
 });
 
 test('normalizeCfg: valida lo que llega por IPC y conserva lo anterior si falta o es inválido', () => {
-  const DEF = require('../renderer/overlay-metrics.js').DEFAULT_METRICS;
+  const OMm = require('../renderer/overlay-metrics.js');
+  const DEF = OMm.DEFAULT_METRICS;
   const d = W.normalizeCfg(undefined);
   assert.deepStrictEqual(d, { enabled: false, monitor: null, displayId: null, corner: 'top-right', offsetX: 0, offsetY: 0,
-    metrics: DEF, scale: 'M' });
+    metrics: DEF, scale: 'M', order: OMm.DEFAULT_ORDER, skin: 'mango' });
   const a = W.normalizeCfg({ enabled: 1, monitor: 1, corner: 'bottom-left', offsetX: 12.6, offsetY: -9000,
-    metrics: ['cpu_freq', 'evil', 'fan'], scale: 'XL', layout: 'box', show: { cpu: false }, accent: '#ff5a1f' }, d);
+    metrics: ['cpu_freq', 'evil', 'fan'], scale: 'XL', layout: 'box', show: { cpu: false }, accent: '#ff5a1f',
+    order: ['fan', 'evil', 'cpu'], skin: 'plain' }, d);
   assert.deepStrictEqual(a, { enabled: true, monitor: 1, displayId: null, corner: 'bottom-left', offsetX: 13, offsetY: -2000,
-    metrics: ['cpu_freq', 'fan'], scale: 'XL' });
-  const b = W.normalizeCfg({ enabled: false, monitor: -1, corner: 'x', scale: 'huge', metrics: 'cpu_temp', offsetX: 'a' }, a);
+    metrics: ['cpu_freq', 'fan'], scale: 'XL', order: ['fan', 'cpu', 'gpu', 'ram', 'vram', 'fps', 'disk', 'bat'], skin: 'plain' });
+  const b = W.normalizeCfg({ enabled: false, monitor: -1, corner: 'x', scale: 'huge', metrics: 'cpu_temp', offsetX: 'a',
+    order: 'fps', skin: 'neon' }, a);
   assert.deepStrictEqual(b, { ...a, enabled: false, offsetX: 13 });
   assert.deepStrictEqual(W.normalizeCfg({ metrics: [] }, a).metrics, []);
   assert.strictEqual(W.normalizeCfg({ displayId: 22 }).displayId, 22);
   assert.strictEqual(W.normalizeCfg({ monitor: null }, a).monitor, null, 'null explícito = primario');
+});
+
+test('offsetRange: cuánto se puede desplazar desde cada anclaje sin salir del monitor (y coincide con overlayPosition)', () => {
+  const b = { x: 1600, y: 0, width: 1920, height: 1080 };
+  const size = { width: 300, height: 200 };
+  // arriba-derecha: base x = 1600+1920-300-18 = 3202, y = 18
+  assert.deepStrictEqual(W.offsetRange(b, size, 'top-right'), { x: [-1602, 18], y: [-18, 862] });
+  assert.deepStrictEqual(W.offsetRange(b, size, 'top-left'), { x: [-18, 1602], y: [-18, 862] });
+  assert.deepStrictEqual(W.offsetRange(b, size, 'center'), { x: [-810, 810], y: [-440, 440] });
+  // en los extremos del rango la ventana toca justo el borde; un paso más, overlayPosition lo recorta
+  for (const anchor of W.ANCHORS) {
+    const r = W.offsetRange(b, size, anchor);
+    const lo = W.overlayPosition(b, size, anchor, { x: r.x[0], y: r.y[0] });
+    const hi = W.overlayPosition(b, size, anchor, { x: r.x[1], y: r.y[1] });
+    assert.deepStrictEqual([lo.x, lo.y], [b.x, b.y], anchor);
+    assert.deepStrictEqual([hi.x, hi.y], [b.x + b.width - size.width, b.y + b.height - size.height], anchor);
+    const past = W.overlayPosition(b, size, anchor, { x: r.x[1] + 50, y: r.y[0] - 50 });
+    assert.deepStrictEqual([past.x, past.y], [hi.x, lo.y], `${anchor}: fuera de rango se queda en el borde`);
+  }
+  // ventana más grande que el monitor: sin margen
+  assert.deepStrictEqual(W.offsetRange({ x: 0, y: 0, width: 200, height: 100 }, size, 'top-left'), { x: [0, 0], y: [0, 0] });
+  // monitor enorme: el rango se acota al tope global
+  const huge = W.offsetRange({ x: 0, y: 0, width: 8000, height: 5000 }, size, 'top-left');
+  assert.deepStrictEqual(huge, { x: [-18, W.OFFSET_MAX], y: [-18, W.OFFSET_MAX] });
 });
 
 test('relaunchArgs: añade o quita la bandera sin tocar los demás argumentos', () => {

@@ -1,16 +1,39 @@
 /* ROG Monitor — editor y acceso rápido del overlay (S11 / ADR-0007).
  * Solo cablea el DOM: botón OVERLAY de la barra (1 clic, Ctrl+Shift+O), modal de ajustes,
- * tamaño S/M/L/XL y métricas elegibles una a una (S11b), modo compatibilidad (XWayland, pide
- * reiniciar) y modo juego (MangoHud). La lógica vive en overlay-metrics.js / overlay-prefs.js
- * (renderer) y overlay-window.js / mangohud-block.js (main).
+ * tamaño S/M/L/XL y métricas elegibles una a una (S11b), piel, orden de filas (botones subir/bajar,
+ * accesibles con teclado), desplazamiento libre acotado al monitor, vista previa en vivo (los mismos
+ * nodos que el overlay, overlay-view.js), modo compatibilidad (XWayland, pide reiniciar) y modo juego
+ * (MangoHud). La lógica vive en overlay-metrics.js / overlay-prefs.js (renderer) y
+ * overlay-window.js / mangohud-block.js (main).
  * Se carga después de app.js: usa sus globales $, t, toast, rogChoiceDialog y closeControlMenus. */
 (function () {
   'use strict';
 
   const OV = window.RogOverlayPrefs;
   const OM = window.RogOverlayMetrics;
+  const VIEW = window.RogOverlayView;
   const overlayPrefs = OV.parse(localStorage.getItem('overlayPrefs'));
   let overlayReturnFocus = null;
+  let offsetRange = null;      // límites del desplazamiento que calcula main (list-displays)
+  let previewUnsub = null;     // escucha de stats solo con el modal abierto (sin IPC extra)
+
+  /* ---- vista previa: la misma tarjeta que el overlay, con las muestras que ya recibe la ventana ---- */
+  function currentStats() {
+    // lastStats es el global de app.js (última muestra); sin muestras aún -> datos de ejemplo
+    return typeof lastStats !== 'undefined' && lastStats ? lastStats : null;
+  }
+
+  function paintPreview(stats) {
+    const live = stats || currentStats();
+    const s = live || OM.SAMPLE_STATS;
+    const card = $('ov-preview-card');
+    card.className = VIEW.cardClass(overlayPrefs.skin);
+    card.style.setProperty('--scale', String(OM.scaleFactor(overlayPrefs.scale)));
+    $('ov-preview-prof').textContent = VIEW.profileText(s);
+    const limits = s.limits || s.temp_colors || OM.DEFAULT_LIMITS;
+    VIEW.paint($('ov-preview-rows'), OM.rows(s, overlayPrefs.metrics, limits, overlayPrefs.order), document);
+    $('ov-preview-src').textContent = t(live ? 'overlay.preview_live' : 'overlay.preview_sample');
+  }
 
   function saveOverlayPrefs() {
     try { localStorage.setItem('overlayPrefs', JSON.stringify(overlayPrefs)); } catch (_) {}
@@ -49,38 +72,71 @@
     $('overlay-notice-action').textContent = v.actionLabel;
     $('overlay-compat-row').classList.toggle('hidden', !v.offerCompat);
     $('overlay-compat').checked = !!res.mode.compat;
+    offsetRange = res.offsetRange || null;
+    const lim = OV.offsetLimits(offsetRange);
+    for (const [k, id] of [['x', 'overlay-offset-x'], ['y', 'overlay-offset-y']]) {
+      $(id).min = String(lim[k].min);
+      $(id).max = String(lim[k].max);
+    }
+    $('overlay-offset-range').textContent = OV.offsetRangeText(offsetRange, t);
   }
 
-  function paintScale() {
-    $('ov-scale').querySelectorAll('[data-scale]').forEach((b) => {
-      const on = b.dataset.scale === overlayPrefs.scale;
+  function paintSeg(host, attr, value) {
+    $(host).querySelectorAll(`[data-${attr}]`).forEach((b) => {
+      const on = b.dataset[attr] === value;
       b.setAttribute('aria-pressed', String(on));
       b.classList.toggle('active', on);
     });
   }
+  const paintScale = () => paintSeg('ov-scale', 'scale', overlayPrefs.scale);
+  const paintSkin = () => paintSeg('ov-skin', 'skin', overlayPrefs.skin);
 
-  // Botones S/M/L/XL y una casilla por métrica, agrupadas por fila con la etiqueta de color del
-  // overlay. Se rehacen al abrir el modal (idioma actual); los cambios llegan por delegación.
+  function segButton(attr, id, text, tip) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ghost';
+    b.dataset[attr] = id;
+    b.textContent = text;
+    if (tip) { b.title = tip; b.setAttribute('aria-label', tip); }
+    return b;
+  }
+
+  function moveButton(r, delta, index, count) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ghost ov-move';
+    b.id = `ov-mv-${r.id}-${delta < 0 ? 'up' : 'down'}`;
+    b.dataset.row = r.id;
+    b.dataset.move = String(delta);
+    b.textContent = delta < 0 ? '↑' : '↓';
+    b.title = t(delta < 0 ? 'overlay.order_up' : 'overlay.order_down', { row: r.label });
+    b.setAttribute('aria-label', b.title);
+    b.disabled = delta < 0 ? index === 0 : index === count - 1;
+    return b;
+  }
+
+  // Botones S/M/L/XL, piel y una casilla por métrica, agrupadas por fila con la etiqueta de color
+  // del overlay, en el orden elegido y con subir/bajar al final. Se rehacen al abrir el modal (idioma
+  // actual) y al reordenar; los cambios llegan por delegación.
   function buildOverlayControls() {
-    $('ov-scale').replaceChildren(...OM.scaleOptions().map((o) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'ghost';
-      b.dataset.scale = o.id;
-      b.textContent = o.id;
-      b.title = t('overlay.size_tip', { pct: o.pct });
-      b.setAttribute('aria-label', b.title);
-      return b;
-    }));
+    $('ov-scale').replaceChildren(...OM.scaleOptions().map((o) => segButton('scale', o.id, o.id, t('overlay.size_tip', { pct: o.pct }))));
     paintScale();
-    $('ov-metrics').replaceChildren(...OM.ROWS.map((r) => {
+    $('ov-skin').replaceChildren(...OM.SKIN_IDS.map((id) => segButton('skin', id, t(`overlay.skin_${id}`))));
+    paintSkin();
+    const order = OM.normalizeOrder(overlayPrefs.order);
+    const byId = Object.fromEntries(OM.ROWS.map((r) => [r.id, r]));
+    $('ov-metrics').replaceChildren(...order.map((id, index) => {
+      const r = byId[id];
       const row = document.createElement('div');
       row.className = 'ov-mrow';
+      row.dataset.row = r.id;
       const tag = document.createElement('span');
       tag.className = 'ov-mtag';
       tag.textContent = r.label;
       tag.style.color = r.color;
       row.appendChild(tag);
+      const checks = document.createElement('div');
+      checks.className = 'ov-mchecks';
       for (const m of r.metrics) {
         const label = document.createElement('label');
         label.className = 'check-row';
@@ -93,8 +149,13 @@
         const text = document.createElement('span');
         text.textContent = t(OM.metricKey(m));
         label.append(box, text);
-        row.appendChild(label);
+        checks.appendChild(label);
       }
+      row.appendChild(checks);
+      const moves = document.createElement('div');
+      moves.className = 'ov-moves';
+      moves.append(moveButton(r, -1, index, order.length), moveButton(r, 1, index, order.length));
+      row.appendChild(moves);
       return row;
     }));
   }
@@ -114,6 +175,8 @@
     $('overlay-offset-x').value = overlayPrefs.offsetX;
     $('overlay-offset-y').value = overlayPrefs.offsetY;
     buildOverlayControls();
+    paintPreview();
+    if (!previewUnsub && window.rog.onStats) previewUnsub = window.rog.onStats((st) => paintPreview(st));
     const [fps, game] = await Promise.all([window.rog.getFpsLogging(), refreshGameMissing()]);
     $('fps-logging').checked = !!fps.enabled;
     $('fps-logging').disabled = !fps.mangohud;
@@ -125,6 +188,7 @@
 
   function closeOverlayModal() {
     $('overlay-modal').classList.add('hidden');
+    if (previewUnsub) { previewUnsub(); previewUnsub = null; }
     if (overlayReturnFocus && overlayReturnFocus.focus) overlayReturnFocus.focus();
   }
 
@@ -163,18 +227,45 @@
   async function patchOverlay(patch) {
     Object.assign(overlayPrefs, OV.normalize({ ...overlayPrefs, ...patch }));
     saveOverlayPrefs();
+    paintPreview();
     await pushOverlay();
     refreshOverlayModal();
   }
   const overlayField = (id, apply) => $(id).addEventListener('change', (e) => patchOverlay(apply(e.target)));
   overlayField('overlay-display', (el) => ({ monitor: Number(el.value), displayId: null }));
   overlayField('overlay-corner', (el) => ({ corner: el.value }));
-  overlayField('overlay-offset-x', (el) => ({ offsetX: Number(el.value) }));
-  overlayField('overlay-offset-y', (el) => ({ offsetY: Number(el.value) }));
-  // tamaño: se aplica en vivo (la ventana del overlay se reajusta a su tarjeta)
+  // desplazamiento libre: se acota a lo que cabe en el monitor y el campo muestra el valor real
+  const offsetField = (id, key, axis) => overlayField(id, (el) => {
+    const v = OV.clampOffset(el.value, offsetRange, axis);
+    el.value = v;
+    return { [key]: v };
+  });
+  offsetField('overlay-offset-x', 'offsetX', 'x');
+  offsetField('overlay-offset-y', 'offsetY', 'y');
+  $('overlay-offset-reset').addEventListener('click', () => {
+    $('overlay-offset-x').value = 0;
+    $('overlay-offset-y').value = 0;
+    patchOverlay({ offsetX: 0, offsetY: 0 });
+  });
+  // tamaño y piel: se aplican en vivo (la ventana del overlay se reajusta a su tarjeta)
   $('ov-scale').addEventListener('click', (e) => {
     const b = e.target.closest('[data-scale]');
     if (b) { patchOverlay({ scale: b.dataset.scale }); paintScale(); }
+  });
+  $('ov-skin').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-skin]');
+    if (b) { patchOverlay({ skin: b.dataset.skin }); paintSkin(); }
+  });
+  // orden: subir/bajar; el foco se queda en el botón pulsado (o en el otro si llegó al borde)
+  $('ov-metrics').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-move]');
+    if (!b || b.disabled) return;
+    const { row, move } = b.dataset;
+    patchOverlay({ order: OM.moveRow(overlayPrefs.order, row, Number(move)) });
+    buildOverlayControls();
+    const same = $(b.id);
+    const other = $(`ov-mv-${row}-${move === '-1' ? 'down' : 'up'}`);
+    (same && !same.disabled ? same : other).focus();
   });
   $('ov-metrics').addEventListener('change', async (e) => {
     const m = e.target.dataset && e.target.dataset.metric;

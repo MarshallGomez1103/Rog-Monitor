@@ -1,0 +1,109 @@
+/* ROG Monitor — tarjeta del overlay (S11b + pieles). La usan la ventana del overlay (overlay.html) y
+   la vista previa del editor (index.html), con los mismos nodos (overlay-view.js). Todo va bajo .ovc
+   y con variables propias (--ovc-*) para no chocar con los temas de la app.
+   Estilo MangoHud de alto contraste: valores blanco puro en negrita y monoespaciados, etiqueta de
+   color fijo por fila (overlay-metrics.js; contraste >= 4.5:1 comprobado en test y en
+   scripts/contrast-check.mjs), esquinas cuadradas, sin degradados ni brillos. Todo escala con
+   --scale (S/M/L/XL = 1/1.25/1.5/2). Las pieles solo cambian disposición, fondo y tamaño. */
+
+.ovc {
+  --ovc-bg: rgba(0, 0, 0, 0.85);
+  --ovc-value: #ffffff;
+  --ovc-unit: #d0d0d0;
+  --ovc-profile: #ffab5c;
+  --ovc-warn: #f1c21b;
+  --ovc-border: rgba(255, 255, 255, 0.22);
+  --ovc-mono: "IBM Plex Mono", "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  --ovc-shadow: 0 0 2px #000, 0 1px 1px #000;
+
+  display: inline-block;
+  width: max-content;
+  margin: 0;
+  border-radius: 0;
+  background: var(--ovc-bg);
+  border: 1px solid var(--ovc-border);
+  padding: calc(5px * var(--scale, 1.25)) calc(10px * var(--scale, 1.25)) calc(6px * var(--scale, 1.25));
+  font-family: "IBM Plex Sans", "Inter", "Noto Sans", system-ui, sans-serif;
+  color: var(--ovc-value);
+  text-shadow: var(--ovc-shadow);
+  text-align: left;
+  user-select: none;
+}
+
+.ovc .header {
+  font-size: calc(12px * var(--scale, 1.25));
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--ovc-profile);
+  margin-bottom: calc(2px * var(--scale, 1.25));
+}
+
+/* una fila por componente (vertical, como MangoHud) */
+.ovc .row {
+  display: flex;
+  align-items: baseline;
+  gap: calc(9px * var(--scale, 1.25));
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ovc .row-label {
+  width: calc(48px * var(--scale, 1.25));
+  flex-shrink: 0;
+  font-size: calc(14px * var(--scale, 1.25));
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+.ovc .cell { display: inline-flex; align-items: baseline; gap: calc(2px * var(--scale, 1.25)); }
+.ovc .v {
+  min-width: 3ch;
+  text-align: right;
+  font-family: var(--ovc-mono);
+  font-size: calc(22px * var(--scale, 1.25));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ovc-value);
+}
+.ovc .cell[data-metric="gpu_freq"] .v, .ovc .cell[data-metric="fan"] .v, .ovc .cell[data-metric="ram"] .v,
+.ovc .cell[data-metric="disk_read"] .v, .ovc .cell[data-metric="disk_write"] .v { min-width: 4ch; }
+.ovc .u, .ovc .k {
+  font-size: calc(13px * var(--scale, 1.25));
+  font-weight: 600;
+  color: var(--ovc-unit);
+}
+.ovc .k { margin-right: calc(2px * var(--scale, 1.25)); }
+
+.ovc #stale-mark {
+  margin-top: calc(3px * var(--scale, 1.25));
+  font-size: calc(12px * var(--scale, 1.25));
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--ovc-warn);
+  white-space: nowrap;
+}
+
+/* ---- piel «Sin fondo»: sin panel ni borde; cada glifo lleva un contorno negro de 1 px (4 sombras
+   duras + una suave) para leerse sobre cualquier escena. ---- */
+.ovc.skin-plain {
+  --ovc-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000, 0 0 3px #000;
+  background: transparent;
+  border-color: transparent;
+}
+
+/* ---- piel «Fila compacta»: todo en una línea, números más pequeños, mismo panel ---- */
+.ovc.skin-compact {
+  display: inline-flex;
+  align-items: baseline;
+  gap: calc(12px * var(--scale, 1.25));
+  padding: calc(3px * var(--scale, 1.25)) calc(8px * var(--scale, 1.25));
+}
+.ovc.skin-compact .header { margin: 0; font-size: calc(11px * var(--scale, 1.25)); }
+.ovc.skin-compact .ovc-rows {
+  display: flex;
+  align-items: baseline;
+  gap: calc(14px * var(--scale, 1.25));
+}
+.ovc.skin-compact .row { gap: calc(6px * var(--scale, 1.25)); }
+.ovc.skin-compact .row-label { width: auto; font-size: calc(12px * var(--scale, 1.25)); }
+.ovc.skin-compact .v { min-width: 2ch; font-size: calc(16px * var(--scale, 1.25)); }
+.ovc.skin-compact .u, .ovc.skin-compact .k { font-size: calc(11px * var(--scale, 1.25)); }
+.ovc.skin-compact #stale-mark { margin: 0; font-size: calc(11px * var(--scale, 1.25)); }

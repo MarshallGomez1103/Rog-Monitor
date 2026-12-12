@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="styles/diagnostics.css" />
   <link rel="stylesheet" href="styles/a11y.css" />
   <link rel="stylesheet" href="styles/overlay-ui.css" />
+  <link rel="stylesheet" href="styles/overlay-card.css" />
 </head>
 <body>
   <header id="topbar">
@@ -678,6 +679,17 @@
       <p class="sub" data-i18n="modal.overlay_sub">Una franja siempre encima con temperaturas, vatios y RPM. No recibe clics ni teclado: el juego sigue con el foco.</p>
       <p class="sub ov-shortcut" data-i18n="overlay.shortcut">Atajo: Ctrl+Shift+O con la app en primer plano, o el menú del icono de la bandeja mientras juegas.</p>
 
+      <!-- vista previa: los mismos nodos y CSS que la ventana del overlay (overlay-view.js + overlay-card.css) -->
+      <div class="ov-preview">
+        <div class="ov-preview-head"><span data-i18n="overlay.preview">Vista previa</span> · <span id="ov-preview-src"></span></div>
+        <div class="ov-preview-stage">
+          <div id="ov-preview-card" class="card ovc skin-mango">
+            <div class="header"><span id="ov-preview-prof">—</span></div>
+            <div id="ov-preview-rows" class="ovc-rows"></div>
+          </div>
+        </div>
+      </div>
+
       <h4 class="ov-section" data-i18n="overlay.section_window">Ventana encima del escritorio y los juegos</h4>
       <div id="overlay-notice" class="ov-notice hidden" role="status" aria-live="polite">
         <span id="overlay-notice-text"></span>
@@ -709,10 +721,19 @@
           <input type="number" id="overlay-offset-y" min="-2000" max="2000" step="1" value="0">
         </label>
       </div>
+      <div class="ov-offset-foot">
+        <p class="sub" id="overlay-offset-range"></p>
+        <button id="overlay-offset-reset" class="ghost" type="button" data-i18n="overlay.offset_reset">Volver al anclaje</button>
+      </div>
       <div class="ov-size" role="group" aria-labelledby="ov-size-label">
         <span id="ov-size-label" data-i18n="overlay.size">Tamaño</span>
         <div id="ov-scale" class="ov-seg"></div>
       </div>
+      <div class="ov-size" role="group" aria-labelledby="ov-skin-label">
+        <span id="ov-skin-label" data-i18n="overlay.skin">Aspecto</span>
+        <div id="ov-skin" class="ov-seg"></div>
+      </div>
+      <p class="sub" data-i18n="overlay.skin_hint">Clásico: panel negro, una fila por componente. Sin fondo: solo texto con contorno negro. Fila compacta: todo en una línea, números más pequeños.</p>
       <div id="overlay-compat-row" class="ov-compat hidden">
         <label class="check-row" for="overlay-compat">
           <input type="checkbox" id="overlay-compat">
@@ -723,6 +744,7 @@
 
       <h4 class="ov-section" data-i18n="overlay.show_label">¿Qué quieres ver en el overlay?</h4>
       <p class="sub" data-i18n="overlay.metrics_hint">Activa cada dato por separado. Una fila sin datos activos no se muestra; si un dato no está disponible se ve «—».</p>
+      <p class="sub" data-i18n="overlay.order_hint">Los botones ↑ ↓ cambian el orden de las filas en el overlay (y en la vista previa).</p>
       <div id="ov-metrics" class="ov-metrics"></div>
       <label class="check-row" for="fps-logging">
         <input type="checkbox" id="fps-logging">
@@ -928,6 +950,7 @@
   <script src="charts-catalog.js"></script>
   <script src="fan-curve-model.js"></script>
   <script src="overlay-metrics.js"></script>
+  <script src="overlay-view.js"></script>
   <script src="overlay-prefs.js"></script>
   <script src="app.js"></script>
   <script src="history-longterm.js"></script>

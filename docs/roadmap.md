@@ -17,7 +17,7 @@ separate:
 | Fan curves | CoolerControl | Per-profile 8-point curves + RPM cap + calibration |
 | Power / undervolt / OC | LACT, CoreCtrl, TuxClocker, ryzenadj | Power Center: PL1/PL2/Dynamic Boost/thermal, double-clamp |
 | RGB | OpenRGB, asusctl, Polychromatic | Aura grid + music mode (+ Redragon planned) |
-| Gaming overlay | MangoHud | Click-through overlay (row/box), FPS via MangoHud |
+| Gaming overlay | MangoHud | Click-through overlay, 3 skins, row order, live preview; FPS via MangoHud |
 | Thermal automation | (mostly DIY scripts) | **Smart guardian** (Protection / Gaming) — unique |
 
 The differentiator is the **combination + safety + UX**: everything in one place,
@@ -123,11 +123,18 @@ bump of `VERSION` makes the app ask for it.
 
 The standout features that make ROG Monitor unique.
 
-* [~] **Customizable overlay** — *partial*. **Done:** opt-in click-through overlay, thin row
-  or box layout, monitor picker, 7 anchor positions, choose CPU / GPU / fans / FPS (FPS via
-  MangoHud). **Missing:** themes/skins, free drag placement, RAM / VRAM / disks / battery and
-  CPU-usage metrics, metric order, live preview, and a real test on KDE Wayland over a
-  fullscreen game (not verified yet — Wayland may ignore positioning). Must stay lightweight.
+* [~] **Customizable overlay** — *partial*. **Done:** opt-in click-through overlay, monitor
+  picker, 7 anchor positions plus an X/Y offset from the anchor (numeric fields bounded to what
+  fits on the chosen monitor, clamped on screen by the window geometry), sizes S/M/L/XL, 3 skins
+  (Classic = the MangoHud-style panel, Plain = no panel with a black glyph outline, Compact row;
+  square corners, same colours, contrast checked), row order (up/down buttons, keyboard
+  accessible), a live preview in the editor (the same card component, live or sample values),
+  and each reading on its own: CPU/GPU usage, temperature, watts and clock, RAM, VRAM, FPS (via
+  MangoHud), fans, disk read/write and battery % / W. No extra timer or IPC per tick.
+  **Missing:** mouse-drag placement (only offset fields), game mode does not mirror the row
+  order, disk or battery (MangoHud has no equivalent we can drive safely), and a real test on
+  KDE Wayland over a fullscreen game (not verified yet — native Wayland ignores positioning;
+  the XWayland compatibility mode honours it, see ADR-0007). Must stay lightweight.
 * [ ] **Per-game / per-application profiles**: on game launch, auto-apply power +
   fan curve + RGB + overlay. Detect via process / GameMode / MangoHud — nobody
   bundles all four. (`game_session.py` is the base.)
