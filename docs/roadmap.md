@@ -149,15 +149,25 @@ The standout features that make ROG Monitor unique.
 * [ ] **Packaging — Flatpak**: optional package format. Needs real hardware testing
   because Flatpak's sandbox conflicts with direct `/sys`, udev, `pkexec`, and systemd
   workflows unless permissions/portals are designed carefully.
-* [ ] **Disk depth**: SMART self-tests, predictive-failure alerts and per-disk temperature
-  history (live read-only stats + on-demand SMART shipped in v18).
-* [ ] **System provenance / anti-scam report**: a new **My System Info** view that
-  collects hardware-reported usage signals in one place: disk/NVMe power-on hours,
-  battery cycles and wear, BIOS/DMI model and date, and any CPU/GPU/fan/runtime
-  counters exposed by firmware, drivers or the kernel. Every field must show its
-  source and confidence (`hardware-reported`, `kernel-estimated`, or `not exposed`)
-  so we help buyers spot suspicious "new" machines without pretending every
-  component exposes lifetime hours.
+* [~] **Disk depth** — *partial*. **Done (Unreleased):** temperature of every disk (NVMe
+  via hwmon, SATA via `drivetemp`, otherwise the SMART-cache value with its age), last and
+  next periodic TRIM (`systemctl show fstrim.timer`, no root; cached 10 min) plus continuous
+  TRIM (`discard` mount option), and the last SMART self-test result from the cached
+  `smartctl` JSON (shown at its power-on hour: smartctl gives no wall-clock date), in the
+  disks panel and the TUI. **Missing:** starting SMART self-tests from the app (needs a new
+  root action in `rog-ctl.sh`; the panel shows the `sudo smartctl -t short` command instead),
+  predictive-failure alerts and per-disk temperature history (live read-only stats +
+  on-demand SMART shipped in v18).
+* [~] **System provenance / anti-scam report** — *partial*. **Done (Unreleased):** a
+  **My System Info** view (app: System → My system; TUI: `s`) with DMI manufacturer, model
+  and BIOS, an OS-install estimate (root filesystem birth time, `/etc/machine-id`,
+  `/var/log/installer`, first line of the package-manager log), uptime, journal boot count
+  (only when the journal is readable without root), disk power-on hours and power cycles
+  from the SMART cache, and battery cycles, wear and manufacture date. Every field shows its
+  source and confidence (`hardware-reported`, `kernel-estimated`, or `not exposed`); CPU and
+  GPU lifetime hours are shown as not exposed because Linux has no such counter.
+  **Missing:** fan/runtime counters (none exposed in sysfs on the tested paths),
+  peripherals, serial numbers (need root) and an exportable report.
 * [ ] **Driver manager**: detect installed GPU/Wi-Fi/chipset drivers and their versions,
   flag outdated ones, and offer safe updates (NVIDIA/Mesa/firmware) via the distro's
   package manager — read-only inventory first, guided updates with a recovery path.

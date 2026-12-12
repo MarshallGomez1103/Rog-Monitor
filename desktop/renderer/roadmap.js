@@ -2210,6 +2210,16 @@ const ROADMAP_TODO = [
         },
         points: [
           {
+            es: 'Estado: PARCIAL — hecho: temperatura de todos los discos (hwmon NVMe, drivetemp SATA o la caché SMART con su edad), último y próximo TRIM (fstrim.timer) y TRIM continuo (discard), y la última autoprueba SMART guardada. Falta: lanzar autopruebas desde la app (necesita una acción root nueva), alertas predictivas e historial de temperatura',
+            en: 'Status: PARTIAL — done: temperature of every disk (NVMe hwmon, SATA drivetemp or the SMART cache with its age), last and next TRIM (fstrim.timer) and continuous TRIM (discard), and the last saved SMART self-test. Missing: starting self-tests from the app (needs a new root action), predictive alerts and temperature history',
+            fr: 'État : PARTIEL — fait : température de chaque disque (hwmon NVMe, drivetemp SATA ou le cache SMART avec son âge), dernier et prochain TRIM (fstrim.timer) et TRIM continu (discard), et le dernier autotest SMART enregistré. Manque : lancer des autotests depuis l’app (nouvelle action root), alertes prédictives et historique de température',
+            it: 'Stato: PARZIALE — fatto: temperatura di ogni disco (hwmon NVMe, drivetemp SATA o la cache SMART con la sua età), ultimo e prossimo TRIM (fstrim.timer) e TRIM continuo (discard), e l’ultimo autotest SMART salvato. Manca: avviare autotest dall’app (serve una nuova azione root), avvisi predittivi e storico della temperatura',
+            pt: 'Estado: PARCIAL — feito: temperatura de todos os discos (hwmon NVMe, drivetemp SATA ou a cache SMART com a sua idade), último e próximo TRIM (fstrim.timer) e TRIM contínuo (discard), e o último autoteste SMART guardado. Falta: iniciar autotestes na app (precisa de uma nova ação root), alertas preditivos e histórico de temperatura',
+            zh: '状态：部分完成 — 已完成：所有磁盘的温度（NVMe hwmon、SATA drivetemp 或带时效的 SMART 缓存）、上次与下次 TRIM（fstrim.timer）和连续 TRIM（discard），以及已保存的最近一次 SMART 自检。待完成：在应用中启动自检（需要新的 root 操作）、预测性告警和温度历史',
+            ja: '状態：一部完了 — 済み：全ディスクの温度（NVMe hwmon、SATA drivetemp、または経過時間付き SMART キャッシュ）、前回と次回の TRIM（fstrim.timer）と連続 TRIM（discard）、保存済みの最新 SMART セルフテスト。未完：アプリからのセルフテスト開始（新しい root 操作が必要）、予兆アラート、温度履歴',
+            ko: '상태: 부분 완료 — 완료: 모든 디스크 온도(NVMe hwmon, SATA drivetemp 또는 경과 시간이 표시된 SMART 캐시), 마지막·다음 TRIM(fstrim.timer)과 연속 TRIM(discard), 저장된 최근 SMART 자체 검사. 남음: 앱에서 자체 검사 시작(새 root 작업 필요), 예측 알림, 온도 기록',
+          },
+          {
             es: 'Autotests SMART, alertas de fallo predictivo e historial de temperatura por disco (las estadísticas en vivo de solo lectura y el SMART bajo demanda ya están desde v18)',
             en: 'SMART self-tests, predictive-failure alerts and per-disk temperature history (live read-only stats and on-demand SMART already shipped in v18)',
             fr: 'Auto-tests SMART, alertes de défaillance prédictive et historique de température par disque (statistiques en direct en lecture seule et SMART à la demande déjà livrés en v18)',
@@ -2233,6 +2243,16 @@ const ROADMAP_TODO = [
           ko: '시스템 출처 및 사용 시간',
         },
         points: [
+          {
+            es: 'Estado: PARCIAL — hecho: vista «Mi sistema» (app: Sistema → Mi sistema; TUI: s) con fabricante/modelo/BIOS, instalación estimada, horas y ciclos de disco, batería y horas de CPU/GPU marcadas como no expuestas, cada dato con fuente y confianza. Falta: contadores de ventiladores, periféricos, números de serie (root) e informe exportable',
+            en: 'Status: PARTIAL — done: "My system" view (app: System → My system; TUI: s) with manufacturer/model/BIOS, install estimate, disk hours and cycles, battery, and CPU/GPU hours marked as not exposed, every value with source and confidence. Missing: fan counters, peripherals, serial numbers (root) and an exportable report',
+            fr: 'État : PARTIEL — fait : vue « Mon système » (app : Système → Mon système ; TUI : s) avec fabricant/modèle/BIOS, installation estimée, heures et cycles des disques, batterie, et heures CPU/GPU indiquées comme non exposées, chaque valeur avec source et fiabilité. Manque : compteurs des ventilateurs, périphériques, numéros de série (root) et rapport exportable',
+            it: 'Stato: PARZIALE — fatto: vista «Il mio sistema» (app: Sistema → Il mio sistema; TUI: s) con produttore/modello/BIOS, installazione stimata, ore e cicli dei dischi, batteria e ore CPU/GPU segnate come non esposte, ogni valore con fonte e affidabilità. Manca: contatori delle ventole, periferiche, numeri di serie (root) e report esportabile',
+            pt: 'Estado: PARCIAL — feito: vista «O meu sistema» (app: Sistema → O meu sistema; TUI: s) com fabricante/modelo/BIOS, instalação estimada, horas e ciclos dos discos, bateria e horas de CPU/GPU marcadas como não expostas, cada valor com fonte e confiança. Falta: contadores das ventoinhas, periféricos, números de série (root) e relatório exportável',
+            zh: '状态：部分完成 — 已完成：“我的系统”视图（应用：系统 → 我的系统；TUI：s），包含制造商/型号/BIOS、估计安装时间、磁盘时长与次数、电池，以及标为未公开的 CPU/GPU 时长，每项都有来源和可信度。待完成：风扇计数、外设、序列号（root）和可导出报告',
+            ja: '状態：一部完了 — 済み：「マイシステム」ビュー（アプリ：システム → マイシステム、TUI：s）。メーカー/モデル/BIOS、推定インストール日、ディスクの時間と回数、バッテリー、非公開と明示した CPU/GPU 時間を、取得元と信頼度付きで表示。未完：ファンのカウンター、周辺機器、シリアル番号（root）、エクスポート可能なレポート',
+            ko: '상태: 부분 완료 — 완료: "내 시스템" 보기(앱: 시스템 → 내 시스템, TUI: s)로 제조사/모델/BIOS, 추정 설치일, 디스크 시간과 횟수, 배터리, 노출되지 않음으로 표시한 CPU/GPU 시간을 출처와 신뢰도와 함께 표시. 남음: 팬 카운터, 주변기기, 일련번호(root), 내보내기 보고서',
+          },
           {
             es: 'Nueva vista "Info de mi sistema": modelo, BIOS/DMI, discos, batería, GPU, ventiladores y periféricos en un informe claro',
             en: 'New "My System Info" view: model, BIOS/DMI, disks, battery, GPU, fans and peripherals in one clear report',

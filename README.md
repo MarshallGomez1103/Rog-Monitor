@@ -119,7 +119,12 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
   app; the TUI shows 5), with CPU %,
   cores used (for example `2.35` instead of `235 %`) and RAM, and confirmation
   before closing a process.
-- **SMART health**: `smartctl` through one explicit `pkexec` prompt.
+- **SMART health**: `smartctl` through one explicit `pkexec` prompt. Without root the
+  disks area also shows every disk's temperature, last/next TRIM and the last saved
+  SMART self-test.
+- **My system**: provenance report (manufacturer, BIOS, install estimate, disk and
+  battery usage) where every value shows its source and confidence; values Linux does
+  not expose, such as CPU/GPU lifetime hours, are labelled as not exposed.
 - **FPS overlay**: MangoHud log integration, opt-in.
 
 ### Desktop app (Electron + Python)
@@ -369,6 +374,7 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 | `v` | View full event log |
 | `f` | Cycle event severity filter (all -> warn and above -> critical only) |
 | `e` | Export history as JSON + CSV |
+| `s` | My system (provenance: source and confidence of every value; `[` / `]` page) |
 | `h` | Help |
 
 ## CLI

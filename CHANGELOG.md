@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **My system** (System provenance / anti-scam report): new view in the app (System → My system) and the TUI (`s`). It lists the DMI manufacturer, model and BIOS, an OS-install estimate (earliest of the root filesystem birth time, `/etc/machine-id`, `/var/log/installer` and the first line of the pacman/dnf/apt log), uptime, the journal boot count when the journal is readable without root, disk power-on hours and power cycles from the SMART cache, and battery cycles, wear and manufacture date. Every value shows its source and a confidence label (hardware-reported, kernel/OS estimate, not exposed). CPU and GPU lifetime hours are shown as not exposed: Linux has no such counter. Serial numbers need root and are not read. Backend: `rog_monitor/provenance.py` (cached 60 s / 10 min / 1 h), snapshot key `provenance`.
+- **Disk depth**: the disks panel and the TUI show the temperature of every disk (NVMe via hwmon, SATA via `drivetemp`, otherwise the SMART-cache value with its age), last and next periodic TRIM from `systemctl show fstrim.timer` (no root, cached 10 min, "no systemd" handled) plus continuous TRIM from the `discard` mount option, and the last SMART self-test result and the power-on hour it ran at. The SMART cache now also stores power cycles and the self-test log; old cache files keep working. Starting a self-test needs root and is not in the app yet (it needs a new `rog-ctl.sh` action); the panel shows the `sudo smartctl -t short` command instead.
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.
