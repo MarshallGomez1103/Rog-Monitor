@@ -10,6 +10,8 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from .drivers_view import profile_label as profile_label_of
+
 THEMES = {
     "rog": {
         "accent": "bold red",
@@ -104,7 +106,7 @@ def _grid() -> Table:
 
 
 # Labels are dropped in this order (key letter kept) when the bar is wider than the terminal.
-KEYS_DROP_ORDER = ("s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q")  # h keeps its label
+KEYS_DROP_ORDER = ("d", "s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q")  # h keeps its label
 
 
 def keys_bar(t, th, message: str = "", width: int | None = None) -> Text:
@@ -287,10 +289,12 @@ def profile_panel(state, t, th) -> Panel:
     cpu = state["cpu"]
     table = _grid()
     na = f"N/A ({t('na_unavail')})"
+    profile_label, profile_value = profile_label_of(state, t)
     vendor = ((state.get("sys") or {}).get("dmi") or {}).get("board_vendor") or ""
     # platform_profile es ACPI genérico: «Perfil ASUS» solo en equipos ASUS
-    label = t("asus_profile") if "asus" in vendor.lower() else t("platform_profile")
-    _kv(table, label, Text(state["asus_profile"] or na, style=th["accent"]))
+    if profile_label == t("asus_profile") and vendor and "asus" not in vendor.lower():
+        profile_label = t("platform_profile")
+    _kv(table, profile_label, Text(profile_value or na, style=th["accent"]))
     _kv(table, t("ppd_profile"), Text(state["ppd_profile"] or na, style=th["accent"]))
     _kv(table, t("epp"), cpu["epp"] or na)
     gov = Text(cpu["governor"] or na)
@@ -867,13 +871,15 @@ def build(state, t, console_width: int, console_height: int | None = None):
                   border_style=th["border"]),
         )
 
-    if state.get("detail_view") in ("cpu", "gpu", "provenance"):
+    if state.get("detail_view") in ("cpu", "gpu", "provenance", "drivers"):
         if state["detail_view"] == "cpu":
             from .cpu_info_view import rows
         elif state["detail_view"] == "gpu":
             from .gpu_info_view import rows
-        else:
+        elif state["detail_view"] == "provenance":
             from .provenance_view import rows
+        else:
+            from .drivers_view import rows
         table = Table.grid(expand=True)
         table.add_column(ratio=1, no_wrap=True, overflow="ellipsis")
         table.add_column(ratio=2, no_wrap=True, overflow="ellipsis")

@@ -153,8 +153,12 @@ The standout features that make ROG Monitor unique.
 
 ## P2 — REACH (more hardware, more depth)
 
-* [ ] **AMD**: CPU via ryzenadj / RAPL, CoreCtrl-style amdgpu, more ASUS SKUs, and a
-  generic read-only fallback.
+* [~] **AMD**: CPU via ryzenadj / RAPL, CoreCtrl-style amdgpu, more ASUS SKUs, and a
+  generic read-only fallback. *partial* — **Done (read-only):** CPU package power via RAPL on
+  AMD (the zone is `intel-rapl:N` on Zen; `amd-rapl:N` accepted too; `energy_uj` is root-only
+  since kernel 5.10, so the app shows "root" otherwise), amdgpu hwmon read paths, and the generic
+  `platform_profile` shown on non-ASUS machines. **Missing:** ryzenadj limits, any amdgpu control
+  (CoreCtrl-style clocks / power cap), validation on a real AMD laptop, more ASUS SKUs.
 * [ ] **Packaging — Flatpak**: optional package format. Needs real hardware testing
   because Flatpak's sandbox conflicts with direct `/sys`, udev, `pkexec`, and systemd
   workflows unless permissions/portals are designed carefully.
@@ -180,9 +184,17 @@ The standout features that make ROG Monitor unique.
   GPU lifetime hours are shown as not exposed because Linux has no such counter.
   **Missing:** fan/runtime counters (none exposed in sysfs on the tested paths),
   peripherals, serial numbers (need root) and an exportable report.
-* [ ] **Driver manager**: detect installed GPU/Wi-Fi/chipset drivers and their versions,
+* [~] **Driver manager**: detect installed GPU/Wi-Fi/chipset drivers and their versions,
   flag outdated ones, and offer safe updates (NVIDIA/Mesa/firmware) via the distro's
   package manager — read-only inventory first, guided updates with a recovery path.
+  *partial* — **Done (read-only inventory):** kernel, GPU (NVIDIA kernel module vs user-space
+  library, amdgpu/i915/xe + Mesa package), Wi-Fi/Bluetooth/Ethernet drivers (Wi-Fi firmware via
+  `ethtool -i`), every PCI device with its bound driver and pci.ids name, ASUS modules and asusd
+  version; distro family detection (Arch/Omarchy, Fedora, Fedora Atomic, Debian/Ubuntu,
+  openSUSE) with the update command to copy (the app never runs it). "Outdated" only where an
+  offline check is honest (NVIDIA module/library mismatch, running kernel's modules removed).
+  App modal (SYSTEM > DRIVERS) and TUI view (`d`). **Missing:** latest-version checks (need
+  network), missing-firmware messages (root-only dmesg), guided updates with a recovery path.
 * [ ] **Smarter, space-aware layout**: auto-fill empty areas (e.g. the gap left when the
   Lighting block is short), denser cards on small windows, and a tidy default arrangement
   so no large dead space remains.
@@ -199,8 +211,13 @@ The standout features that make ROG Monitor unique.
   not done.
 * [ ] **Crowdsourced device profiles**: community `device_profiles.json` plus a simple
   web to share calibrated profiles.
-* [ ] **Plasma widget**, an accessibility pass, and broader OEM support
+* [~] **Plasma widget**, an accessibility pass, and broader OEM support
   (Lenovo Legion, HP Omen, Acer Predator, MSI) via a generic `platform_profile` backend.
+  *partial* — **Done (read-only):** the generic `/sys/firmware/acpi/platform_profile` (current
+  profile, `platform_profile_choices` and the kernel provider name) is shown in the app and the
+  TUI as "Platform profile" when the ASUS interface is missing. **Missing:** changing the
+  profile (needs root and the single privileged helper), the Plasma widget, the accessibility
+  pass and testing on real Lenovo / HP / Acer / MSI hardware.
 * [ ] **Windows app**: a companion build for Windows to control the same machine
   (power / fans / RGB / overlay) where the vendor tools are heavy or intrusive —
   reusing the Python sensor core and the desktop UI, with a Windows-native privileged

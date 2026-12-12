@@ -139,6 +139,9 @@ class AppCase(unittest.TestCase):
         a.alerts.events = [("10:00:00", "warn", "msg", "thermal")]
         a.aura = reader(snapshot={"enabled": True})
         a.power = reader(snapshot={"pl1": 45})
+        a.platform_profile = reader(read={"available": True, "current": "performance",
+                                          "choices": ["quiet", "balanced", "performance"],
+                                          "providers": [], "asus_wmi": True, "writable": False})
         a.series = {name: app.Series(60) for name in SERIES_NAMES}
         a.theme = a.config["theme"]
         a.help_visible = a.events_visible = False
@@ -243,9 +246,9 @@ class Sample(AppCase):
         s = self.app.sample()
         self.assertEqual(set(s), {
             "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available",
-            "asus_profile", "ppd_profile", "battery", "sys", "procs", "procs_by_core",
+            "asus_profile", "ppd_profile", "platform_profile", "battery", "sys", "procs", "procs_by_core",
             "procs_mem", "procs_vram", "aura", "power_control", "fps", "provenance", "series", "events",
-            "limits", "theme", "detail_view", "detail_page", "help_visible", "events_visible", "events_filter", "message",
+            "limits", "theme", "detail_view", "detail_page", "drivers", "help_visible", "events_visible", "events_filter", "message",
             "os"})
         self.assertEqual(s["cpu"]["avg"], 55.0)
         self.assertEqual(s["cpu_watts"], 14.5)
@@ -347,7 +350,7 @@ class DrainGpuResults(AppCase):
 class SnapshotJson(AppCase):
     EXPECTED_KEYS = {
         "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available", "asus_profile",
-        "ppd_profile", "battery", "sys", "procs", "procs_by_core", "procs_mem",
+        "ppd_profile", "platform_profile", "battery", "sys", "procs", "procs_by_core", "procs_mem",
         "procs_vram", "aura", "power_control", "fps", "provenance", "series", "events", "limits",
         "version", "ts", "schema"}
 

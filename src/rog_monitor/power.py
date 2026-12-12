@@ -1,4 +1,4 @@
-"""Power: Intel RAPL CPU package power, platform profile, PPD profile, battery."""
+"""Power: RAPL CPU package power (Intel and AMD), platform profile, PPD profile, battery."""
 
 import glob
 import subprocess
@@ -19,7 +19,10 @@ class RaplReader:
         self.max_range = None
         self._last_energy = None
         self._last_ts = None
-        for candidate in sorted(glob.glob("/sys/class/powercap/intel-rapl:*")):
+        # AMD Zen also registers its package zone as intel-rapl:N (intel_rapl_msr); the
+        # amd-rapl:N spelling is accepted too. energy_uj is root-only since kernel 5.10.
+        zones = glob.glob("/sys/class/powercap/intel-rapl:*") + glob.glob("/sys/class/powercap/amd-rapl:*")
+        for candidate in sorted(zones):
             base = Path(candidate)
             name = hwmon.read_str(base / "name") or ""
             if name.startswith("package"):
