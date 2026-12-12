@@ -43,6 +43,9 @@ contextBridge.exposeInMainWorld('rog', {
   getErrorLog: () => ipcRenderer.invoke('get-error-log'),
   diskHealth: () => ipcRenderer.invoke('disk-health'),
   getSettings: () => ipcRenderer.invoke('get-settings'),
+  // --- historial persistente SQLite (rog_monitor.history_store) ---
+  historyQuery: (range) => ipcRenderer.invoke('history-query', range),
+  historyExport: (range) => ipcRenderer.invoke('history-export', range),
   saveSettings: (payload) => ipcRenderer.invoke('save-settings', payload),
   getAuraState: () => ipcRenderer.invoke('get-aura-state'),
   enableAuraService: () => ipcRenderer.invoke('enable-aura-service'),

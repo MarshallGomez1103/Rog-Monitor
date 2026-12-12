@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { settingsNeedBackendRestart } = require('../settings-model');
 
 test('reinicia al cambiar claves del backend aunque el valor sea falso', () => {
-  for (const key of ['alerts', 'temp_colors', 'notifications', 'lang']) {
+  for (const key of ['alerts', 'temp_colors', 'notifications', 'lang', 'history']) {
     for (const value of [undefined, null, false, 0, '']) {
       assert.equal(settingsNeedBackendRestart({ [key]: value }), true, key);
     }

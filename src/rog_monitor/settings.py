@@ -17,6 +17,7 @@ import re
 import sys
 
 from .config import CONFIG_FILE, Config
+from .history_store import DEFAULT_RETENTION_DAYS, clamp_retention
 
 # key -> (min, max) allowed range for the numeric alert thresholds
 ALERT_BOUNDS = {
@@ -131,6 +132,13 @@ def _normalize_aura_draft(raw) -> dict | None:
     return out
 
 
+def _history_settings(cfg) -> dict:
+    hist = cfg.get("history")
+    hist = hist if isinstance(hist, dict) else {}
+    return {"enabled": bool(hist.get("enabled", True)),
+            "retention_days": clamp_retention(hist.get("retention_days", DEFAULT_RETENTION_DAYS))}
+
+
 def get_settings() -> dict:
     cfg = Config()
     return {
@@ -145,6 +153,7 @@ def get_settings() -> dict:
         "dashboard_edit_mode": bool(cfg.get("dashboard_edit_mode", False)),
         "aura_draft": dict(cfg.get("aura_draft", {})),
         "ui_prefs_migrated": bool(cfg.get("ui_prefs_migrated", False)),
+        "history": _history_settings(cfg),
         "config_path": str(CONFIG_FILE),
     }
 
@@ -212,6 +221,19 @@ def update_settings(raw: dict) -> dict:
         cfg.data["aura_draft"] = draft
     if "ui_prefs_migrated" in raw:
         cfg.data["ui_prefs_migrated"] = bool(raw.get("ui_prefs_migrated"))
+    if "history" in raw:
+        in_hist = raw.get("history")
+        if not isinstance(in_hist, dict):
+            return {"ok": False, "err": "history debe ser un objeto."}
+        hist = _history_settings(cfg)
+        if "enabled" in in_hist:
+            hist["enabled"] = bool(in_hist["enabled"])
+        if "retention_days" in in_hist:
+            try:
+                hist["retention_days"] = clamp_retention(_to_int(in_hist["retention_days"]))
+            except (TypeError, ValueError):
+                return {"ok": False, "err": f"Valor inválido para retention_days: {in_hist['retention_days']!r}"}
+        cfg.data["history"] = hist
     if not cfg.save():
         return {"ok": False, "err": f"No se pudo escribir {CONFIG_FILE}."}
     return {"ok": True, "alerts": alerts, "temp_colors": colors,
@@ -222,7 +244,8 @@ def update_settings(raw: dict) -> dict:
             "dashboard_layout": dict(cfg.get("dashboard_layout", {})),
             "dashboard_edit_mode": bool(cfg.get("dashboard_edit_mode", False)),
             "aura_draft": dict(cfg.get("aura_draft", {})),
-            "ui_prefs_migrated": bool(cfg.get("ui_prefs_migrated", False))}
+            "ui_prefs_migrated": bool(cfg.get("ui_prefs_migrated", False)),
+            "history": _history_settings(cfg)}
 
 
 def main(argv=None) -> int:
