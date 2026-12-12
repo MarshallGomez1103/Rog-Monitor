@@ -162,3 +162,48 @@
 .mode-tile.mode-future:hover .mode-reason {
   max-height: 3rem;
 }
+
+/* ---------- opciones del modo música (zonas / arcoíris / sensibilidad) ---------- */
+/* Cuadrado y plano: celdas de 1 px de hairline, sin radios ni brillos. Los
+   colores de las celdas son los del EFECTO (color base o arcoíris elegido por
+   el usuario), nunca del cromado. */
+.aura-music-opts {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+}
+.aura-music-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px 18px;
+}
+.aura-music-row .check-row { margin-top: 8px; }
+.aura-music-sens {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+.aura-music-sens select {
+  font-family: var(--mono);
+  min-height: 28px;
+  border-radius: var(--radius, 2px);
+}
+.zone-preview {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 22px;
+  justify-content: start;
+  gap: 3px;
+  margin-top: 10px;
+}
+.zone-cell {
+  width: 22px;
+  height: 22px; /* celda cuadrada */
+  border: 1px solid var(--hair);
+  border-radius: 0;
+}
+.zone-preview.is-off .zone-cell { opacity: 0.45; }

@@ -694,7 +694,8 @@ class Snapshot(AuraCase):
             self.assertFalse(grid[tid]["supported"])
             self.assertIn("coming later", grid[tid]["reason"])
             self.assertEqual(grid[tid]["reason_code"], "external_keyboard_required")
-        self.assertEqual(snap["music"], {"available": True, "source": "pw-record"})
+        self.assertEqual(snap["music"], {"available": True, "source": "pw-record",
+                                         "zones": {"supported": False, "count": 1, "ids": [], "reason_code": "zone_flag_missing"}})
 
     def test_music_unavailable_without_audio_source(self):
         snap = aura.AuraManager().snapshot(force=True)
@@ -702,7 +703,8 @@ class Snapshot(AuraCase):
         self.assertFalse(music["supported"])
         self.assertEqual(music["reason"], "PipeWire / pw-record unavailable")
         self.assertEqual(music["reason_code"], "pipewire_unavailable")
-        self.assertEqual(snap["music"], {"available": False, "source": None})
+        self.assertEqual(snap["music"], {"available": False, "source": None,
+                                         "zones": {"supported": False, "count": 1, "ids": [], "reason_code": "zone_flag_missing"}})
 
     def test_asusd_unreachable_keeps_all_effects_and_flags_unknown(self):
         self.cap.busctl_ids = None

@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const priv = require('./priv');
 const smartCache = require('./smart');
-const { brighten } = require('./aura-color');
+const { createMusicEngine } = require('./aura-music');
 const { settingsNeedBackendRestart } = require('./settings-model');
 const { cleanGpuPending, cleanGpuAction } = require('./gpu-pending');
 const { createBackendBridge } = require('./backend-bridge');
@@ -99,10 +99,7 @@ let musicProc = null;
 let musicMode = {
   active: false,
   baseState: null,
-  lastBrightness: null,
-  lastColour: null,
-  lastApplyTs: 0,
-  applying: false,
+  engine: null,
 };
 
 // Taskbar identity: app name + desktop-file match so KDE/GNOME show
@@ -940,38 +937,24 @@ function auraPath() {
 
 const BRIGHTNESS_NUM = { off: 0, low: 1, med: 2, high: 3 };
 
-async function applyMusicFrame(level) {
-  if (!musicMode.active || !musicMode.baseState) return;
-  const now = Date.now();
-  if (musicMode.applying || now - musicMode.lastApplyTs < 90) return;
-  // Color cuantizado a 5 niveles: cambiarlo cuesta ~1 s de asusctl, así que
-  // solo cuando el salto es notorio. El brillo (rápido) lleva el pulso.
-  const colour = brighten(musicMode.baseState.colour || 'ff5500',
-    Math.min(1, Math.round(level * 5) / 5 * 1.4));
-  // Nunca bajamos a 'off' en silencio: el teclado se vería "apagado/roto".
-  // El piso es 'low' para que siempre se note que el modo música está vivo.
-  const brightness = level < 0.05 ? 'low' : level < 0.15 ? 'med' : 'high';
-  if (brightness === musicMode.lastBrightness && colour === musicMode.lastColour) return;
-  musicMode.applying = true;
-  musicMode.lastApplyTs = now;
-  try {
-    const path = auraPath();
-    if (brightness !== musicMode.lastBrightness && path) {
-      const res = await run('busctl', ['--system', 'set-property', 'xyz.ljones.Asusd',
-        path, 'xyz.ljones.Aura', 'Brightness', 'u', String(BRIGHTNESS_NUM[brightness])], 3000);
-      if (res.ok) musicMode.lastBrightness = brightness;
-    }
-    if (colour !== musicMode.lastColour) {
-      const payload = { ...musicMode.baseState, effect: 'static', brightness, colour };
-      const res = await runJsonModule('rog_monitor.aura', ['apply', '--json', JSON.stringify(payload)], 8000);
-      if (res.ok) {
-        musicMode.lastBrightness = brightness;
-        musicMode.lastColour = colour;
-      }
-    }
-  } finally {
-    musicMode.applying = false;
-  }
+// Escritores del motor de música (desktop/aura-music.js). Son los MISMOS dos
+// caminos de siempre, sin root y sin escrituras USB: brillo por D-Bus de asusd
+// y color estático por `rog_monitor.aura apply` (asusctl). Con zonas, el color
+// lleva --zone N, solo para zonas que asusd anunció (CLI `aura zones`).
+async function musicWriteBrightness(brightness) {
+  const path = auraPath();
+  if (!path || !(brightness in BRIGHTNESS_NUM)) return false;
+  const res = await run('busctl', ['--system', 'set-property', 'xyz.ljones.Asusd',
+    path, 'xyz.ljones.Aura', 'Brightness', 'u', String(BRIGHTNESS_NUM[brightness])], 3000);
+  return !!res.ok;
+}
+
+async function musicWriteColour({ zone, colour, brightness }) {
+  const payload = { ...musicMode.baseState, effect: 'static', brightness, colour, persist: false };
+  if (zone) payload.zone = zone;
+  else delete payload.zone;
+  const res = await runJsonModule('rog_monitor.aura', ['apply', '--json', JSON.stringify(payload)], 8000);
+  return { ok: !!res.ok, zoneFailed: !!res.zone_failed };
 }
 
 // Sink por defecto (lo que suena por los parlantes). OJO: "<sink>.monitor"
@@ -1017,8 +1000,16 @@ function pickAudioCapture(sink) {
   return null;
 }
 
-function startMusicMode(baseState) {
-  if (musicProc) stopMusicMode(false);
+async function startMusicMode(baseState, rawOptions) {
+  if (musicProc) await stopMusicMode(false);
+  const options = rawOptions && typeof rawOptions === 'object' ? rawOptions : {};
+  // Las zonas salen del backend (lecturas D-Bus + ayuda de asusctl), nunca del
+  // renderer: así solo se mandan zonas que asusd anunció.
+  let zoneIds = [];
+  if (options.zones === true) {
+    const info = await runJsonModule('rog_monitor.aura', ['zones'], 8000);
+    if (info && info.supported === true && Array.isArray(info.ids)) zoneIds = info.ids;
+  }
   const monitor = resolveDefaultSink();
   const capture = pickAudioCapture(monitor);
   if (!capture) {
@@ -1033,34 +1024,35 @@ function startMusicMode(baseState) {
   }
 
   musicProc = proc;
-  musicMode = {
-    active: true,
-    baseState,
-    lastBrightness: null,
-    lastColour: null,
-    lastApplyTs: 0,
-    applying: false,
-  };
+  const engine = createMusicEngine({
+    baseState: baseState || {},
+    options,
+    zoneIds,
+    writeBrightness: musicWriteBrightness,
+    writeColour: musicWriteColour,
+    // El teclado rechazó --zone: el motor sigue con 1 zona; queda en el log.
+    onZonesDisabled: () => appendErrorLog('music-zones-disabled', { zones: zoneIds }),
+  });
+  musicMode = { active: true, baseState: baseState || {}, engine };
 
   let buffer = Buffer.alloc(0);
   proc.stdout.on('data', (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
     if (buffer.length < 4096) return;
-    const length = buffer.length - (buffer.length % 2);
-    let peak = 0;
-    for (let i = 0; i < length; i += 2) {
-      const sample = Math.abs(buffer.readInt16LE(i)) / 32768;
-      if (sample > peak) peak = sample;
-    }
+    const block = buffer;
     buffer = Buffer.alloc(0);
-    applyMusicFrame(peak);
+    if (!musicMode.active || musicMode.engine !== engine) return;
+    const pending = engine.feed(block);
+    if (pending) pending.catch(() => {});
   });
   proc.on('exit', () => {
+    // Un proceso viejo que muere tras reiniciar el modo no apaga el nuevo.
+    if (musicProc !== proc) return;
     musicProc = null;
     musicMode.active = false;
     if (win && !win.isDestroyed()) win.webContents.send('music-stopped');
   });
-  return { ok: true, active: true };
+  return { ok: true, active: true, zones: engine.zoneIds.length, rainbow: engine.options.rainbow };
 }
 
 async function stopMusicMode(restore = true) {
@@ -1070,15 +1062,16 @@ async function stopMusicMode(restore = true) {
   }
   const previous = musicMode.baseState;
   musicMode.active = false;
+  musicMode.engine = null;
   if (restore && previous) {
     await runJsonModule('rog_monitor.aura', ['apply', '--json', JSON.stringify(previous)], 10000);
   }
   return { ok: true, active: false };
 }
 
-ipcMain.handle('set-music-mode', async (_e, { enabled, state }) => {
+ipcMain.handle('set-music-mode', async (_e, { enabled, state, options }) => {
   if (!enabled) return stopMusicMode(true);
-  return startMusicMode(state);
+  return startMusicMode(state, options);
 });
 
 /* ---------- thermal benchmarks ---------- */

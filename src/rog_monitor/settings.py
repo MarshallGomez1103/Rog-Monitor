@@ -129,6 +129,13 @@ def _normalize_aura_draft(raw) -> dict | None:
         value = str(raw.get(key) or "").strip().lstrip("#")
         if HEX_RE.fullmatch(value):
             out[key] = value.lower()
+    # Opciones del modo música (zonas / arcoíris / sensibilidad en %).
+    for key in ("music_zones", "music_rainbow"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    sens = raw.get("music_sensitivity")
+    if isinstance(sens, (int, float)) and not isinstance(sens, bool) and math.isfinite(sens):
+        out["music_sensitivity"] = int(_clamp(round(sens), 50, 200))
     return out
 
 
