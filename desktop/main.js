@@ -808,7 +808,10 @@ ipcMain.handle('readSmart', async (_e, device) => {
   if (noData) return { ok: false, reason: 'no_data', err: noData };
   // Lectura buena iniciada por el usuario: dejar el resumen en la caché sin root (TUI/backend).
   const cached = smartCache.recordSmart(device, json);
-  return { ok: true, ...json, rog_ts_epoch: Math.floor(Date.now() / 1000), rog_cached: cached };
+  return {
+    ok: true, ...json, rog_ts_epoch: Math.floor(Date.now() / 1000), rog_cached: cached,
+    rog_self_test: smartCache.selfTest(json),
+  };
 });
 
 /* ---------- settings (alert thresholds / colors) ---------- */

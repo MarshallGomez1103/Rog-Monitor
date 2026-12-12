@@ -132,6 +132,7 @@ class AppCase(unittest.TestCase):
         a.rapl.available = True
         a.battery = reader(read={"capacity": 80})
         a.sys = reader(read=dict(SYS))
+        a.provenance = reader(read={"ts_epoch": 0, "fields": []})
         a.procs = reader(read=[dict(p) for p in PROCS], by_core={0: [dict(PROCS[0])]},
                          top_memory=[{"pid": 1, "name": "init", "mem_mb": 10}])
         a.alerts = mock.Mock()
@@ -241,7 +242,7 @@ class Sample(AppCase):
         self.assertEqual(set(s), {
             "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available",
             "asus_profile", "ppd_profile", "battery", "sys", "procs", "procs_by_core",
-            "procs_mem", "procs_vram", "aura", "power_control", "fps", "series", "events",
+            "procs_mem", "procs_vram", "aura", "power_control", "fps", "provenance", "series", "events",
             "limits", "theme", "detail_view", "detail_page", "help_visible", "events_visible", "events_filter", "message"})
         self.assertEqual(s["cpu"]["avg"], 55.0)
         self.assertEqual(s["cpu_watts"], 14.5)
@@ -344,7 +345,7 @@ class SnapshotJson(AppCase):
     EXPECTED_KEYS = {
         "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available", "asus_profile",
         "ppd_profile", "battery", "sys", "procs", "procs_by_core", "procs_mem",
-        "procs_vram", "aura", "power_control", "fps", "series", "events", "limits",
+        "procs_vram", "aura", "power_control", "fps", "provenance", "series", "events", "limits",
         "version", "ts", "schema"}
 
     def test_claves_schema_version_ts(self):

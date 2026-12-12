@@ -29,6 +29,7 @@ test('buildEntry NVMe y SATA', () => {
   assert.deepStrictEqual(e, {
     ts_epoch: 1_700_000_000, ok: true, health_passed: true, temp_c: 48, percentage_used: 3,
     power_on_hours: 1234, media_errors: 0, critical_warning: 0, err: null,
+    power_cycles: null, self_test: null,
   });
   const a = smart.buildEntry(ATA, 0);
   assert.strictEqual(a.health_passed, false);
@@ -129,3 +130,61 @@ for (const failure of ['fsyncSync', 'renameSync']) {
     assert.deepStrictEqual(fs.readdirSync(dir), ['smart.json']);
   });
 }
+
+test('buildEntry guarda ciclos de encendido y la última autoprueba NVMe (aditivo)', () => {
+  const json = {
+    ...NVME,
+    nvme_smart_health_information_log: { ...NVME.nvme_smart_health_information_log, power_cycles: 812 },
+    nvme_self_test_log: {
+      current_self_test_operation: { value: 0, string: 'No self-test in progress' },
+      table: [
+        { self_test_code: { value: 1, string: 'Short' }, self_test_result: { value: 0, string: 'Completed without error' }, power_on_hours: 1200 },
+        { self_test_code: { value: 2, string: 'Extended' }, self_test_result: { value: 7, string: 'Completed: failed segment' }, power_on_hours: 900 },
+      ],
+    },
+  };
+  const e = smart.buildEntry(json, 0);
+  assert.strictEqual(e.power_cycles, 812);
+  assert.deepStrictEqual(e.self_test, {
+    count: 2, in_progress: false, remaining_percent: null,
+    last: { type: 'Short', result: 'Completed without error', passed: true, power_on_hours: 1200 },
+  });
+});
+
+test('selfTest NVMe: en curso, fallo, abortada y registro vacío', () => {
+  const running = smart.selfTest({ nvme_self_test_log: { current_self_test_operation: { value: 1 }, current_self_test_completion_percent: 30, table: [] } });
+  assert.deepStrictEqual(running, { count: 0, in_progress: true, remaining_percent: 70, last: null });
+  const nv = (value) => smart.selfTest({ nvme_self_test_log: { table: [{ self_test_result: { value } }, null] } });
+  assert.strictEqual(nv(7).last.passed, false);
+  assert.strictEqual(nv(5).last.passed, false);
+  assert.strictEqual(nv(1).last.passed, null);
+  assert.strictEqual(nv(0).count, 1);
+  assert.strictEqual(smart.selfTest({ nvme_self_test_log: {} }).count, 0);
+  assert.strictEqual(smart.selfTest(null), null);
+  assert.strictEqual(smart.selfTest({}), null);
+});
+
+test('selfTest ATA: tabla estándar, prueba en curso y cadenas acotadas', () => {
+  const json = {
+    ...ATA,
+    power_cycle_count: 321,
+    ata_smart_data: { self_test: { status: { value: 249, string: 'in progress, 90% remaining', remaining_percent: 90 } } },
+    ata_smart_self_test_log: { standard: { count: 3, table: [
+      { type: { value: 1, string: 'Short offline' }, status: { value: 0, string: 'Completed without error', passed: true }, lifetime_hours: 990 },
+    ] } },
+  };
+  const e = smart.buildEntry(json, 0);
+  assert.strictEqual(e.power_cycles, 321);
+  assert.deepStrictEqual(e.self_test, {
+    count: 3, in_progress: true, remaining_percent: 90,
+    last: { type: 'Short offline', result: 'Completed without error', passed: true, power_on_hours: 990 },
+  });
+  const long = smart.selfTest({ ata_smart_self_test_log: { standard: { table: [{ type: { string: 'x'.repeat(200) }, status: {} }] } } });
+  assert.strictEqual(long.last.type.length, 80);
+  assert.strictEqual(long.last.passed, null);
+  assert.strictEqual(long.count, 1);
+  assert.strictEqual(long.in_progress, false);
+  const cyclesAttr = smart.buildEntry({ ...ATA, ata_smart_attributes: { table: [{ name: 'Power_Cycle_Count', raw: { value: 55 } }] } }, 0);
+  assert.strictEqual(cyclesAttr.power_cycles, 55);
+  assert.strictEqual(smart.selfTest({ ata_smart_self_test_log: {} }).last, null);
+});

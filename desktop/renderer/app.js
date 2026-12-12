@@ -1979,7 +1979,7 @@ function update(stats) {
 
   // Disk panel (dedicated "Discos" block — disks.js renders into #disks-live)
   if (window.disksModule) {
-    window.disksModule.render(sys.disks || [], sys.nvme_temps || []);
+    window.disksModule.render(sys.disks || [], sys.nvme_temps || [], sys);
   }
 
   $('net').textContent = SV.fmtNet(sys);
