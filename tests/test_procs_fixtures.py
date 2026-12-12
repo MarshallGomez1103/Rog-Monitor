@@ -392,6 +392,31 @@ class VanishingAndHostileEntries(unittest.TestCase):
         self.assertEqual(set(reader._last), {1})
 
 
+class SingleScanPerTick(unittest.TestCase):
+    """top_memory() reusa el recorrido de read() del mismo tick (un solo escaneo de /proc)."""
+
+    def test_top_memory_reuses_the_read_scan_once(self):
+        with FakeProc() as fp:
+            fp.put(1, "small", utime=0, rss=512)
+            reader = procs.ProcReader()
+            reader.read()
+            fp.put(2, "late", utime=0, rss=4096)   # aparece después del escaneo de read()
+            first = reader.top_memory()
+            second = reader.top_memory()           # sin read() entre medio: escanea de nuevo
+        self.assertEqual([m["pid"] for m in first], [1])
+        self.assertEqual([m["pid"] for m in second], [2, 1])
+
+    def test_bad_utime_still_counts_for_memory_like_a_full_scan(self):
+        with FakeProc() as fp:
+            (fp.root / "7").mkdir()
+            (fp.root / "7" / "stat").write_text(stat_line(7, "odd", utime="x", rss=4096))
+            reader = procs.ProcReader()
+            reader.read()
+            cached = reader.top_memory()
+            scanned = reader.top_memory()
+        self.assertEqual(cached, scanned)
+
+
 class CommParsing(unittest.TestCase):
     def test_comm_with_spaces_and_parentheses(self):
         weird = "my (weird) app)"
