@@ -69,8 +69,10 @@ def stat_pcts(prev: tuple | None, now: tuple | None) -> dict | None:
 
 class CpuReader:
     def __init__(self, chips: dict, stat_path: str = "/proc/stat"):
-        # Intel: coretemp. AMD: k10temp/zenpower (no per-core temps).
-        self.dev = hwmon.find(chips, "coretemp", "k10temp", "zenpower")
+        # Intel: coretemp. AMD: k10temp/zenpower (no per-core temps). Respaldo para
+        # otros equipos: zona térmica del paquete Intel o el sensor de SoC (ARM).
+        self.dev = hwmon.find(chips, "coretemp", "k10temp", "zenpower", "x86_pkg_temp",
+                              "cpu_thermal", "soc_thermal")
         self.model = self._model_name()
         self._throttle_files = sorted(glob.glob(THROTTLE_GLOB))[:1]
         self._throttle_ms_files = [

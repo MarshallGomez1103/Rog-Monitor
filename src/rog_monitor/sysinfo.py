@@ -270,6 +270,7 @@ class SysReader:
         # proc_root/sys_root se inyectan en los tests (tests/fixtures/proc/...)
         self.proc, self.sys = proc_root, sys_root
         self.nvme_devs = chips.get("nvme", [])
+        self.drivetemp_devs = chips.get("drivetemp", [])
         # None = /proc/net/dev ilegible: sin base no hay tasa (N-DEF-02)
         self._net_last = self._net_bytes(f"{self.proc}/net/dev")
         self._net_ts = time.monotonic()
@@ -277,7 +278,8 @@ class SysReader:
         self._io_last = _diskstats(self.proc)
         self._io_ts = time.monotonic()
 
-    REAL_FS = {"ext4", "ext3", "btrfs", "xfs", "f2fs", "vfat", "exfat", "ntfs", "ntfs3"}
+    REAL_FS = {"ext4", "ext3", "btrfs", "xfs", "f2fs", "vfat", "exfat", "ntfs", "ntfs3",
+               "bcachefs", "jfs", "reiserfs", "fuseblk"}
 
     # a device can be mounted many times (ostree: /sysroot, /etc, /var, ...);
     # pick the most user-meaningful mountpoint
@@ -299,18 +301,55 @@ class SysReader:
         return prev, io_now, dt
 
     def _nvme_temp_by_ctrl(self) -> dict[str, float]:
-        """{'nvme0': °C} desde hwmon (Composite). Un NVMe sin sensor no aparece."""
+        """{'nvme0': °C, 'sda': °C} desde hwmon: NVMe (Composite) por controlador y
+        SATA/SAS con el módulo `drivetemp` por disco. Sin sensor no aparece."""
         out = {}
         for dev in self.nvme_devs:
             temp = hwmon.temps(dev).get("Composite")
             if temp is not None:
                 out[os.path.basename(os.path.realpath(dev / "device"))] = temp
+        for dev in self.drivetemp_devs:
+            temp = next(iter(hwmon.temps(dev).values()), None)
+            if temp is None:
+                continue
+            try:  # hwmonN/device -> dispositivo SCSI, que contiene block/sdX
+                names = os.listdir(os.path.join(os.path.realpath(dev / "device"), "block"))
+            except OSError:
+                continue
+            for name in names:
+                out[name] = temp
         return out
 
-    @staticmethod
-    def _temp_for(block_dev: str, temps: dict[str, float]) -> float | None:
+    def _nvme_controllers(self, block_dev: str) -> list[str]:
+        """Controladores NVMe (nvmeN) de un espacio de nombres. Con multipath nativo
+        (Fedora y otras lo activan) nvme0n1 puede colgar de nvme1: se lee de sysfs y
+        el nombre solo es la última opción."""
+        base = f"{self.sys}/block/{block_dev}"
+        ctrls = []
+        try:  # cabecera multipath: multipath/nvme<subsys>c<ctrl>n<ns>
+            for entry in sorted(os.listdir(f"{base}/multipath")):
+                m = re.match(r"nvme\d+c(\d+)n\d+$", entry)
+                if m:
+                    ctrls.append(f"nvme{m.group(1)}")
+        except OSError:
+            pass
+        name = os.path.basename(os.path.realpath(f"{base}/device"))
+        if re.match(r"nvme\d+$", name):
+            ctrls.append(name)
         m = re.match(r"(nvme\d+)n\d+$", block_dev)
-        return temps.get(m.group(1)) if m else None
+        if m:
+            ctrls.append(m.group(1))
+        return ctrls
+
+    def _temp_for(self, block_dev: str, temps: dict[str, float]) -> float | None:
+        if block_dev in temps:  # SATA con drivetemp
+            return temps[block_dev]
+        if not block_dev.startswith("nvme"):
+            return None
+        for ctrl in self._nvme_controllers(block_dev):
+            if ctrl in temps:
+                return temps[ctrl]
+        return None
 
     def _removable(self, block_dev: str) -> bool:
         try:
@@ -487,9 +526,9 @@ class SysReader:
         for d in disk_io:
             d.update(smart_info(d["dev"], smart_cache))
 
-        nvme_temps = []
+        nvme_temps = []  # lista antigua (solo NVMe); se reusa la lectura de arriba
         for dev in self.nvme_devs:
-            temp = hwmon.temps(dev).get("Composite")
+            temp = temps.get(os.path.basename(os.path.realpath(dev / "device")))
             if temp is not None:
                 nvme_temps.append(temp)
 

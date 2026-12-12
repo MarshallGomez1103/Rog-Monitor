@@ -1,6 +1,7 @@
 """GPU sensors: NVIDIA via NVML (nvidia-smi de respaldo), AMD via hwmon, supergfx."""
 
 import glob
+import os
 import re
 import shutil
 import subprocess
@@ -69,6 +70,25 @@ def _nvidia_pci() -> list[Path]:
     return out
 
 
+def _amd_pci_dir(dev: Path) -> Path:
+    """Directorio PCI de la tarjeta para un chip hwmon amdgpu: el enlace hwmonN/device
+    (sysfs real) o, si no existe, la ruta resuelta .../<pci>/hwmon/hwmonN."""
+    link = dev / "device"
+    return link if link.exists() else Path(os.path.realpath(dev)).parent.parent
+
+
+def _amd_vram_total(dev: Path) -> int:
+    return hwmon.read_int(_amd_pci_dir(dev) / "mem_info_vram_total") or 0
+
+
+def _pick_amdgpu(devs: list[Path]) -> Path | None:
+    """Con iGPU + dGPU AMD hay dos chips `amdgpu`: se muestra la de más VRAM propia
+    (la dedicada). Con una sola, esa."""
+    if not devs:
+        return None
+    return max(devs, key=_amd_vram_total)
+
+
 class GpuReader:
     def __init__(self, chips: dict, enabled: bool = True):
         self.enabled = enabled
@@ -77,7 +97,7 @@ class GpuReader:
         self._nvml_ok = True  # False si no hay libnvidia-ml: todo vía nvidia-smi
         self._nvidia_pci = _nvidia_pci()
         self.has_supergfx = shutil.which("supergfxctl") is not None
-        self.amd = hwmon.find(chips, "amdgpu")
+        self.amd = _pick_amdgpu(chips.get("amdgpu", []))
         self._nvidia_dead_until = 0.0
         # NVML o, sin él, hasta 3 llamadas a nvidia-smi (≤6.5 s): siempre en segundo
         # plano; el tick devuelve la última lista (F3-06).
@@ -305,18 +325,24 @@ class GpuReader:
         if self.amd is None:
             return None
         temps = hwmon.temps(self.amd)
-        power = hwmon.read_int(self.amd / "power1_average")
-        busy = hwmon.read_int(self.amd.parent.parent / "gpu_busy_percent")
+        # power1_average en kernels viejos; power1_input en los nuevos (RDNA3+)
+        power = hwmon.read_int(self.amd / "power1_average") or hwmon.read_int(self.amd / "power1_input")
+        # Los atributos de la tarjeta viven en el dispositivo PCI (hwmonN/device), no
+        # dos niveles arriba de /sys/class/hwmon/hwmonN (eso es /sys/class).
+        pci = _amd_pci_dir(self.amd)
+        busy = hwmon.read_int(pci / "gpu_busy_percent")
         sclk = hwmon.read_int(self.amd / "freq1_input")
         mclk = hwmon.read_int(self.amd / "freq2_input")
+        used = hwmon.read_int(pci / "mem_info_vram_used")
+        total = hwmon.read_int(pci / "mem_info_vram_total")
         return {
             "vendor": "amd",
-            "name": "AMD GPU",
+            "name": hwmon.read_str(pci / "product_name") or "AMD GPU",
             "temp": temps.get("edge") or next(iter(temps.values()), None),
             "util": busy,
             "power": round(power / 1_000_000, 1) if power else None,
-            "vram_used": None,
-            "vram_total": None,
+            "vram_used": round(used / 1048576) if used is not None and total else None,
+            "vram_total": round(total / 1048576) if total else None,
             "clock_mhz": round(sclk / 1_000_000) if sclk else None,
             "vram_clock_mhz": round(mclk / 1_000_000) if mclk else None,
         }
