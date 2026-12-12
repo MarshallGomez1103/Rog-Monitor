@@ -409,6 +409,21 @@ class AuraDraft(SettingsBase):
         self.assertTrue(res["ok"])
         self.assertEqual(res["aura_draft"], {})
 
+    def test_music_options_kept_and_clamped(self):
+        raw = {"music_zones": True, "music_rainbow": False, "music_sensitivity": 900}
+        res = settings.update_settings({"aura_draft": raw})
+        self.assertEqual(res["aura_draft"], {"music_zones": True, "music_rainbow": False,
+                                             "music_sensitivity": 200})
+        res = settings.update_settings({"aura_draft": {"music_sensitivity": 12.4}})
+        self.assertEqual(res["aura_draft"], {"music_sensitivity": 50})
+
+    def test_bad_music_options_dropped(self):
+        raw = {"music_zones": "yes", "music_rainbow": 1, "music_sensitivity": True}
+        self.assertEqual(settings.update_settings({"aura_draft": raw})["aura_draft"], {})
+        for bad in ("150", float("nan"), float("inf"), None):
+            res = settings.update_settings({"aura_draft": {"music_sensitivity": bad}})
+            self.assertEqual(res["aura_draft"], {}, bad)
+
     def test_non_dict_draft_rejected(self):
         res = settings.update_settings({"aura_draft": "rojo"})
         self.assertEqual(res, {"ok": False, "err": "Borrador Aura inválido."})
