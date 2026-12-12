@@ -168,9 +168,13 @@ The standout features that make ROG Monitor unique.
   since kernel 5.10, so the app shows "root" otherwise), amdgpu hwmon read paths, and the generic
   `platform_profile` shown on non-ASUS machines. **Missing:** ryzenadj limits, any amdgpu control
   (CoreCtrl-style clocks / power cap), validation on a real AMD laptop, more ASUS SKUs.
-* [ ] **Packaging — Flatpak**: optional package format. Needs real hardware testing
-  because Flatpak's sandbox conflicts with direct `/sys`, udev, `pkexec`, and systemd
-  workflows unless permissions/portals are designed carefully.
+* [~] **Packaging — Flatpak** — *partial*. **Done:** a monitoring-only manifest
+  (`packaging/flatpak/`, freedesktop 25.08 + Electron base app, pinned sources), `.desktop`
+  and AppStream metainfo validated in CI, and `docs/FLATPAK.md` with what works inside the
+  sandbox (read-only `/sys` sensors) and what does not. **Missing:** a real `flatpak-builder`
+  build and a test on ASUS hardware, the power profile inside the sandbox, and privileged
+  actions through `flatpak-spawn --host` (opt-in, not wired): the sandbox conflicts with
+  `/sys` writes, udev, `pkexec`, and systemd.
 * [~] **Disk depth** — *partial*. **Done (Unreleased):** temperature of every disk (NVMe
   via hwmon, SATA via `drivetemp`, otherwise the SMART-cache value with its age), last and
   next periodic TRIM (`systemctl show fstrim.timer`, no root; cached 10 min) plus continuous
@@ -228,13 +232,15 @@ The standout features that make ROG Monitor unique.
   not done.
 * [ ] **Crowdsourced device profiles**: community `device_profiles.json` plus a simple
   web to share calibrated profiles.
-* [~] **Plasma widget**, an accessibility pass, and broader OEM support
-  (Lenovo Legion, HP Omen, Acer Predator, MSI) via a generic `platform_profile` backend.
-  *partial* — **Done (read-only):** the generic `/sys/firmware/acpi/platform_profile` (current
-  profile, `platform_profile_choices` and the kernel provider name) is shown in the app and the
-  TUI as "Platform profile" when the ASUS interface is missing. **Missing:** changing the
-  profile (needs root and the single privileged helper), the Plasma widget, the accessibility
-  pass and testing on real Lenovo / HP / Acer / MSI hardware.
+* [~] **Plasma widget**, an accessibility pass, and broader OEM support — *partial*.
+  **Done:** a Plasma 6 widget (`packaging/plasma/`: CPU/GPU temperature and usage plus the
+  profile, read from `rog-monitor --json-summary`), an accessibility pass on the desktop
+  app (named controls, labelled dialogs, focus kept inside modals, state not shown by colour
+  alone) and, read-only, the generic `/sys/firmware/acpi/platform_profile` (current profile,
+  `platform_profile_choices` and the kernel provider name) shown in the app and the TUI as
+  "Platform profile" when the ASUS interface is missing. **Missing:** changing the profile
+  (needs root and the single privileged helper), testing the widget in a real Plasma session,
+  and broader OEM support tested on real hardware (Lenovo Legion, HP Omen, Acer Predator, MSI).
 * [ ] **Windows app**: a companion build for Windows to control the same machine
   (power / fans / RGB / overlay) where the vendor tools are heavy or intrusive —
   reusing the Python sensor core and the desktop UI, with a Windows-native privileged

@@ -541,9 +541,12 @@
     const div = document.createElement('div');
     div.id = 'game-session-modal';
     div.className = 'modal hidden';
+    div.setAttribute('role', 'dialog');
+    div.setAttribute('aria-modal', 'true');
+    div.setAttribute('aria-labelledby', 'gs-modal-title');
     div.innerHTML = `
       <div class="modal-card wide gs-card">
-        <h3 data-i18n="gamesession.modal_title">SESIÓN DE JUEGO</h3>
+        <h3 id="gs-modal-title" data-i18n="gamesession.modal_title">SESIÓN DE JUEGO</h3>
         <div id="gs-body"></div>
         <button class="ghost modal-close" id="gs-close" data-i18n="gamesession.close">Cerrar</button>
       </div>`;
@@ -1054,6 +1057,9 @@
     const div = document.createElement('div');
     div.id = 'gs-zoom-modal';
     div.className = 'modal hidden';
+    div.setAttribute('role', 'dialog');
+    div.setAttribute('aria-modal', 'true');
+    div.setAttribute('aria-labelledby', 'gs-zoom-title');
     div.innerHTML = `
       <div class="modal-card wide gs-zoom-card">
         <h3 id="gs-zoom-title"></h3>

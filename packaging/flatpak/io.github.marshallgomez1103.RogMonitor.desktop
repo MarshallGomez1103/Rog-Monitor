@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ROG Monitor
+GenericName=Hardware Monitor
+Comment=Real-time hardware monitor for ASUS ROG laptops
+Comment[es]=Monitor de hardware en tiempo real para portátiles ASUS ROG
+Exec=rog-monitor-desktop
+Icon=io.github.marshallgomez1103.RogMonitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=asus;rog;temperature;fan;cpu;gpu;sensors;
+StartupWMClass=rog-monitor

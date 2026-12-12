@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- Comando que imprime el resumen JSON. `monitor` lo instala scripts/install.sh en
+         ~/.local/bin; si Plasma no tiene ese directorio en su PATH, poner la ruta absoluta. -->
+    <entry name="command" type="String">
+      <default>monitor --json-summary</default>
+    </entry>
+    <!-- Segundos entre lecturas. Cada lectura arranca Python (~0.1 s de CPU). -->
+    <entry name="intervalSec" type="Int">
+      <default>5</default>
+      <min>2</min>
+      <max>60</max>
+    </entry>
+  </group>
+</kcfg>

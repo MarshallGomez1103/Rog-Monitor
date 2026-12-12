@@ -186,3 +186,41 @@ test('--check devuelve 0 si todo coincide y 1 si algo diverge', () => {
     assert.match(out.lines.join('\n'), /packages\[""\]/);
   } finally { cleanup(ok); cleanup(bad); }
 });
+
+// ---------------------------------------------------------------- empaquetado (plasmoide / Flatpak)
+test('repo real: plasmoide y metainfo del Flatpak siguen a VERSION', () => {
+  assert.equal(JSON.parse(read('packaging/plasma/metadata.json')).KPlugin.Version, VERSION);
+  const meta = read('packaging/flatpak/io.github.marshallgomez1103.RogMonitor.metainfo.xml');
+  assert.equal(/<release\b[^>]*\bversion="([^"]+)"/.exec(meta)[1], VERSION);
+});
+
+test('bump actualiza packaging/plasma/metadata.json si existe y --check detecta plasmoide/metainfo viejos', () => {
+  const dir = fixture();
+  try {
+    fs.mkdirSync(path.join(dir, 'packaging', 'plasma'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'packaging', 'flatpak'), { recursive: true });
+    const metaPath = path.join(dir, 'packaging', 'plasma', 'metadata.json');
+    fs.writeFileSync(metaPath, `${JSON.stringify({ KPlugin: { Id: 'x', Version: '1.2.3' }, KPackageStructure: 'Plasma/Applet' }, null, 4)}\n`);
+    const xml = path.join(dir, 'packaging', 'flatpak', 'io.github.marshallgomez1103.RogMonitor.metainfo.xml');
+    fs.writeFileSync(xml, '<component><releases><release version="1.2.3" date="2026-01-01"/></releases></component>\n');
+    assert.deepEqual(mod.checkVersions(dir), []);
+    const out = sink();
+    assert.equal(mod.main(['3.4.5', '--root', dir], out), 0);
+    const raw = fs.readFileSync(metaPath, 'utf8');
+    assert.equal(JSON.parse(raw).KPlugin.Version, '3.4.5');
+    assert.ok(raw.includes('\n        "Version": "3.4.5"'), 'conserva el indentado');
+    assert.match(out.lines.join('\n'), /metainfo\.xml: nueva <release version="3\.4\.5"/);
+    // la metainfo no se escribe sola: --check la marca hasta que alguien añada la <release>
+    assert.match(mod.checkVersions(dir).join('\n'), /metainfo\.xml: la primera <release> es "1\.2\.3"/);
+    fs.writeFileSync(xml, '<component><releases><release version="3.4.5" date="2026-02-01"/><release version="1.2.3"/></releases></component>\n');
+    assert.deepEqual(mod.checkVersions(dir), []);
+    fs.writeFileSync(metaPath, '{"KPlugin": {"Version": "0.0.1"}}');
+    assert.match(mod.checkVersions(dir).join('\n'), /metadata\.json: la versión no coincide/);
+    fs.writeFileSync(metaPath, 'no json');
+    assert.match(mod.checkVersions(dir).join('\n'), /metadata\.json/);
+    assert.equal(mod.main(['3.4.6', '--root', dir], sink()), 1, 'metadata.json ilegible: no escribe nada');
+    assert.equal(fs.readFileSync(path.join(dir, 'VERSION'), 'utf8'), '3.4.5\n');
+    fs.writeFileSync(xml, '<component/>');
+    assert.match(mod.checkVersions(dir).join('\n'), /\(ninguna\)/);
+  } finally { cleanup(dir); }
+});

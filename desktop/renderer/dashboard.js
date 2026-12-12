@@ -654,9 +654,12 @@
       modal = document.createElement('div');
       modal.id = 'dashboard-modal';
       modal.className = 'modal hidden';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'dash-panel-title');
       modal.innerHTML = `
         <div class="modal-card">
-          <h3 data-i18n="dash.panel_title">${t('dash.panel_title', 'Configuración del tablero')}</h3>
+          <h3 id="dash-panel-title" data-i18n="dash.panel_title">${t('dash.panel_title', 'Configuración del tablero')}</h3>
           <p class="sub" data-i18n="dash.panel_sub">${t('dash.panel_sub', 'Activa o desactiva bloques y restablece el orden original.')}</p>
           <label class="check-row" id="dash-edit-row" for="dash-edit-toggle"
                  title="${t('dash.edit_title_off', 'Activa el modo edición para arrastrar/ocultar/reordenar bloques.')}">
