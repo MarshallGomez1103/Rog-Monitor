@@ -7,6 +7,7 @@ temporal o en modo --dry-run.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,7 @@ SAFE_MODE = REPO / "scripts" / "rog-monitor-safe-mode.sh"
 
 # Lo que instalan install-system.sh, enable-asusd.sh y enable-cpu-power.sh (relativo al prefijo).
 INSTALLED_FILES = [
+    "usr/share/polkit-1/actions/org.rogmonitor.helpers.policy",
     "etc/systemd/system/rog-profile-sync.service",
     "etc/systemd/system/rog-thermal-guardian.service",
     "etc/systemd/system/rog-battery-limit.service",
@@ -146,6 +148,50 @@ class RootScriptsDoNotTrustTheRepo(unittest.TestCase):
     def test_guardian_unit_has_no_repo_substitution(self):
         text = (REPO / "systemd" / "rog-thermal-guardian.service").read_text()
         self.assertNotIn("__ROG_MONITOR_REPO__", text)
+
+
+class PolkitPolicy(unittest.TestCase):
+    """polkit/org.rogmonitor.helpers.policy: válida, solo ayudantes de LIBEXEC, sin atajos remotos."""
+
+    POLICY = REPO / "polkit" / "org.rogmonitor.helpers.policy"
+    LIBEXEC = "/usr/local/libexec/rog-monitor/"
+
+    def actions(self):
+        import xml.etree.ElementTree as ET
+        root = ET.parse(self.POLICY).getroot()
+        self.assertEqual(root.tag, "policyconfig")
+        return root.findall("action")
+
+    def test_every_action_points_to_an_allowlisted_helper(self):
+        priv = (REPO / "desktop" / "priv.js").read_text()
+        allow = set(re.findall(r"'([\w.-]+\.sh)'", priv.split("HELPERS = Object.freeze([", 1)[1].split("])", 1)[0]))
+        paths = []
+        for a in self.actions():
+            ann = {n.get("key"): n.text for n in a.findall("annotate")}
+            path = ann.get("org.freedesktop.policykit.exec.path")
+            self.assertTrue(path and path.startswith(self.LIBEXEC), a.get("id"))
+            name = path[len(self.LIBEXEC):]
+            self.assertIn(name, allow, name)
+            self.assertTrue((REPO / "scripts" / name).is_file(), name)
+            paths.append(name)
+        self.assertEqual(len(paths), len(set(paths)))
+        self.assertNotIn("calibrate-fans.sh", paths)   # la calibración de ventiladores no cambia
+
+    def test_admin_password_always_required_and_never_remote(self):
+        for a in self.actions():
+            d = a.find("defaults")
+            self.assertEqual(d.findtext("allow_any"), "no", a.get("id"))
+            self.assertEqual(d.findtext("allow_inactive"), "auth_admin", a.get("id"))
+            self.assertEqual(d.findtext("allow_active"), "auth_admin_keep", a.get("id"))
+            self.assertTrue(a.get("id").startswith("org.rogmonitor."))
+
+    def test_installed_into_prefix_with_0644(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            res = run_installer(prefix=tmp)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            f = Path(tmp) / "usr/share/polkit-1/actions/org.rogmonitor.helpers.policy"
+            self.assertEqual(f.read_bytes(), self.POLICY.read_bytes())
+            self.assertEqual(f.stat().st_mode & 0o777, 0o644)
 
 
 class SafeModeUninstall(unittest.TestCase):

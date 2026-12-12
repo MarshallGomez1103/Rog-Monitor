@@ -22,6 +22,7 @@
       { "from": "../src", "to": "src" },
       { "from": "../scripts", "to": "scripts" },
       { "from": "../systemd", "to": "systemd" },
+      { "from": "../polkit", "to": "polkit" },
       { "from": "../VERSION", "to": "VERSION" },
       { "from": "../requirements.txt", "to": "requirements.txt" }
     ],

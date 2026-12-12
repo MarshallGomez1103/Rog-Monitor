@@ -214,7 +214,7 @@ const TODO_MAP = [
   { id: 'per-game', state: 'todo', phase: 'P1', md: /Per-game \/ per-application profiles/, js: /^Per-game \/ per-app profiles$/ },
   { id: 'benchmarks', state: 'partial', phase: 'P1', md: /Serious benchmarks/, js: /^Serious benchmarks/ },
   { id: 'guardian2', state: 'future', phase: 'P1', md: /\*\*Guardian 2\.0\*\*/, js: /^Guardian 2\.0$/ },
-  { id: 'helper', state: 'future', phase: 'P1', md: /\*\*Single privileged helper\*\*/, js: /^Single privileged helper$/ },
+  { id: 'helper', state: 'partial', phase: 'P1', md: /\*\*Single privileged helper\*\*/, js: /^Single privileged helper$/ },
   { id: 'amd', state: 'todo', phase: 'P2', md: /\*\*AMD\*\*/, js: /^AMD$/ },
   { id: 'flatpak', state: 'todo', phase: 'P2', md: /Packaging — Flatpak/, js: /Flatpak/ },
   { id: 'disk-depth', state: 'todo', phase: 'P2', md: /\*\*Disk depth\*\*/, js: /^Disk depth/ },
@@ -260,15 +260,18 @@ test('PARCIAL/FUTURO se dicen en los 8 idiomas en la primera línea de cada íte
   }
 });
 
-test('Guardian 2.0 y helper único figuran como FUTURO (decisión del propietario) en ambos documentos', () => {
-  for (const re of [/\*\*Guardian 2\.0\*\*/, /\*\*Single privileged helper\*\*/]) {
+test('Guardian 2.0 figura como FUTURO (decisión del propietario) y el helper único dice lo hecho en v21 en ambos documentos', () => {
+  const helper = MD.find((x) => /\*\*Single privileged helper\*\*/.test(x.text));
+  assert.ok(helper && helper.mark === '~' && /Done \(v21\)/.test(helper.text) && /polkit/.test(helper.text));
+  for (const re of [/\*\*Guardian 2\.0\*\*/]) {
     const b = MD.find((x) => re.test(x.text));
     assert.ok(b && b.mark === ' ' && /\*future\b/i.test(b.text), `.md: ${re}`);
     assert.ok(!/\*partial\*/i.test(b.text), `.md ${re}: no debe decir partial`);
     assert.match(b.text, /owner decision/i);
     assert.match(b.text, /Done \(v21\)/);
   }
-  for (const re of [/^Guardian 2\.0$/, /^Single privileged helper$/]) {
+  assert.match(findTodo(/^Single privileged helper$/)[0].points[0].en, /^Status: PARTIAL — done \(v21\)/);
+  for (const re of [/^Guardian 2\.0$/]) {
     const it = findTodo(re)[0];
     assert.match(it.points[0].en, /^Status: FUTURE/);
     assert.match(it.points[0].en, /owner/i);

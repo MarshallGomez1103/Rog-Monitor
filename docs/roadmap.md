@@ -137,10 +137,14 @@ The standout features that make ROG Monitor unique.
   crash-safe power restore. **Future work:** one owner per fan/power attribute (asusd also
   writes curves), local telemetry of what the guardian limited and when, a scheduled "silent"
   mode and configurable response curves.
-* [ ] **Single privileged helper** — *future (owner decision, not scheduled)*. **Done (v21):**
-  one root-owned entry point (`rog-ctl.sh`) with validated arguments and an allowlist in the
-  app. **Future work:** a real polkit policy so each action does not need its own password
-  prompt, replacing the scattered `pkexec` prompts with one audited helper.
+* [~] **Single privileged helper** — *partial*. **Done (v21):** one root-owned entry point
+  (`rog-ctl.sh`) with validated arguments and an allowlist in the app. **Done (v23):** a polkit
+  policy (`polkit/org.rogmonitor.helpers.policy`) for the exact root-owned helpers, so the
+  administrator password is asked once and kept for a few minutes in the active session
+  (`auth_admin_keep`; never for remote or inactive sessions; fan calibration keeps the
+  default prompt). **Missing:** a single long-running helper (D-Bus service) instead of one
+  pkexec process per action, and Fedora Atomic, where `/usr` is read-only and the policy is
+  skipped.
 
 ## P2 — REACH (more hardware, more depth)
 
