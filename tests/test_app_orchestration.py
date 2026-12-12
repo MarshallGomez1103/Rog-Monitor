@@ -104,12 +104,14 @@ class AppCase(unittest.TestCase):
         self.asus = mock.Mock(return_value="performance")
         self.ppd = mock.Mock(return_value="balanced")
         self.fps = mock.Mock(return_value=59.5)
+        self.fps_low1 = mock.Mock(return_value=41.2)
         for patcher in (
             mock.patch.object(app, "time", self.clock),
             mock.patch.object(app, "ERROR_LOG", self.log),
             mock.patch.object(app, "asus_profile", self.asus),
             mock.patch.object(app, "ppd_profile", self.ppd),
             mock.patch.object(app, "read_fps", self.fps),
+            mock.patch.object(app, "read_fps_low1", self.fps_low1),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -247,14 +249,14 @@ class Sample(AppCase):
         self.assertEqual(set(s), {
             "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available",
             "asus_profile", "ppd_profile", "platform_profile", "battery", "sys", "procs", "procs_by_core",
-            "procs_mem", "procs_vram", "aura", "power_control", "fps", "provenance", "series", "events",
+            "procs_mem", "procs_vram", "aura", "power_control", "fps", "fps_low1", "provenance", "series", "events",
             "limits", "theme", "detail_view", "detail_page", "drivers", "help_visible", "events_visible", "events_filter", "message",
             "os"})
         self.assertEqual(s["cpu"]["avg"], 55.0)
         self.assertEqual(s["cpu_watts"], 14.5)
         self.assertIs(s["rapl_available"], True)
-        self.assertEqual((s["asus_profile"], s["ppd_profile"], s["fps"]),
-                         ("performance", "balanced", 59.5))
+        self.assertEqual((s["asus_profile"], s["ppd_profile"], s["fps"], s["fps_low1"]),
+                         ("performance", "balanced", 59.5, 41.2))
         self.assertEqual(s["fan_meta"], FAN_META)
         self.assertEqual(s["limits"], {"cpu": [70, 85], "gpu": [70, 85]})
         self.assertEqual(s["theme"], "rog")
@@ -351,7 +353,7 @@ class SnapshotJson(AppCase):
     EXPECTED_KEYS = {
         "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available", "asus_profile",
         "ppd_profile", "platform_profile", "battery", "sys", "procs", "procs_by_core", "procs_mem",
-        "procs_vram", "aura", "power_control", "fps", "provenance", "series", "events", "limits",
+        "procs_vram", "aura", "power_control", "fps", "fps_low1", "provenance", "series", "events", "limits",
         "version", "ts", "schema"}
 
     def test_claves_schema_version_ts(self):
@@ -421,6 +423,7 @@ READER_FAILURES = [
     ("<asus>", "asus_profile", None),
     ("<ppd>", "ppd_profile", None),
     ("<fps>", "fps", None),
+    ("<fps_low1>", "fps_low1", None),
 ]
 
 
@@ -432,6 +435,8 @@ class ReaderIsolation(AppCase):
             self.ppd.side_effect = exc
         elif path == "<fps>":
             self.fps.side_effect = exc
+        elif path == "<fps_low1>":
+            self.fps_low1.side_effect = exc
         else:
             obj, meth = path.split(".")
             getattr(getattr(a, obj), meth).side_effect = exc
@@ -440,7 +445,7 @@ class ReaderIsolation(AppCase):
         baseline = self.make_app().sample()
         for path, key, expected in READER_FAILURES:
             with self.subTest(reader=path):
-                for shared in (self.asus, self.ppd, self.fps):
+                for shared in (self.asus, self.ppd, self.fps, self.fps_low1):
                     shared.side_effect = None
                 a = self.make_app()
                 self.arm(a, path, OSError(f"{path} roto"))
@@ -496,7 +501,7 @@ class ReaderIsolation(AppCase):
                            ("aura", ["snapshot"]), ("power", ["snapshot"])):
             for meth in meths:
                 getattr(getattr(a, obj), meth).side_effect = OSError("caído")
-        for mocked in (self.asus, self.ppd, self.fps):
+        for mocked in (self.asus, self.ppd, self.fps, self.fps_low1):
             mocked.side_effect = OSError("caído")
         data = json.loads(a.snapshot_json())
         self.assertEqual(check(data, REQUIRED), [])
@@ -504,6 +509,7 @@ class ReaderIsolation(AppCase):
         self.assertEqual((data["fans"], data["procs"], data["procs_mem"]), ([], [], []))
         self.assertIsNone(data["battery"])
         self.assertIsNone(data["fps"])
+        self.assertIsNone(data["fps_low1"])
 
     def test_error_se_registra_una_sola_vez_por_racha(self):
         self.app.sys.read.side_effect = OSError("getloadavg")

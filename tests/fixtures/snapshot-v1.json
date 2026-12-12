@@ -889,7 +889,7 @@
    "thermal_target": 87
   }
  },
- "fps": null,
+ "fps": null, "fps_low1": null,
  "limits": {
   "cpu": [
    70,

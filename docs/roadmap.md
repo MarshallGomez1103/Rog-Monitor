@@ -129,10 +129,11 @@ The standout features that make ROG Monitor unique.
   (Classic = the MangoHud-style panel, Plain = no panel with a black glyph outline, Compact row;
   square corners, same colours, contrast checked), row order (up/down buttons, keyboard
   accessible), a live preview in the editor (the same card component, live or sample values),
-  and each reading on its own: CPU/GPU usage, temperature, watts and clock, RAM, VRAM, FPS (via
-  MangoHud), fans, disk read/write and battery % / W. No extra timer or IPC per tick.
+  and each reading on its own: CPU/GPU usage, temperature, watts and clock, RAM, VRAM, FPS and
+  its 1% low (via the MangoHud log; the 1% low is off by default), fans, disk read/write and
+  battery % / W. No extra timer or IPC per tick.
   **Missing:** mouse-drag placement (only offset fields), game mode does not mirror the row
-  order, disk or battery (MangoHud has no equivalent we can drive safely), and a real test on
+  order, disk, battery or the 1% low (MangoHud has no equivalent we can drive safely), and a real test on
   KDE Wayland over a fullscreen game (not verified yet — native Wayland ignores positioning;
   the XWayland compatibility mode honours it, see ADR-0007). Must stay lightweight.
 * [ ] **Per-game / per-application profiles**: on game launch, auto-apply power +
