@@ -5,6 +5,7 @@ mod app;
 mod backend;
 mod commands;
 mod ctx;
+mod disk_usage;
 mod fans;
 mod music;
 mod music_zones;
@@ -74,6 +75,7 @@ fn main() {
                 close_prompt_open: AtomicBool::new(false),
                 quitting: AtomicBool::new(false),
                 music: Arc::new(music::Music::default()),
+                disk_scan: Arc::new(disk_usage::DiskScan::default()),
                 killer: procs::Killer::default(),
                 x11_forced,
             });
@@ -145,6 +147,7 @@ fn main() {
                     b.stop();
                 }
                 st.music.kill_now();
+                st.disk_scan.kill_now();
             }
             _ => {}
         });

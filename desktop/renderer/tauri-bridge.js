@@ -33,6 +33,9 @@
     onMusicStopped: subscribe('music-stopped', false),
     onCloseRequest: subscribe('close-request', false),
     onOverlayState: subscribe('overlay-state'),
+    onDiskUsageProgress: subscribe('disk-usage-progress'),
+    onDiskUsageDone: subscribe('disk-usage-done'),
+    diskUsageStart: (p) => call('disk-usage-start', { path: p }),
     overlayFit: (size) => { call('overlay-fit', size).catch(() => {}); },
     gameSessionCompare: (a, b) => call('game-session-compare', { a, b }),
     gameSessionNote: (id, text) => call('game-session-note', { id, text }),
@@ -66,6 +69,8 @@
     getDeviceDocs: 'get-device-docs', openExternal: 'open-external', setPowerControl: 'set-power-control',
     resetPowerControl: 'reset-power-control', getThermalGuardian: 'get-thermal-guardian',
     setThermalGuardian: 'set-thermal-guardian', setBatteryLimit: 'set-battery-limit', readSmart: 'readSmart',
+    getDrivers: 'get-drivers', historyQuery: 'history-query', historyExport: 'history-export',
+    diskUsagePickFolder: 'disk-usage-pick-folder', diskUsageCancel: 'disk-usage-cancel',
   };
   for (const [name, channel] of Object.entries(plain)) api[name] = (...args) => call(channel, ...args);
 
