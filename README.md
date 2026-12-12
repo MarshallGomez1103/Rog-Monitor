@@ -418,6 +418,7 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 | `e` | Export history as JSON + CSV |
 | `s` | My system (provenance: source and confidence of every value; `[` / `]` page) |
 | `h` | Help |
+| `d` | Driver inventory (read-only; shows the update command to copy, never runs it) |
 
 ## CLI
 

@@ -2172,6 +2172,16 @@ const ROADMAP_TODO = [
         },
         points: [
           {
+            es: 'Estado: PARCIAL — hecho (solo lectura): potencia del paquete por RAPL en AMD (zona intel-rapl o amd-rapl; energy_uj requiere root), lecturas hwmon de amdgpu y platform_profile genérico. Falta: límites con ryzenadj, control de amdgpu estilo CoreCtrl, más SKUs ASUS y probarlo en un portátil AMD real',
+            en: 'Status: PARTIAL — done (read-only): package power via RAPL on AMD (intel-rapl or amd-rapl zone; energy_uj needs root), amdgpu hwmon reads and the generic platform_profile. Missing: ryzenadj limits, CoreCtrl-style amdgpu control, more ASUS SKUs and a test on a real AMD laptop',
+            fr: 'État : PARTIEL — fait (lecture seule) : puissance du package via RAPL sur AMD (zone intel-rapl ou amd-rapl ; energy_uj exige root), lectures hwmon amdgpu et platform_profile générique. Manque : limites ryzenadj, contrôle amdgpu façon CoreCtrl, plus de SKU ASUS et un test sur un vrai portable AMD',
+            it: 'Stato: PARZIALE — fatto (sola lettura): potenza del package via RAPL su AMD (zona intel-rapl o amd-rapl; energy_uj richiede root), letture hwmon amdgpu e platform_profile generico. Manca: limiti ryzenadj, controllo amdgpu stile CoreCtrl, più SKU ASUS e un test su un vero portatile AMD',
+            pt: 'Estado: PARCIAL — feito (só leitura): potência do pacote via RAPL em AMD (zona intel-rapl ou amd-rapl; energy_uj exige root), leituras hwmon do amdgpu e platform_profile genérico. Falta: limites com ryzenadj, controlo do amdgpu estilo CoreCtrl, mais SKUs ASUS e um teste num portátil AMD real',
+            zh: '状态：部分完成 — 已完成（只读）：AMD 上通过 RAPL 读取封装功耗（intel-rapl 或 amd-rapl 区域；energy_uj 需要 root）、amdgpu hwmon 读取和通用 platform_profile。待完成：ryzenadj 限制、CoreCtrl 风格的 amdgpu 控制、更多 ASUS 型号，以及在真实 AMD 笔记本上测试',
+            ja: '状態：一部完了 — 済み（読み取り専用）：AMD で RAPL によるパッケージ電力（intel-rapl または amd-rapl ゾーン；energy_uj は root が必要）、amdgpu の hwmon 読み取り、汎用 platform_profile。未完：ryzenadj の制限、CoreCtrl 風の amdgpu 制御、ASUS SKU の追加、実機 AMD ノートでのテスト',
+            ko: '상태: 부분 완료 — 완료(읽기 전용): AMD에서 RAPL로 패키지 전력 읽기(intel-rapl 또는 amd-rapl 영역; energy_uj는 root 필요), amdgpu hwmon 읽기, 범용 platform_profile. 남음: ryzenadj 제한, CoreCtrl 스타일 amdgpu 제어, 더 많은 ASUS SKU, 실제 AMD 노트북 테스트',
+          },
+          {
             es: 'CPU por ryzenadj/RAPL; GPU amdgpu estilo CoreCtrl; más SKUs ASUS; genérico de solo lectura',
             en: 'CPU via ryzenadj/RAPL; CoreCtrl-style amdgpu; more ASUS SKUs; generic read-only',
             fr: 'CPU via ryzenadj/RAPL ; amdgpu façon CoreCtrl ; plus de SKU ASUS ; générique en lecture seule',
@@ -2317,6 +2327,16 @@ const ROADMAP_TODO = [
           ko: '드라이버 관리자',
         },
         points: [
+          {
+            es: 'Estado: PARCIAL — hecho: inventario de solo lectura (kernel, GPU con módulo NVIDIA vs librería y Mesa, Wi-Fi/Bluetooth/Ethernet con firmware de Wi-Fi, todos los dispositivos PCI, piezas ASUS), familia de la distro y la orden para copiar (la app no la ejecuta); modal SISTEMA > DRIVERS y vista d en la TUI. Falta: comprobar la última versión (requiere red), avisos de firmware faltante (root) y actualizaciones guiadas con recuperación',
+            en: 'Status: PARTIAL — done: read-only inventory (kernel, GPU with NVIDIA module vs library and Mesa, Wi-Fi/Bluetooth/Ethernet with Wi-Fi firmware, every PCI device, ASUS pieces), distro family and the command to copy (the app never runs it); SYSTEM > DRIVERS modal and TUI view d. Missing: latest-version checks (need network), missing-firmware messages (root) and guided updates with a recovery path',
+            fr: 'État : PARTIEL — fait : inventaire en lecture seule (noyau, GPU avec module NVIDIA vs bibliothèque et Mesa, Wi-Fi/Bluetooth/Ethernet avec micrologiciel Wi-Fi, tous les périphériques PCI, éléments ASUS), famille de la distribution et la commande à copier (l’app ne l’exécute pas) ; modal SYSTÈME > PILOTES et vue d dans la TUI. Manque : vérifier la dernière version (réseau requis), messages de micrologiciel manquant (root) et mises à jour guidées avec récupération',
+            it: 'Stato: PARZIALE — fatto: inventario in sola lettura (kernel, GPU con modulo NVIDIA vs libreria e Mesa, Wi-Fi/Bluetooth/Ethernet con firmware Wi-Fi, tutti i dispositivi PCI, componenti ASUS), famiglia della distribuzione e il comando da copiare (l’app non lo esegue); modale SISTEMA > DRIVER e vista d nella TUI. Manca: controllo dell’ultima versione (serve la rete), messaggi di firmware mancante (root) e aggiornamenti guidati con ripristino',
+            pt: 'Estado: PARCIAL — feito: inventário só de leitura (kernel, GPU com módulo NVIDIA vs biblioteca e Mesa, Wi-Fi/Bluetooth/Ethernet com firmware de Wi-Fi, todos os dispositivos PCI, peças ASUS), família da distribuição e o comando para copiar (a app não o executa); modal SISTEMA > DRIVERS e vista d na TUI. Falta: verificar a última versão (requer rede), mensagens de firmware em falta (root) e atualizações guiadas com recuperação',
+            zh: '状态：部分完成 — 已完成：只读清单（内核、GPU 的 NVIDIA 模块与用户库及 Mesa、Wi-Fi/蓝牙/以太网及 Wi-Fi 固件、所有 PCI 设备、ASUS 组件），识别发行版家族并给出可复制的命令（应用不会执行）；系统 > 驱动 弹窗和 TUI 的 d 视图。待完成：检查最新版本（需要联网）、缺失固件提示（需要 root）以及带恢复路径的引导式更新',
+            ja: '状態：一部完了 — 済み：読み取り専用の一覧（カーネル、NVIDIA モジュールとライブラリ・Mesa を含む GPU、Wi-Fi ファームウェア付きの Wi-Fi/Bluetooth/イーサネット、全 PCI デバイス、ASUS の構成要素）、ディストリの系統判定とコピー用コマンド（アプリは実行しない）；システム > ドライバー のモーダルと TUI の d ビュー。未完：最新版の確認（ネットワークが必要）、ファームウェア欠落メッセージ（root）、復旧手段付きのガイド付き更新',
+            ko: '상태: 부분 완료 — 완료: 읽기 전용 목록(커널, NVIDIA 모듈 대 라이브러리와 Mesa를 포함한 GPU, Wi-Fi 펌웨어를 포함한 Wi-Fi/블루투스/이더넷, 모든 PCI 장치, ASUS 구성 요소), 배포판 계열 감지와 복사용 명령(앱은 실행하지 않음); 시스템 > 드라이버 모달과 TUI의 d 보기. 남음: 최신 버전 확인(네트워크 필요), 펌웨어 누락 메시지(root), 복구 경로가 있는 안내식 업데이트',
+          },
           {
             es: 'Ver qué drivers hay (GPU/Wi-Fi/chipset) y sus versiones, marcar los desactualizados y ofrecer actualización segura (NVIDIA/Mesa/firmware) vía el gestor de paquetes — inventario de solo lectura primero, con ruta de recuperación',
             en: 'See installed drivers (GPU/Wi-Fi/chipset) and versions, flag outdated ones and offer safe updates (NVIDIA/Mesa/firmware) via the package manager — read-only inventory first, with a recovery path',
@@ -2471,6 +2491,16 @@ const ROADMAP_TODO = [
           ko: 'Plasma 위젯, 접근성, 더 많은 OEM',
         },
         points: [
+          {
+            es: 'Estado: PARCIAL — hecho (solo lectura): el platform_profile genérico (perfil actual, opciones y proveedor del kernel) se muestra en la app y la TUI como «Perfil de plataforma» cuando falta la interfaz ASUS. Falta: cambiar el perfil (requiere root y el helper privilegiado), el widget de Plasma, la accesibilidad y probarlo en Lenovo/HP/Acer/MSI reales',
+            en: 'Status: PARTIAL — done (read-only): the generic platform_profile (current profile, choices and kernel provider) is shown in the app and the TUI as "Platform profile" when the ASUS interface is missing. Missing: changing the profile (needs root and the privileged helper), the Plasma widget, accessibility and tests on real Lenovo/HP/Acer/MSI',
+            fr: 'État : PARTIEL — fait (lecture seule) : le platform_profile générique (profil actuel, choix et fournisseur du noyau) s’affiche dans l’app et la TUI comme « Profil de plateforme » quand l’interface ASUS manque. Manque : changer le profil (exige root et l’assistant privilégié), le widget Plasma, l’accessibilité et des tests sur de vrais Lenovo/HP/Acer/MSI',
+            it: 'Stato: PARZIALE — fatto (sola lettura): il platform_profile generico (profilo attuale, opzioni e provider del kernel) appare nell’app e nella TUI come «Profilo piattaforma» quando manca l’interfaccia ASUS. Manca: cambiare il profilo (richiede root e l’helper privilegiato), il widget Plasma, l’accessibilità e test su veri Lenovo/HP/Acer/MSI',
+            pt: 'Estado: PARCIAL — feito (só leitura): o platform_profile genérico (perfil atual, opções e fornecedor do kernel) aparece na app e na TUI como «Perfil da plataforma» quando falta a interface ASUS. Falta: mudar o perfil (exige root e o helper privilegiado), o widget do Plasma, a acessibilidade e testes em Lenovo/HP/Acer/MSI reais',
+            zh: '状态：部分完成 — 已完成（只读）：缺少 ASUS 接口时，应用和 TUI 以“平台配置文件”显示通用 platform_profile（当前配置、可选项和内核提供者）。待完成：更改配置（需要 root 和特权助手）、Plasma 小部件、无障碍，以及在真实的 Lenovo/HP/Acer/MSI 上测试',
+            ja: '状態：一部完了 — 済み（読み取り専用）：ASUS インターフェースがない場合、アプリと TUI で汎用 platform_profile（現在のプロファイル、選択肢、カーネルのプロバイダー）を「プラットフォームプロファイル」として表示。未完：プロファイルの変更（root と特権ヘルパーが必要）、Plasma ウィジェット、アクセシビリティ、実機 Lenovo/HP/Acer/MSI でのテスト',
+            ko: '상태: 부분 완료 — 완료(읽기 전용): ASUS 인터페이스가 없으면 앱과 TUI에서 범용 platform_profile(현재 프로필, 선택지, 커널 제공자)을 "플랫폼 프로필"로 표시. 남음: 프로필 변경(root와 권한 도우미 필요), Plasma 위젯, 접근성, 실제 Lenovo/HP/Acer/MSI 테스트',
+          },
           {
             es: 'Widget de Plasma, accesibilidad, más OEMs (Legion/Omen/Predator/MSI) vía platform_profile genérico',
             en: 'Plasma widget, accessibility, more OEMs (Legion/Omen/Predator/MSI) via generic platform_profile',
