@@ -16,7 +16,7 @@ separate:
 | System monitoring | Mission Center, Resources, btop | Full dashboard, history, per-core grid |
 | Fan curves | CoolerControl | Per-profile 8-point curves + RPM cap + calibration |
 | Power / undervolt / OC | LACT, CoreCtrl, TuxClocker, ryzenadj | Power Center: PL1/PL2/Dynamic Boost/thermal, double-clamp |
-| RGB | OpenRGB, asusctl, Polychromatic | Aura grid + music mode (+ Redragon planned) |
+| RGB | OpenRGB, asusctl, Polychromatic | Aura grid + music mode by zones / rainbow (+ Redragon planned) |
 | Gaming overlay | MangoHud | Click-through overlay (row/box), FPS via MangoHud |
 | Thermal automation | (mostly DIY scripts) | **Smart guardian** (Protection / Gaming) — unique |
 
@@ -166,8 +166,16 @@ The standout features that make ROG Monitor unique.
   so no large dead space remains.
 * [ ] **CoolerControl-level fans**: multiple temperature sources, mixed / function
   curves, and a GPU fan curve.
-* [ ] **Full RGB**: music-by-zone, an OpenRGB bridge for non-ASUS peripherals, and
-  AniMe Matrix where present. **Redragon** stays BLOCKED until a Windows USB capture
+* [~] **Full RGB** — *partial*. **Done (unreleased):** music mode by zones (log-spaced
+  FFT bands, bass left to treble right, smoothing and peak hold, one zone written per
+  slot so the keyboard gets the same command rate as before), a rainbow option (hues
+  spread across zones, drifting slowly and kicked by the beat) and a sensitivity
+  setting, with a square-cell zone preview in the Lighting panel. Zones are used only
+  when asusd reports Key1..Key4 (`SupportedBasicZones`) and `asusctl` accepts `--zone`;
+  otherwise music mode stays single-zone with a "not supported on this keyboard" note.
+  **Missing:** a test on real 4-zone hardware (only fakes so far), per-key keyboards
+  (asusd exposes no zones for them here), an OpenRGB bridge for non-ASUS peripherals,
+  and AniMe Matrix where present. **Redragon** stays BLOCKED until a Windows USB capture
   (Sinowealth family, documented brick risk) — never send blind commands.
 
 ## P3 — ECOSYSTEM (community and long term)

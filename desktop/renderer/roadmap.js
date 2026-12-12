@@ -2350,14 +2350,14 @@ const ROADMAP_TODO = [
         },
         points: [
           {
-            es: 'Música por zona, puente OpenRGB para periféricos no-ASUS, AniMe Matrix donde exista',
-            en: 'Music-by-zone, OpenRGB bridge for non-ASUS peripherals, AniMe Matrix where present',
-            fr: 'Musique par zone, pont OpenRGB pour périphériques non-ASUS, AniMe Matrix si présent',
-            it: 'Musica per zona, ponte OpenRGB per periferiche non-ASUS, AniMe Matrix se presente',
-            pt: 'Música por zona, ponte OpenRGB para periféricos não-ASUS, AniMe Matrix onde existir',
-            zh: '分区音乐、面向非 ASUS 外设的 OpenRGB 桥接、有则支持 AniMe Matrix',
-            ja: 'ゾーン別ミュージック、非 ASUS 周辺機器向け OpenRGB ブリッジ、あれば AniMe Matrix',
-            ko: '존별 음악, 비 ASUS 주변기기용 OpenRGB 브리지, 있으면 AniMe Matrix',
+            es: 'Estado: PARCIAL — hecho: modo música por zonas (bandas FFT graves a la izquierda, agudos a la derecha, una zona por escritura a la cadencia de siempre), opción arcoíris y sensibilidad, con vista previa de zonas. Solo si asusd anuncia Key1..Key4 y asusctl acepta --zone; si no, una zona. Falta: probarlo en un teclado real de 4 zonas, teclados por tecla, puente OpenRGB para periféricos no-ASUS y AniMe Matrix',
+            en: 'Status: PARTIAL — done: music mode by zones (FFT bands, bass left to treble right, one zone per write at the same cadence as before), a rainbow option and sensitivity, with a zone preview. Only when asusd reports Key1..Key4 and asusctl accepts --zone; otherwise one zone. Missing: a test on a real 4-zone keyboard, per-key keyboards, OpenRGB bridge for non-ASUS peripherals and AniMe Matrix',
+            fr: 'État : PARTIEL — fait : mode musique par zones (bandes FFT, graves à gauche, aigus à droite, une zone par écriture à la cadence habituelle), option arc-en-ciel et sensibilité, avec aperçu des zones. Seulement si asusd annonce Key1..Key4 et qu\'asusctl accepte --zone ; sinon une zone. Manque : test sur un vrai clavier 4 zones, claviers par touche, pont OpenRGB pour périphériques non-ASUS et AniMe Matrix',
+            it: 'Stato: PARZIALE — fatto: modalità musica per zone (bande FFT, bassi a sinistra, acuti a destra, una zona per scrittura alla cadenza di sempre), opzione arcobaleno e sensibilità, con anteprima delle zone. Solo se asusd annuncia Key1..Key4 e asusctl accetta --zone; altrimenti una zona. Manca: test su una vera tastiera a 4 zone, tastiere per tasto, ponte OpenRGB per periferiche non-ASUS e AniMe Matrix',
+            pt: 'Estado: PARCIAL — feito: modo música por zonas (bandas FFT, graves à esquerda, agudos à direita, uma zona por escrita na cadência de sempre), opção arco-íris e sensibilidade, com pré-visualização das zonas. Só se o asusd anunciar Key1..Key4 e o asusctl aceitar --zone; senão uma zona. Falta: teste num teclado real de 4 zonas, teclados por tecla, ponte OpenRGB para periféricos não-ASUS e AniMe Matrix',
+            zh: '状态：部分完成 — 已完成：分区音乐模式（FFT 频段，低音在左、高音在右，每次写入一个分区，频率与以前相同）、彩虹选项和灵敏度，并有分区预览。仅当 asusd 报告 Key1..Key4 且 asusctl 接受 --zone 时启用，否则为单一区域。待完成：在真实 4 区键盘上测试、逐键键盘、面向非 ASUS 外设的 OpenRGB 桥接、AniMe Matrix',
+            ja: '状態：一部完了 — 済み：ゾーン別ミュージックモード（FFT 帯域、低音は左・高音は右、書き込みごとに 1 ゾーンで従来と同じ頻度）、レインボーと感度の設定、ゾーンのプレビュー。asusd が Key1..Key4 を報告し asusctl が --zone を受け付ける場合のみ。それ以外は単一ゾーン。未完：実機の 4 ゾーンキーボードでの検証、キー単位キーボード、非 ASUS 周辺機器向け OpenRGB ブリッジ、AniMe Matrix',
+            ko: '상태: 부분 완료 — 완료: 구역별 뮤직 모드(FFT 대역, 저음 왼쪽·고음 오른쪽, 쓰기마다 한 구역씩 기존과 같은 빈도), 무지개 옵션과 감도, 구역 미리보기. asusd가 Key1..Key4를 보고하고 asusctl이 --zone을 받을 때만 사용, 아니면 단일 구역. 남음: 실제 4구역 키보드 테스트, 키별 키보드, 비 ASUS 주변기기용 OpenRGB 브리지, AniMe Matrix',
           },
           {
             es: 'Redragon BLOQUEADO hasta captura USB (Sinowealth, riesgo de ladrillazo): nunca enviar comandos a ciegas',

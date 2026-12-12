@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Lighting: music mode by zones and a rainbow option (roadmap "Full RGB", partial). With "By zones" on, the spectrum is split into log-spaced FFT bands, one per keyboard zone (bass on the left, treble on the right), with per-band auto gain, smoothing and peak hold; "Rainbow" spreads hues across the zones and drifts them slowly, with a nudge on each beat; "Sensitivity" goes from 50 to 200 %. A small square-cell preview shows the zones. Zones are used only when asusd reports Key1..Key4 (`SupportedBasicZones`, read-only D-Bus) and `asusctl aura effect static` accepts `--zone`; otherwise music mode stays single-zone (as before) and the panel says zones are not supported on this keyboard. Writes keep the old cadence (one write in flight, at least 90 ms apart, one zone per write) through the same non-root asusd/asusctl path; if the keyboard rejects `--zone`, music mode drops to one zone for the session. Music frames no longer overwrite the saved "last applied" Aura state. Tested only with fake writers and fake asusctl/busctl output, not yet on a real 4-zone keyboard.
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.

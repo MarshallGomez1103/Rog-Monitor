@@ -222,7 +222,7 @@ const TODO_MAP = [
   { id: 'drivers', state: 'todo', phase: 'P2', md: /\*\*Driver manager\*\*/, js: /^Driver manager$/ },
   { id: 'layout', state: 'todo', phase: 'P2', md: /Smarter, space-aware layout/, js: /space/i },
   { id: 'coolercontrol', state: 'todo', phase: 'P2', md: /CoolerControl-level fans/, js: /CoolerControl/ },
-  { id: 'rgb', state: 'todo', phase: 'P2', md: /\*\*Full RGB\*\*/, js: /^Full RGB$/ },
+  { id: 'rgb', state: 'partial', phase: 'P2', md: /\*\*Full RGB\*\*/, js: /^Full RGB$/ },
   { id: 'history', state: 'todo', phase: 'P3', md: /\*\*Persistent history\*\*/, js: /^Persistent history/ },
   { id: 'crowd', state: 'todo', phase: 'P3', md: /Crowdsourced device profiles/, js: /^Crowdsourced/ },
   { id: 'plasma', state: 'todo', phase: 'P3', md: /\*\*Plasma widget\*\*/, js: /^Plasma widget/ },
@@ -376,4 +376,17 @@ test('lo parcial/pendiente de v22 no se cuela como hecho: nada de Guardian real,
   assert.ok(!/Guardian 2\.0|polkit|Path Tracing|themes\/skins/i.test(v22en));
   const mdV22 = MD.filter((b) => /^Done — v22/.test(b.section)).map((b) => b.text).join(' ');
   assert.ok(!/Guardian 2\.0|polkit|Path Tracing|themes\/skins/i.test(mdV22));
+});
+
+test('RGB completo: PARCIAL con lo hecho (zonas/arcoíris) y lo que falta; Redragon sigue BLOQUEADO', () => {
+  const md = MD.find((b) => /\*\*Full RGB\*\*/.test(b.text));
+  assert.strictEqual(md.mark, '~');
+  assert.match(md.text, /\*partial\*/);
+  assert.match(md.text, /Done[^]*zones[^]*rainbow/i);
+  assert.match(md.text, /Missing:[^]*real 4-zone hardware[^]*OpenRGB[^]*AniMe Matrix/);
+  assert.match(md.text, /Redragon\*\* stays BLOCKED/);
+  const js = findTodo(/^Full RGB$/)[0];
+  assert.match(js.points[0].en, /^Status: PARTIAL — done:[^]*zones[^]*rainbow[^]*Missing:[^]*real 4-zone keyboard/);
+  for (const l of LANGS) assert.ok(/--zone/.test(js.points[0][l]), `rgb.${l}: --zone`);
+  assert.match(js.points[1].en, /^Redragon BLOCKED/);
 });
