@@ -2,7 +2,7 @@
 <html lang="en" data-theme="magma" data-mode="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost" />
   <title>ROG Monitor</title>
   <link rel="stylesheet" href="styles/tokens.css" />
   <link rel="stylesheet" href="style.css" />
@@ -898,6 +898,7 @@
     </div>
   </div>
 
+  <script src="tauri-bridge.js"></script>
   <script src="i18n.js"></script>
   <script src="ui-utils.js"></script>
   <script src="cpu-info.js"></script>
