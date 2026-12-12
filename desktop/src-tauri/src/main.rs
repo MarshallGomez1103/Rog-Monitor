@@ -7,6 +7,7 @@ mod commands;
 mod ctx;
 mod fans;
 mod music;
+mod music_zones;
 mod overlay;
 mod privb;
 mod procs;

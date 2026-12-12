@@ -556,7 +556,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             }
             let handle = app.clone();
             let on_stop: Arc<dyn Fn() + Send + Sync> = Arc::new(move || app::send_to_main(&handle, "music-stopped", ()));
-            st.music.start(st.ctx.clone(), a0["state"].clone(), on_stop).await
+            st.music.start(st.ctx.clone(), a0["state"].clone(), a0["options"].clone(), on_stop).await
         }
         // ---- benchmarks y sesiones de juego ----
         "cpu-benchmark" => run_benchmark(ctx, "cpu", &a0, &arg(&args, 1)).await,

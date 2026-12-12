@@ -215,7 +215,8 @@ The standout features that make ROG Monitor unique.
   FFT bands, bass left to treble right, smoothing and peak hold, one zone written per
   slot so the keyboard gets the same command rate as before), a rainbow option (hues
   spread across zones, drifting slowly and kicked by the beat) and a sensitivity
-  setting, with a square-cell zone preview in the Lighting panel. Zones are used only
+  setting, with a square-cell zone preview in the Lighting panel (Electron and the Tauri
+  shell, `desktop/src-tauri/src/music_zones.rs`). Zones are used only
   when asusd reports Key1..Key4 (`SupportedBasicZones`) and `asusctl` accepts `--zone`;
   otherwise music mode stays single-zone with a "not supported on this keyboard" note.
   **Missing:** a test on real 4-zone hardware (only fakes so far), per-key keyboards
