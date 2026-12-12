@@ -167,6 +167,7 @@ const MODALS = [
   { name: 'benchmarks',  modal: '#benchmark-modal', open: '#benchmark-btn', close: '#benchmark-close' }, // sin lanzar benchmark
   { name: 'sysinfo',     modal: '#sysinfo-modal',   open: '#sysinfo-btn',   close: '#sysinfo-close' },  // «Mi sistema», solo lectura
   { name: 'drivers',     modal: '#drivers-modal',   open: '#drivers-btn',   close: '#drivers-close' },   // solo lectura: nunca instala
+  { name: 'overlay',     modal: '#overlay-modal',   open: '#overlay-settings', close: '#overlay-close' }, // sin encender overlay ni modo juego
 ];
 
 /* ---------------- ejecución ---------------- */
@@ -232,6 +233,18 @@ try {
       check('Mi sistema: filas con confianza', rows > 0, `filas=${rows}`);
       const shotS = await cdp('Page.captureScreenshot', { format: 'png' });
       writeFileSync(path.join(OUT, 'e2e-sysinfo.png'), Buffer.from(shotS.data, 'base64'));
+    }
+    if (m.name === 'overlay' && opened) {
+      // vista previa = mismos nodos que el overlay; subir/bajar reordena y deja el foco en el botón
+      const rowsOf = () => ev(`[...document.querySelectorAll('#ov-preview-rows .row')].map(r=>r.dataset.row).join(',')`);
+      const before = await rowsOf();
+      check('overlay: la vista previa pinta filas', before.length > 0, before);
+      await click('#ov-mv-gpu-up');
+      const after = await waitFor(async () => { const v = await rowsOf(); return v !== before && v; }, 2000, 80);
+      check('overlay: subir GPU reordena la vista previa', !!after && after.startsWith('gpu'), `${before} -> ${after}`);
+      check('overlay: el foco sigue en un botón de orden', /^ov-mv-gpu-/.test(await ev(`document.activeElement && document.activeElement.id`)));
+      await click('#ov-mv-gpu-down'); // restaurar
+      await waitFor(async () => (await rowsOf()) === before, 2000, 80);
     }
     if (opened) {
       await click(m.close);

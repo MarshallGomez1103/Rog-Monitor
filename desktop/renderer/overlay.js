@@ -1,12 +1,14 @@
 /* ROG Monitor — overlay.js (S11b: estilo MangoHud)
-   Overlay siempre encima, click-through. Recibe stats del preload bridge y pinta, en vertical, una
-   fila por componente con las métricas elegidas (modelo en overlay-metrics.js, cargado antes).
-   Fondo casi negro, números blancos en negrita, etiqueta de color por fila; sin dato -> "—".
+   Overlay siempre encima, click-through. Recibe stats del preload bridge y pinta una fila por
+   componente con las métricas elegidas, en el orden y con la piel elegidos (modelo en
+   overlay-metrics.js, nodos en overlay-view.js, ambos cargados antes; CSS en overlay-card.css).
+   Números blancos en negrita, etiqueta de color por fila; sin dato -> "—".
 */
 
 'use strict';
 
 const OM = window.RogOverlayMetrics;
+const OV = window.RogOverlayView;
 const $ = (id) => document.getElementById(id);
 
 /* ---- i18n mínimo: las etiquetas (CPU, GPU, RAM, VRAM, FPS, FAN) son iguales en todos los idiomas ---- */
@@ -25,6 +27,7 @@ function noDataText() {
 
 /* ---- estado ---- */
 let metrics = OM.DEFAULT_METRICS.slice();
+let order = OM.DEFAULT_ORDER.slice();
 let lastStats = null;
 // Umbrales [lo, mid, hi] que manda main.js vía overlay-config (mismos que el dashboard).
 let tempLimits = null;
@@ -77,40 +80,9 @@ function checkStale() {
 }
 
 /* ---- renderizado ---- */
-function span(cls, text) {
-  const el = document.createElement('span');
-  el.className = cls;
-  el.textContent = text;
-  return el;
-}
-
-// Una fila por componente: etiqueta de color + una celda (valor blanco + unidad) por métrica.
-// ponytail: se reconstruye la lista entera en cada muestra (1 Hz, < 15 nodos); si algún día hay
-// muchas más métricas, actualizar solo los textos.
 function paintRows(stats) {
-  const host = $('rows');
-  if (!host) return;
   const limits = tempLimits || stats.limits || stats.temp_colors || OM.DEFAULT_LIMITS;
-  host.replaceChildren(...OM.rows(stats, metrics, limits).map((r) => {
-    const row = document.createElement('div');
-    row.className = 'row';
-    row.dataset.row = r.id;
-    const label = span('row-label', r.label);
-    label.style.color = r.color;
-    row.appendChild(label);
-    for (const c of r.cells) {
-      const cell = document.createElement('span');
-      cell.className = 'cell';
-      cell.dataset.metric = c.metric;
-      if (c.key) cell.appendChild(span('k', c.key));
-      const v = span('v', c.text);
-      if (c.level && c.level !== 'ok') v.style.color = OM.PALETTE.levels[c.level];
-      cell.appendChild(v);
-      cell.appendChild(span('u', c.unit));
-      row.appendChild(cell);
-    }
-    return row;
-  }));
+  OV.paint($('rows'), OM.rows(stats, metrics, limits, order), document);
 }
 
 function render(stats) {
@@ -119,13 +91,19 @@ function render(stats) {
   backendDown = false;
   if (staleShown) setStale(false);
   const prof = $('prof');
-  if (prof) prof.textContent = stats.asus_profile ? String(stats.asus_profile).toUpperCase() : '—';
+  if (prof) prof.textContent = OV.profileText(stats);
   paintRows(stats);
 }
 
 /* ---- tamaño S/M/L/XL: toda la tarjeta escala con --scale (CSS) ---- */
 function applyScale(scale) {
   document.documentElement.style.setProperty('--scale', String(OM.scaleFactor(scale)));
+}
+
+/* ---- piel: solo cambia clases (disposición, fondo, tamaño); el ResizeObserver reajusta la ventana ---- */
+function applySkin(skin) {
+  const card = document.querySelector('.card');
+  if (card) card.className = OV.cardClass(skin);
 }
 
 /* ---- tamaño (S11): la ventana se ajusta a la tarjeta ----
@@ -165,6 +143,8 @@ setInterval(checkStale, 1000);
 if (window.rog && window.rog.onOverlayConfig) {
   window.rog.onOverlayConfig((cfg) => {
     if (Array.isArray(cfg.metrics)) metrics = OM.normalizeMetrics(cfg.metrics);
+    if (Array.isArray(cfg.order)) order = OM.normalizeOrder(cfg.order);
+    if ('skin' in cfg) applySkin(cfg.skin);
     if (cfg.temp_colors) tempLimits = cfg.temp_colors;
     if ('scale' in cfg) applyScale(cfg.scale);
     if (lastStats) render(lastStats);

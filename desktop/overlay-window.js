@@ -19,6 +19,7 @@ const X11_FLAG = '--ozone-platform=x11';
 const DEFAULT_SIZE = { width: 300, height: 230 };
 const MIN_SIZE = { width: 80, height: 24 };
 const MAX_SIZE = { width: 1200, height: 600 };
+const OFFSET_MAX = 2000;
 
 // Orden estable de monitores: por x y luego y (el "Monitor 1" es el de más a la izquierda).
 function sortDisplays(displays) {
@@ -61,6 +62,23 @@ function overlayPosition(bounds, size, anchor, offset, margin = MARGIN) {
   return {
     x: clamp(Math.round(x + num(o.x)), b.x, b.x + b.width - w),
     y: clamp(Math.round(y + num(o.y)), b.y, b.y + b.height - h),
+  };
+}
+
+// Desplazamiento permitido desde el anclaje para que la ventana (`size`) quepa entera en `bounds`:
+// { x: [min, max], y: [min, max] } en DIP, acotado a ±OFFSET_MAX. El editor lo usa como límites de
+// los campos; overlayPosition sigue recortando por si el tamaño cambia después.
+function offsetRange(bounds, size, anchor, margin = MARGIN) {
+  const b = bounds;
+  const { width: w, height: h } = size;
+  const base = overlayPosition(b, size, anchor, null, margin);
+  const span = (lo, hi) => {
+    const r = [clamp(lo, -OFFSET_MAX, OFFSET_MAX), clamp(hi, -OFFSET_MAX, OFFSET_MAX)];
+    return r[0] > r[1] ? [0, 0] : r; // ventana más grande que el monitor: no hay margen
+  };
+  return {
+    x: span(b.x - base.x, b.x + b.width - w - base.x),
+    y: span(b.y - base.y, b.y + b.height - h - base.y),
   };
 }
 
@@ -134,9 +152,8 @@ function relaunchArgs(argv, x11) {
 
 const DEFAULT_CFG = {
   enabled: false, monitor: null, displayId: null, corner: DEFAULT_ANCHOR, offsetX: 0, offsetY: 0,
-  metrics: OM.DEFAULT_METRICS, scale: OM.DEFAULT_SCALE,
+  metrics: OM.DEFAULT_METRICS, scale: OM.DEFAULT_SCALE, order: OM.DEFAULT_ORDER, skin: OM.DEFAULT_SKIN,
 };
-const OFFSET_MAX = 2000;
 
 // Preferencias del overlay que llegan por IPC: se valida campo a campo; lo inválido conserva `prev`.
 function normalizeCfg(cfg, prev) {
@@ -156,11 +173,13 @@ function normalizeCfg(cfg, prev) {
     offsetY: offset(c.offsetY, p.offsetY),
     metrics: Array.isArray(c.metrics) ? OM.normalizeMetrics(c.metrics) : p.metrics,
     scale: OM.SCALE_IDS.includes(c.scale) ? c.scale : p.scale,
+    order: Array.isArray(c.order) ? OM.normalizeOrder(c.order) : p.order,
+    skin: OM.SKIN_IDS.includes(c.skin) ? c.skin : p.skin,
   };
 }
 
 module.exports = {
-  ANCHORS, DEFAULT_ANCHOR, MARGIN, X11_FLAG, DEFAULT_SIZE, DEFAULT_CFG,
-  normalizeCfg, sortDisplays, pickDisplay, overlayPosition, fitSize, displaySummary, windowOptions,
+  ANCHORS, DEFAULT_ANCHOR, MARGIN, X11_FLAG, DEFAULT_SIZE, DEFAULT_CFG, OFFSET_MAX,
+  normalizeCfg, sortDisplays, pickDisplay, overlayPosition, offsetRange, fitSize, displaySummary, windowOptions,
   sessionInfo, needsX11Relaunch, relaunchArgs,
 };

@@ -95,6 +95,14 @@ marked block (`# --- ROG Monitor modo juego ... ---`) at the end of
 `~/.config/MangoHud/MangoHud.conf`, never `exec=`, with `center` mapped to
 `top-center` and the UI listing the rows MangoHud cannot show (fans).
 
+Later addition (customizable overlay, roadmap P1): the X/Y offset is still the only way to
+place the overlay freely (no mouse drag: the window is click-through and unfocusable by design).
+The editor bounds the offset fields to what fits on the chosen monitor for the current anchor
+and card size (`offsetRange` in `overlay-window.js`), and `overlayPosition` keeps clamping on
+screen. Like the anchor, the offset is only honoured on X11/XWayland; native Wayland ignores it.
+Skins, row order and the extra metrics travel on the existing `overlay-config` message; the
+game-mode block does not mirror the order, disk or battery.
+
 ## Decision (as proposed in S10)
 
 Two layers, because no single window type covers every case:
