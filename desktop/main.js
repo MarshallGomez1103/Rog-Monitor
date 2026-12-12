@@ -1085,14 +1085,20 @@ ipcMain.handle('set-music-mode', async (_e, { enabled, state }) => {
 
 // opts opcional {warmup, reps}: enteros acotados (el CLI Python aplica los mismos defaults).
 // Plazo = reps × (warm-up + medido + enfriamiento 10 s) + margen de arranque.
+// CPU: tras la fase medida corren las sub-pruebas int/float/bulk por grupo de núcleos
+// (≤ 2 grupos P/E × 3 tipos × (1 s arranque + BENCH_SPLIT_SECONDS + ~1 s de spawn/stop)).
+const BENCH_SPLIT_SECONDS = 3;
+const BENCH_SPLIT_BUDGET_S = 2 * 3 * (1 + BENCH_SPLIT_SECONDS + 1) + 5;
 function runBenchmarkModule(kind, seconds, opts) {
   const clamp = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
   const sec = clamp(seconds, 5, 600, 45);
   const warmup = clamp(opts && opts.warmup, 0, 60, 5);
   const reps = clamp(opts && opts.reps, 1, 10, 1);
-  return runJsonModule('rog_monitor.benchmarks',
-    [kind, '--seconds', String(sec), '--warmup', String(warmup), '--reps', String(reps)],
-    (reps * (sec + warmup + 12) + 25) * 1000);
+  const args = [kind, '--seconds', String(sec), '--warmup', String(warmup), '--reps', String(reps)];
+  const split = kind === 'cpu';
+  if (split) args.push('--split-seconds', String(BENCH_SPLIT_SECONDS));
+  return runJsonModule('rog_monitor.benchmarks', args,
+    (reps * (sec + warmup + 12) + 25 + (split ? BENCH_SPLIT_BUDGET_S : 0)) * 1000);
 }
 
 ipcMain.handle('cpu-benchmark', async (_e, seconds = 45, opts) => runBenchmarkModule('cpu', seconds, opts));
