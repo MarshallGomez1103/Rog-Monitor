@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="styles/history-longterm.css" />
   <link rel="stylesheet" href="styles/battery.css" />
   <link rel="stylesheet" href="styles/disks.css" />
+  <link rel="stylesheet" href="styles/sysinfo.css" />
   <link rel="stylesheet" href="styles/diagnostics.css" />
   <link rel="stylesheet" href="styles/a11y.css" />
   <link rel="stylesheet" href="styles/overlay-ui.css" />
@@ -79,6 +80,7 @@
       <div class="control-menu">
         <button class="ghost control-menu-toggle" type="button" data-menu-toggle="system" data-i18n="topbar.system">SISTEMA</button>
         <div class="control-menu-panel hidden" data-menu-panel="system">
+          <button id="sysinfo-btn" class="ghost" type="button" data-i18n="prov.menu" data-i18n-attr="title:prov.menu_tip" title="Procedencia del equipo: fabricante, señales de edad y horas de uso, cada una con su fuente">MI SISTEMA</button>
           <button id="maintenance-btn" class="ghost" data-i18n-attr="title:tip.maintenance" title="Actualizar, reinstalar/reparar o desinstalar ROG Monitor" data-i18n="topbar.maintenance">MANTENIMIENTO</button>
           <button id="report-btn" class="ghost" data-i18n="topbar.report" data-i18n-attr="title:tip.report" title="Abre un issue en el repositorio de GitHub con la información del sistema ya escrita">REPORTAR ERROR</button>
           <button id="quit-btn" class="ghost" data-i18n="topbar.quit" data-i18n-attr="title:topbar.quit_title" title="Cerrar ROG Monitor por completo (sale de la bandeja y detiene el monitor)">SALIR</button>
@@ -910,6 +912,8 @@
   <script src="capability-reasons.js"></script>
   <script src="process-action-view.js"></script>
   <script src="battery.js"></script>
+  <script src="sysinfo-view.js"></script>
+  <script src="disk-depth.js"></script>
   <script src="disks.js"></script>
   <script src="procs-table.js"></script>
   <script src="paged-list.js"></script>

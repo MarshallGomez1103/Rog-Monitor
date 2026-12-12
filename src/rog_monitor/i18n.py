@@ -1143,7 +1143,8 @@ for _key, _translations in _PLATFORM_STRINGS.items():
 from .cpu_info_view import LABELS as CPU_INFO_LABELS
 from .gpu_info_view import LABELS as GPU_INFO_LABELS
 from .history_view import LABELS as HISTORY_LABELS
-for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS).items():
+from .provenance_view import LABELS as PROVENANCE_LABELS
+for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS | PROVENANCE_LABELS).items():
     for _lang, _value in _translations.items():
         STRINGS[_lang][_key] = _value
 for _lang, _strings in STRINGS.items():
@@ -1154,6 +1155,10 @@ for _lang, _strings in STRINGS.items():
     _strings['help_body'] += '\n[  ‹\n]  ›\nu  ' + _strings['gpu.info.title']
     _strings['keys_pairs'].append(['l', _strings['lh.key']])
     _strings['help_body'] += '\nl  ' + _strings['lh.key']
+
+    _strings['keys_pairs'].append(['s', _strings['prov.title']])
+    _strings['help_body'] += '\ns  ' + _strings['prov.title']
+
 
 def _windows_locale() -> str:
     """Idioma de la cuenta en Windows ("es-CO"); "" fuera de Windows o si falla."""

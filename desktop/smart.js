@@ -5,7 +5,8 @@
 // (pkexec desde el panel de discos). Cuando esa lectura sale bien, se guarda un
 // resumen en ~/.cache/rog-monitor/smart.json para que el backend/TUI lo muestren
 // sin root. Formato: { "/dev/nvme0n1": {ts_epoch, ok, health_passed, temp_c,
-// percentage_used, power_on_hours, media_errors, critical_warning, err}, ... }
+// percentage_used, power_on_hours, media_errors, critical_warning, err, power_cycles,
+// self_test}, ... } (las dos últimas son aditivas: entradas viejas no las traen).
 // Lo lee src/rog_monitor/sysinfo.py (smart_cached). Sólo se guardan lecturas con
 // veredicto SMART: un fallo (pkexec cancelado, smartctl ausente) nunca pisa datos buenos.
 
@@ -20,6 +21,63 @@ function cachePath(env = process.env, home = os.homedir()) {
 }
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const str = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null);
+
+// Resultado NVMe (self_test_result.value): 0 = sin error; 5..7 = fallo; 1..4, 8, 9 =
+// abortada (ni aprobada ni fallida). 15 = entrada sin usar.
+function nvmePassed(v) {
+  if (v === 0) return true;
+  if (v === 5 || v === 6 || v === 7) return false;
+  return null;
+}
+
+// Registro de autopruebas de `smartctl -j -a` -> {count, in_progress, remaining_percent, last}
+// o null si el JSON no trae registro (smartctl viejo / sin soporte). smartctl lista la más
+// reciente primero. power_on_hours de `last` = horas de uso del disco cuando se ejecutó:
+// smartctl NO da la fecha de reloj de la prueba.
+function selfTest(json) {
+  if (!json || typeof json !== 'object') return null;
+  const nv = json.nvme_self_test_log;
+  if (nv && typeof nv === 'object') {
+    const table = Array.isArray(nv.table) ? nv.table.filter((e) => e && typeof e === 'object') : [];
+    const op = num((nv.current_self_test_operation || {}).value);
+    const running = op != null && op !== 0;
+    const done = num(nv.current_self_test_completion_percent);
+    const last = table[0];
+    return {
+      count: table.length,
+      in_progress: running,
+      remaining_percent: running && done != null ? Math.max(0, 100 - done) : null,
+      last: last ? {
+        type: str((last.self_test_code || {}).string),
+        result: str((last.self_test_result || {}).string),
+        passed: nvmePassed(num((last.self_test_result || {}).value)),
+        power_on_hours: num(last.power_on_hours),
+      } : null,
+    };
+  }
+  const ata = json.ata_smart_self_test_log;
+  if (ata && typeof ata === 'object') {
+    const std = ata.standard || {};
+    const table = Array.isArray(std.table) ? std.table.filter((e) => e && typeof e === 'object') : [];
+    const cur = ((json.ata_smart_data || {}).self_test || {}).status || {};
+    const remaining = num(cur.remaining_percent);
+    const last = table[0];
+    const status = (last && last.status) || {};
+    return {
+      count: num(std.count) ?? table.length,
+      in_progress: remaining != null,
+      remaining_percent: remaining,
+      last: last ? {
+        type: str((last.type || {}).string),
+        result: str(status.string),
+        passed: typeof status.passed === 'boolean' ? status.passed : null,
+        power_on_hours: num(last.lifetime_hours),
+      } : null,
+    };
+  }
+  return null;
+}
 
 // JSON de `smartctl -j -a` -> entrada de caché, o null si no hay veredicto SMART
 // (p. ej. permiso denegado: smartctl devuelve JSON sin smart_status).
@@ -33,6 +91,7 @@ function buildEntry(json, nowMs = Date.now()) {
     if (a && a.name && a.raw) ata[a.name] = a.raw.value;
   });
   const hours = num(nvme.power_on_hours) ?? num((json.power_on_time || {}).hours) ?? num(ata.Power_On_Hours);
+  const cycles = num(nvme.power_cycles) ?? num(json.power_cycle_count) ?? num(ata.Power_Cycle_Count);
   return {
     ts_epoch: Math.floor(nowMs / 1000),
     ok: true,
@@ -43,6 +102,9 @@ function buildEntry(json, nowMs = Date.now()) {
     media_errors: num(nvme.media_errors),
     critical_warning: num(nvme.critical_warning),
     err: null,
+    // Aditivos (v22): sysinfo.smart_cached los trata como opcionales (cachés viejas sin ellos).
+    power_cycles: cycles,
+    self_test: selfTest(json),
   };
 }
 
@@ -96,5 +158,5 @@ function noDataReason(json) {
 }
 
 module.exports = {
-  cachePath, buildEntry, mergeEntry, writeAtomic, readCache, recordSmart, classifyFailure, noDataReason,
+  cachePath, buildEntry, selfTest, mergeEntry, writeAtomic, readCache, recordSmart, classifyFailure, noDataReason,
 };

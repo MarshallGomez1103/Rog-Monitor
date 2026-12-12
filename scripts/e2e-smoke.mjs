@@ -165,6 +165,7 @@ const MODALS = [
   { name: 'config',      modal: '#config-modal',    open: '#config-btn',    close: '#config-close' },
   { name: 'alerts',      modal: '#alerts-modal',    open: '#alerts-btn',    close: '#alerts-close' },  // sin GUARDAR Y APLICAR
   { name: 'benchmarks',  modal: '#benchmark-modal', open: '#benchmark-btn', close: '#benchmark-close' }, // sin lanzar benchmark
+  { name: 'sysinfo',     modal: '#sysinfo-modal',   open: '#sysinfo-btn',   close: '#sysinfo-close' },  // «Mi sistema», solo lectura
 ];
 
 /* ---------------- ejecución ---------------- */
@@ -224,6 +225,13 @@ try {
         check(`tema restaurado a ${orig}`, !!back);
       } else check('tema: hay tarjetas', false);
     }
+    if (m.name === 'sysinfo' && opened) {
+      // «Mi sistema»: cada fila trae su confianza; captura para revisión humana
+      const rows = await waitFor(() => ev(`document.querySelectorAll('#sysinfo-body .sysinfo-row[data-conf]').length`), 4000, 100);
+      check('Mi sistema: filas con confianza', rows > 0, `filas=${rows}`);
+      const shotS = await cdp('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(path.join(OUT, 'e2e-sysinfo.png'), Buffer.from(shotS.data, 'base64'));
+    }
     if (opened) {
       await click(m.close);
       let closed = await waitFor(async () => !(await isOpen(m.modal)), 3000, 80);
@@ -276,6 +284,14 @@ try {
   const shotPath = path.join(OUT, 'e2e-smoke.png');
   writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
   log(`screenshot: ${shotPath}`);
+
+  // 7b) panel de discos (temperaturas, TRIM) para revisión humana
+  if (await ev(`!!document.getElementById('disks-block')`)) {
+    await ev(`document.getElementById('disks-block').scrollIntoView({block:'start'})`);
+    await sleep(800);
+    const shotD = await cdp('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(path.join(OUT, 'e2e-disks.png'), Buffer.from(shotD.data, 'base64'));
+  }
 
   // 8) modo uso del historial (F2-03/05): CPU %, RAM GiB, swap GiB, GPU % con ejes fijos
   if (await click('#hist-mode')) {

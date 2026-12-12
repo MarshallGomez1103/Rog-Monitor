@@ -5,6 +5,8 @@
  * con edad y aviso de obsoleto) o, si no hay, llama window.rog.readSmart (pkexec) tras el
  * clic; "Actualizar SMART" repite esa lectura. Presenta: salud, horas, ciclos, desgaste,
  * sectores reasignados, errores de medio, temperatura. Los errores traen su motivo.
+ * v22 (disk depth, vía window.RogDiskDepth): última autoprueba SMART en el panel, y al pie
+ * la temperatura de TODOS los discos (hwmon/drivetemp/caché SMART) y el estado de TRIM.
  */
 
 (function () {
@@ -370,17 +372,21 @@
   function smartView(device) {
     const fresh = smartCache.get(device);
     if (fresh && fresh.ok) {
-      return { s: parseSmart(fresh), ts: fresh.rog_ts_epoch || Math.floor(Date.now() / 1000), cached: false };
+      return {
+        s: parseSmart(fresh), ts: fresh.rog_ts_epoch || Math.floor(Date.now() / 1000), cached: false,
+        selfTest: fresh.rog_self_test || null,
+      };
     }
     const c = (diskInfo.get(device) || {}).smart_cached;
     if (c && c.ok && c.ts_epoch != null) {
       return {
         s: {
-          passed: c.health_passed === true, power_on_h: c.power_on_hours, power_cycles: null,
+          passed: c.health_passed === true, power_on_h: c.power_on_hours,
+          power_cycles: c.power_cycles != null ? c.power_cycles : null,
           percent_used: c.percentage_used, reallocated: null, media_errors: c.media_errors,
           temp_c: c.temp_c,
         },
-        ts: c.ts_epoch, cached: true,
+        ts: c.ts_epoch, cached: true, selfTest: c.self_test || null,
       };
     }
     return null;
@@ -433,13 +439,20 @@
       if (s.reallocated  != null) rows.push([t('disks.smart_realloc'), s.reallocated]);
       if (s.media_errors != null) rows.push([t('disks.smart_media'), s.media_errors]);
       if (s.temp_c       != null) rows.push([t('disks.smart_temp'),  `${s.temp_c}°C`]);
+      const DD = window.RogDiskDepth;
+      let hint = '';
+      if (DD) {
+        const st = DD.selfTest(view.selfTest, window.t, s.power_on_h);
+        rows.push([escapeHtml(t('disk.selftest')), st.text, st.passed === false ? 'disk-selftest-fail' : '']);
+        hint = `<div class="disk-selftest-hint">${escapeHtml(DD.selfTestHint(device, window.t))}</div>`;
+      }
       // Transparencia: muestra el comando exacto que produjo estos datos.
       const devArg = device.startsWith('/dev/') ? device : `/dev/${device}`;
       html += `<div class="disk-smart-origin"><span class="disk-smart-age" data-ts="${Number(view.ts)}">${ageLabel(view.ts)}</span></div>` +
         `<code class="cmd-argv" style="margin-bottom:8px">pkexec /usr/local/libexec/rog-monitor/rog-ctl.sh smart-json ${escapeHtml(devArg)}</code>` +
         `<table class="disk-smart-table">${
-          rows.map(([k, v]) => `<tr><td class="dsk">${k}</td><td>${escapeHtml(v)}</td></tr>`).join('')
-        }</table>`;
+          rows.map(([k, v, cls]) => `<tr${cls ? ` class="${cls}"` : ''}><td class="dsk">${k}</td><td>${escapeHtml(v)}</td></tr>`).join('')
+        }</table>${hint}`;
     } else if (!err) {
       const cap = (diskInfo.get(device) || {}).smart;
       if (cap && cap.smartctl === false) html += `<div class="dim">${escapeHtml(t('disks.smart_missing'))}</div>`;
@@ -502,12 +515,32 @@
     age.innerHTML = ageLabel(view.ts);
   }
 
+  /* Pie del panel: temperatura de todos los discos + TRIM. Solo toca el DOM si cambió. */
+  function depthHtml(sys) {
+    const DD = window.RogDiskDepth;
+    if (!DD || !sys) return '';
+    return [DD.tempLine(sys, window.t), DD.trimLine(sys.trim, window.t)]
+      .filter(Boolean).map((line) => `<div>${escapeHtml(line)}</div>`).join('');
+  }
+  function syncDepth(container, sys) {
+    let el = container.querySelector('.disk-depth');
+    const html = depthHtml(sys);
+    if (!el) {
+      if (!html) return;
+      el = document.createElement('div');
+      el.className = 'disk-depth';
+      container.appendChild(el);
+    }
+    if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  }
+
   /* ---- Main render: called from app.js on each stats tick ---- */
-  function renderDisks(disks, nvme_temps) {
+  function renderDisks(disks, nvme_temps, sys) {
     const container = document.getElementById('disks-live');
     if (!container) return;
     if (!disks || !disks.length) {
       container.innerHTML = `<p class="dim">${t('disks.no_data')}</p>`;
+      syncDepth(container, sys);
       return;
     }
 
@@ -553,9 +586,13 @@
         syncSmartPanel(device, container);
       });
     }
+    syncDepth(container, sys);
   }
 
   function getTempForDisk(d, rootTemp) {
+    // v22: sensor propio del disco (hwmon NVMe / drivetemp SATA) cuando el backend lo trae
+    const ti = d.temp_info;
+    if (ti && typeof ti.c === 'number' && Number.isFinite(ti.c) && ti.source !== 'smart_cache') return Math.round(ti.c);
     if (rootTemp != null && d.mount && ['/var/home', '/home', '/'].includes(d.mount)) {
       return Math.round(rootTemp);
     }

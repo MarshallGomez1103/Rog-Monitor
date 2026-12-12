@@ -28,13 +28,14 @@ from .power_control import PowerControl
 from .procs import ProcReader
 from .cpu_info import CpuInfoReader
 from .gpu_info import GpuInfoReader
+from .provenance import ProvenanceReader
 from .sysinfo import SysReader
 
 THEME_CYCLE = list(ui.THEMES)
 ERROR_LOG = DATA_DIR / "error.log"
 # El escritorio muestra los procesos que quepan en su bloque (hasta PROCS_TOP); la TUI, 5.
 PROCS_TOP = 25
-BOUND_KEYS = frozenset("qhvtpgefiul[]")  # teclas con acción; cualquier otra se ignora
+BOUND_KEYS = frozenset("qhvtpgefiuls[]")  # teclas con acción; cualquier otra se ignora
 EVENT_FILTERS = ("all", "warn", "crit")  # filtro de severidad del panel de eventos (f)
 LONG_HISTORY_TTL = 60.0  # s: la vista de 24 h (tecla l) relee SQLite como mucho una vez por minuto
 
@@ -77,7 +78,7 @@ def _sys_unavailable() -> dict:
         "swap_used_gb": None, "swap_total_gb": None, "swap_percent": None,
         "rx_mbps": None, "tx_mbps": None,
         "disks": [], "disk_io": [], "nvme_temps": [], "smart_block_devices": [],
-        "load": None, "uptime_s": None, "uptime_h": None, "dmi": {},
+        "load": None, "uptime_s": None, "uptime_h": None, "dmi": {}, "trim": None,
     }
 
 
@@ -117,6 +118,7 @@ class App:
             self.procs = ProcReader()
             self.aura = AuraManager()
             self.power = PowerControl(enabled=not args.no_gpu)
+        self.provenance = ProvenanceReader()  # TTL interno: «Mi sistema» es de baja frecuencia
         self.alerts = AlertEngine(self.config, self.t)
 
         secs = int(self.config["history_seconds"])
@@ -316,6 +318,8 @@ class App:
             "aura": safe("aura", self.aura.snapshot, None),
             "power_control": safe("power_control", self.power.snapshot, None),
             "fps": None if IS_WINDOWS else safe("fps", read_fps, None),
+            # «Mi sistema» (procedencia): aditivo, cacheado (60 s / 10 min / 1 h)
+            "provenance": safe("provenance", self.provenance.read, None),
             "series": self.series,
             "events": self.alerts.events,
             "limits": self.config["temp_colors"],
@@ -359,9 +363,9 @@ class App:
             self.detail_view = None
         elif key in ("[", "]"):
             self.detail_page = max(0, getattr(self, "detail_page", 0) + (1 if key == "]" else -1))
-        elif key in ("i", "u"):
+        elif key in ("i", "u", "s"):
             self.detail_page = 0
-            target = "cpu" if key == "i" else "gpu"
+            target = {"i": "cpu", "u": "gpu", "s": "provenance"}[key]
             self.detail_view = None if getattr(self, "detail_view", None) == target else target
             self.help_visible = self.events_visible = False
         elif key == "l":  # historial persistente: resumen de las últimas 24 h
