@@ -7,6 +7,7 @@ import shutil
 import time
 
 from . import hwmon
+from .disk_depth import DiskTemps, TrimReader, normalize_self_test
 
 # ---------------------------------------------------------------------------
 # DMI / motherboard info (root-free, /sys/class/dmi/id/)
@@ -252,6 +253,10 @@ def smart_cached(entry, now: float | None = None) -> dict | None:
         "media_errors": _num_or_none(entry.get("media_errors")),
         "critical_warning": _num_or_none(entry.get("critical_warning")),
         "err": err if isinstance(err, str) else None,
+        # Aditivos (v22): las cachés viejas no los traen -> None
+        "power_cycles": _num_or_none(entry.get("power_cycles")),
+        "self_test": normalize_self_test(entry.get("self_test"),
+                                         _num_or_none(entry.get("power_on_hours"))),
     }
 
 
@@ -277,6 +282,9 @@ class SysReader:
         # I/O rate tracking: {block_dev: (reads, sectors_r, writes, sectors_w, io_ticks)}
         self._io_last = _diskstats(self.proc)
         self._io_ts = time.monotonic()
+        # Profundidad de discos: temperatura de todos los discos y TRIM (TTL 10 min)
+        self.disk_temps = DiskTemps(self.sys)
+        self.trim = TrimReader(self.proc, self.sys)
 
     REAL_FS = {"ext4", "ext3", "btrfs", "xfs", "f2fs", "vfat", "exfat", "ntfs", "ntfs3",
                "bcachefs", "jfs", "reiserfs", "fuseblk"}
@@ -523,8 +531,14 @@ class SysReader:
         smart_cache = _read_smart_file(smart_cache_path())
         for d in disks:
             d.update(smart_info(d["block_dev"], smart_cache))
+            d["temp_info"] = self.disk_temps.info(d["block_dev"], temps, d["smart_cached"])
         for d in disk_io:
             d.update(smart_info(d["dev"], smart_cache))
+            d["temp_info"] = self.disk_temps.info(d["dev"], temps, d["smart_cached"])
+        try:
+            trim = self.trim.read()
+        except Exception:  # noqa: BLE001 - TRIM es informativo: nunca tumba `sys`
+            trim = None
 
         nvme_temps = []  # lista antigua (solo NVMe); se reusa la lectura de arriba
         for dev in self.nvme_devs:
@@ -553,6 +567,7 @@ class SysReader:
             "disk_io": disk_io,
             "nvme_temps": nvme_temps,
             "smart_block_devices": _smart_block_devices(self.sys),
+            "trim": trim,
             "load": load,
             "uptime_s": uptime,
             "uptime_h": None if uptime is None else uptime / 3600,

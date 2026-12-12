@@ -104,7 +104,7 @@ def _grid() -> Table:
 
 
 # Labels are dropped in this order (key letter kept) when the bar is wider than the terminal.
-KEYS_DROP_ORDER = ("l", "u", "i", "f", "e", "t", "g", "p", "v", "q")  # h keeps its label
+KEYS_DROP_ORDER = ("s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q")  # h keeps its label
 
 
 def keys_bar(t, th, message: str = "", width: int | None = None) -> Text:
@@ -488,6 +488,12 @@ def smart_line(disk: dict, t) -> Text | None:
         line.append(" " + " · ".join(parts), style="grey58")
         if cached.get("stale"):
             line.append(f" · {t('smart_stale')}", style="yellow")
+        if isinstance(cached.get("self_test"), dict):  # cachés viejas no la traen: se omite
+            from .provenance_view import self_test_text
+            last = cached["self_test"].get("last") or {}
+            line.append(f" · {t('disk.selftest')}: ", style="grey58")
+            line.append(self_test_text(cached["self_test"], t),
+                        style="bold red" if last.get("passed") is False else "grey58")
     elif isinstance(cached, dict):  # el último intento guardado falló
         line.append(f"SMART: {t('smart_readfail')} · {_ago(cached.get('age_s') or 0, t)}", style="yellow")
     elif not smart.get("smartctl"):
@@ -561,6 +567,12 @@ def system_panel(state, t, th, smart: bool = True) -> Panel:
         if line is not None:  # fuera de la rejilla: el texto largo no desplaza las columnas
             smart_rows.append(Text(f"{disk.get('label') or '?':<12}", style="grey74", no_wrap=True,
                                    overflow="ellipsis") + line)
+
+    if smart:  # temperatura de TODOS los discos y TRIM: sólo con espacio (como SMART)
+        from .provenance_view import temps_line, trim_line
+        for text in (temps_line(info, t), trim_line(info, t)):
+            if text:
+                smart_rows.append(Text(text, style="grey58", no_wrap=True, overflow="ellipsis"))
 
     return Panel(Group(table, disks, *smart_rows), title=Text(f" {t('system')} ", style=th["title"]),
                  border_style=th["border"])
@@ -855,11 +867,13 @@ def build(state, t, console_width: int, console_height: int | None = None):
                   border_style=th["border"]),
         )
 
-    if state.get("detail_view") in ("cpu", "gpu"):
+    if state.get("detail_view") in ("cpu", "gpu", "provenance"):
         if state["detail_view"] == "cpu":
             from .cpu_info_view import rows
-        else:
+        elif state["detail_view"] == "gpu":
             from .gpu_info_view import rows
+        else:
+            from .provenance_view import rows
         table = Table.grid(expand=True)
         table.add_column(ratio=1, no_wrap=True, overflow="ellipsis")
         table.add_column(ratio=2, no_wrap=True, overflow="ellipsis")
@@ -869,7 +883,8 @@ def build(state, t, console_width: int, console_height: int | None = None):
         page = state.get("detail_page", 0) % pages
         for _, label, value, source in entries[page * size:(page + 1) * size]:
             table.add_row(Text(label), Text(str(value) + (" · " + source if source else "")))
-        return Group(header, bar_line, Panel(table, title=state["detail_view"].upper(), subtitle=f"[ / ] · {page + 1}/{pages}", border_style=th["border"]))
+        title = t("prov.title").upper() if state["detail_view"] == "provenance" else state["detail_view"].upper()
+        return Group(header, bar_line, Panel(table, title=title, subtitle=f"[ / ] · {page + 1}/{pages}", border_style=th["border"]))
 
     if state.get("detail_view") == "history":
         return Group(header, bar_line, long_history_panel(state, t, th, console_width))
