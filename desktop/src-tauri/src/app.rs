@@ -29,6 +29,7 @@ pub struct AppState {
     pub close_prompt_open: AtomicBool,
     pub quitting: AtomicBool,
     pub music: Arc<Music>,
+    pub disk_scan: Arc<crate::disk_usage::DiskScan>,
     pub killer: Killer,
     pub x11_forced: bool,
 }
@@ -163,6 +164,7 @@ pub fn real_quit(app: &AppHandle) {
         b.stop();
     }
     st.music.kill_now();
+    st.disk_scan.kill_now();
     app.exit(0);
 }
 
@@ -347,6 +349,19 @@ pub async fn open_dialog(app: &AppHandle, title: &str, filter: (&str, &[&str])) 
         d = d.set_parent(&w);
     }
     d.pick_file(move |p| {
+        let _ = tx.send(p);
+    });
+    rx.await.ok().flatten().and_then(|p| p.into_path().ok())
+}
+
+/// Elegir carpeta (vista de uso de disco): empieza en $HOME, sin filtros.
+pub async fn pick_folder_dialog(app: &AppHandle, title: &str, start: PathBuf) -> Option<PathBuf> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut d = app.dialog().file().set_title(title).set_directory(start);
+    if let Some(w) = app.get_webview_window(MAIN) {
+        d = d.set_parent(&w);
+    }
+    d.pick_folder(move |p| {
         let _ = tx.send(p);
     });
     rx.await.ok().flatten().and_then(|p| p.into_path().ok())

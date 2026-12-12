@@ -241,6 +241,15 @@ fn tail_chars(s: &str, n: usize) -> &str {
     &s[idx..]
 }
 
+/// Rango del historial validado contra una lista fija antes de pasarlo a Python.
+fn history_range(v: &Value) -> &'static str {
+    match v.as_str() {
+        Some("7d") => "7d",
+        Some("30d") => "30d",
+        _ => "24h",
+    }
+}
+
 pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec<Value>) -> Value {
     let st = state(&app);
     let ctx = st.ctx.clone();
@@ -604,6 +613,29 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 })
                 .await
         }
+        // ---- drivers, historial persistente y uso de disco (mismos contratos que main.js) ----
+        "get-drivers" => run_json_module(ctx, "rog_monitor.drivers", &sv(&["--json"]), 20000).await,
+        "history-query" => run_json_module(ctx, "rog_monitor.history_store", &sv(&["query", "--range", history_range(&a0)]), 15000).await,
+        "history-export" => {
+            let r = history_range(&a0);
+            let default = ctx.documents_dir().join(format!("rog-monitor-history-{r}-{}.csv", stamp_date()));
+            let Some(path) = app::save_dialog(&app, "Exportar historial (CSV)", default, ("CSV", &["csv"])).await else {
+                return json!({"ok": false, "cancelled": true, "err": "cancelado"});
+            };
+            let out = path.to_string_lossy().into_owned();
+            run_json_module(ctx, "rog_monitor.history_store", &sv(&["export", "--range", r, "--out", &out]), 60000).await
+        }
+        "disk-usage-pick-folder" => match app::pick_folder_dialog(&app, "ROG Monitor", ctx.home.clone()).await {
+            Some(p) => json!({"ok": true, "path": p.to_string_lossy()}),
+            None => json!({"ok": false, "cancelled": true}),
+        },
+        "disk-usage-start" => {
+            let input = if a0.is_object() { a0["path"].clone() } else { a0.clone() };
+            let handle = app.clone();
+            let emit: crate::disk_usage::Emit = Arc::new(move |ch, v| app::send_to_main(&handle, ch, v));
+            st.disk_scan.start(ctx, &input, emit)
+        }
+        "disk-usage-cancel" => st.disk_scan.cancel(),
         "export-events" => {
             let default = ctx.documents_dir().join(format!("rog-monitor-eventos-{}.txt", stamp_date()));
             let Some(path) = app::save_dialog(&app, "Exportar eventos", default, ("Texto", &["txt"])).await else { return err("cancelado") };
@@ -730,6 +762,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 b.stop();
             }
             st.music.kill_now();
+            st.disk_scan.kill_now();
             app.restart();
         }
         // ---- ventana y cierre ----
