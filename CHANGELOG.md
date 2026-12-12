@@ -5,6 +5,8 @@
 - TUI on Windows (read-only): native WinAPI readers through `ctypes` for CPU (total, per core, clocks), RAM and page file, disks, network, battery, processes and uptime; NVIDIA through `nvml.dll`; temperatures, CPU watts and fan RPM from LibreHardwareMonitor's local web server when it runs. Keyboard through `msvcrt`, resize by polling, config under `%APPDATA%`/`%LOCALAPPDATA%`. `p` and `g` show a notice instead of acting.
 - TUI on other Linux machines: NVMe temperatures with native multipath (Fedora numbering), SATA temperatures with `drivetemp`, per-disk temperature in the system panel, CPU temperature fallbacks (`x86_pkg_temp`, `cpu_thermal`, `soc_thermal`), AMD GPU fixes (utilization, VRAM, name and watts were read from the wrong sysfs path; iGPU plus dGPU now shows the dGPU), more filesystems (`bcachefs`, `jfs`, `reiserfs`, `fuseblk`). The profile row says "Perfil ASUS" only on ASUS boards.
 - TUI: a read error on the keyboard no longer stops the app (TUI-11); `--lang` accepts all 8 TUI languages.
+- TUI: `p` no longer freezes the screen while power-profiles-daemon answers (the change runs in a worker, like `g`), and its error now names the profile instead of the GPU mode.
+- Backend: one `/proc` scan per tick (top-memory reuses the CPU scan) and the schema-2 encoder reuses its validation JSON instead of two deep copies: 6.3 ms to 4.1 ms of CPU per tick with 93 processes.
 - CI: new Windows job (real WinAPI tests, `--once`, `--json`, `--procs-all`) and Fedora/Arch container jobs; workflow token is read-only.
 
 ## 22.0.0 — 2026-10-14
