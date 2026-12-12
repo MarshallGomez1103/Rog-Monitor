@@ -220,7 +220,7 @@ const TODO_MAP = [
   { id: 'disk-depth', state: 'partial', phase: 'P2', md: /\*\*Disk depth\*\*/, js: /^Disk depth/ },
   { id: 'provenance', state: 'partial', phase: 'P2', md: /System provenance/, js: /provenance/i },
   { id: 'drivers', state: 'partial', phase: 'P2', md: /\*\*Driver manager\*\*/, js: /^Driver manager$/ },
-  { id: 'layout', state: 'todo', phase: 'P2', md: /Smarter, space-aware layout/, js: /space/i },
+  { id: 'layout', state: 'partial', phase: 'P2', md: /Smarter, space-aware layout/, js: /space/i },
   { id: 'rgb', state: 'partial', phase: 'P2', md: /\*\*Full RGB\*\*/, js: /^Full RGB$/ },
   { id: 'history', state: 'partial', phase: 'P3', md: /\*\*Persistent history\*\*/, js: /^Persistent history/ },
   { id: 'crowd', state: 'todo', phase: 'P3', md: /Crowdsourced device profiles/, js: /^Crowdsourced/ },
