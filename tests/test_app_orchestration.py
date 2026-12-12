@@ -242,7 +242,8 @@ class Sample(AppCase):
             "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available",
             "asus_profile", "ppd_profile", "battery", "sys", "procs", "procs_by_core",
             "procs_mem", "procs_vram", "aura", "power_control", "fps", "series", "events",
-            "limits", "theme", "detail_view", "detail_page", "help_visible", "events_visible", "events_filter", "message"})
+            "limits", "theme", "detail_view", "detail_page", "help_visible", "events_visible", "events_filter", "message",
+            "os"})
         self.assertEqual(s["cpu"]["avg"], 55.0)
         self.assertEqual(s["cpu_watts"], 14.5)
         self.assertIs(s["rapl_available"], True)

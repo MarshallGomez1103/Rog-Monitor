@@ -1096,6 +1096,34 @@ STRINGS = {
 }
 
 
+# Textos de la TUI multiplataforma (Windows y equipos sin las interfaces de ASUS)
+_PLATFORM_STRINGS = {
+    "unsupported_os": {
+        "es": "no disponible en este sistema", "en": "not available on this system",
+        "fr": "indisponible sur ce système", "it": "non disponibile su questo sistema",
+        "pt": "indisponível neste sistema", "zh": "此系统不可用",
+        "ja": "このシステムでは利用できません", "ko": "이 시스템에서 사용 불가",
+    },
+    "na_sensor_win": {
+        "es": "abre LibreHardwareMonitor con servidor web",
+        "en": "open LibreHardwareMonitor with its web server",
+        "fr": "ouvrez LibreHardwareMonitor avec son serveur web",
+        "it": "apri LibreHardwareMonitor con il server web",
+        "pt": "abra o LibreHardwareMonitor com servidor web",
+        "zh": "请打开 LibreHardwareMonitor 并启用网页服务器",
+        "ja": "LibreHardwareMonitor を Web サーバー有効で起動",
+        "ko": "웹 서버를 켠 LibreHardwareMonitor를 실행하세요",
+    },
+    "platform_profile": {
+        "es": "Perfil plataforma", "en": "Platform profile", "fr": "Profil plateforme",
+        "it": "Profilo piattaforma", "pt": "Perfil da plataforma", "zh": "平台配置",
+        "ja": "プラットフォーム", "ko": "플랫폼 프로필",
+    },
+}
+for _key, _translations in _PLATFORM_STRINGS.items():
+    for _lang, _value in _translations.items():
+        STRINGS[_lang][_key] = _value
+
 from .cpu_info_view import LABELS as CPU_INFO_LABELS
 from .gpu_info_view import LABELS as GPU_INFO_LABELS
 for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS).items():
@@ -1108,8 +1136,22 @@ for _lang, _strings in STRINGS.items():
     _strings['keys_pairs'].extend([['[', '‹'], [']', '›'], ['u', _strings['gpu.info.title']]])
     _strings['help_body'] += '\n[  ‹\n]  ›\nu  ' + _strings['gpu.info.title']
 
+def _windows_locale() -> str:
+    """Idioma de la cuenta en Windows ("es-CO"); "" fuera de Windows o si falla."""
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(85)
+        if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 85):
+            return buf.value
+    except (AttributeError, OSError):
+        pass
+    return ""
+
+
 def detect_lang() -> str:
     lang = os.environ.get("LANG", "")
+    if not lang and os.name == "nt":
+        lang = _windows_locale()
     code = lang.lower()[:2]
     return code if code in STRINGS else "es"
 

@@ -171,7 +171,8 @@ def cpu_panel(state, t, th, width: int | None = None) -> Panel:
     cpu = state["cpu"]
     limits = state["limits"]["cpu"]
     table = _grid()
-    na = t("na_sensor")
+    windows = state.get("os") == "windows"
+    na = t("na_sensor_win") if windows else t("na_sensor")
     temps = Text()
     stats = [(t("graph_avg"), cpu["avg"]), (t("graph_max"), cpu["max"]),
              (t("graph_min"), cpu["min"])]
@@ -194,7 +195,8 @@ def cpu_panel(state, t, th, width: int | None = None) -> Panel:
 
     watts = state["cpu_watts"]
     if not state["rapl_available"]:
-        _kv(table, t("power"), Text(f"N/A ({t('power_na_hint')})", style="grey58"))
+        hint = t("na_sensor_win") if windows else t("power_na_hint")
+        _kv(table, t("power"), Text(f"N/A ({hint})", style="grey58"))
     else:
         _kv(table, t("power"), _fmt(watts, " W", na=na))
     thr = cpu["throttle_count"]
@@ -223,11 +225,13 @@ def gpu_panel(state, t, th) -> Panel:
     table = _grid()
 
     na = t("na_sensor")
-    mode = Text(info.get("mode") or f"N/A ({t('gpu_mode_na')})", style=th["accent"])
-    if info.get("pending"):
-        mode.append(f" → {info['pending']}", style="bold yellow")
-        mode.append(f" ({t('gpu_pending')})", style="grey58")
-    _kv(table, t("gpu_mode"), mode)
+    # supergfxctl (modo híbrido/integrado) solo existe en Linux: en Windows no hay fila
+    if state.get("os") != "windows":
+        mode = Text(info.get("mode") or f"N/A ({t('gpu_mode_na')})", style=th["accent"])
+        if info.get("pending"):
+            mode.append(f" → {info['pending']}", style="bold yellow")
+            mode.append(f" ({t('gpu_pending')})", style="grey58")
+        _kv(table, t("gpu_mode"), mode)
     if info.get("supported"):
         _kv(table, t("gpu_modes_avail"), Text(" · ".join(info["supported"]), style="grey58"))
 
@@ -283,7 +287,10 @@ def profile_panel(state, t, th) -> Panel:
     cpu = state["cpu"]
     table = _grid()
     na = f"N/A ({t('na_unavail')})"
-    _kv(table, t("asus_profile"), Text(state["asus_profile"] or na, style=th["accent"]))
+    vendor = ((state.get("sys") or {}).get("dmi") or {}).get("board_vendor") or ""
+    # platform_profile es ACPI genérico: «Perfil ASUS» solo en equipos ASUS
+    label = t("asus_profile") if "asus" in vendor.lower() else t("platform_profile")
+    _kv(table, label, Text(state["asus_profile"] or na, style=th["accent"]))
     _kv(table, t("ppd_profile"), Text(state["ppd_profile"] or na, style=th["accent"]))
     _kv(table, t("epp"), cpu["epp"] or na)
     gov = Text(cpu["governor"] or na)
@@ -502,7 +509,11 @@ def system_panel(state, t, th, smart: bool = True) -> Panel:
             usage = Text(" N/A", style="grey58")
         else:
             usage = Text(f" {disk['used_gb']:.0f}/{disk['total_gb']:.0f}G ({_num(disk.get('percent'), '', '%')})")
-        if info["nvme_temps"] and disk["mount"] in ("/", "/var/home", "/home"):
+        # Temperatura de CADA disco cuando el lector la asocia (NVMe, SATA con
+        # drivetemp); si no, la lista antigua solo junto al disco del sistema.
+        if disk.get("temp") is not None:
+            usage.append(f" · {disk['temp']:.0f}°C", style="grey58")
+        elif info["nvme_temps"] and (disk.get("system") or disk["mount"] in ("/", "/var/home", "/home")):
             usage.append(f" · NVMe {max(info['nvme_temps']):.0f}°C", style="grey58")
         # I/O rate (new in v18)
         r_mbps = disk.get("read_mbps") or 0.0

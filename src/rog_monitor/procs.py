@@ -3,9 +3,11 @@
 import contextlib
 import os
 import signal
+import threading
 from pathlib import Path
 
-PAGE_KB = os.sysconf("SC_PAGE_SIZE") // 1024
+# os.sysconf no existe en Windows (allí se usa winsys.WinProcReader); 4 KiB de respaldo
+PAGE_KB = (os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096) // 1024
 
 # ponytail: signal.alarm is the zero-dep ceiling — 1 s is plenty for /proc;
 # this entire module runs in the main Python thread so SIGALRM lands here.
@@ -23,7 +25,11 @@ def _alarm_handler(signum, frame):  # noqa: ARG001
 @contextlib.contextmanager
 def _scan_alarm():
     """Hard-cap a /proc scan at _SCAN_TIMEOUT_S. On timeout the body sees
-    _Timeout (catch it to keep whatever was collected). Main-thread only."""
+    _Timeout (catch it to keep whatever was collected). Main-thread only;
+    sin SIGALRM (Windows) o fuera del hilo principal no pone tope."""
+    if not hasattr(signal, "SIGALRM") or threading.current_thread() is not threading.main_thread():
+        yield
+        return
     old = signal.signal(signal.SIGALRM, _alarm_handler)
     signal.alarm(_SCAN_TIMEOUT_S)
     try:

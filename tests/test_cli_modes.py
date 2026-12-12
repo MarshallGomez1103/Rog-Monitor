@@ -91,9 +91,10 @@ class ParseArgs(unittest.TestCase):
         self.assertIn("invalid choice", err)
 
     def test_lang_choices(self):
-        for lang in ("es", "en"):
+        # los 8 idiomas de la TUI están completos (i18n.STRINGS)
+        for lang in ("es", "en", "fr", "it", "pt", "zh", "ja", "ko"):
             self.assertEqual(cli.parse_args(["--lang", lang]).lang, lang)
-        code, _ = parse_fail(["--lang", "fr"])
+        code, _ = parse_fail(["--lang", "xx"])
         self.assertEqual(code, 2)
 
     def test_unknown_flag_exits_2(self):

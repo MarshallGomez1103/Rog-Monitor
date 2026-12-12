@@ -7,9 +7,22 @@ import tempfile
 import time
 from pathlib import Path
 
-CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rog-monitor"
+from .osinfo import IS_WINDOWS
+
+
+def _base_dir(xdg_var: str, posix_default: Path, windows_var: str) -> Path:
+    """$XDG_* si está definido; en Windows %APPDATA% / %LOCALAPPDATA%; si no, el
+    valor POSIX de siempre (~/.config, ~/.local/share)."""
+    if os.environ.get(xdg_var):
+        return Path(os.environ[xdg_var])
+    if IS_WINDOWS and os.environ.get(windows_var):
+        return Path(os.environ[windows_var])
+    return posix_default
+
+
+CONFIG_DIR = _base_dir("XDG_CONFIG_HOME", Path.home() / ".config", "APPDATA") / "rog-monitor"
 CONFIG_FILE = CONFIG_DIR / "config.json"
-DATA_DIR = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "rog-monitor"
+DATA_DIR = _base_dir("XDG_DATA_HOME", Path.home() / ".local/share", "LOCALAPPDATA") / "rog-monitor"
 
 DEFAULTS = {
     "lang": "en",
