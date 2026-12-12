@@ -144,6 +144,8 @@ class App:
         self._message_until = 0.0
         self._gpu_thread: threading.Thread | None = None
         self._gpu_results: queue.Queue = queue.Queue()
+        self._profile_thread: threading.Thread | None = None
+        self._profile_results: queue.Queue = queue.Queue()
         self._resized = False  # bandera para SIGWINCH
         self._reader_errors: set[str] = set()  # lectores que fallan ahora (log único)
 
@@ -224,6 +226,7 @@ class App:
 
         safe("alerts", lambda: self.alerts.check(cpu, gpu, fans, watts, sysd), None)
         safe("gpu_results", self._drain_gpu_results, None)
+        safe("profile_results", self._drain_profile_results, None)
         if time.monotonic() > self._message_until:
             self.message = ""
 
@@ -313,10 +316,7 @@ class App:
         elif key in ("p", "g") and IS_WINDOWS:
             self.flash(t("unsupported_os"))  # perfiles y modo GPU son de Linux
         elif key == "p":
-            ok, target = actions.cycle_profile(state["ppd_profile"])
-            self.flash(t("profile_set", p=target) if ok else t("gpu_mode_err", e=target))
-            if ok:
-                self.alerts.log(t("profile_set", p=target), source="power", etype="action")
+            self._request_profile_cycle(state)
         elif key == "g":
             self._request_gpu_toggle(state)
         elif key == "e":
@@ -340,6 +340,35 @@ class App:
         self._gpu_thread = threading.Thread(target=worker, daemon=True)
         self._gpu_thread.start()
         self.flash(self.t("gpu_mode_sent", m=target))
+
+    def _request_profile_cycle(self, state: dict) -> None:
+        """busctl puede tardar hasta su timeout con power-profiles-daemon ocupado: el cambio
+        corre en un hilo y la TUI sigue refrescando (antes la pantalla se congelaba)."""
+        if self._profile_thread and self._profile_thread.is_alive():
+            return
+        current = state.get("ppd_profile")
+        target = actions.next_profile(current)
+
+        def worker():
+            ok, done = actions.cycle_profile(current)
+            self._profile_results.put((ok, done))
+
+        self._profile_thread = threading.Thread(target=worker, daemon=True)
+        self._profile_thread.start()
+        self.flash(self.t("profile_sending", p=target))
+
+    def _drain_profile_results(self) -> None:
+        t = self.t
+        while True:
+            try:
+                ok, target = self._profile_results.get_nowait()
+            except queue.Empty:
+                return
+            if ok:
+                self.alerts.log(t("profile_set", p=target), source="power", etype="action")
+                self.flash(t("profile_set", p=target))
+            else:
+                self.flash(t("profile_err", p=target))
 
     def _drain_gpu_results(self) -> None:
         t = self.t

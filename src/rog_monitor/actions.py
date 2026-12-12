@@ -19,12 +19,17 @@ def _run(cmd: list[str], timeout: float = 5.0) -> tuple[bool, str]:
         return False, str(exc)
 
 
-def cycle_profile(current: str | None) -> tuple[bool, str]:
+def next_profile(current: str | None) -> str:
+    """Perfil que sigue a `current` en el ciclo de la tecla p."""
     try:
         idx = PROFILE_CYCLE.index(current or "balanced")
     except ValueError:
         idx = 0
-    target = PROFILE_CYCLE[(idx + 1) % len(PROFILE_CYCLE)]
+    return PROFILE_CYCLE[(idx + 1) % len(PROFILE_CYCLE)]
+
+
+def cycle_profile(current: str | None) -> tuple[bool, str]:
+    target = next_profile(current)
     from .power import PPD_BUS
 
     ok, _ = _run(["busctl", "--system", "set-property", *PPD_BUS,

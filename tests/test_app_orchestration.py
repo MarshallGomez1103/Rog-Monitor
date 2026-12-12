@@ -146,6 +146,8 @@ class AppCase(unittest.TestCase):
         a._message_until = 0.0
         a._gpu_thread = None
         a._gpu_results = queue.Queue()
+        a._profile_thread = None
+        a._profile_results = queue.Queue()
         a._resized = False
         a._reader_errors = set()
         return a
@@ -626,20 +628,44 @@ class HandleKey(AppCase):
         a.handle_key("t", self.state())
         self.assertEqual(a.theme, app.THEME_CYCLE[0])
 
-    def test_p_exito_cambia_perfil_avisa_y_registra(self):
-        with mock.patch.object(app.actions, "cycle_profile",
-                               return_value=(True, "performance")) as cycle:
+    def _press_p(self, result):
+        with mock.patch.object(app.actions, "cycle_profile", return_value=result) as cycle:
             self.app.handle_key("p", self.state())
+            sending = self.app.message
+            self.app._profile_thread.join(5)
+        self.app._drain_profile_results()
+        return cycle, sending
+
+    def test_p_exito_cambia_perfil_avisa_y_registra(self):
+        cycle, sending = self._press_p((True, "performance"))
         cycle.assert_called_once_with("balanced")
+        self.assertEqual(sending, "Switching profile to performance…")
         self.assertEqual(self.app.message, "Profile set to performance")
         self.app.alerts.log.assert_called_once_with(
             "Profile set to performance", source="power", etype="action")
 
     def test_p_fallo_avisa_sin_registrar(self):
-        with mock.patch.object(app.actions, "cycle_profile", return_value=(False, "performance")):
-            self.app.handle_key("p", self.state())
-        self.assertEqual(self.app.message, "Could not change GPU mode: performance")
+        self._press_p((False, "performance"))
+        self.assertEqual(self.app.message, "Could not set profile: performance")
         self.app.alerts.log.assert_not_called()
+
+    def test_p_no_congela_la_ui_y_no_apila_cambios(self):
+        import threading
+        gate = threading.Event()
+        calls = []
+
+        def slow(current):
+            calls.append(current)
+            gate.wait(5)
+            return True, "performance"
+
+        with mock.patch.object(app.actions, "cycle_profile", side_effect=slow):
+            self.app.handle_key("p", self.state())   # vuelve al instante
+            self.app.handle_key("p", self.state())   # ignorado: hay un cambio en curso
+            self.assertTrue(self.app._profile_thread.is_alive())
+            gate.set()
+            self.app._profile_thread.join(5)
+        self.assertEqual(calls, ["balanced"])
 
     def test_e_exporta_historial(self):
         with mock.patch.object(app.actions, "export_history",
