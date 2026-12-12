@@ -17,6 +17,7 @@ const { terminateProcess, readProcessIdentity } = require('./process-actions');
 const { text: processActionText } = require('./renderer/process-action-view');
 const overlayWin = require('./overlay-window');
 const mango = require('./mangohud-block');
+const { createDiskScanManager } = require('./disk-usage-runner');
 
 // En dev: la raíz del repo es el padre de desktop/. Empaquetado (AppImage): el
 // backend Python, scripts y VERSION viajan como extraResources en resourcesPath.
@@ -814,6 +815,29 @@ ipcMain.handle('readSmart', async (_e, device) => {
   };
 });
 
+/* ---------- uso de espacio en disco (vista tipo WizTree, solo lectura) ----------
+   Solo al pulsar un botón y elegir carpeta. El escáner corre en otro proceso Python
+   (rog_monitor.disk_usage, nice 10): el stream de telemetría nunca espera. Progreso por
+   'disk-usage-progress', resultado por 'disk-usage-done'. Nunca borra nada. */
+const diskScan = createDiskScanManager({
+  spawn, fs, command: PYTHON, env: PY_ENV, cwd: REPO,
+  onProgress: (p) => sendToWin('disk-usage-progress', p),
+  onDone: (d) => sendToWin('disk-usage-done', d),
+});
+
+ipcMain.handle('disk-usage-pick-folder', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win || undefined, {
+    title: 'ROG Monitor', defaultPath: os.homedir(), properties: ['openDirectory', 'dontAddToRecent'],
+  });
+  if (canceled || !filePaths || !filePaths[0]) return { ok: false, cancelled: true };
+  return { ok: true, path: filePaths[0] };
+});
+
+ipcMain.handle('disk-usage-start', (_e, payload) =>
+  diskScan.start(payload && typeof payload === 'object' ? payload.path : payload));
+
+ipcMain.handle('disk-usage-cancel', () => diskScan.cancel());
+
 /* ---------- settings (alert thresholds / colors) ---------- */
 
 ipcMain.handle('get-settings', async () =>
@@ -1462,6 +1486,7 @@ function realQuit() {
   isQuitting = true;
   if (overlay && !overlay.isDestroyed()) { try { overlay.close(); } catch (_) {} }
   bridge.stop(); // SIGCONT antes de SIGTERM si estaba congelado; sin respawn
+  diskScan.cancel(); // un escaneo de disco en curso no sobrevive a la app
   stopMusicMode(false);
   if (tray) { try { tray.destroy(); } catch (_) {} tray = null; }
   app.quit();
