@@ -93,6 +93,8 @@ STRINGS = {
             "h  cerrar esta ayuda (Esc)"
         ),
         "profile_set": "Perfil cambiado a {p}",
+        "profile_sending": "Cambiando el perfil a {p}…",
+        "profile_err": "No se pudo cambiar el perfil: {p}",
         "gpu_mode_set": "Modo GPU solicitado: {m} (cierra sesión para aplicar)",
         "gpu_mode_cancel": "Cambio de GPU cancelado, se queda en {m}",
         "gpu_mode_busy": "Cambio de GPU en curso, espera un momento…",
@@ -229,6 +231,8 @@ STRINGS = {
             "h  close this help (Esc)"
         ),
         "profile_set": "Profile set to {p}",
+        "profile_sending": "Switching profile to {p}…",
+        "profile_err": "Could not set profile: {p}",
         "gpu_mode_set": "GPU mode requested: {m} (log out to apply)",
         "gpu_mode_cancel": "GPU change cancelled, staying on {m}",
         "gpu_mode_busy": "GPU change in progress, hold on…",
@@ -365,6 +369,8 @@ STRINGS = {
             "h  fermer cette aide (Esc)"
         ),
         "profile_set": "Profil défini sur {p}",
+        "profile_sending": "Changement de profil vers {p}…",
+        "profile_err": "Impossible de changer de profil : {p}",
         "gpu_mode_set": "Mode GPU demandé : {m} (déconnectez-vous pour appliquer)",
         "gpu_mode_cancel": "Changement GPU annulé, reste sur {m}",
         "gpu_mode_busy": "Changement GPU en cours, patienter…",
@@ -501,6 +507,8 @@ STRINGS = {
             "h  chiudi questo aiuto (Esc)"
         ),
         "profile_set": "Profilo impostato su {p}",
+        "profile_sending": "Cambio profilo a {p}…",
+        "profile_err": "Impossibile cambiare profilo: {p}",
         "gpu_mode_set": "Modalità GPU richiesta: {m} (esci per applicare)",
         "gpu_mode_cancel": "Cambio GPU annullato, resta su {m}",
         "gpu_mode_busy": "Cambio GPU in corso, attendere…",
@@ -637,6 +645,8 @@ STRINGS = {
             "h  fechar esta ajuda (Esc)"
         ),
         "profile_set": "Perfil definido para {p}",
+        "profile_sending": "Mudando o perfil para {p}…",
+        "profile_err": "Não foi possível mudar o perfil: {p}",
         "gpu_mode_set": "Modo GPU solicitado: {m} (termine a sessão para aplicar)",
         "gpu_mode_cancel": "Mudança GPU cancelada, fica em {m}",
         "gpu_mode_busy": "Mudança GPU em curso, aguarde…",
@@ -773,6 +783,8 @@ STRINGS = {
             "h  关闭帮助 (Esc)"
         ),
         "profile_set": "配置已切换为 {p}",
+        "profile_sending": "正在切换配置为 {p}…",
+        "profile_err": "无法切换配置：{p}",
         "gpu_mode_set": "已请求GPU模式：{m}（注销以应用）",
         "gpu_mode_cancel": "GPU切换已取消，保持 {m}",
         "gpu_mode_busy": "GPU切换进行中，请稍候…",
@@ -908,6 +920,8 @@ STRINGS = {
             "h  このヘルプを閉じる (Esc)"
         ),
         "profile_set": "プロファイルを {p} に設定",
+        "profile_sending": "プロファイルを {p} に切り替え中…",
+        "profile_err": "プロファイルを変更できません: {p}",
         "gpu_mode_set": "GPUモード要求：{m}（ログアウトして適用）",
         "gpu_mode_cancel": "GPU変更キャンセル、{m} のまま",
         "gpu_mode_busy": "GPU変更中、しばらくお待ちください…",
@@ -1044,6 +1058,8 @@ STRINGS = {
             "h  이 도움말 닫기 (Esc)"
         ),
         "profile_set": "프로파일이 {p}(으)로 설정됨",
+        "profile_sending": "프로파일을 {p}(으)로 바꾸는 중…",
+        "profile_err": "프로파일을 바꿀 수 없음: {p}",
         "gpu_mode_set": "GPU 모드 요청: {m} (로그아웃하여 적용)",
         "gpu_mode_cancel": "GPU 변경 취소됨, {m} 유지",
         "gpu_mode_busy": "GPU 변경 중, 잠시 기다리세요…",
@@ -1096,6 +1112,34 @@ STRINGS = {
 }
 
 
+# Textos de la TUI multiplataforma (Windows y equipos sin las interfaces de ASUS)
+_PLATFORM_STRINGS = {
+    "unsupported_os": {
+        "es": "no disponible en este sistema", "en": "not available on this system",
+        "fr": "indisponible sur ce système", "it": "non disponibile su questo sistema",
+        "pt": "indisponível neste sistema", "zh": "此系统不可用",
+        "ja": "このシステムでは利用できません", "ko": "이 시스템에서 사용 불가",
+    },
+    "na_sensor_win": {
+        "es": "abre LibreHardwareMonitor con servidor web",
+        "en": "open LibreHardwareMonitor with its web server",
+        "fr": "ouvrez LibreHardwareMonitor avec son serveur web",
+        "it": "apri LibreHardwareMonitor con il server web",
+        "pt": "abra o LibreHardwareMonitor com servidor web",
+        "zh": "请打开 LibreHardwareMonitor 并启用网页服务器",
+        "ja": "LibreHardwareMonitor を Web サーバー有効で起動",
+        "ko": "웹 서버를 켠 LibreHardwareMonitor를 실행하세요",
+    },
+    "platform_profile": {
+        "es": "Perfil plataforma", "en": "Platform profile", "fr": "Profil plateforme",
+        "it": "Profilo piattaforma", "pt": "Perfil da plataforma", "zh": "平台配置",
+        "ja": "プラットフォーム", "ko": "플랫폼 프로필",
+    },
+}
+for _key, _translations in _PLATFORM_STRINGS.items():
+    for _lang, _value in _translations.items():
+        STRINGS[_lang][_key] = _value
+
 from .cpu_info_view import LABELS as CPU_INFO_LABELS
 from .gpu_info_view import LABELS as GPU_INFO_LABELS
 for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS).items():
@@ -1108,8 +1152,22 @@ for _lang, _strings in STRINGS.items():
     _strings['keys_pairs'].extend([['[', '‹'], [']', '›'], ['u', _strings['gpu.info.title']]])
     _strings['help_body'] += '\n[  ‹\n]  ›\nu  ' + _strings['gpu.info.title']
 
+def _windows_locale() -> str:
+    """Idioma de la cuenta en Windows ("es-CO"); "" fuera de Windows o si falla."""
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(85)
+        if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 85):
+            return buf.value
+    except (AttributeError, OSError):
+        pass
+    return ""
+
+
 def detect_lang() -> str:
     lang = os.environ.get("LANG", "")
+    if not lang and os.name == "nt":
+        lang = _windows_locale()
     code = lang.lower()[:2]
     return code if code in STRINGS else "es"
 

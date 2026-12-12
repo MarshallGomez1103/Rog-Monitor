@@ -24,6 +24,7 @@ through supported Linux interfaces.
 | ASUS laptops with `asus-armoury` sysfs | Supported | PL1, PL2, Dynamic Boost and GPU thermal ceiling are read live from firmware. |
 | Generic Linux laptops/desktops | Read-only monitor | Sensors, fans and GPU telemetry depend on kernel/driver support. |
 | NVIDIA GPUs | Partial | Telemetry uses NVML, with `nvidia-smi` as a fallback; clock offsets require driver support and are never applied automatically by the guardian. |
+| Windows 10/11 (terminal UI) | Read-only monitor | CPU usage and clocks, RAM, page file, disks, network, battery, processes and NVIDIA telemetry (NVML). Temperatures, CPU watts and fan RPM need LibreHardwareMonitor's web server. Nothing is ever written. |
 | Other OEMs | Documentation only | Advanced docs can link official vendor guidance, but hardware writes remain disabled until a safe backend exists. |
 
 ## Compatibility Matrix
@@ -36,7 +37,8 @@ degrades to read-only or hidden; it does not guess.
 | CPU temperatures, fans (RPM), RAM, disks, network | Standard hwmon / `/proc` (`coretemp`, `k10temp`, any `fan*_input`) | The missing value shows `N/A` |
 | CPU package watts | Intel RAPL: `/sys/class/powercap/intel-rapl:*/energy_uj` readable by your user. The kernel restricts it to root by default; `scripts/enable-cpu-power.sh` (part of the system integration) adds a tmpfiles rule. | Watts show `N/A` |
 | GPU telemetry (NVIDIA) | `libnvidia-ml.so.1` (NVML), or `nvidia-smi` as a fallback | No GPU data. While the dGPU is runtime-suspended the app does not query it. |
-| GPU telemetry (AMD) | `amdgpu` hwmon | No GPU data |
+| GPU telemetry (AMD) | `amdgpu` hwmon; with an iGPU and a dGPU the one with more VRAM is shown | No GPU data |
+| Disk temperatures | NVMe hwmon (`Composite`, native multipath included) or the `drivetemp` module for SATA | The disk shows no temperature |
 | GPU mode (Hybrid / Integrated / MUX) display and manual switch | `supergfxctl` | Mode is not shown and cannot be changed from the app |
 | CPU/GPU power limits (PL1, PL2, Dynamic Boost, thermal target) | `asus-armoury` firmware attributes under `/sys/class/firmware-attributes/asus-armoury/attributes/`, plus the root helpers from `scripts/install-system.sh` | Read-only |
 | GPU clock offsets | NVIDIA driver whose NVML exposes the VF-offset calls, plus the root helpers. Uses NVML, not the X server. | Controls disabled |
@@ -67,6 +69,7 @@ degrades to read-only or hidden; it does not guess.
 | Tested | ASUS ROG Strix G614JV (2023, 16-inch), Intel Core i7-13650HX, NVIDIA GeForce RTX 4060 Laptop GPU, Bazzite (Fedora atomic) |
 | Should work | Other ASUS ROG/TUF laptops whose kernel exposes `asus-armoury`, with the same sensors and tools. Power ranges are read live from firmware, but no calibrated profile exists, so verify them before applying. |
 | Should work (read-only) | Any Linux laptop or desktop with standard hwmon sensors; AMD CPUs (`k10temp`) and AMD GPUs (`amdgpu`) are handled in the code but have not been run on real hardware by the maintainers |
+| CI only | Fedora and Arch Linux containers (TUI tests and smoke on the runner's real `/sys`), Windows Server (real WinAPI tests and TUI smoke); no real laptop yet |
 | Unknown | Other distributions (Ubuntu, Arch, openSUSE), non-atomic Fedora, Wayland overlay behaviour, X11 overlay behaviour, laptops from other vendors, older ASUS models without `asus-armoury` |
 
 If you run it on something in the last two rows, please open an issue with what

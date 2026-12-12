@@ -432,6 +432,38 @@ class AmdHwmonTests(unittest.TestCase):
     def test_sin_sensores_temp_none(self):
         self.assertIsNone(self.reader()._read_amd()["temp"])
 
+    def test_ruta_de_class_hwmon_lee_el_dispositivo_pci(self):
+        # Como en el sysfs real: /sys/class/hwmon/hwmonN es un enlace y el chip trae
+        # hwmonN/device -> tarjeta PCI. gpu_busy_percent y la VRAM viven en la tarjeta.
+        root = Path(self._tmp.name)
+        pci = root / "pci/0000:03:00.0"
+        real_hw = pci / "hwmon/hwmon5"
+        real_hw.mkdir(parents=True)
+        (real_hw / "device").symlink_to(pci)
+        (real_hw / "temp1_input").write_text("50000\n")
+        (pci / "gpu_busy_percent").write_text("37\n")
+        (pci / "mem_info_vram_used").write_text(str(2048 * 1048576) + "\n")
+        (pci / "mem_info_vram_total").write_text(str(8192 * 1048576) + "\n")
+        (pci / "product_name").write_text("Radeon RX 7600S\n")
+        cls = root / "class/hwmon"
+        cls.mkdir(parents=True)
+        (cls / "hwmon5").symlink_to(real_hw)
+        out = make_reader(chips={"amdgpu": [cls / "hwmon5"]})._read_amd()
+        self.assertEqual((out["util"], out["vram_used"], out["vram_total"]), (37, 2048, 8192))
+        self.assertEqual(out["name"], "Radeon RX 7600S")
+
+    def test_igpu_y_dgpu_amd_elige_la_de_mas_vram(self):
+        root = Path(self._tmp.name)
+        chips = []
+        for name, vram in (("igpu", 512), ("dgpu", 8192)):
+            pci = root / name
+            hw = pci / "hwmon/hwmon1"
+            hw.mkdir(parents=True)
+            (hw / "device").symlink_to(pci)
+            (pci / "mem_info_vram_total").write_text(str(vram * 1048576) + "\n")
+            chips.append(hw)
+        self.assertEqual(make_reader(chips={"amdgpu": chips}).amd, chips[1])
+
     def test_sin_amd_none(self):
         r = make_reader()
         self.assertIsNone(r.amd)

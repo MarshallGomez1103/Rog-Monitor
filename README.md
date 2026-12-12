@@ -6,8 +6,9 @@ background internet calls, and no root access for the main monitoring path.
 
 > ⚠️ **Early release — actively improving.** ROG Monitor is used daily and works,
 > but it is still evolving: expect bugs, rough edges, and fast-moving features.
-> **Linux only for now**. A Windows companion app is listed in the
-> [roadmap](docs/roadmap.md). The project is tested mostly on ASUS ROG hardware;
+> **Linux first**. The terminal UI also runs read-only on Windows (see
+> [Windows (terminal UI)](#windows-terminal-ui)); a Windows desktop app is listed
+> in the [roadmap](docs/roadmap.md). The project is tested mostly on ASUS ROG hardware;
 > unsupported machines degrade to read-only instead of guessing. Privileged
 > actions for power, fans, and firmware are designed to be reversible, but use
 > them with care. Bug reports and pull requests are welcome.
@@ -75,6 +76,28 @@ benchmark cards and the `NO DATA` notice) look different in the current app.
   (Music Mode), MangoHud (FPS), OpenRGB (third-party RGB detection).
 - **Root** is only needed for the optional system integration
   (`scripts/install-system.sh`); monitoring itself needs none.
+
+## Windows (terminal UI)
+
+The terminal UI runs on Windows 10 and 11 as a **read-only** monitor. It reads
+Windows itself through `ctypes` (no extra Python packages besides `rich`), and it
+never changes power, fans or the GPU there: `p` and `g` only show a notice.
+
+```powershell
+py -m pip install rich
+$env:PYTHONPATH = "src"    # from the root of a clone
+py -m rog_monitor
+```
+
+Use Windows Terminal for full color and box drawing. Without any extra tool you get
+CPU usage and clocks (total and per core), RAM, page file, disks, network,
+battery, processes, uptime and NVIDIA GPU telemetry through NVML. Windows has no
+public API for CPU temperature or fan speed, so for **temperatures, CPU watts and
+fan RPM** run [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
+with *Options -> Remote Web Server* turned on (default `http://127.0.0.1:8085`).
+ROG Monitor reads its `data.json` on localhost only; set `ROG_LHM_URL` to change
+the address, or to an empty value to turn it off. Config and history go under
+`%APPDATA%\rog-monitor` and `%LOCALAPPDATA%\rog-monitor`.
 
 ## Security at a glance
 
@@ -375,7 +398,7 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 
 ```text
 monitor [--once] [--json] [--json-stream] [--desktop] [--interval S]
-        [--no-gpu] [--theme THEME] [--lang en|es] [--version]
+        [--no-gpu] [--theme THEME] [--lang es|en|fr|it|pt|zh|ja|ko] [--version]
 ```
 
 `--json` and `--json-stream` emit NDJSON with all sensors. The desktop app uses
@@ -447,8 +470,12 @@ The sensor layer enumerates hwmon directly, so a machine exposing standard chips
 can show these without extra configuration. Not every machine exposes every
 sensor, and this path has been tested mostly on ASUS ROG hardware:
 
-- **CPU**: `coretemp` (Intel), `k10temp` / `zenpower` (AMD)
-- **GPU**: NVIDIA through NVML (`nvidia-smi` as fallback); AMD through `amdgpu` hwmon
+- **CPU**: `coretemp` (Intel), `k10temp` / `zenpower` (AMD); `x86_pkg_temp`,
+  `cpu_thermal` or `soc_thermal` as a fallback on other machines
+- **GPU**: NVIDIA through NVML (`nvidia-smi` as fallback); AMD through `amdgpu`
+  hwmon (with an iGPU and a dGPU, the one with more VRAM is shown)
+- **Disk temperature**: NVMe (`Composite`, also with native NVMe multipath as on
+  Fedora) and SATA drives with the `drivetemp` kernel module
 - **Fans (read)**: any chip exposing `fan*_input`
 - **Power profile (read)**: `platform_profile` / power-profiles-daemon
 

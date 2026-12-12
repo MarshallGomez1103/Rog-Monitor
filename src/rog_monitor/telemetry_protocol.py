@@ -1,6 +1,5 @@
 """Opt-in schema-2 transport; schema-1 snapshots remain the data contract."""
 
-import copy
 import json
 import sys
 import re
@@ -30,14 +29,15 @@ class TelemetryEncoder:
 
     def encode(self, snapshot: dict) -> dict:
         """Return an independent message; invalid inputs do not advance sequence."""
-        self._validate(snapshot)
-        current = copy.deepcopy(snapshot)
+        # Validar ya serializa el snapshot: se reutiliza ese texto como copia profunda
+        # (json en C) en vez de dos copy.deepcopy por tick, que eran el mayor costo del encoder.
+        current = json.loads(self._validate(snapshot))
         message = {"schema": 2, "type": "snapshot", "stream": self.stream,
                    "seq": self._seq, "data": current}
         if self._seq % self.snapshot_interval:
             message["type"] = "delta"
             series = current.pop("series")
-            previous = self._previous["series"]
+            previous = self._previous
             patches = {}
             for name, values in series.items():
                 old = previous.get(name)
@@ -52,7 +52,8 @@ class TelemetryEncoder:
                         patches[name] = {"replace": values}
             patches.update({name: {"remove": True} for name in previous if name not in series})
             message["series"] = patches
-        self._previous = copy.deepcopy(snapshot)
+        # Solo las series se comparan en el siguiente tick; sus valores son números o None.
+        self._previous = {name: list(values) for name, values in snapshot["series"].items()}
         self._seq += 1
         return message
 
@@ -75,6 +76,6 @@ class TelemetryEncoder:
                 if value is not None and not _finite_number(value):
                     raise ValueError("invalid series value")
         try:
-            json.dumps(snapshot, allow_nan=False)
+            return json.dumps(snapshot, allow_nan=False)
         except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError("snapshot is not finite JSON") from exc

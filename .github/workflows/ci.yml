@@ -4,6 +4,13 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-and-smoke:
     runs-on: ubuntu-latest
@@ -97,3 +104,72 @@ jobs:
           name: e2e-smoke-screenshot
           path: ${{ runner.temp }}/e2e/e2e-smoke.png
           if-no-files-found: ignore
+
+  # TUI en Windows (solo lectura): WinAPI real por ctypes, sin dependencias nuevas.
+  tui-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+
+      - name: Compile Python package
+        shell: bash
+        run: python -m py_compile src/rog_monitor/*.py
+
+      - name: Windows readers (simulated + real WinAPI) and CLI tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest -v tests.test_winsys tests.test_winsys_live tests.test_cli_modes
+
+      - name: TUI and JSON smoke on a real Windows runner
+        env:
+          PYTHONPATH: src
+        shell: bash
+        run: |
+          python -m rog_monitor --once > once.txt
+          grep -q "ROG MONITOR" once.txt
+          python -m rog_monitor --json | python -c "import json,sys; d=json.load(sys.stdin); assert d['cpu']['usage'] is not None or d['cpu']['model']; print('json OK', d['version'])"
+          python -m rog_monitor --procs-all | python -c "import json,sys; d=json.load(sys.stdin); assert d['count'] > 5, d; print('procs OK', d['count'])"
+
+  # TUI en otras distros: Python más nuevo (Fedora, Arch/Omarchy) y el /sys real del runner.
+  tui-linux-distros:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["fedora:latest", "archlinux:latest"]
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install Python
+        run: |
+          if command -v dnf >/dev/null; then dnf install -y python3 python3-pip
+          else pacman -Syu --noconfirm python python-pip; fi
+
+      - uses: actions/checkout@v7
+
+      - name: Install Python deps (venv, PEP 668)
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -r requirements.txt
+
+      - name: TUI, metrics and generic-hardware tests
+        env:
+          PYTHONPATH: src
+        run: >-
+          /tmp/venv/bin/python -m unittest -v
+          tests.test_tui_render tests.test_tui_unavailable tests.test_ui_events
+          tests.test_metrics tests.test_generic_linux tests.test_gpu_sleep
+          tests.test_state_nulls tests.test_cli_modes tests.test_winsys
+
+      - name: TUI and JSON smoke
+        env:
+          PYTHONPATH: src
+        run: |
+          /tmp/venv/bin/python -m rog_monitor --once | grep -q "ROG MONITOR"
+          /tmp/venv/bin/python -m rog_monitor --json | /tmp/venv/bin/python -c "import json,sys; print('json OK', json.load(sys.stdin)['version'])"

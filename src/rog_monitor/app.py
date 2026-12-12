@@ -22,6 +22,7 @@ from .gpu import GpuReader
 from .history import Series
 from .i18n import Translator
 from .keys import ESC, KeyReader
+from .osinfo import IS_WINDOWS
 from .power import BatteryReader, RaplReader, asus_profile, ppd_profile
 from .power_control import PowerControl
 from .procs import ProcReader
@@ -100,19 +101,22 @@ class App:
         lang = self.config["lang"]
         self.t = Translator(None if lang == "auto" else lang)
 
-        chips = hwmon.scan()
-        self.cpu = CpuReader(chips)
-        self.cpu_info = CpuInfoReader()
-        self.gpu = GpuReader(chips, enabled=not args.no_gpu)
-        self.gpu_info = GpuInfoReader(enabled=not args.no_gpu)
-        self.fans = FanReader(chips, self.config)
-        self.rapl = RaplReader()
-        self.battery = BatteryReader()
-        self.sys = SysReader(chips)
-        self.procs = ProcReader()
+        if IS_WINDOWS:
+            self._init_windows_readers(args)
+        else:
+            chips = hwmon.scan()
+            self.cpu = CpuReader(chips)
+            self.cpu_info = CpuInfoReader()
+            self.gpu = GpuReader(chips, enabled=not args.no_gpu)
+            self.gpu_info = GpuInfoReader(enabled=not args.no_gpu)
+            self.fans = FanReader(chips, self.config)
+            self.rapl = RaplReader()
+            self.battery = BatteryReader()
+            self.sys = SysReader(chips)
+            self.procs = ProcReader()
+            self.aura = AuraManager()
+            self.power = PowerControl(enabled=not args.no_gpu)
         self.alerts = AlertEngine(self.config, self.t)
-        self.aura = AuraManager()
-        self.power = PowerControl(enabled=not args.no_gpu)
 
         secs = int(self.config["history_seconds"])
         self.series = {
@@ -140,8 +144,31 @@ class App:
         self._message_until = 0.0
         self._gpu_thread: threading.Thread | None = None
         self._gpu_results: queue.Queue = queue.Queue()
+        self._profile_thread: threading.Thread | None = None
+        self._profile_results: queue.Queue = queue.Queue()
         self._resized = False  # bandera para SIGWINCH
         self._reader_errors: set[str] = set()  # lectores que fallan ahora (log único)
+
+    def _init_windows_readers(self, args) -> None:
+        """Windows: solo lectura. CPU/RAM/discos/red/batería/procesos por WinAPI, GPU
+        NVIDIA por NVML (como en Linux) y, si LibreHardwareMonitor está abierto con su
+        servidor web, temperaturas, vatios de CPU y RPM. Sin perfiles, Aura ni
+        control de potencia: esas funciones dependen de interfaces de Linux."""
+        from . import winsys
+
+        api = winsys.WinApi()
+        sensors = winsys.LhmSource()
+        self.cpu = winsys.WinCpuReader(api, sensors)
+        self.cpu_info = CpuInfoReader()
+        self.gpu = winsys.WinGpuReader(GpuReader({}, enabled=not args.no_gpu), sensors)
+        self.gpu_info = GpuInfoReader(enabled=not args.no_gpu)
+        self.fans = winsys.WinFanReader(sensors)
+        self.rapl = winsys.WinPowerReader(sensors)
+        self.battery = winsys.WinBatteryReader(api)
+        self.sys = winsys.WinSysReader(api, sensors)
+        self.procs = winsys.WinProcReader(api)
+        self.aura = winsys.NoAura()
+        self.power = winsys.NoPowerControl()
 
     def flash(self, message: str) -> None:
         self.message = message
@@ -178,7 +205,7 @@ class App:
         cpu["info"] = safe("cpu_info", self.cpu_info.read, dict)
         gpu = safe("gpu", self.gpu.read, _gpu_unavailable)
         gpu["info"] = safe("gpu_info", self.gpu_info.read, dict)
-        active_profile = safe("asus_profile", asus_profile, None)
+        active_profile = None if IS_WINDOWS else safe("asus_profile", asus_profile, None)
         fans = safe("fans", lambda: self.fans.read(active_profile), list)
         watts = safe("rapl", self.rapl.read_watts, None)
 
@@ -199,6 +226,7 @@ class App:
 
         safe("alerts", lambda: self.alerts.check(cpu, gpu, fans, watts, sysd), None)
         safe("gpu_results", self._drain_gpu_results, None)
+        safe("profile_results", self._drain_profile_results, None)
         if time.monotonic() > self._message_until:
             self.message = ""
 
@@ -209,8 +237,9 @@ class App:
             "fan_meta": safe("fan_meta", self.fans.meta, _fan_meta_unavailable),
             "cpu_watts": watts,
             "rapl_available": self.rapl.available,
+            "os": "windows" if IS_WINDOWS else "linux",
             "asus_profile": active_profile,
-            "ppd_profile": safe("ppd_profile", ppd_profile, None),
+            "ppd_profile": None if IS_WINDOWS else safe("ppd_profile", ppd_profile, None),
             "battery": safe("battery", self.battery.read, None),
             "sys": sysd,
             "procs": safe("procs", lambda: self.procs.read(top=PROCS_TOP), list),
@@ -222,7 +251,7 @@ class App:
                                _vram_unavailable),
             "aura": safe("aura", self.aura.snapshot, None),
             "power_control": safe("power_control", self.power.snapshot, None),
-            "fps": safe("fps", read_fps, None),
+            "fps": None if IS_WINDOWS else safe("fps", read_fps, None),
             "series": self.series,
             "events": self.alerts.events,
             "limits": self.config["temp_colors"],
@@ -240,7 +269,8 @@ class App:
         state = state or self.sample()
         payload = {k: v for k, v in state.items()
                    if k not in ("series", "events", "detail_view", "detail_page", "help_visible",
-                                "events_visible", "events_filter", "message", "theme")}
+                                "events_visible", "events_filter", "message", "theme",
+                                "os")}
         payload["series"] = {name: serie.values() for name, serie in self.series.items()}
         payload["events"] = [list(e) for e in self.alerts.events]
         payload["version"] = __import__("rog_monitor").__version__
@@ -283,11 +313,10 @@ class App:
                 if self.theme in THEME_CYCLE else THEME_CYCLE[0]
             self.config.data["theme"] = self.theme
             self.config.save()
+        elif key in ("p", "g") and IS_WINDOWS:
+            self.flash(t("unsupported_os"))  # perfiles y modo GPU son de Linux
         elif key == "p":
-            ok, target = actions.cycle_profile(state["ppd_profile"])
-            self.flash(t("profile_set", p=target) if ok else t("gpu_mode_err", e=target))
-            if ok:
-                self.alerts.log(t("profile_set", p=target), source="power", etype="action")
+            self._request_profile_cycle(state)
         elif key == "g":
             self._request_gpu_toggle(state)
         elif key == "e":
@@ -311,6 +340,35 @@ class App:
         self._gpu_thread = threading.Thread(target=worker, daemon=True)
         self._gpu_thread.start()
         self.flash(self.t("gpu_mode_sent", m=target))
+
+    def _request_profile_cycle(self, state: dict) -> None:
+        """busctl puede tardar hasta su timeout con power-profiles-daemon ocupado: el cambio
+        corre en un hilo y la TUI sigue refrescando (antes la pantalla se congelaba)."""
+        if self._profile_thread and self._profile_thread.is_alive():
+            return
+        current = state.get("ppd_profile")
+        target = actions.next_profile(current)
+
+        def worker():
+            ok, done = actions.cycle_profile(current)
+            self._profile_results.put((ok, done))
+
+        self._profile_thread = threading.Thread(target=worker, daemon=True)
+        self._profile_thread.start()
+        self.flash(self.t("profile_sending", p=target))
+
+    def _drain_profile_results(self) -> None:
+        t = self.t
+        while True:
+            try:
+                ok, target = self._profile_results.get_nowait()
+            except queue.Empty:
+                return
+            if ok:
+                self.alerts.log(t("profile_set", p=target), source="power", etype="action")
+                self.flash(t("profile_set", p=target))
+            else:
+                self.flash(t("profile_err", p=target))
 
     def _drain_gpu_results(self) -> None:
         t = self.t
@@ -403,9 +461,15 @@ class App:
             ) as live:
                 running = True
                 deadline = time.monotonic()
+                # Sin SIGWINCH (Windows) el cambio de tamaño se detecta sondeando
+                poll_size = not hasattr(signal, "SIGWINCH")
+                last_size = (console.width, console.height)
                 while running:
                     deadline = _next_deadline(deadline, self.interval, time.monotonic())
                     while running and time.monotonic() < deadline:
+                        if poll_size and (console.width, console.height) != last_size:
+                            last_size = (console.width, console.height)
+                            self._resized = True
                         # Responder a resize antes de esperar la próxima tecla
                         if self._resized:
                             self._resized = False

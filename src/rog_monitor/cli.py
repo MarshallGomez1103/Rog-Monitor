@@ -3,12 +3,15 @@
 import argparse
 
 from . import __version__
+from .i18n import STRINGS
+from .osinfo import IS_WINDOWS
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         prog="rog-monitor",
-        description="Real-time hardware monitor for ASUS ROG laptops on Linux.",
+        description="Real-time hardware monitor for ASUS ROG laptops on Linux, with a "
+                    "read-only terminal view for other Linux laptops and Windows.",
     )
     parser.add_argument("--once", action="store_true",
                         help="print one snapshot and exit")
@@ -29,22 +32,34 @@ def parse_args(argv=None):
                         help="skip discrete GPU queries")
     parser.add_argument("--theme", choices=["rog", "ice", "matrix"], default=None,
                         help="color theme")
-    parser.add_argument("--lang", choices=["es", "en"], default=None,
+    parser.add_argument("--lang", choices=sorted(STRINGS), default=None,
                         help="UI language (default: auto from $LANG)")
     parser.add_argument("--version", action="version",
                         version=f"%(prog)s {__version__}")
     return parser.parse_args(argv)
 
 
+def _utf8_stdout() -> None:
+    """Windows: a pipe or file gets the ANSI code page (cp1252) and the box-drawing
+    characters of --once raise UnicodeEncodeError. The console itself is Unicode."""
+    import sys
+    if IS_WINDOWS and hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
+    _utf8_stdout()
 
     if args.procs_all:
         import json
         import time
-        from .procs import ProcReader
-
-        pr = ProcReader()
+        if IS_WINDOWS:
+            from .winsys import WinApi, WinProcReader
+            pr = WinProcReader(WinApi())
+        else:
+            from .procs import ProcReader
+            pr = ProcReader()
         pr.read(top=1, include_idle=True)   # prime los deltas de CPU
         time.sleep(0.5)
         rows = pr.read(top=100000, include_idle=True)
@@ -52,6 +67,11 @@ def main(argv=None) -> int:
         return 0
 
     if args.desktop:
+        if IS_WINDOWS:
+            import sys
+            print("The desktop app is Linux-only for now; run `py -m rog_monitor` "
+                  "for the terminal view.", file=sys.stderr)
+            return 2
         import pathlib
         import subprocess
 
