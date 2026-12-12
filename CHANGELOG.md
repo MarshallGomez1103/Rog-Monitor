@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Drivers (read-only): new inventory of the kernel, GPU (NVIDIA kernel module vs user-space library, amdgpu/i915/xe with the Mesa package version), Wi-Fi/Bluetooth/Ethernet (Wi-Fi firmware via `ethtool -i` when installed), every PCI device with its bound driver and ASUS pieces (asus-nb-wmi, asus_wmi, asusd version from the package). It detects the distro family (Arch/Omarchy, Fedora, Fedora Atomic, Debian/Ubuntu, openSUSE) and shows the update command to copy; the app never runs it. "Outdated" is flagged only where an offline check is honest: NVIDIA module/library mismatch (reboot pending) and the running kernel's modules removed by an upgrade. The dGPU is never woken (the version comes from the libnvidia-ml file name). App: SYSTEM > DRIVERS modal with copy buttons (new IPC channel `get-drivers`); TUI: `d` view. Backend: `python -m rog_monitor.drivers --json`, cached 300 s.
+- Platform profile on any vendor (read-only): the snapshot has a new additive `platform_profile` key (current profile, `platform_profile_choices`, kernel provider, whether asus-wmi is present). Without the ASUS interface the app and the TUI label it "Platform profile" and list the choices; changing it needs root and the privileged helper, which does not exist yet.
+- AMD: RAPL also accepts `amd-rapl:N` powercap zones (AMD Zen normally appears as `intel-rapl:N`, which already worked; `energy_uj` stays root-only since kernel 5.10).
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.

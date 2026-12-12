@@ -370,6 +370,7 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 | `f` | Cycle event severity filter (all -> warn and above -> critical only) |
 | `e` | Export history as JSON + CSV |
 | `h` | Help |
+| `d` | Driver inventory (read-only; shows the update command to copy, never runs it) |
 
 ## CLI
 
