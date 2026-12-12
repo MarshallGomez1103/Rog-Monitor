@@ -29,6 +29,11 @@ DEFAULTS = {
     "theme": "rog",
     "interval": 1.0,
     "history_seconds": 900,
+    # Historial persistente (SQLite, una fila por minuto; ver history_store.py)
+    "history": {
+        "enabled": True,
+        "retention_days": 30,
+    },
     "notifications": True,
     "close_action": "quit",
     "ui_prefs_migrated": False,

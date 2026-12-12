@@ -431,6 +431,7 @@ that stream, and external widgets/scripts can consume it too.
   "theme": "rog",
   "interval": 1.0,
   "history_seconds": 900,
+  "history": { "enabled": true, "retention_days": 30 },
   "notifications": true,
   "close_action": "quit",
   "appearance": { "theme": "magma", "mode": "dark", "zoom_level": 0 },
@@ -458,6 +459,9 @@ These are the defaults. `lang` is `"en"` by default; `"auto"` (follow `$LANG`)
 and `es`, `fr`, `it`, `pt`, `zh`, `ja`, `ko` are also accepted. `theme` is the
 TUI theme (`rog`, `ice` or `matrix`); `appearance.theme` is the desktop palette
 (one of the 12 above) and `appearance.mode` is `light`, `dark` or `system`.
+`history` controls the persistent long-term history (one row per minute in
+`~/.local/share/rog-monitor/history.sqlite`, kept `retention_days` days, 1-365); see it
+with **Long-term** in the app's History block or `l` in the TUI.
 `close_action` is `quit`, `tray` or `ask`. The alert `*_percent_warn` values are
 percentages and `hysteresis_temp` is in °C.
 

@@ -825,6 +825,28 @@ ipcMain.handle('save-settings', async (_e, payload) => {
   return res;
 });
 
+/* ---------- historial persistente (SQLite, rog_monitor.history_store) ----------
+   El backend escribe una fila por minuto; aquí solo se lee bajo demanda (modal
+   «Largo plazo»). Rango validado contra una lista fija antes de pasarlo a Python. */
+
+const HISTORY_RANGES = new Set(['24h', '7d', '30d']);
+const historyRange = (range) => (HISTORY_RANGES.has(range) ? range : '24h');
+
+ipcMain.handle('history-query', (_e, range) =>
+  runJsonModule('rog_monitor.history_store', ['query', '--range', historyRange(range)], 15000));
+
+ipcMain.handle('history-export', async (_e, range) => {
+  const r = historyRange(range);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: 'Exportar historial (CSV)',
+    defaultPath: path.join(app.getPath('documents'), `rog-monitor-history-${r}-${stamp}.csv`),
+    filters: [{ name: 'CSV', extensions: ['csv'] }],
+  });
+  if (canceled || !filePath) return { ok: false, cancelled: true, err: 'cancelado' };
+  return runJsonModule('rog_monitor.history_store', ['export', '--range', r, '--out', filePath], 60000);
+});
+
 /* ---------- Aura / RGB ---------- */
 
 async function auraSetupStatus() {

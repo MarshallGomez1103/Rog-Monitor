@@ -104,7 +104,7 @@ def _grid() -> Table:
 
 
 # Labels are dropped in this order (key letter kept) when the bar is wider than the terminal.
-KEYS_DROP_ORDER = ("u", "i", "f", "e", "t", "g", "p", "v", "q")  # h keeps its label
+KEYS_DROP_ORDER = ("l", "u", "i", "f", "e", "t", "g", "p", "v", "q")  # h keeps its label
 
 
 def keys_bar(t, th, message: str = "", width: int | None = None) -> Text:
@@ -427,6 +427,35 @@ def history_panel(state, t, th, console_width: int, max_rows: int | None = None)
         row = blocks[i:i + cols]
         table.add_row(*row, *[""] * (cols - len(row)))
     return Panel(table, title=Text(f" {t('history')} ", style=th["title"]), border_style=th["border"])
+
+
+def long_history_panel(state, t, th, console_width: int) -> Panel:
+    """Tecla l: últimas 24 h del historial SQLite (min/avg/max + sparkline por métrica)."""
+    from .history_view import rows
+
+    data = state.get("long_history") or {}
+    spark_w = max(8, min(96, console_width - 52))
+    entries = rows(data, t, spark_w)
+    if data.get("enabled") is False and not entries:
+        body = Text(t("lh.disabled"), style="grey58")
+    elif not entries:
+        body = Text(t("lh.empty"), style="grey58")
+    else:
+        body = Table.grid(padding=(0, 1))
+        body.add_column(min_width=16, no_wrap=True, overflow="ellipsis")
+        for _ in range(3):
+            body.add_column(justify="right", min_width=7, no_wrap=True)
+        body.add_column(no_wrap=True)
+        body.add_column(no_wrap=True, overflow="crop")
+        body.add_row(Text(""), *[Text(t(k), style="grey58") for k in ("graph_min", "graph_avg",
+                                                                        "graph_max")],
+                     Text(""), Text(""))
+        for label, lo, avg, hi, unit, spark in entries:
+            body.add_row(Text(label, style=th["dim"]), Text(lo), Text(avg, style="bold"),
+                         Text(hi), Text(unit, style="grey58"), Text(spark, style=th["graph_cpu"]))
+    subtitle = t("lh.rows", n=data.get("rows", 0)) + " · l / Esc"
+    return Panel(body, title=Text(f" {t('lh.title')} ", style=th["title"]),
+                 subtitle=subtitle, border_style=th["border"])
 
 
 def _ago(age_s: float, t) -> str:
@@ -841,6 +870,9 @@ def build(state, t, console_width: int, console_height: int | None = None):
         for _, label, value, source in entries[page * size:(page + 1) * size]:
             table.add_row(Text(label), Text(str(value) + (" · " + source if source else "")))
         return Group(header, bar_line, Panel(table, title=state["detail_view"].upper(), subtitle=f"[ / ] · {page + 1}/{pages}", border_style=th["border"]))
+
+    if state.get("detail_view") == "history":
+        return Group(header, bar_line, long_history_panel(state, t, th, console_width))
 
     if state.get("events_visible"):
         return Group(header, bar_line, events_panel(state, t, th, full=True))

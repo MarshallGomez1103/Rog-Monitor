@@ -670,7 +670,8 @@ function drawChart(canvas, values, color, opts = {}) {
   }
 
   if (!values || values.length < 2) { chartState.delete(canvas.id); return; }
-  const data = chartTail(values, Math.max(60, Math.floor(w / 4)));
+  // opts.keepAll: serie ya submuestreada (historial a largo plazo, ≤300 cubos): no recortar
+  const data = opts.keepAll ? chartTail(values, values.length) : chartTail(values, Math.max(60, Math.floor(w / 4)));
   const range = chartRange(data, opts.fromZero, opts.max);
   if (!range) { chartState.delete(canvas.id); return; }  // solo huecos (dGPU dormida)
   const { lo, hi } = range;
@@ -714,10 +715,10 @@ function drawChart(canvas, values, color, opts = {}) {
   ctx.textAlign = 'right';
   ctx.fillText(hi.toFixed(0), 22, 11);
   ctx.fillText(lo.toFixed(0), 22, h - 14);
-  // time axis: one sample per second
+  // time axis: one sample per second (opts.axisLeft lo fija para cubos de otra duración)
   const mins = Math.round(data.length / 60);
   ctx.textAlign = 'left';
-  ctx.fillText(mins >= 1 ? t('chart.ago_minutes', { m: mins }) : t('chart.ago_lt_min'), 2, h - 2);
+  ctx.fillText(opts.axisLeft || (mins >= 1 ? t('chart.ago_minutes', { m: mins }) : t('chart.ago_lt_min')), 2, h - 2);
   ctx.textAlign = 'right';
   ctx.fillText(t('chart.now'), w - 2, h - 2);
   // último valor: si la muestra más reciente es un hueco, "--" en gris (no un dato viejo)
@@ -776,7 +777,8 @@ function wireChartHover(canvasId, unit) {
     const i = chartIndexAt(state, chartHover.px);
     // una muestra por segundo: la distancia al final ES la antigüedad
     const v = state.data[i];
-    tip.textContent = `${Number.isFinite(v) ? `${v.toFixed(1)} ${state.opts.unit || unit}` : t('chart.no_sample')} · ${agoText(state.data.length - 1 - i)}`;
+    const back = state.data.length - 1 - i;
+    tip.textContent = `${Number.isFinite(v) ? `${v.toFixed(1)} ${state.opts.unit || unit}` : t('chart.no_sample')} · ${state.opts.agoFn ? state.opts.agoFn(back) : agoText(back)}`;
     tip.classList.remove('hidden');
     const tw = tip.offsetWidth;
     const left = Math.min(Math.max(e.clientX - tw / 2, 6), window.innerWidth - tw - 6);
