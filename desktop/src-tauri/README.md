@@ -28,7 +28,7 @@ The backend runs with `<repo>/.venv/bin/python` when it exists, `python3` otherw
 | windows, tray, close prompt, dialogs | `app.rs` |
 | overlay geometry, MangoHud blocks | `overlay.rs` |
 | fan curves/calibration IPC | `fans.rs` (same JSON store and helpers; no fan logic changed) |
-| SMART cache, kill-process, music mode | `smart.rs`, `procs.rs`, `music.rs` |
+| SMART cache, kill-process, music mode (zones, rainbow) | `smart.rs`, `procs.rs`, `music.rs`, `music_zones.rs` |
 
 Events (`stats`, `backend-down`, `overlay-config`, …) are emitted to one window label and
 the bridge listens on its own window, so the overlay never gets main-window events.
