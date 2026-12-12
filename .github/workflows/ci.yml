@@ -37,6 +37,19 @@ jobs:
       - name: Validate device_profiles.json
         run: python -c "import json; json.load(open('src/rog_monitor/device_profiles.json')); print('device_profiles.json OK')"
 
+      # packaging/ (Flatpak + plasmoide de Plasma): validación estática. No hay flatpak-builder
+      # (runtimes de cientos de MB y red); appstream y desktop-file-utils vienen del archivo de Ubuntu.
+      - name: Validate packaging (Flatpak manifest, .desktop, AppStream, plasmoid metadata)
+        run: |
+          python -m json.tool packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json > /dev/null
+          python -m json.tool packaging/plasma/metadata.json > /dev/null
+          if ! command -v appstreamcli >/dev/null || ! command -v desktop-file-validate >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends appstream desktop-file-utils
+          fi
+          desktop-file-validate packaging/flatpak/io.github.marshallgomez1103.RogMonitor.desktop
+          appstreamcli validate --no-net packaging/flatpak/io.github.marshallgomez1103.RogMonitor.metainfo.xml
+
       - name: JSON snapshot smoke (graceful degradation without ASUS hardware)
         env:
           PYTHONPATH: src
@@ -62,7 +75,7 @@ jobs:
 
       - name: node --check desktop JS
         run: |
-          for f in desktop/main.js desktop/preload.js desktop/renderer/*.js; do
+          for f in desktop/main.js desktop/preload.js desktop/renderer/*.js packaging/plasma/contents/ui/logic.js; do
             echo "checking $f"; node --check "$f"
           done
 
@@ -80,7 +93,7 @@ jobs:
         run: npx electron-builder --linux dir --publish never
 
       - name: Shell syntax (all scripts)
-        run: for f in install.sh uninstall.sh scripts/*.sh desktop/start.sh; do bash -n "$f" || exit 1; done
+        run: for f in install.sh uninstall.sh scripts/*.sh desktop/start.sh packaging/flatpak/*.sh; do bash -n "$f" || exit 1; done
 
       - name: Installer dry-run (no root)
         run: bash scripts/install-system.sh --dry-run > /dev/null

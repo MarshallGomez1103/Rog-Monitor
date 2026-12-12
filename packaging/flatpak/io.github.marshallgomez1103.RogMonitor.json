@@ -1,0 +1,97 @@
+{
+    "id": "io.github.marshallgomez1103.RogMonitor",
+    "runtime": "org.freedesktop.Platform",
+    "runtime-version": "25.08",
+    "sdk": "org.freedesktop.Sdk",
+    "base": "org.electronjs.Electron2.BaseApp",
+    "base-version": "25.08",
+    "command": "rog-monitor-desktop",
+    "separate-locales": false,
+    "finish-args": [
+        "--share=ipc",
+        "--socket=wayland",
+        "--socket=fallback-x11",
+        "--device=dri",
+        "--socket=pulseaudio",
+        "--talk-name=org.freedesktop.Notifications",
+        "--talk-name=org.kde.StatusNotifierWatcher",
+        "--filesystem=xdg-config/rog-monitor:create",
+        "--filesystem=xdg-data/rog-monitor:create"
+    ],
+    "modules": [
+        {
+            "name": "python3-rich",
+            "buildsystem": "simple",
+            "build-commands": [
+                "pip3 install --verbose --exec-prefix=/app --prefix=/app --root=/ --no-index --no-deps --no-build-isolation --find-links=. rich markdown-it-py mdurl pygments"
+            ],
+            "sources": [
+                {
+                    "type": "file",
+                    "url": "https://files.pythonhosted.org/packages/82/3b/64d4899d73f91ba49a8c18a8ff3f0ea8f1c1d75481760df8c68ef5235bf5/rich-15.0.0-py3-none-any.whl",
+                    "sha256": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb"
+                },
+                {
+                    "type": "file",
+                    "url": "https://files.pythonhosted.org/packages/b3/81/4da04ced5a082363ecfa159c010d200ecbd959ae410c10c0264a38cac0f5/markdown_it_py-4.2.0-py3-none-any.whl",
+                    "sha256": "9f7ebbcd14fe59494226453aed97c1070d83f8d24b6fc3a3bcf9a38092641c4a"
+                },
+                {
+                    "type": "file",
+                    "url": "https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl",
+                    "sha256": "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8"
+                },
+                {
+                    "type": "file",
+                    "url": "https://files.pythonhosted.org/packages/f4/7e/a72dd26f3b0f4f2bf1dd8923c85f7ceb43172af56d63c7383eb62b332364/pygments-2.20.0-py3-none-any.whl",
+                    "sha256": "81a9e26dd42fd28a23a2d169d86d7ac03b46e2f8b59ed4698fb4785f946d0176"
+                }
+            ]
+        },
+        {
+            "name": "rog-monitor",
+            "buildsystem": "simple",
+            "only-arches": [
+                "x86_64"
+            ],
+            "build-commands": [
+                "install -d /app/lib/rog-monitor/desktop",
+                "cp -a src VERSION requirements.txt /app/lib/rog-monitor/",
+                "cp -a desktop/package.json desktop/renderer desktop/assets /app/lib/rog-monitor/desktop/",
+                "cp -a desktop/*.js /app/lib/rog-monitor/desktop/",
+                "cp -a electron /app/lib/rog-monitor/electron",
+                "install -Dm644 packaging/flatpak/flatpak-env.sh /app/lib/rog-monitor/flatpak-env.sh",
+                "install -Dm755 packaging/flatpak/rog-monitor-desktop.sh /app/bin/rog-monitor-desktop",
+                "install -Dm755 packaging/flatpak/rog-monitor.sh /app/bin/rog-monitor",
+                "install -Dm644 packaging/flatpak/io.github.marshallgomez1103.RogMonitor.desktop /app/share/applications/io.github.marshallgomez1103.RogMonitor.desktop",
+                "install -Dm644 packaging/flatpak/io.github.marshallgomez1103.RogMonitor.metainfo.xml /app/share/metainfo/io.github.marshallgomez1103.RogMonitor.metainfo.xml",
+                "install -Dm644 desktop/assets/icon.svg /app/share/icons/hicolor/scalable/apps/io.github.marshallgomez1103.RogMonitor.svg",
+                "install -Dm644 desktop/assets/icon.png /app/share/icons/hicolor/256x256/apps/io.github.marshallgomez1103.RogMonitor.png"
+            ],
+            "sources": [
+                {
+                    "type": "dir",
+                    "path": "../..",
+                    "skip": [
+                        ".git",
+                        ".venv",
+                        ".flatpak-builder",
+                        "build-dir",
+                        "desktop/node_modules",
+                        "desktop/dist"
+                    ]
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/electron/electron/releases/download/v44.7.0/electron-v44.7.0-linux-x64.zip",
+                    "sha256": "3ae7d5bdad61c664486c6ab61361dd084d064c8c08af8d13a687096e18ce555a",
+                    "dest": "electron",
+                    "strip-components": 0,
+                    "only-arches": [
+                        "x86_64"
+                    ]
+                }
+            ]
+        }
+    ]
+}

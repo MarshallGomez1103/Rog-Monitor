@@ -216,7 +216,7 @@ const TODO_MAP = [
   { id: 'guardian2', state: 'future', phase: 'P1', md: /\*\*Guardian 2\.0\*\*/, js: /^Guardian 2\.0$/ },
   { id: 'helper', state: 'partial', phase: 'P1', md: /\*\*Single privileged helper\*\*/, js: /^Single privileged helper$/ },
   { id: 'amd', state: 'partial', phase: 'P2', md: /\*\*AMD\*\*/, js: /^AMD$/ },
-  { id: 'flatpak', state: 'todo', phase: 'P2', md: /Packaging — Flatpak/, js: /Flatpak/ },
+  { id: 'flatpak', state: 'partial', phase: 'P2', md: /Packaging — Flatpak/, js: /Flatpak/ },
   { id: 'disk-depth', state: 'partial', phase: 'P2', md: /\*\*Disk depth\*\*/, js: /^Disk depth/ },
   { id: 'provenance', state: 'partial', phase: 'P2', md: /System provenance/, js: /provenance/i },
   { id: 'drivers', state: 'partial', phase: 'P2', md: /\*\*Driver manager\*\*/, js: /^Driver manager$/ },
@@ -408,4 +408,22 @@ test('RGB completo: PARCIAL con lo hecho (zonas/arcoíris) y lo que falta; Redra
   assert.match(js.points[0].en, /^Status: PARTIAL — done:[^]*zones[^]*rainbow[^]*Missing:[^]*real 4-zone keyboard/);
   for (const l of LANGS) assert.ok(/--zone/.test(js.points[0][l]), `rgb.${l}: --zone`);
   assert.match(js.points[1].en, /^Redragon BLOCKED/);
+});
+
+test('Flatpak y widget de Plasma: PARCIALES, dicen qué falta y lo hecho existe en el repo', () => {
+  const fp = MD.find((b) => /Packaging — Flatpak/.test(b.text));
+  assert.strictEqual(fp.mark, '~');
+  assert.match(fp.text, /\*partial\*/);
+  assert.match(fp.text, /Missing:[^]*flatpak-builder[^]*not wired/);
+  const pl = MD.find((b) => /\*\*Plasma widget\*\*/.test(b.text));
+  assert.strictEqual(pl.mark, '~');
+  assert.match(pl.text, /Missing:[^]*real Plasma session[^]*OEM/);
+  const jsFp = findTodo(/Flatpak/)[0].points[0].en;
+  assert.match(jsFp, /Missing:[^]*not wired/);
+  const jsPl = findTodo(/^Plasma widget/)[0].points[0].en;
+  assert.match(jsPl, /Missing:[^]*real Plasma session/);
+  for (const rel of ['packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json', 'docs/FLATPAK.md',
+    'packaging/plasma/metadata.json', 'packaging/plasma/contents/ui/main.qml', 'desktop/renderer/modal-focus.js']) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), rel);
+  }
 });

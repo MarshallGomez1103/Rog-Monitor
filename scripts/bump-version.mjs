@@ -3,6 +3,7 @@
 // nueva a las copias literales y comprueba que ninguna diverja. Solo módulos de node.
 //
 //   node scripts/bump-version.mjs 22.1.0            escribe VERSION + package.json + package-lock.json + Cargo.toml (Tauri)
+//                                                    (+ packaging/plasma/metadata.json si existe)
 //   node scripts/bump-version.mjs 22.1.0 --dry-run  lo mismo sin escribir
 //   node scripts/bump-version.mjs --check           falla (exit 1) si alguna copia difiere de VERSION
 //   --root <dir>                                     raíz alternativa (tests)
@@ -52,6 +53,18 @@ const CARGO_TOML = 'desktop/src-tauri/Cargo.toml';
 const CARGO_VERSION = /^(version[ \t]*=[ \t]*)"([^"]*)"/m;
 const CARGO_LOCK = 'desktop/src-tauri/Cargo.lock';
 const CARGO_LOCK_ROOT = /(\[\[package\]\]\r?\nname = "rog-monitor"\r?\nversion = )"([^"]*)"/;  // si no, --locked falla
+// Copias opcionales: se actualizan y comprueban solo si el archivo existe (árboles de prueba).
+const PLASMA_VERSION = /("Version"[ \t]*:[ \t]*)"[^"]*"/;   // KPlugin.Version del plasmoide
+const OPTIONAL_JSON_COPIES = [
+  {
+    rel: 'packaging/plasma/metadata.json',
+    apply: (raw, v) => replaceVersion(raw, PLASMA_VERSION, v),
+    verify: (d, v) => Boolean(d.KPlugin) && d.KPlugin.Version === v,
+  },
+];
+// AppStream del Flatpak: la primera <release> es la versión publicada más nueva. No se
+// escribe sola (lleva fecha), solo se comprueba.
+const METAINFO = 'packaging/flatpak/io.github.marshallgomez1103.RogMonitor.metainfo.xml';
 
 /** Problemas de coherencia respecto a VERSION; [] = todo coincide. */
 export function checkVersions(root = DEFAULT_ROOT) {
@@ -89,6 +102,16 @@ export function checkVersions(root = DEFAULT_ROOT) {
     const heads = [...readText(root, 'CHANGELOG.md').matchAll(/^## (\S+)/gm)].map((m) => m[1]).filter((h) => !/^unreleased/i.test(h));
     if (heads.length && heads[0] !== version) fails.push(`CHANGELOG.md: la última versión publicada es "${heads[0]}", VERSION dice "${version}"`);
   }
+  for (const c of OPTIONAL_JSON_COPIES) {
+    if (!has(root, c.rel)) continue;
+    let ok = false;
+    try { ok = c.verify(JSON.parse(readText(root, c.rel)), version); } catch (_) { ok = false; }
+    if (!ok) fails.push(`${c.rel}: la versión no coincide con VERSION "${version}"`);
+  }
+  if (has(root, METAINFO)) {
+    const m = /<release\b[^>]*\bversion="([^"]+)"/.exec(readText(root, METAINFO));
+    if (!m || m[1] !== version) fails.push(`${METAINFO}: la primera <release> es "${m ? m[1] : '(ninguna)'}", VERSION dice "${version}"`);
+  }
   if (has(root, 'docs/roadmap.md')) {
     const m = /^## Current \(done\) — through v(\d+)\b/m.exec(readText(root, 'docs/roadmap.md'));
     const major = version.split('.')[0];
@@ -102,6 +125,7 @@ const CHECKLIST = (v) => [
   `  [ ] CHANGELOG.md: encabezado "## ${v} — AAAA-MM-DD" con las secciones de la versión`,
   `  [ ] desktop/renderer/roadmap.js: nueva entrada "v${v}" en ROADMAP_DONE (8 idiomas, al final)`,
   `  [ ] docs/roadmap.md: "Current (done) — through v${v.split('.')[0]}" y la lista de lo nuevo`,
+  `  [ ] ${METAINFO}: nueva <release version="${v}" date="AAAA-MM-DD"> la primera`,
   '  [ ] README.md: nota de actualización si cambian scripts root (la app pedirá reinstalar: VERSION cambia)',
   '  [ ] node scripts/bump-version.mjs --check && node --test desktop/test/*.test.js',
   '  [ ] sudo bash scripts/install-system.sh (copia VERSION al helper root; sin esto la app pide reinstalar)',
@@ -152,6 +176,15 @@ export function main(argv = process.argv.slice(2), out = console) {
     const raw = readText(root, CARGO_LOCK);
     if (!CARGO_LOCK_ROOT.test(raw)) { out.error(`${CARGO_LOCK}: no encuentro el paquete rog-monitor`); return 1; }
     writes.push({ rel: CARGO_LOCK, text: raw.replace(CARGO_LOCK_ROOT, `$1"${version}"`) });
+  }
+  for (const c of OPTIONAL_JSON_COPIES) {
+    if (!has(root, c.rel)) continue;
+    let text;
+    try {
+      text = c.apply(readText(root, c.rel), version);
+      if (!c.verify(JSON.parse(text), version)) throw new Error('el resultado no tiene la versión esperada');
+    } catch (err) { out.error(`${c.rel}: ${err.message}`); return 1; }
+    writes.push({ rel: c.rel, text });
   }
   for (const w of writes) {
     if (!dry) writeFileSync(path.join(root, w.rel), w.text);

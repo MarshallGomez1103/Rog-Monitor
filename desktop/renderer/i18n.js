@@ -43,6 +43,7 @@
     'about.title':           { es: 'Acerca de ROG Monitor', en: 'About ROG Monitor', fr: 'À propos de ROG Monitor', it: 'Informazioni su ROG Monitor', pt: 'Sobre o ROG Monitor', zh: '关于 ROG Monitor', ja: 'ROG Monitor について', ko: 'ROG Monitor 정보' },
     'about.version':         { es: 'ROG Monitor {app} · núcleo {core}', en: 'ROG Monitor {app} · core {core}', fr: 'ROG Monitor {app} · noyau {core}', it: 'ROG Monitor {app} · nucleo {core}', pt: 'ROG Monitor {app} · núcleo {core}', zh: 'ROG Monitor {app} · 核心 {core}', ja: 'ROG Monitor {app} · コア {core}', ko: 'ROG Monitor {app} · 코어 {core}' },
     'about.folder':          { es: 'Carpeta: {repo}', en: 'Folder: {repo}', fr: 'Dossier : {repo}', it: 'Cartella: {repo}', pt: 'Pasta: {repo}', zh: '目录：{repo}', ja: 'フォルダー: {repo}', ko: '폴더: {repo}' },
+    'topbar.nav_toggle':     { es: 'Mostrar u ocultar los controles', en: 'Show or hide the controls', fr: 'Afficher ou masquer les commandes', it: 'Mostra o nascondi i controlli', pt: 'Mostrar ou ocultar os controlos', zh: '显示或隐藏控件', ja: 'コントロールの表示/非表示', ko: '컨트롤 표시/숨기기' },
     'topbar.lang':           { es: 'Idioma', en: 'Language', fr: 'Langue', it: 'Lingua', pt: 'Idioma', zh: '语言', ja: '言語', ko: '언어' },
 
     /* ---- tooltips (atributo title) ---- */
@@ -440,6 +441,7 @@
 
     /* ---- aura block ---- */
     'aura.profiles_head':    { es: 'Perfiles guardados', en: 'Saved profiles', fr: 'Profils enregistrés', it: 'Profili salvati', pt: 'Perfis guardados', zh: '已保存的配置', ja: '保存済みプロファイル', ko: '저장된 프로파일' },
+    'aura.modes_group':      { es: 'Modos de iluminación', en: 'Lighting modes', fr: "Modes d'éclairage", it: 'Modalità di illuminazione', pt: 'Modos de iluminação', zh: '灯光模式', ja: 'ライティングモード', ko: '조명 모드' },
     'aura.profile_name':     { es: 'Nombre para guardar', en: 'Name to save', fr: 'Nom pour sauvegarder', it: 'Nome per salvare', pt: 'Nome para guardar', zh: '保存名称', ja: '保存名', ko: '저장 이름' },
     'aura.save_profile':     { es: 'GUARDAR', en: 'SAVE', fr: 'ENREGISTRER', it: 'SALVA', pt: 'GUARDAR', zh: '保存', ja: '保存', ko: '저장' },
     'aura.profile_empty':    { es: 'Aún no has guardado perfiles. Ajusta la iluminación y oprime GUARDAR.', en: 'No saved profiles yet. Adjust the lighting and press SAVE.', fr: 'Pas encore de profils enregistrés. Ajustez l\'éclairage et appuyez sur ENREGISTRER.', it: 'Nessun profilo salvato ancora. Regola l\'illuminazione e premi SALVA.', pt: 'Ainda não guardaste perfis. Ajusta a iluminação e prime GUARDAR.', zh: '尚未保存配置文件。调整灯光后按"保存"。', ja: 'まだプロファイルが保存されていません。照明を調整してから保存を押してください。', ko: '아직 저장된 프로파일이 없습니다. 조명을 조정하고 저장을 누르세요.' },

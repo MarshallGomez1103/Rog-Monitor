@@ -67,9 +67,9 @@
         <p class="cmd-why dim">🔒 ${esc(_t(c.why))}</p>
       </li>`).join('');
     return `
-    <div id="commands-modal" class="modal hidden">
+    <div id="commands-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="commands-title">
       <div class="modal-card wide">
-        <h3 data-i18n="cmd.title">${esc(_t('cmd.title'))}</h3>
+        <h3 id="commands-title" data-i18n="cmd.title">${esc(_t('cmd.title'))}</h3>
         <p class="sub" data-i18n="cmd.intro">${esc(_t('cmd.intro'))}</p>
         <ul class="cmd-list" style="list-style:none;padding:0;margin:0">${rows}</ul>
         <button class="ghost modal-close" id="commands-close" data-i18n="common.close">${esc(_t('common.close') !== 'common.close' ? _t('common.close') : 'Cerrar')}</button>

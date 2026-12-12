@@ -387,6 +387,13 @@ npm run dist
 
 The output lands in `desktop/dist/`.
 
+### Flatpak and Plasma widget (experimental)
+
+* **Flatpak** (monitoring only, not built or hardware-tested yet):
+  [docs/FLATPAK.md](docs/FLATPAK.md) has the build steps and what works inside the sandbox.
+* **KDE Plasma 6 widget** (CPU/GPU temperature, usage and profile):
+  [packaging/plasma/README.md](packaging/plasma/README.md).
+
 ## Uninstall
 
 ```bash
@@ -429,12 +436,14 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 ## CLI
 
 ```text
-monitor [--once] [--json] [--json-stream] [--desktop] [--interval S]
+monitor [--once] [--json] [--json-stream] [--json-summary] [--desktop] [--interval S]
         [--no-gpu] [--theme THEME] [--lang es|en|fr|it|pt|zh|ja|ko] [--version]
 ```
 
 `--json` and `--json-stream` emit NDJSON with all sensors. The desktop app uses
-that stream, and external widgets/scripts can consume it too.
+that stream, and external widgets/scripts can consume it too. `--json-summary`
+prints one small object (CPU/GPU temperature, usage, threshold level and the
+active profile) for panel widgets such as the Plasma widget.
 
 ## Configuration
 

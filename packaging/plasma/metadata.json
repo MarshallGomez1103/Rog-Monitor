@@ -1,0 +1,20 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "ROG Monitor contributors"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "CPU/GPU temperature, usage and the active power profile from ROG Monitor",
+        "Description[es]": "Temperatura y uso de CPU/GPU y el perfil de energía activo, desde ROG Monitor",
+        "Icon": "utilities-system-monitor",
+        "Id": "io.github.marshallgomez1103.rogmonitor",
+        "License": "MIT",
+        "Name": "ROG Monitor",
+        "Version": "22.0.0",
+        "Website": "https://github.com/MarshallGomez1103/rog-monitor"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

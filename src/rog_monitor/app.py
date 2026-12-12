@@ -488,7 +488,7 @@ class App:
         time.sleep(0.5)
         console.print(ui.build(self.sample(), self.t, console.width))
 
-    def run_json(self, stream: bool, schema: int = 1) -> None:
+    def run_json(self, stream: bool, schema: int = 1, summary: bool = False) -> None:
         from uuid import uuid4
         from .telemetry_protocol import TelemetryEncoder
 
@@ -500,6 +500,11 @@ class App:
             self.procs.read()
             self.rapl.read_watts()
             time.sleep(0.5)
+            if summary:
+                # --json-summary: resumen pequeño para widgets (packaging/plasma).
+                from .widget_summary import summarize
+                print(json.dumps(summarize(json.loads(self.snapshot_json())), allow_nan=False))
+                return
             print(encode(self.snapshot_json()))
             return
         # Cebar lectores por delta (CPU% de procesos, vatios RAPL) como en el

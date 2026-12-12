@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "version": "20.0.0",
+  "ts": null,
+  "cpu": {
+    "temp": 62.0,
+    "usage": 3.4,
+    "level": "ok"
+  },
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "temp": 51.0,
+    "usage": 2.0,
+    "level": "ok"
+  },
+  "profile": "performance"
+}

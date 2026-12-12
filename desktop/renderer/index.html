@@ -68,7 +68,7 @@
 
       <!-- TOOLS dropdown: POWER, OVERLAY, ALERTS, DIAGNÓSTICO -->
       <div class="control-menu">
-        <button class="ghost control-menu-toggle primary-action" type="button" data-menu-toggle="tools" data-i18n="topbar.tools">HERRAMIENTAS</button>
+        <button class="ghost control-menu-toggle primary-action" type="button" aria-expanded="false" data-menu-toggle="tools" data-i18n="topbar.tools">HERRAMIENTAS</button>
         <div class="control-menu-panel hidden" data-menu-panel="tools">
           <button id="power-btn" class="ghost primary-action" data-i18n="topbar.power" data-i18n-attr="title:tip.power" title="Power Center: CPU/GPU power limits (password required to apply)">PODER</button>
           <button id="alerts-btn" class="ghost" data-i18n="topbar.alerts" data-i18n-attr="title:topbar.alerts_title" title="Alertas / Umbrales: avisos y colores por temperatura y potencia">ALERTAS</button>
@@ -81,7 +81,7 @@
       <button id="config-btn" class="ghost control-menu-toggle" type="button" data-i18n="topbar.config" data-i18n-attr="title:topbar.config_title" title="Configuración: idioma, apariencia, autoarranque y notificaciones">CONFIGURACIÓN</button>
 
       <div class="control-menu">
-        <button class="ghost control-menu-toggle" type="button" data-menu-toggle="system" data-i18n="topbar.system">SISTEMA</button>
+        <button class="ghost control-menu-toggle" type="button" aria-expanded="false" data-menu-toggle="system" data-i18n="topbar.system">SISTEMA</button>
         <div class="control-menu-panel hidden" data-menu-panel="system">
           <button id="sysinfo-btn" class="ghost" type="button" data-i18n="prov.menu" data-i18n-attr="title:prov.menu_tip" title="Procedencia del equipo: fabricante, señales de edad y horas de uso, cada una con su fuente">MI SISTEMA</button>
           <button id="maintenance-btn" class="ghost" data-i18n-attr="title:tip.maintenance" title="Actualizar, reinstalar/reparar o desinstalar ROG Monitor" data-i18n="topbar.maintenance">MANTENIMIENTO</button>
@@ -92,7 +92,7 @@
       </div>
 
       <div class="control-menu">
-        <button class="ghost control-menu-toggle" type="button" data-menu-toggle="help" data-i18n="topbar.help">AYUDA</button>
+        <button class="ghost control-menu-toggle" type="button" aria-expanded="false" data-menu-toggle="help" data-i18n="topbar.help">AYUDA</button>
         <div class="control-menu-panel hidden" data-menu-panel="help">
           <button id="wizard-btn" class="ghost" data-i18n="topbar.wizard" data-i18n-attr="title:tip.wizard" title="Volver a ver el asistente de primera vez">VER TUTORIAL</button>
           <button id="roadmap-btn" class="ghost" data-i18n="topbar.roadmap" data-i18n-attr="title:tip.roadmap" title="Roadmap: lo hecho y lo que viene">ROADMAP</button>
@@ -105,7 +105,7 @@
       <button id="lang-btn" class="ghost topbar-globe" type="button" data-i18n-attr="title:topbar.lang,aria-label:topbar.lang" title="Idioma / Language" aria-label="Idioma / Language">🌐</button>
 
       <!-- Colapsar/expandir controles de la barra -->
-      <button id="nav-collapse-btn" class="ghost topbar-collapse" type="button" aria-label="Toggle nav" title="Toggle nav bar">&#x2303;</button>
+      <button id="nav-collapse-btn" class="ghost topbar-collapse" type="button" data-i18n-attr="title:topbar.nav_toggle,aria-label:topbar.nav_toggle" aria-label="Mostrar u ocultar los controles" title="Mostrar u ocultar los controles">&#x2303;</button>
     </div>
   </header>
 
@@ -220,10 +220,10 @@
              Nota: div, no <label> — ver .aura-effect-box en style.css (el label
              reenvía clics al primer elemento labelable descendiente, lo que
              hacía que todo clic volviera al primer chip). -->
-        <div id="aura-mode-grid" class="aura-mode-grid" aria-label="Modos de iluminación"></div>
+        <div id="aura-mode-grid" class="aura-mode-grid" role="group" data-i18n-attr="aria-label:aura.modes_group" aria-label="Modos de iluminación"></div>
 
         <!-- Selector oculto: fuente de verdad para el flujo APLICAR y syncAuraFields. -->
-        <select id="aura-effect" class="hidden"></select>
+        <select id="aura-effect" class="hidden" aria-hidden="true" tabindex="-1"></select>
 
         <div class="aura-grid">
           <label><span data-i18n="aura.color">Color</span><input type="color" id="aura-colour" value="#ff5500"></label>
@@ -284,10 +284,10 @@
         <div class="aura-profiles">
           <span class="aura-subhead" data-i18n="aura.profiles_head">Perfiles guardados</span>
           <div class="aura-profile-row">
-            <input type="text" id="aura-profile-name" data-i18n-attr="placeholder:aura.profile_name" placeholder="Nombre para guardar">
+            <input type="text" id="aura-profile-name" data-i18n-attr="placeholder:aura.profile_name,aria-label:aura.profile_name" placeholder="Nombre para guardar" aria-label="Nombre para guardar">
             <button class="ghost" id="aura-save-profile" data-i18n="aura.save_profile">GUARDAR</button>
           </div>
-          <select id="aura-profile-select" class="hidden"></select>
+          <select id="aura-profile-select" class="hidden" aria-hidden="true" tabindex="-1"></select>
           <ul id="aura-profile-list" class="profile-list"></ul>
           <p id="aura-profile-empty" class="dim profile-empty" data-i18n="aura.profile_empty">Aún no has guardado perfiles. Ajusta la iluminación y oprime GUARDAR.</p>
           <label class="check-row" for="aura-startup">
@@ -554,7 +554,7 @@
       <h3 data-i18n="procs.all_title" id="allprocs-modal-title">Todos los procesos</h3>
       <p class="sub"><span data-i18n="procs.all_sub">Lista completa ordenada por uso de CPU. Clic en una fila para cerrar el proceso.</span></p>
       <div class="allprocs-toolbar">
-        <input type="text" id="allprocs-filter" data-i18n-attr="placeholder:procs.all_filter" placeholder="Filtrar por nombre o PID…" autocomplete="off" spellcheck="false">
+        <input type="text" id="allprocs-filter" data-i18n-attr="placeholder:procs.all_filter,aria-label:procs.all_filter" placeholder="Filtrar por nombre o PID…" aria-label="Filtrar por nombre o PID…" autocomplete="off" spellcheck="false">
         <span class="allprocs-count" id="allprocs-count"></span>
       </div>
       <div class="allprocs-scroll">
@@ -627,7 +627,7 @@
           </div>
         </div>
         <div class="fan-cap-editor hidden" id="fan-cap-editor">
-          <label><span data-i18n="fan.cap_for">Cap para todos los ventiladores de</span> <span id="fan-cap-label">AHORRO</span></label>
+          <label for="fan-cap"><span data-i18n="fan.cap_for">Cap para todos los ventiladores de</span> <span id="fan-cap-label">AHORRO</span></label>
           <input type="number" id="fan-cap" min="2000" max="8000" step="100" placeholder="sin tope">
           <div class="fan-cap-per-fan" id="fan-cap-per-fan"></div>
         </div>
@@ -961,6 +961,7 @@
   <script src="tauri-bridge.js"></script>
   <script src="i18n.js"></script>
   <script src="ui-utils.js"></script>
+  <script src="modal-focus.js"></script>
   <script src="cpu-info.js"></script>
   <script src="gpu-info.js"></script>
   <script src="drivers-info.js"></script>
