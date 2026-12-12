@@ -297,6 +297,10 @@
   }
 
   /* ---- DOM helpers ---- */
+  function mainEl() {
+    return document.querySelector('main');
+  }
+
   function colEl(side) {
     return document.querySelector(side === 'left' ? '.col-left' : '.col-right');
   }
@@ -410,6 +414,7 @@
 
     renumber();
     updateConfigPanel();
+    relayout();
   }
 
   /* El split-div contenía events y procs en la columna derecha.
@@ -462,6 +467,147 @@
     }
   }
 
+  /* ---- tablero que aprovecha el espacio (roadmap «Smarter, space-aware layout») ----
+   * El modelo (cuántas pistas, dónde va cada tarjeta) está en layout-pack.js. Aquí solo
+   * se mide y se aplica, con CSS grid de filas finas (main.dash-packed en style.css).
+   * Cuándo se recoloca: al cambiar el ancho de <main> (con espera), el orden, los ocultos,
+   * el tema/idioma, el estado de un bloque (vacío ↔ con datos) o cuando una tarjeta crece
+   * más que su sitio. NUNCA en cada refresco de 1 s: si una tarjeta encoge o crece dentro
+   * de su sitio no se mueve nada (min-height reserva su hueco). */
+  const RESIZE_DEBOUNCE_MS = 120;
+  const allocated = new Map(); // article -> alto reservado (px)
+  let relayoutTimer = null;
+  let relayoutFrame = 0;
+  let packReady = false;
+  let lastChoice = null; // { nMax, n, wide, tracks: { key: pista } } de la última recolocación
+  let keepPending = true; // la recolocación pendiente solo viene de tarjetas que crecen
+
+  /* keep: una tarjeta creció (dato nuevo): se mantienen pistas, anchas y la pista de cada
+     tarjeta de la última elección para no cambiar la forma del tablero; solo bajan las
+     tarjetas de debajo. Si cambió el conjunto de tarjetas, layout-pack ignora lo fijo. */
+  function relayout(opts) {
+    const keep = !!(opts && opts.keep) && keepPending;
+    keepPending = true;
+    const pack = window.RogLayoutPack;
+    const main = mainEl();
+    clearTimeout(relayoutTimer);
+    relayoutTimer = null;
+    if (relayoutFrame) { cancelAnimationFrame(relayoutFrame); relayoutFrame = 0; }
+    if (!pack || !main || !packReady) return;
+    main.classList.add('dash-packed');
+    const unit = pack.DEFAULTS.unit;
+    main.style.setProperty('--dash-unit', unit + 'px');
+    const cs = getComputedStyle(main);
+    const gap = parseFloat(cs.columnGap) || pack.DEFAULTS.gap;
+    const width = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const nMax = pack.trackCount(width, { gap });
+    const visible = layout.order.filter(({ key }) => blockEl(key) && !layout.hidden.has(key));
+
+    /* Mide las tarjetas con n pistas (ancho final, sin alto reservado → alto natural) y
+       las coloca. Un único reflow por candidato y todo antes de pintar: no se ve nada
+       intermedio. */
+    const tryTracks = ({ n, wide }) => {
+      main.style.setProperty('--dash-tracks', String(n));
+      const tw = pack.trackWidth(width, n, gap);
+      const items = visible.map(({ key, col }) => {
+        const el = blockEl(key);
+        const span = pack.spanFor(key, n, tw, wide, gap);
+        el.style.gridColumn = `span ${span}`;
+        el.style.gridRow = 'auto';
+        el.style.minHeight = '';
+        return { key, col, span, el };
+      });
+      // dash-measuring: Procesos se mide con sus 5 filas base; las que app.js añade para
+      // llenar el hueco (fitProcsRows) no cuentan, o cada recolocación lo haría crecer.
+      main.classList.add('dash-measuring');
+      items.forEach((it) => { it.h = it.el.getBoundingClientRect().height; });
+      main.classList.remove('dash-measuring');
+      const fixed = keep && lastChoice && lastChoice.n === n ? lastChoice.tracks : null;
+      return { n, wide, items, res: pack.pack(items, n, { gap, unit, fixed }) };
+    };
+    /* Se prueban unas pocas variantes (pistas y tarjetas anchas) y layout-pack.js elige
+       (choose: sin tramos vacíos grandes y lo más baja posible). Solo pasa al cambiar
+       tamaño/orden/ocultos, nunca en el refresco de 1 s. */
+    const cands = (keep ? pack.candidatesKeeping(nMax, lastChoice) : pack.candidates(nMax)).map((c) => {
+      const cand = tryTracks(c);
+      cand.score = pack.score(cand.res);
+      cand.rows = cand.res.rows;
+      return cand;
+    });
+    let best = pack.choose(cands);
+    const last = cands[cands.length - 1];
+    // El último medido puede no ser el elegido: volver a sus anchos (y a sus altos).
+    if (best !== last) best = tryTracks(best);
+    const { n, items, res } = best;
+    const tracks = {};
+    items.forEach((it) => { tracks[it.key] = res.place[it.key].track; });
+    lastChoice = { nMax, n, wide: best.wide, tracks };
+    main.style.setProperty('--dash-tracks', String(n));
+    main.dataset.tracks = String(n);
+    main.dataset.wide = best.wide && n >= 3 ? '1' : '0';
+    main.dataset.relayouts = String((Number(main.dataset.relayouts) || 0) + 1); // e2e: estabilidad
+    allocated.clear();
+    items.forEach((it) => {
+      const p = res.place[it.key];
+      const boxU = p.hU + p.extraU;
+      it.el.style.gridColumn = `${p.track + 1} / span ${p.span}`;
+      it.el.style.gridRow = `${p.top + 1} / span ${boxU + res.gapU}`;
+      it.el.style.minHeight = (boxU * res.unit) + 'px';
+      allocated.set(it.el, boxU * res.unit);
+    });
+  }
+
+  /* delay 0 = en el próximo frame (una tarjeta ya no cabe); si no, con espera. */
+  function scheduleRelayout(delay) {
+    if (!packReady) return;
+    if (!delay) {
+      if (!relayoutFrame) relayoutFrame = requestAnimationFrame(() => { relayoutFrame = 0; relayout({ keep: true }); });
+      return;
+    }
+    keepPending = false; // tamaño/orden/estado: elección completa aunque llegue antes el frame
+    clearTimeout(relayoutTimer);
+    relayoutTimer = setTimeout(relayout, delay);
+  }
+
+  function initSpaceAware() {
+    const pack = window.RogLayoutPack;
+    const main = mainEl();
+    if (!pack || !main) return; // sin el modelo queda la maquetación CSS de dos columnas
+    packReady = true;
+    const blocks = [...main.querySelectorAll('[data-block]')];
+    if (typeof ResizeObserver === 'function') {
+      let lastWidth = main.clientWidth;
+      new ResizeObserver(() => {
+        const w = main.clientWidth;
+        if (Math.abs(w - lastWidth) < 1) return; // solo el ancho cambia la maquetación
+        lastWidth = w;
+        scheduleRelayout(RESIZE_DEBOUNCE_MS);
+      }).observe(main);
+      const roBlocks = new ResizeObserver((entries) => {
+        for (const e of entries) {
+          const alloc = allocated.get(e.target);
+          if (alloc === undefined) continue; // oculta o sin colocar aún
+          if (pack.onResize(e.target.getBoundingClientRect().height, alloc) === 'relayout') {
+            scheduleRelayout(0);
+            return;
+          }
+        }
+      });
+      blocks.forEach((b) => roBlocks.observe(b));
+    } else {
+      window.addEventListener('resize', () => scheduleRelayout(RESIZE_DEBOUNCE_MS));
+    }
+    /* vacío ↔ con datos cambia mucho el alto (también al encoger, que el RO no avisa) */
+    const stateMo = new MutationObserver((recs) => {
+      if (recs.some((r) => r.target.getAttribute(r.attributeName) !== r.oldValue)) scheduleRelayout(60);
+    });
+    blocks.forEach((b) => stateMo.observe(b, { attributes: true, attributeFilter: ['data-state'], attributeOldValue: true }));
+    new MutationObserver((recs) => {
+      if (recs.some((r) => r.target.getAttribute(r.attributeName) !== r.oldValue)) scheduleRelayout(60);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode', 'lang'], attributeOldValue: true });
+    relayout();
+  }
+
   /* ---- ocultar / mostrar ---- */
   function hideBlock(key) {
     layout.hidden.add(key);
@@ -504,13 +650,14 @@
       art.addEventListener('dragend',   onDragEnd);
     });
 
-    ['.col-left', '.col-right'].forEach((sel) => {
-      const col = document.querySelector(sel);
-      if (!col) return;
-      col.addEventListener('dragover',  onDragOver);
-      col.addEventListener('drop',      onDrop);
-      col.addEventListener('dragleave', onDragLeave);
-    });
+    /* v23: las tarjetas se colocan en una sola rejilla (layout-pack.js); el destino se
+       busca en <main> por cercanía en 2D, no por columna. */
+    const main = mainEl();
+    if (main) {
+      main.addEventListener('dragover',  onDragOver);
+      main.addEventListener('drop',      onDrop);
+      main.addEventListener('dragleave', onDragLeave);
+    }
   }
 
   function onDragStart(e) {
@@ -537,107 +684,60 @@
       a.classList.remove('dash-drag-over'));
   }
 
+  /* Tarjeta visible más cercana al cursor (distancia al rectángulo) y si se suelta
+     antes o después de ella (mitad superior/inferior). */
+  function dropTarget(e) {
+    const blocks = [...document.querySelectorAll('main [data-block]:not(.dash-dragging):not(.dash-hidden)')];
+    let best = null;
+    let bestD = Infinity;
+    blocks.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+      const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+      const d = Math.hypot(dx, dy);
+      if (d < bestD) { bestD = d; best = { el, rect: r }; }
+    });
+    if (!best) return null;
+    best.after = e.clientY > best.rect.top + best.rect.height / 2;
+    return best;
+  }
+
   function onDragOver(e) {
     if (!dragSrc) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-
-    const col = this;
-    const colSide = col.classList.contains('col-left') ? 'left' : 'right';
-    const blocks  = [...col.querySelectorAll('[data-block]:not(.dash-dragging)')];
-
-    /* Encontrar el bloque más cercano al cursor */
-    let insertBefore = null;
-    let minDist = Infinity;
-
-    blocks.forEach((b) => {
-      const rect = b.getBoundingClientRect();
-      const midY = rect.top + rect.height / 2;
-      const dist = e.clientY - midY;
-      if (dist < 0 && Math.abs(dist) < minDist) {
-        minDist = Math.abs(dist);
-        insertBefore = b;
-      }
-    });
-
-    /* Mostrar indicador */
-    showDropIndicator(col, insertBefore);
-    col.dataset.dropTarget = colSide;
+    const tg = dropTarget(e);
+    if (tg) showDropIndicator(tg.rect, tg.after);
+    else hideDropIndicator();
   }
 
   function onDragLeave(e) {
-    /* Solo ocultar si realmente salimos del col (no hacia un hijo) */
-    if (!this.contains(e.relatedTarget)) {
-      hideDropIndicator();
-      delete this.dataset.dropTarget;
-    }
+    /* Solo ocultar si realmente salimos de <main> (no hacia un hijo) */
+    if (!this.contains(e.relatedTarget)) hideDropIndicator();
   }
 
   function onDrop(e) {
     e.preventDefault();
     if (!dragSrc) return;
-
-    const col = this;
-    const colSide  = col.classList.contains('col-left') ? 'left' : 'right';
-    const srcKey   = dragSrc.dataset.block;
-    const blocks   = [...col.querySelectorAll('[data-block]:not(.dash-dragging)')];
-
-    /* Insertar antes del bloque más cercano al cursor */
-    let insertBefore = null;
-    let minDist = Infinity;
-    blocks.forEach((b) => {
-      const rect = b.getBoundingClientRect();
-      const midY = rect.top + rect.height / 2;
-      const dist = e.clientY - midY;
-      if (dist < 0 && Math.abs(dist) < minDist) {
-        minDist = Math.abs(dist);
-        insertBefore = b;
-      }
-    });
-
-    /* Actualizar layout.order */
-    const idx = layout.order.findIndex((o) => o.key === srcKey);
-    if (idx !== -1) {
-      layout.order.splice(idx, 1);
+    const srcKey = dragSrc.dataset.block;
+    const tg = dropTarget(e);
+    const move = window.RogLayoutPack && window.RogLayoutPack.moveBlock;
+    if (move) {
+      layout.order = move(layout.order, srcKey, tg ? tg.el.dataset.block : null, tg ? tg.after : true);
     }
-
-    if (insertBefore) {
-      const targetKey = insertBefore.dataset.block;
-      const targetIdx = layout.order.findIndex((o) => o.key === targetKey);
-      layout.order.splice(targetIdx, 0, { key: srcKey, col: colSide });
-    } else {
-      /* Soltar al final de la columna */
-      const lastInCol = [...layout.order].reverse().findIndex((o) => o.col === colSide);
-      if (lastInCol === -1) {
-        layout.order.push({ key: srcKey, col: colSide });
-      } else {
-        const insertAt = layout.order.length - lastInCol;
-        layout.order.splice(insertAt, 0, { key: srcKey, col: colSide });
-      }
-    }
-
     saveLayout();
     applyLayout();
     hideDropIndicator();
   }
 
-  function showDropIndicator(col, beforeEl) {
+  /* Línea de inserción sobre (o bajo) la tarjeta destino. El indicador es position:fixed:
+     coordenadas de viewport. */
+  function showDropIndicator(rect, after) {
     if (!dropIndicator) return;
-
     dropIndicator.style.display = 'block';
-
-    if (beforeEl) {
-      const rect = beforeEl.getBoundingClientRect();
-      dropIndicator.style.top    = (rect.top   + window.scrollY - 2) + 'px';
-      dropIndicator.style.left   = (rect.left  + window.scrollX) + 'px';
-      dropIndicator.style.width  = rect.width + 'px';
-    } else {
-      /* Al final de la columna */
-      const colRect = col.getBoundingClientRect();
-      dropIndicator.style.top    = (colRect.bottom + window.scrollY - 2) + 'px';
-      dropIndicator.style.left   = (colRect.left   + window.scrollX) + 'px';
-      dropIndicator.style.width  = colRect.width + 'px';
-    }
+    dropIndicator.style.top   = ((after ? rect.bottom : rect.top) - 2) + 'px';
+    dropIndicator.style.left  = rect.left + 'px';
+    dropIndicator.style.width = rect.width + 'px';
   }
 
   function hideDropIndicator() {
@@ -798,6 +898,8 @@
         /* Re-renderizar panel */
         updateConfigPanel();
         applyEditModeVisual();
+        /* otro idioma = otros altos de texto */
+        scheduleRelayout(60);
       });
     }
   }
@@ -832,6 +934,7 @@
     initDragAndDrop();
     setupI18nHook();
     applyEditModeVisual();
+    initSpaceAware();
   }
 
   /* Esperar a que el DOM esté listo */
