@@ -2,7 +2,7 @@
 // Versión única (V22-D10): el archivo VERSION es la fuente; este script propaga una versión
 // nueva a las copias literales y comprueba que ninguna diverja. Solo módulos de node.
 //
-//   node scripts/bump-version.mjs 22.1.0            escribe VERSION + package.json + package-lock.json
+//   node scripts/bump-version.mjs 22.1.0            escribe VERSION + package.json + package-lock.json + Cargo.toml (Tauri)
 //   node scripts/bump-version.mjs 22.1.0 --dry-run  lo mismo sin escribir
 //   node scripts/bump-version.mjs --check           falla (exit 1) si alguna copia difiere de VERSION
 //   --root <dir>                                     raíz alternativa (tests)
@@ -46,6 +46,13 @@ const JSON_COPIES = [
   },
 ];
 
+// Shell Tauri: la versión del binario sale de Cargo.toml ([package], primera clave version).
+// tauri.conf.json no la repite: apunta a desktop/package.json.
+const CARGO_TOML = 'desktop/src-tauri/Cargo.toml';
+const CARGO_VERSION = /^(version[ \t]*=[ \t]*)"([^"]*)"/m;
+const CARGO_LOCK = 'desktop/src-tauri/Cargo.lock';
+const CARGO_LOCK_ROOT = /(\[\[package\]\]\r?\nname = "rog-monitor"\r?\nversion = )"([^"]*)"/;  // si no, --locked falla
+
 /** Problemas de coherencia respecto a VERSION; [] = todo coincide. */
 export function checkVersions(root = DEFAULT_ROOT) {
   const fails = [];
@@ -64,6 +71,14 @@ export function checkVersions(root = DEFAULT_ROOT) {
   } else fails.push('desktop/package-lock.json: no existe');
 
   // Copias opcionales (existen en el repo real; en árboles de prueba pueden faltar).
+  if (has(root, CARGO_TOML)) {
+    const m = CARGO_VERSION.exec(readText(root, CARGO_TOML));
+    cmp(CARGO_TOML, m ? m[2] : '(sin version)');
+  }
+  if (has(root, CARGO_LOCK)) {
+    const m = CARGO_LOCK_ROOT.exec(readText(root, CARGO_LOCK));
+    cmp(CARGO_LOCK, m ? m[2] : '(sin rog-monitor)');
+  }
   if (has(root, 'desktop/renderer/roadmap.js')) {
     const all = [...readText(root, 'desktop/renderer/roadmap.js').matchAll(/\bversion:\s*'v(\d+\.\d+\.\d+)'/g)].map((m) => m[1]);
     if (all.length && all[all.length - 1] !== version) {
@@ -127,6 +142,16 @@ export function main(argv = process.argv.slice(2), out = console) {
       if (!c.verify(JSON.parse(text), version)) throw new Error('el resultado no tiene la versión esperada');
     } catch (err) { out.error(`${c.rel}: ${err.message}`); return 1; }
     writes.push({ rel: c.rel, text });
+  }
+  if (has(root, CARGO_TOML)) {
+    const raw = readText(root, CARGO_TOML);
+    if (!CARGO_VERSION.test(raw)) { out.error(`${CARGO_TOML}: no encuentro la clave version`); return 1; }
+    writes.push({ rel: CARGO_TOML, text: raw.replace(CARGO_VERSION, `$1"${version}"`) });
+  }
+  if (has(root, CARGO_LOCK)) {
+    const raw = readText(root, CARGO_LOCK);
+    if (!CARGO_LOCK_ROOT.test(raw)) { out.error(`${CARGO_LOCK}: no encuentro el paquete rog-monitor`); return 1; }
+    writes.push({ rel: CARGO_LOCK, text: raw.replace(CARGO_LOCK_ROOT, `$1"${version}"`) });
   }
   for (const w of writes) {
     if (!dry) writeFileSync(path.join(root, w.rel), w.text);
