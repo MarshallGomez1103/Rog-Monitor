@@ -744,6 +744,7 @@ class WinSysReader:
             "uptime_s": uptime,
             "uptime_h": None if uptime is None else uptime / 3600,
             "dmi": self._dmi_info(),
+            "trim": None,  # TRIM periódico es de systemd/fstrim: en Windows no se lee
         }
 
 
