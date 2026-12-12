@@ -988,7 +988,38 @@ function currentAuraFormState() {
     speed: $('aura-speed').value || 'med',
     direction: $('aura-direction').value || 'right',
     brightness: $('aura-brightness').value || 'high',
+    // Opciones del modo música (Python las ignora al aplicar; viajan en el borrador).
+    music_zones: $('aura-music-zones').checked,
+    music_rainbow: $('aura-music-rainbow').checked,
+    music_sensitivity: Number($('aura-music-sens').value) || 100,
   };
+}
+
+function currentMusicOptions() {
+  return window.RogAuraZones.normalizeMusicOptions({
+    zones: $('aura-music-zones').checked,
+    rainbow: $('aura-music-rainbow').checked,
+    sensitivity: Number($('aura-music-sens').value) || 100,
+  });
+}
+
+// Celdas cuadradas de la vista previa + nota de soporte de zonas. Los colores
+// son los del efecto (base o arcoíris), no del cromado.
+function renderMusicOptions() {
+  const Zm = window.RogAuraZones;
+  const view = Zm.zoneView(auraState?.music?.zones);
+  const zonesBox = $('aura-music-zones');
+  zonesBox.disabled = !view.supported;
+  const zonesOn = zonesBox.checked && view.supported;
+  const cells = Zm.previewCells({
+    view, zonesOn, rainbow: $('aura-music-rainbow').checked, baseColour: normalizeHex($('aura-colour').value),
+  });
+  const host = $('aura-zone-preview');
+  host.classList.toggle('is-off', !musicModeActive);
+  host.innerHTML = cells.map((c) => `<span class="zone-cell" style="background:#${escapeHtml(c)}"></span>`).join('');
+  $('aura-zone-note').textContent = view.supported
+    ? `${t('aura.zones_count', { n: view.count })} · ${t('aura.music_zones_hint')}`
+    : `${t('aura.zones_unsupported')} ${t(view.reasonKey)}`;
 }
 
 function setAuraStatus(message, kind = '') {
@@ -1024,6 +1055,12 @@ function setAuraForm(state) {
   if (state.speed) $('aura-speed').value = state.speed;
   if (state.direction) $('aura-direction').value = state.direction;
   if (state.brightness) $('aura-brightness').value = state.brightness;
+  if (typeof state.music_zones === 'boolean') $('aura-music-zones').checked = state.music_zones;
+  if (typeof state.music_rainbow === 'boolean') $('aura-music-rainbow').checked = state.music_rainbow;
+  if (state.music_sensitivity) {
+    const sens = String(Math.round(window.RogAuraZones.normalizeSensitivity(state.music_sensitivity) * 100));
+    if ([...$('aura-music-sens').options].some((o) => o.value === sens)) $('aura-music-sens').value = sens;
+  }
   renderAuraEffectControls($('aura-effect').value);
   saveAuraDraft(currentAuraFormState());
   syncAuraFields();
@@ -1055,6 +1092,7 @@ function auraSignature(aura) {
     setup: aura?.setup?.needsSetup,
     openrgb: [aura?.openrgb?.available, aura?.openrgb?.sdk_reachable],
     music: aura?.music?.available,
+    zones: [aura?.music?.zones?.supported, (aura?.music?.zones?.ids || []).join(','), aura?.music?.zones?.reason_code],
     periph: (aura?.peripherals || []).map((p) => [p.name, p.link, p.supported]),
     grid: (aura?.mode_grid || []).map((t) => [t.id, t.supported]),
   });
@@ -1098,6 +1136,7 @@ function renderAura(aura, resetForm = false) {
     $('aura-apply').disabled = true;
     $('aura-music').disabled = true;
     fillSelect(effectSel, [], '', t('aura.no_effects'));
+    renderMusicOptions();
     return;
   }
 
@@ -1156,6 +1195,7 @@ function renderAura(aura, resetForm = false) {
 
   $('aura-apply').disabled = !aura.asus?.available;
   $('aura-music').disabled = !(aura.music?.available && aura.asus?.available);
+  renderMusicOptions();
   syncAuraFields();
   if (!musicModeActive && !auraDirty) {
     setAuraStatus(aura.current ? t('aura.status_ready') : '', aura.current ? 'status-ok' : '');
@@ -1218,6 +1258,7 @@ async function applyAuraState(state, successMessage) {
     }
     musicModeActive = false;
     $('aura-music').textContent = t('aura.music');
+    renderMusicOptions();
   }
   const res = await window.rog.applyAura(state);
   if (!res.ok) {
@@ -2267,6 +2308,7 @@ if (window.rog.onBackendReconnecting) {
 window.rog.onMusicStopped(() => {
   musicModeActive = false;
   $('aura-music').textContent = t('aura.music');
+  renderMusicOptions();
   markAuraDirty(false);
   refreshAuraState();
 });
@@ -2372,6 +2414,7 @@ if (window.i18n) {
     // Re-pintar contenido dinámico ya visible (estados que no son data-i18n).
     // Cada llamada va protegida: un elemento/estado ausente nunca debe lanzar.
     try { if (typeof auraState !== 'undefined' && auraState) renderAura(auraState); } catch (_) {}
+    try { renderMusicOptions(); } catch (_) {} // nota de zonas: renderAura puede no repintar
     try { if (typeof renderBenchmarkHistory === 'function') renderBenchmarkHistory(); } catch (_) {}
     try {
       // Modal de benchmark abierto: re-pinta resumen y estado del último resultado.
@@ -2654,6 +2697,7 @@ $('aura-effect').addEventListener('change', () => {
 // La cuadrícula #aura-mode-grid es el único selector de efectos.
 $('aura-colour').addEventListener('input', () => {
   saveAuraDraft(currentAuraFormState());
+  renderMusicOptions();
   markAuraDirty(true, 'Color cambiado. Falta aplicar.');
 });
 $('aura-colour2').addEventListener('input', () => {
@@ -2765,23 +2809,42 @@ $('aura-startup').addEventListener('change', async (e) => {
   await refreshAuraState();
 });
 
+async function startMusicFromForm() {
+  const res = await window.rog.setMusicMode({
+    enabled: true, state: currentAuraFormState(), options: currentMusicOptions(),
+  });
+  if (!res.ok) { toast(t('aura.music_start_failed', { err: res.err })); return false; }
+  musicModeActive = true;
+  $('aura-music').textContent = t('aura.music_stop');
+  markAuraDirty(false);
+  renderMusicOptions();
+  toast(res.zones >= 2 ? t('aura.music_on_zones', { n: res.zones }) : t('toast.music_on'));
+  return true;
+}
+
 $('aura-music').addEventListener('click', async () => {
   if (musicModeActive) {
     const res = await window.rog.setMusicMode({ enabled: false, state: currentAuraFormState() });
-  if (!res.ok) { toast(t('aura.music_stop_failed', { err: res.err })); return; }
-  musicModeActive = false;
-  $('aura-music').textContent = t('aura.music');
-  markAuraDirty(false);
-  toast(t('toast.music_off'));
-  await refreshAuraState();
-  return;
+    if (!res.ok) { toast(t('aura.music_stop_failed', { err: res.err })); return; }
+    musicModeActive = false;
+    $('aura-music').textContent = t('aura.music');
+    markAuraDirty(false);
+    renderMusicOptions();
+    toast(t('toast.music_off'));
+    await refreshAuraState();
+    return;
   }
-  const res = await window.rog.setMusicMode({ enabled: true, state: currentAuraFormState() });
-  if (!res.ok) { toast(`No se pudo activar: ${res.err}`); return; }
-  musicModeActive = true;
-  $('aura-music').textContent = 'PARAR MÚSICA';
-  markAuraDirty(false);
-  toast(t('toast.music_on'));
+  await startMusicFromForm();
+});
+
+// Cambiar zonas/arcoíris/sensibilidad: se guarda en el borrador y, si la
+// música ya suena, se reinicia el motor con las opciones nuevas.
+['aura-music-zones', 'aura-music-rainbow', 'aura-music-sens'].forEach((id) => {
+  $(id).addEventListener('change', async () => {
+    saveAuraDraft(currentAuraFormState());
+    renderMusicOptions();
+    if (musicModeActive) await startMusicFromForm();
+  });
 });
 
 /* ---------- kill process ---------- */

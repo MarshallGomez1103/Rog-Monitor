@@ -246,6 +246,34 @@
           <button class="ghost" id="aura-music" data-i18n="aura.music">MODO MÚSICA</button>
         </div>
 
+        <!-- Opciones del modo música: zonas (bandas graves→agudos, izquierda→derecha),
+             arcoíris y sensibilidad. Se leen al encender MODO MÚSICA. -->
+        <div class="aura-music-opts" id="aura-music-opts">
+          <span class="aura-subhead" data-i18n="aura.music_opts_head">Modo música</span>
+          <div class="aura-music-row">
+            <label class="check-row" for="aura-music-zones">
+              <input type="checkbox" id="aura-music-zones">
+              <span data-i18n="aura.music_zones">Por zonas</span>
+            </label>
+            <label class="check-row" for="aura-music-rainbow">
+              <input type="checkbox" id="aura-music-rainbow">
+              <span data-i18n="aura.music_rainbow">Arcoíris</span>
+            </label>
+            <label class="aura-music-sens" for="aura-music-sens"><span data-i18n="aura.music_sensitivity">Sensibilidad</span>
+              <select id="aura-music-sens">
+                <option value="50">50%</option>
+                <option value="75">75%</option>
+                <option value="100" selected>100%</option>
+                <option value="125">125%</option>
+                <option value="150">150%</option>
+                <option value="200">200%</option>
+              </select>
+            </label>
+          </div>
+          <div class="zone-preview" id="aura-zone-preview" role="img" data-i18n-attr="aria-label:aura.zone_preview" aria-label="Vista previa de zonas"></div>
+          <p id="aura-zone-note" class="note" data-i18n="aura.music_zones_hint">Graves a la izquierda, agudos a la derecha.</p>
+        </div>
+
         <div class="aura-profiles">
           <span class="aura-subhead" data-i18n="aura.profiles_head">Perfiles guardados</span>
           <div class="aura-profile-row">
@@ -911,6 +939,7 @@
   <script src="chart-editor-model.js"></script>
   <script src="charts-catalog.js"></script>
   <script src="fan-curve-model.js"></script>
+  <script src="aura-zones-model.js"></script>
   <script src="overlay-metrics.js"></script>
   <script src="overlay-prefs.js"></script>
   <script src="app.js"></script>
