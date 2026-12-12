@@ -11,7 +11,8 @@ from pathlib import Path
 
 from rog_monitor.widget_summary import SUMMARY_SCHEMA, level, summarize
 
-FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "snapshot-v1.json").read_text())
+FIXTURES = Path(__file__).parent / "fixtures"
+FIXTURE = json.loads((FIXTURES / "snapshot-v1.json").read_text())
 
 
 class Summarize(unittest.TestCase):
@@ -23,6 +24,12 @@ class Summarize(unittest.TestCase):
         self.assertEqual(s["gpu"]["name"], "NVIDIA GeForce RTX 4060 Laptop GPU")
         self.assertEqual((s["gpu"]["temp"], s["gpu"]["usage"], s["gpu"]["level"]), (51.0, 2.0, "ok"))
         self.assertEqual(s["profile"], "performance")
+
+    def test_recorded_summary_fixture_matches(self):
+        # tests/fixtures/summary-v1.json es el contrato que lee el plasmoide
+        # (desktop/test/plasma-widget.test.js). Si cambia, regrabar los dos lados.
+        recorded = json.loads((FIXTURES / "summary-v1.json").read_text())
+        self.assertEqual(summarize(FIXTURE), recorded)
 
     def test_output_is_small_and_strict_json(self):
         text = json.dumps(summarize(FIXTURE), allow_nan=False)
