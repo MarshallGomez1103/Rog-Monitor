@@ -24,6 +24,17 @@ const FILLED_BY_JS = {
   'gpu-info-close': ['gpu-info.js', /querySelector\('#gpu-info-close'\)\.textContent = text\('close'/],
   // los [data-rec] del panel de grabación toman su texto de txt[...] en cada refresco
   'gs-stop': ['game-session.js', /querySelectorAll\('\[data-rec\]'\)\.forEach\(\(el\) => \{\s*const v = txt\[el\.dataset\.rec\]/],
+  // "mostrar 10 más": RogPagedList.syncButton (paged-list.js) pone texto y title en cada render
+  'events-more': ['event-detail.js', /_paged\.syncButton\(moreBtn,/],
+  'allprocs-more': ['app.js', /paged\.syncButton\(moreBtn,/],
+  'drivers-more': ['drivers-info.js', /more\.textContent = text\('drivers\.more'/],
+  'drivers-refresh': ['drivers-info.js', /querySelector\('#drivers-refresh'\)\.textContent = text\('drivers\.refresh'/],
+  'drivers-close': ['drivers-info.js', /querySelector\('#drivers-close'\)\.textContent = text\('drivers\.close'/],
+  'lt-export': ['history-longterm.js', /\$m\('#lt-export'\)\.textContent = t\('lt\.export'\)/],
+  'lt-close': ['history-longterm.js', /\$m\('#lt-close'\)\.textContent = t\('common\.close'\)/],
+  // los segmentos de rango no llevan id: se reconocen por su clase
+  'hist-seg-btn': ['history-longterm.js', /querySelectorAll\('\[data-range\]'\)\.forEach\(\(b\) => \{\s*b\.textContent = t\('lt\.range_'/],
+  'sysinfo-close': ['sysinfo-view.js', /querySelector\('#sysinfo-close'\)\.textContent = text\('prov\.close'/],
 };
 
 function buttons(src) {
@@ -36,9 +47,11 @@ function buttons(src) {
 const hasName = (attrs) => /\b(aria-label|aria-labelledby|title)=/.test(attrs) || /data-i18n=/.test(attrs);
 const innerText = (inner) => inner.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
 const idOf = (attrs) => (/\bid="([^"]+)"/.exec(attrs) || [])[1];
+// clave en FILLED_BY_JS: el id o, si no hay, la primera clase
+const keyOf = (attrs) => idOf(attrs) || (/\bclass="([^" ]+)/.exec(attrs) || [])[1];
 
 test('index.html: cada <button> tiene texto, aria-label, title o data-i18n', () => {
-  const bad = buttons(stripComments(HTML)).filter((b) => !innerText(b.inner) && !hasName(b.attrs) && !FILLED_BY_JS[idOf(b.attrs)]);
+  const bad = buttons(stripComments(HTML)).filter((b) => !innerText(b.inner) && !hasName(b.attrs) && !FILLED_BY_JS[keyOf(b.attrs)]);
   assert.deepEqual(bad.map((b) => `L${b.line}: <button${b.attrs}>`), []);
 });
 
@@ -48,8 +61,7 @@ test('plantillas JS del renderer: cada <button> tiene nombre (o su texto lo pone
     const src = read(f);
     for (const b of buttons(src)) {
       if (innerText(b.inner) || hasName(b.attrs)) continue; // ${...} cuenta como texto
-      const id = idOf(b.attrs);
-      if (FILLED_BY_JS[id]) continue;
+      if (FILLED_BY_JS[keyOf(b.attrs)]) continue;
       bad.push(`${f}:${b.line} <button${b.attrs.slice(0, 80)}>`);
     }
   }
@@ -57,6 +69,7 @@ test('plantillas JS del renderer: cada <button> tiene nombre (o su texto lo pone
 });
 
 test('los botones que se rellenan desde JS de verdad reciben su texto', () => {
+  assert.match(read('paged-list.js'), /btn\.textContent = st\.label/, 'syncButton pone el texto');
   for (const [id, [file, re]] of Object.entries(FILLED_BY_JS)) {
     const src = read(file);
     assert.ok(src.includes(id), `${file} no menciona #${id}`);
