@@ -221,7 +221,6 @@ const TODO_MAP = [
   { id: 'provenance', state: 'partial', phase: 'P2', md: /System provenance/, js: /provenance/i },
   { id: 'drivers', state: 'todo', phase: 'P2', md: /\*\*Driver manager\*\*/, js: /^Driver manager$/ },
   { id: 'layout', state: 'todo', phase: 'P2', md: /Smarter, space-aware layout/, js: /space/i },
-  { id: 'coolercontrol', state: 'todo', phase: 'P2', md: /CoolerControl-level fans/, js: /CoolerControl/ },
   { id: 'rgb', state: 'todo', phase: 'P2', md: /\*\*Full RGB\*\*/, js: /^Full RGB$/ },
   { id: 'history', state: 'partial', phase: 'P3', md: /\*\*Persistent history\*\*/, js: /^Persistent history/ },
   { id: 'crowd', state: 'todo', phase: 'P3', md: /Crowdsourced device profiles/, js: /^Crowdsourced/ },
@@ -322,6 +321,17 @@ test('alineaciones puntuales: telemetría local del Guardián y métricas de CPU
   assert.match(djs, /SMART self-tests/);
   assert.match(djs, /predictive/i);
   assert.match(djs, /temperature history/i);
+});
+
+// Ventiladores nivel CoolerControl: cubierto por el control de ventiladores de v22 -> en «hecho».
+test('ventiladores nivel CoolerControl: HECHO en ambos y fuera de POR HACER', () => {
+  const b = MD.filter((x) => /CoolerControl-level fans/.test(x.text));
+  assert.strictEqual(b.length, 1);
+  assert.ok(b[0].mark === 'x' && /^Current/.test(b[0].section), '.md: debe estar [x] en Current');
+  assert.strictEqual(findTodo(/CoolerControl/).length, 0, 'la app no lo lista como pendiente');
+  const f = ROADMAP_CURRENT.features.filter((t) => /CoolerControl/.test(t.en));
+  assert.strictEqual(f.length, 1);
+  for (const l of LANGS) assert.ok(f[0][l].includes('88 °C'), `coolercontrol.${l}`);
 });
 
 // Batería: el límite de carga ya está hecho (battery.js, commands.js) -> en «hecho», no en «por hacer».
