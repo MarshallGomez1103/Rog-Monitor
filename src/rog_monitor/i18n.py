@@ -1140,12 +1140,13 @@ for _key, _translations in _PLATFORM_STRINGS.items():
     for _lang, _value in _translations.items():
         STRINGS[_lang][_key] = _value
 
+from .bench_view import LABELS as BENCH_LABELS
 from .cpu_info_view import LABELS as CPU_INFO_LABELS
 from .gpu_info_view import LABELS as GPU_INFO_LABELS
 from .history_view import LABELS as HISTORY_LABELS
 from .provenance_view import LABELS as PROVENANCE_LABELS
 from .drivers_view import LABELS as DRIVERS_LABELS
-for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS | PROVENANCE_LABELS | DRIVERS_LABELS).items():
+for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS | PROVENANCE_LABELS | DRIVERS_LABELS | BENCH_LABELS).items():
     for _lang, _value in _translations.items():
         STRINGS[_lang][_key] = _value
 for _lang, _strings in STRINGS.items():

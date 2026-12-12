@@ -1254,3 +1254,39 @@ html:not([data-edit-mode="on"]) .block {
 
 /* ---------- filtros de eventos: separador entre ejes (fuente | severidad) ---------- */
 .event-chip-sep { width: 1px; align-self: stretch; margin: 0 4px; background: var(--hair); }
+
+/* Veredicto por run (benchmarks.compute_verdict) y tabla de sub-pruebas de CPU.
+   Neutro por defecto; solo THROTTLING usa --hot (ámbar) o --crit (rojo). */
+.benchd-verdict {
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  padding: 0.55rem 0.7rem;
+  display: grid;
+  gap: 0.3rem;
+}
+.benchd-verdict-head { display: flex; align-items: baseline; gap: 0.6rem; }
+.benchd-verdict-k {
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  font-weight: 600;
+}
+.benchd-verdict-v { font-family: var(--mono); font-size: 0.95rem; letter-spacing: 0.06em; color: var(--ink); }
+.benchd-verdict-x { margin: 0; font-size: 0.74rem; color: var(--ink); line-height: 1.45; }
+.benchd-verdict-r {
+  margin: 0;
+  padding: 0 0 0 1rem;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.benchd-verdict.is-warn { border-color: var(--hot); }
+.benchd-verdict.is-warn .benchd-verdict-v { color: var(--hot); }
+.benchd-verdict.is-crit { border-color: var(--crit); }
+.benchd-verdict.is-crit .benchd-verdict-v { color: var(--crit); }
+/* la 5.ª columna de .benchd-table resalta p95; en el split es un tipo más: neutra */
+.benchd-split td:nth-child(5) { color: var(--ink); text-shadow: none; }
+.benchd-split thead th:nth-child(5) { color: var(--dim); text-shadow: none; }
+.benchd-split td { font-family: var(--mono); }
