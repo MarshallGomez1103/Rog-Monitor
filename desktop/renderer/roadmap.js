@@ -29,6 +29,16 @@ const ROADMAP_CURRENT = {
   // Lo que la app YA hace hoy:
   features: [
     {
+      es: 'Ventiladores nivel CoolerControl: curva de 8 puntos por perfil y sensor propio por ventilador (CPU: paquete; GPU: dGPU y la CPU desde 88 °C; los demás: el más caliente), media suavizada e histéresis, tope de RPM y calibración medida',
+      en: 'CoolerControl-level fans: an 8-point curve per profile and its own sensor per fan (CPU: package; GPU: dGPU and the CPU from 88 °C; the rest: the hotter one), smoothed mean and hysteresis, rpm cap and measured calibration',
+      fr: 'Ventilateurs niveau CoolerControl : courbe de 8 points par profil et capteur propre par ventilateur (CPU : package ; GPU : dGPU et le CPU dès 88 °C ; les autres : le plus chaud), moyenne lissée et hystérésis, plafond de tr/min et calibrage mesuré',
+      it: 'Ventole livello CoolerControl: curva a 8 punti per profilo e sensore proprio per ventola (CPU: package; GPU: dGPU e la CPU da 88 °C; le altre: la più calda), media smussata e isteresi, limite RPM e calibrazione misurata',
+      pt: 'Ventoinhas nível CoolerControl: curva de 8 pontos por perfil e sensor próprio por ventoinha (CPU: pacote; GPU: dGPU e a CPU a partir de 88 °C; as restantes: a mais quente), média suavizada e histerese, limite de RPM e calibração medida',
+      zh: 'CoolerControl 级风扇：每个配置 8 点曲线，每个风扇有自己的传感器（CPU：封装；GPU：dGPU，88 °C 起也看 CPU；其余：取较热者），平滑均值与迟滞，转速上限与实测校准',
+      ja: 'CoolerControl 級のファン：プロファイルごとの 8 点カーブとファンごとのセンサー（CPU：パッケージ、GPU：dGPU と 88 °C からは CPU、その他：高い方）、平滑化平均とヒステリシス、RPM 上限と実測キャリブレーション',
+      ko: 'CoolerControl 수준 팬: 프로필별 8점 곡선과 팬마다 자체 센서(CPU: 패키지, GPU: dGPU와 88 °C부터 CPU, 나머지: 더 뜨거운 쪽), 평활 평균과 히스테리시스, RPM 상한과 실측 보정',
+    },
+    {
       es: 'Gráficas del historial editables (orden y visibilidad), estados claros por panel (cargando, sin datos, parcial, error) y ventiladores reactivos en los tres perfiles',
       en: 'Editable history charts (order and visibility), clear per-panel states (loading, no data, partial, error) and reactive fans in all three profiles',
       fr: "Graphiques d'historique modifiables (ordre et visibilité), états clairs par panneau (chargement, sans données, partiel, erreur) et ventilateurs réactifs dans les trois profils",
@@ -2310,30 +2320,6 @@ const ROADMAP_TODO = [
             zh: '自动填充空白区域（例如灯效块较短时留下的空隙），小窗口下更紧凑的卡片，以及没有大片空白的整洁默认布局',
             ja: '空き領域を自動で埋める（例: ライティングが短いときの隙間）、小さいウィンドウでは密なカード、大きな余白のない整然とした既定配置',
             ko: '빈 영역 자동 채우기(예: 조명 블록이 짧을 때 생기는 공백), 작은 창에서 더 조밀한 카드, 큰 빈 공간 없는 깔끔한 기본 배치',
-          },
-        ],
-      },
-      {
-        title: {
-          es: 'Ventiladores nivel CoolerControl',
-          en: 'CoolerControl-level fans',
-          fr: 'Ventilateurs niveau CoolerControl',
-          it: 'Ventole livello CoolerControl',
-          pt: 'Ventoinhas nível CoolerControl',
-          zh: 'CoolerControl 级风扇',
-          ja: 'CoolerControl 級のファン',
-          ko: 'CoolerControl 수준 팬',
-        },
-        points: [
-          {
-            es: 'Múltiples fuentes de temperatura, curvas mixtas y curva de ventilador de GPU',
-            en: 'Multiple temperature sources, mixed curves, and a GPU fan curve',
-            fr: 'Sources de température multiples, courbes mixtes et courbe de ventilateur GPU',
-            it: 'Più fonti di temperatura, curve miste e curva ventola GPU',
-            pt: 'Várias fontes de temperatura, curvas mistas e curva de ventoinha de GPU',
-            zh: '多个温度源、混合曲线及 GPU 风扇曲线',
-            ja: '複数の温度ソース、混合カーブ、GPU ファンカーブ',
-            ko: '여러 온도 소스, 혼합 곡선, GPU 팬 곡선',
           },
         ],
       },
