@@ -172,8 +172,11 @@ The standout features that make ROG Monitor unique.
 
 ## P3 — ECOSYSTEM (community and long term)
 
-* [ ] **Persistent history**: SQLite, a long-term thermal panel + export, and an
-  optional Prometheus / Grafana exporter.
+* [~] **Persistent history** — *partial*. **Done:** one row per minute in SQLite (WAL,
+  single writer with a lock file, retention 30 days by default, corrupt-file recovery),
+  a **Long-term** modal in the app (24 h / 7 d / 30 d charts, CSV export, on/off and
+  retention) and a 24 h view in the TUI (`l`). **Missing:** Prometheus/Grafana exporter:
+  not done.
 * [ ] **Crowdsourced device profiles**: community `device_profiles.json` plus a simple
   web to share calibrated profiles.
 * [ ] **Plasma widget**, an accessibility pass, and broader OEM support

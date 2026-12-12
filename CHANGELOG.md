@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Persistent history: the backend keeps one row per minute (average and maximum of CPU/GPU temperature, CPU/GPU usage, RAM %, CPU/GPU power and the fastest fan's rpm) in a local SQLite file (`~/.local/share/rog-monitor/history.sqlite`, 30 days by default, pruned hourly). Only one process writes when the TUI and the app run together. The app adds a **Long-term** button in History (24 h / 7 d / 30 d charts, CSV export, on/off switch and retention); the TUI shows the last 24 h with `l`. Turn it off with `history.enabled` in `config.json` or from that modal.
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.

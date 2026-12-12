@@ -223,7 +223,7 @@ const TODO_MAP = [
   { id: 'layout', state: 'todo', phase: 'P2', md: /Smarter, space-aware layout/, js: /space/i },
   { id: 'coolercontrol', state: 'todo', phase: 'P2', md: /CoolerControl-level fans/, js: /CoolerControl/ },
   { id: 'rgb', state: 'todo', phase: 'P2', md: /\*\*Full RGB\*\*/, js: /^Full RGB$/ },
-  { id: 'history', state: 'todo', phase: 'P3', md: /\*\*Persistent history\*\*/, js: /^Persistent history/ },
+  { id: 'history', state: 'partial', phase: 'P3', md: /\*\*Persistent history\*\*/, js: /^Persistent history/ },
   { id: 'crowd', state: 'todo', phase: 'P3', md: /Crowdsourced device profiles/, js: /^Crowdsourced/ },
   { id: 'plasma', state: 'todo', phase: 'P3', md: /\*\*Plasma widget\*\*/, js: /^Plasma widget/ },
   { id: 'windows', state: 'todo', phase: 'P3', md: /\*\*Windows app\*\*/, js: /^Windows app$/ },
