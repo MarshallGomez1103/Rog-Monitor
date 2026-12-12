@@ -208,9 +208,26 @@ The standout features that make ROG Monitor unique.
   offline check is honest (NVIDIA module/library mismatch, running kernel's modules removed).
   App modal (SYSTEM > DRIVERS) and TUI view (`d`). **Missing:** latest-version checks (need
   network), missing-firmware messages (root-only dmesg), guided updates with a recovery path.
-* [ ] **Smarter, space-aware layout**: auto-fill empty areas (e.g. the gap left when the
+* [~] **Smarter, space-aware layout**: auto-fill empty areas (e.g. the gap left when the
   Lighting block is short), denser cards on small windows, and a tidy default arrangement
   so no large dead space remains.
+  *partial* — **Done (unreleased):** the dashboard is one grid of equal tracks (1–6 by
+  window width, `desktop/renderer/layout-pack.js`); hardware cards go first and data cards
+  after, each group in the saved order, which is also kept inside every track. A small
+  search picks the track for each card (and whether History/Processes take two tracks)
+  with the fewest gaps, then evens out the bottoms by sharing the slack; the Processes card
+  fills its extra height with more rows. Denser padding/gaps at ≤1440×820. It re-lays out
+  only on resize (debounced), order/hidden changes, theme/language, a block's empty↔data
+  switch or when a card outgrows its slot — never on the 1 s refresh; a card that outgrows
+  its slot keeps every card in its track and only pushes the ones below. Saved order,
+  hidden cards and drag-and-drop keep working. Measured with the e2e smoke
+  (`scripts/layout-gaps.mjs`, checked at 1600×1000 and 1280×800 with a 150 px limit): the
+  longest empty vertical run went from 629/655 px (no Lighting) and 610/594 px (no
+  battery/disks/bench) to 88/72 px (106/76 px with every card), and the board from
+  ~1380–1460 px tall at every size to 632–1056 px.
+  **Missing:** picking a card's width by hand, charts that grow into spare height (at
+  2560×1440 the board ends at ~820 px and the rest of the window stays empty), and a check
+  with real hardware data (only Xvfb with empty sensors so far).
 * [~] **Full RGB** — *partial*. **Done (unreleased):** music mode by zones (log-spaced
   FFT bands, bass left to treble right, smoothing and peak hold, one zone written per
   slot so the keyboard gets the same command rate as before), a rainbow option (hues
