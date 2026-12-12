@@ -12,6 +12,7 @@ const subscribe = (channel, withPayload = true) => (callback) => {
 contextBridge.exposeInMainWorld('rog', {
   onStats: subscribe('stats'),
   getGpuApis: () => ipcRenderer.invoke('get-gpu-apis'),
+  getDrivers: () => ipcRenderer.invoke('get-drivers'),
   onOverlayConfig: subscribe('overlay-config'),
   onBackendDown: subscribe('backend-down'),
   onBackendReconnecting: subscribe('backend-reconnecting', false),

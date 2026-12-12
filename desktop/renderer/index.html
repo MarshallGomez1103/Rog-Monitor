@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="styles/game-session.css" />
   <link rel="stylesheet" href="styles/cores.css" />
   <link rel="stylesheet" href="styles/gpu-info.css" />
+  <link rel="stylesheet" href="styles/drivers-info.css" />
   <link rel="stylesheet" href="styles/battery.css" />
   <link rel="stylesheet" href="styles/disks.css" />
   <link rel="stylesheet" href="styles/diagnostics.css" />
@@ -79,6 +80,7 @@
         <button class="ghost control-menu-toggle" type="button" data-menu-toggle="system" data-i18n="topbar.system">SISTEMA</button>
         <div class="control-menu-panel hidden" data-menu-panel="system">
           <button id="maintenance-btn" class="ghost" data-i18n-attr="title:tip.maintenance" title="Actualizar, reinstalar/reparar o desinstalar ROG Monitor" data-i18n="topbar.maintenance">MANTENIMIENTO</button>
+          <button id="drivers-btn" class="ghost" data-i18n="topbar.drivers" data-i18n-attr="title:drivers.tip" title="Inventario de drivers de solo lectura y la orden para actualizarlos con tu gestor de paquetes">DRIVERS</button>
           <button id="report-btn" class="ghost" data-i18n="topbar.report" data-i18n-attr="title:tip.report" title="Abre un issue en el repositorio de GitHub con la información del sistema ya escrita">REPORTAR ERROR</button>
           <button id="quit-btn" class="ghost" data-i18n="topbar.quit" data-i18n-attr="title:topbar.quit_title" title="Cerrar ROG Monitor por completo (sale de la bandeja y detiene el monitor)">SALIR</button>
         </div>
@@ -321,7 +323,7 @@
             <div><label data-i18n="common.network">Red</label><b id="net">--</b></div>
             <div data-i18n-attr="title:tip.load" title="Load average: tareas activas o esperando CPU/IO en los últimos 1, 5 y 15 minutos. En este equipo, cerca de 20 equivale a todos los hilos ocupados."><label data-i18n="common.load">Carga</label><b id="load">--</b></div>
             <div><label data-i18n="common.battery">Batería</label><b id="battery">--</b></div>
-            <div><label data-i18n="common.asus_profile">Perfil ASUS</label><b id="asus-profile">--</b></div>
+            <div id="asus-profile-cell"><label id="asus-profile-label" data-i18n="common.asus_profile">Perfil ASUS</label><b id="asus-profile">--</b><small id="platform-profile-choices" class="profile-choices hidden"></small></div>
           </div>
         </div>
       </article>
@@ -902,6 +904,7 @@
   <script src="ui-utils.js"></script>
   <script src="cpu-info.js"></script>
   <script src="gpu-info.js"></script>
+  <script src="drivers-info.js"></script>
   <script src="capability-reasons.js"></script>
   <script src="process-action-view.js"></script>
   <script src="battery.js"></script>

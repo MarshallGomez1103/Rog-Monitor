@@ -165,6 +165,7 @@ const MODALS = [
   { name: 'config',      modal: '#config-modal',    open: '#config-btn',    close: '#config-close' },
   { name: 'alerts',      modal: '#alerts-modal',    open: '#alerts-btn',    close: '#alerts-close' },  // sin GUARDAR Y APLICAR
   { name: 'benchmarks',  modal: '#benchmark-modal', open: '#benchmark-btn', close: '#benchmark-close' }, // sin lanzar benchmark
+  { name: 'drivers',     modal: '#drivers-modal',   open: '#drivers-btn',   close: '#drivers-close' },   // solo lectura: nunca instala
 ];
 
 /* ---------------- ejecución ---------------- */

@@ -1989,7 +1989,21 @@ function update(stats) {
     ? `${bat.capacity}%${bat.charge_limit ? ' (' + t('battery.charge_limit_inline', { pct: bat.charge_limit }) + ')' : ''}`
     : '--';
   if (window.RogBattery) window.RogBattery.render(bat);
-  $('asus-profile').textContent = stats.asus_profile || '--';
+  // Perfil: «Perfil ASUS» con asus-wmi; en otros fabricantes, platform_profile genérico + opciones
+  // (solo lectura: cambiarlo requiere root y el helper privilegiado, que aún no existe).
+  const pv = window.RogDrivers ? window.RogDrivers.profileView(stats) : { value: stats.asus_profile || '--', labelKey: 'common.asus_profile', choices: '', title: '' };
+  $('asus-profile').textContent = pv.value;
+  const profileLabel = $('asus-profile-label');
+  if (profileLabel && profileLabel.dataset.i18n !== pv.labelKey) {
+    profileLabel.dataset.i18n = pv.labelKey;
+    profileLabel.textContent = t(pv.labelKey);
+  }
+  const choicesEl = $('platform-profile-choices');
+  if (choicesEl) {
+    choicesEl.textContent = pv.choices;
+    choicesEl.classList.toggle('hidden', !pv.choices);
+  }
+  $('asus-profile-cell')?.setAttribute('title', pv.title);
 
   /* power source */
   const src = $('power-source');
@@ -2479,6 +2493,7 @@ $('alerts-btn').addEventListener('click', openAlertsModal);
 // window al cargar diagnostics.js (después de app.js); el callback lo resuelve tarde.
 $('diag-btn').addEventListener('click', () => { closeControlMenus(); if (window.openDiag) window.openDiag(); });
 $('commands-btn').addEventListener('click', () => { closeControlMenus(); if (window.openCommands) window.openCommands(); });
+$('drivers-btn')?.addEventListener('click', (event) => { closeControlMenus(); if (window.RogDrivers) window.RogDrivers.open(event.currentTarget); });
 $('alerts-close').addEventListener('click', () => $('alerts-modal').classList.add('hidden'));
 $('alerts-modal').addEventListener('click', (e) => {
   if (e.target === $('alerts-modal')) $('alerts-modal').classList.add('hidden');
