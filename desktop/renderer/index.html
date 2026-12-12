@@ -380,6 +380,7 @@
             <button id="export-events" class="ghost" data-i18n="common.export" data-i18n-attr="title:tip.export_events" title="Guardar el registro de eventos como .txt">EXPORTAR</button>
           </h2>
           <ul id="events" role="log" aria-live="off" aria-relevant="additions" data-i18n-attr="aria-label:block.events" aria-label="Eventos"><li class="dim" data-i18n="events.none">sin eventos</li></ul>
+          <button type="button" id="events-more" class="ghost list-more" hidden></button>
           <p class="note dim" id="events-help" data-i18n="events.help">🌡 <b>Thermal throttling</b> = la CPU
             baja su frecuencia un instante para no pasar de su temperatura límite
             (~100 °C). Es una protección normal del procesador bajo carga fuerte.
@@ -531,6 +532,7 @@
           <tbody id="allprocs-body"></tbody>
         </table>
       </div>
+      <button type="button" id="allprocs-more" class="ghost list-more" hidden></button>
       <button class="ghost modal-close" id="allprocs-close" data-i18n="common.close">Cerrar</button>
     </div>
   </div>
@@ -907,6 +909,7 @@
   <script src="battery.js"></script>
   <script src="disks.js"></script>
   <script src="procs-table.js"></script>
+  <script src="paged-list.js"></script>
   <script src="widget-status-view.js"></script>
   <script src="chart-editor-model.js"></script>
   <script src="charts-catalog.js"></script>

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- App: los eventos y el modal de todos los procesos muestran 10 filas y un botón "Mostrar 10 más"; cambiar de filtro, de orden o reabrir vuelve a 10, y el refresco de cada pocos segundos conserva lo que ya abriste. Los eventos usan los 60 que guarda el backend (antes 30). El orden por CPU, RAM, PID o nombre sigue en las cabeceras.
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.

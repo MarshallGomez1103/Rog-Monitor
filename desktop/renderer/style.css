@@ -1148,7 +1148,7 @@ html.fan-eco .fan-blades { animation-timing-function: steps(10); }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
 
-#events { list-style: none; max-height: 240px; overflow-y: auto; font-size: 13.5px; }
+#events { list-style: none; max-height: 320px; overflow-y: auto; font-size: 13.5px; }
 #events li { padding: 4px 0; border-bottom: 1px dashed var(--hair); }
 #events li time { color: var(--dim); margin-right: 8px; font-family: var(--mono); font-size: 12px; }
 #events li.warn { color: var(--hot); }
@@ -1440,6 +1440,14 @@ body::-webkit-scrollbar { width: 0; }
 .settings-grid label.f-fan { border-left-color: var(--cold); }
 .settings-grid label.f-time { border-left-color: var(--dim); }
 #events-help { margin-top: 8px; }
+/* "Mostrar 10 más": botón plano a lo ancho, sin color extra (mismo tono que el texto tenue) */
+.list-more {
+  display: block; width: 100%; margin-top: 6px; padding: 5px 8px;
+  font-size: 12px; color: var(--dim); border: 1px dashed var(--hair);
+  background: transparent; cursor: pointer; text-align: center;
+}
+.list-more:hover, .list-more:focus-visible { color: var(--ink); border-color: var(--accent); }
+.list-more[hidden] { display: none; }
 
 /* ---------- event filter chips ---------- */
 .event-filter-bar {

@@ -10,7 +10,7 @@ const source = fs.readFileSync(path.join(renderer, 'event-detail.js'), 'utf8');
 const html = fs.readFileSync(path.join(renderer, 'index.html'), 'utf8');
 const EVENTS = [['10:00:00', 'warn', 'CPU caliente', 'thermal']];
 
-function fixture(staticShell = true) {
+function fixture(staticShell = true, paged = false) {
   const ids = new Map();
   const changes = [];
   const translations = {};
@@ -64,12 +64,17 @@ function fixture(staticShell = true) {
     doc.body.innerHTML = shell[0];
   }
   const win = element();
+  if (paged) {
+    const more = element(); more.id = 'events-more';
+    const ctx = { window: win, module: undefined };
+    vm.runInNewContext(fs.readFileSync(path.join(renderer, 'paged-list.js'), 'utf8'), ctx);
+  }
   win.i18n = { register: (map) => Object.assign(translations, map), onChange: (fn) => changes.push(fn) };
   win.t = (key) => translations[key]?.[lang] || key;
   vm.runInNewContext(source, { window: win, document: doc, localStorage: { getItem: () => null, setItem() {} } },
     { filename: path.join(renderer, 'event-detail.js') });
   win.RogEventDetail.init(); win.RogEventDetail.renderList(EVENTS);
-  return { win, doc, ul, render: (events = EVENTS) => win.RogEventDetail.renderList(events),
+  return { win, doc, ul, more: doc.getElementById('events-more'), render: (events = EVENTS) => win.RogEventDetail.renderList(events),
     open() { const row = ul.children[0]; row.focus(); row.dispatch('click'); return row; },
     get: (id) => doc.getElementById('event-detail-' + id),
     setLang(value) { lang = value; changes.forEach((fn) => fn()); } };
@@ -144,4 +149,26 @@ test('sin shell estático: crea un único diálogo y conserva el cierre', () => 
   assert.equal(f.get('modal').getAttribute('aria-labelledby'), 'event-detail-title');
   f.win.dispatch('keydown', { key: 'Escape' });
   assert.equal(f.get('modal').classList.contains('hidden'), true);
+});
+
+test('de 10 en 10: "Mostrar 10 más" amplía la lista y otro filtro vuelve a 10', () => {
+  const f = fixture(true, true);
+  const many = Array.from({ length: 25 }, (_, i) => [`10:00:${String(i).padStart(2, '0')}`, 'info', `Evento ${i}`, 'thermal']);
+  f.render(many);
+  assert.equal(f.ul.children.length, 10);
+  assert.equal(f.more.hidden, false);
+  f.more.dispatch('click');
+  assert.equal(f.ul.children.length, 20);
+  f.more.dispatch('click');
+  assert.equal(f.ul.children.length, 25);
+  assert.equal(f.more.hidden, true);
+  f.render(many);   // el refresco del backend conserva lo que el usuario abrió
+  assert.equal(f.ul.children.length, 25);
+});
+
+test('sin paged-list.js ni botón se muestran todos los eventos', () => {
+  const f = fixture();
+  const many = Array.from({ length: 25 }, (_, i) => ['10:00:00', 'info', `Evento ${i}`, 'thermal']);
+  f.render(many);
+  assert.equal(f.ul.children.length, 25);
 });
