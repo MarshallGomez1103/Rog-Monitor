@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  ROG Monitor: one polkit policy for the root helpers the app starts with pkexec.
+
+  Installed by scripts/install-system.sh to /usr/share/polkit-1/actions/ and removed by
+  rog-monitor-safe-mode.sh uninstall. pkexec matches each action by its exec.path, so only
+  these exact root-owned files (copied root:root 0755 to /usr/local/libexec/rog-monitor)
+  get it; anything else still uses polkit's default pkexec action.
+
+  auth_admin_keep: the administrator password is still required, but polkit remembers it
+  for a few minutes in the same session, so applying several settings in a row no longer
+  asks once per click. Remote and inactive sessions get no shortcut (auth_admin / no).
+
+  calibrate-fans.sh is left out on purpose: fan calibration keeps polkit's default prompt.
+-->
+<policyconfig>
+  <vendor>ROG Monitor</vendor>
+  <vendor_url>https://github.com/MarshallGomez1103/rog-monitor</vendor_url>
+
+  <action id="org.rogmonitor.ctl">
+    <description>Change ROG Monitor system settings</description>
+    <message>ROG Monitor needs administrator rights to change a system setting</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/rog-monitor/rog-ctl.sh</annotate>
+  </action>
+
+  <action id="org.rogmonitor.power-control">
+    <description>Apply ROG Monitor power limits</description>
+    <message>ROG Monitor needs administrator rights to apply power limits</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/rog-monitor/apply-power-control.sh</annotate>
+  </action>
+
+  <action id="org.rogmonitor.gpu-clocks">
+    <description>Apply ROG Monitor GPU clock offsets</description>
+    <message>ROG Monitor needs administrator rights to change GPU clocks</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/rog-monitor/apply-gpu-clocks.sh</annotate>
+  </action>
+
+  <action id="org.rogmonitor.asusd">
+    <description>Set up asusd for ROG Monitor</description>
+    <message>ROG Monitor needs administrator rights to set up asusd</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/rog-monitor/enable-asusd.sh</annotate>
+  </action>
+
+  <action id="org.rogmonitor.safe-mode">
+    <description>ROG Monitor safe mode and uninstall</description>
+    <message>ROG Monitor needs administrator rights to stop or remove its system services</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/rog-monitor/rog-monitor-safe-mode.sh</annotate>
+  </action>
+</policyconfig>

@@ -111,7 +111,8 @@ uninstall_system() {
         "$P/etc/tmpfiles.d/rog-monitor-rapl.conf" \
         "$P/etc/profile.d/rog-aura-only.sh" \
         "$P/usr/local/bin/asusd" \
-        "$P/usr/local/share/dbus-1/system.d/asusd.conf"
+        "$P/usr/local/share/dbus-1/system.d/asusd.conf" \
+        "$P/usr/share/polkit-1/actions/org.rogmonitor.helpers.policy"
     act rm -rf -- "$P/etc/systemd/system/rog-thermal-guardian.service.d"
     act rm -rf -- "$P/usr/local/share/asusd"
     act rm -rf -- "$P/run/rog-monitor"   # marcador de calibración (tmpfs)

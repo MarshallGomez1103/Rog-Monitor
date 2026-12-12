@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Security / UX: a polkit policy (`polkit/org.rogmonitor.helpers.policy`) for the exact root-owned helpers in `/usr/local/libexec/rog-monitor/`. The administrator password is still required, but polkit keeps it for a few minutes in the active local session, so applying several settings in a row asks once. Remote and inactive sessions get no shortcut, fan calibration keeps the default prompt, and on Fedora Atomic (read-only `/usr`) the installer skips it. Run `sudo bash scripts/install-system.sh` again to install it; safe-mode uninstall removes it.
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.

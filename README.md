@@ -263,8 +263,9 @@ mode (on by default the first time you enable it) the guardian logs
 `[SIM] would write ...` and writes nothing, so you can read its
 `decision=... reason=...` journal lines before letting it act. Further
 "Guardian 2.0" work (one owner per fan/power attribute, a scheduled silent
-mode, configurable response curves) and a single polkit-backed privileged
-helper are future work, not part of this release.
+mode, configurable response curves) is future work. A polkit policy now keeps the
+administrator password for a few minutes in the active session, so several settings in a
+row ask once (see SECURITY.md); a single resident helper is still future work.
 
 ### TUI (terminal)
 
