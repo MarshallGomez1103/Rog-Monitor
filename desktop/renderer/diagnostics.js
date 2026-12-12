@@ -191,9 +191,9 @@ function _buildKeyboard() {
    ============================================================ */
 function _buildDiagModal() {
   return `
-  <div id="diag-modal" class="modal hidden">
+  <div id="diag-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="diag-title">
     <div class="modal-card diag-card">
-      <h3 data-i18n="diag.title">${_dt('diag.title')}</h3>
+      <h3 id="diag-title" data-i18n="diag.title">${_dt('diag.title')}</h3>
 
       <p class="diag-section-title" data-i18n="diag.info_section">${_dt('diag.info_section')}</p>
       <div class="diag-cards-grid" id="diag-info-grid"></div>

@@ -333,6 +333,13 @@ const PENDING_PROFILE_MS = 8000;
 function normalizeProfile(p) {
   return p === 'quiet' ? 'power-saver' : p;
 }
+// a11y: el seleccionado de un segmento no se dice solo con color: .active + aria-pressed.
+// Solo toca el DOM si cambia (update() corre cada segundo).
+function setSegActive(btn, on) {
+  btn.classList.toggle('active', on);
+  const v = on ? 'true' : 'false';
+  if (btn.getAttribute('aria-pressed') !== v) btn.setAttribute('aria-pressed', v);
+}
 let auraState = null;
 let auraBootstrapped = false;
 let auraProfileSelection = '';
@@ -410,9 +417,9 @@ function applyAppearance() {
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.mode = real;
   document.querySelectorAll('#mode-seg button').forEach((b) =>
-    b.classList.toggle('active', b.dataset.mode === mode));
+    setSegActive(b, b.dataset.mode === mode));
   document.querySelectorAll('.theme-card').forEach((c) => {
-    c.classList.toggle('active', c.dataset.theme === theme);
+    setSegActive(c, c.dataset.theme === theme);
     const def = THEMES.find(([id]) => id === c.dataset.theme);
     if (def) {
       const [bg, accent] = def[real === 'dark' ? 3 : 4];
@@ -964,7 +971,8 @@ function renderModeGrid(selectedValue) {
     const reason = window.RogCapabilityReasons.reasonText(tile);
     const title = escapeHtml(reason || tile.label);
     const ariaDisabled = (!tile.supported) ? ' aria-disabled="true"' : '';
-    return `<button class="mode-tile ${stateClass}" data-mode="${escapeHtml(tile.id)}" data-kind="${escapeHtml(tile.kind)}" title="${title}"${ariaDisabled}>
+    // a11y: el modo activo también por aria-pressed (no solo el color de .mode-active).
+    return `<button type="button" class="mode-tile ${stateClass}" data-mode="${escapeHtml(tile.id)}" data-kind="${escapeHtml(tile.kind)}" title="${title}" aria-pressed="${isActive}"${ariaDisabled}>
       <span class="mode-icon">${escapeHtml(tile.icon)}</span>
       <span class="mode-label">${escapeHtml(tile.label)}</span>
       ${reason && !tile.supported ? `<span class="mode-reason">${escapeHtml(reason)}</span>` : ''}
@@ -1938,9 +1946,9 @@ function update(stats) {
     }
   }
   document.querySelectorAll('#profile-seg button').forEach((b) =>
-    b.classList.toggle('active', b.dataset.profile === shownProfile));
+    setSegActive(b, b.dataset.profile === shownProfile));
   document.querySelectorAll('#gpu-seg button').forEach((b) => {
-    b.classList.toggle('active', b.dataset.gpu === gpu.mode);
+    setSegActive(b, b.dataset.gpu === gpu.mode);
     b.classList.toggle('busy', gpuBusy);
   });
 
@@ -2062,7 +2070,9 @@ function closeControlMenus(except = '') {
     panel.classList.toggle('hidden', name !== except);
   });
   document.querySelectorAll('[data-menu-toggle]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.menuToggle === except);
+    const open = btn.dataset.menuToggle === except;
+    btn.classList.toggle('active', open);
+    btn.setAttribute('aria-expanded', String(open));
   });
 }
 
@@ -2129,7 +2139,7 @@ document.querySelectorAll('#profile-seg button').forEach((btn) => {
     pendingProfileTs = Date.now();
     pendingProfileConfirmed = false;
     document.querySelectorAll('#profile-seg button').forEach((b) =>
-      b.classList.toggle('active', b === btn));
+      setSegActive(b, b === btn));
     const label = t(PROFILE_KEY[profile] || 'profile.balanced');
     const res = await window.rog.setProfile(profile);
     if (!res.ok) {
@@ -2333,7 +2343,7 @@ function buildLangGrid() {
   const active = window.i18n ? window.i18n.get() : 'es';
   const langs = (window.i18n && window.i18n.LANG_META) || LANG_FALLBACK;
   grid.innerHTML = langs.map((l) => `
-    <button class="lang-option${l.code === active ? ' active' : ''}" data-lang="${l.code}" type="button">
+    <button class="lang-option${l.code === active ? ' active' : ''}" data-lang="${l.code}" type="button" aria-pressed="${l.code === active}">
       <span class="lang-flag">${l.code.toUpperCase()}</span>
       <span class="lang-name">${l.native || l.label}</span>
     </button>`).join('');
@@ -2342,7 +2352,7 @@ function buildLangGrid() {
       if (window.i18n) window.i18n.set(btn.dataset.lang);
       // Actualizar estado activo en el grid sin reconstruir
       grid.querySelectorAll('.lang-option').forEach((b) =>
-        b.classList.toggle('active', b.dataset.lang === btn.dataset.lang));
+        setSegActive(b, b.dataset.lang === btn.dataset.lang));
     });
   });
 }

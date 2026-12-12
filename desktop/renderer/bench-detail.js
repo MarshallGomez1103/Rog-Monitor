@@ -214,6 +214,9 @@
     modal = document.createElement('div');
     modal.id = 'bench-detail-modal';
     modal.className = 'modal hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'benchd-title');
     modal.innerHTML = `
       <div class="modal-card wide benchd-card">
         <h3 id="benchd-title">Benchmark</h3>
