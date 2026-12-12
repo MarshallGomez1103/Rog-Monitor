@@ -2220,6 +2220,16 @@ const ROADMAP_TODO = [
             ko: '상태: 부분 완료 — 완료: 모든 디스크 온도(NVMe hwmon, SATA drivetemp 또는 경과 시간이 표시된 SMART 캐시), 마지막·다음 TRIM(fstrim.timer)과 연속 TRIM(discard), 저장된 최근 SMART 자체 검사. 남음: 앱에서 자체 검사 시작(새 root 작업 필요), 예측 알림, 온도 기록',
           },
           {
+            es: 'Vista de uso de espacio bajo demanda y de solo lectura (treemap tipo WizTree con navegación por carpetas, archivos más grandes y totales por extensión) desde el panel de Discos; el análisis corre en otro proceso.',
+            en: 'On-demand, read-only disk space view (WizTree-like treemap with folder drill-down, largest files and per-extension totals) from the Disks panel; the scan runs in a separate process.',
+            fr: 'Vue de l’espace disque à la demande et en lecture seule (treemap façon WizTree avec navigation par dossier, plus gros fichiers et totaux par extension) depuis le panneau Disques ; l’analyse tourne dans un processus séparé.',
+            it: 'Vista dello spazio su disco su richiesta e in sola lettura (treemap stile WizTree con navigazione per cartelle, file più grandi e totali per estensione) dal pannello Dischi; l’analisi gira in un processo separato.',
+            pt: 'Vista de uso de espaço a pedido e só de leitura (treemap estilo WizTree com navegação por pastas, maiores ficheiros e totais por extensão) a partir do painel Discos; a análise corre noutro processo.',
+            zh: '从磁盘面板按需打开的只读磁盘空间视图（WizTree 式矩形树图，可逐级进入文件夹，含最大文件与按扩展名统计），扫描在独立进程中运行。',
+            ja: 'ディスクパネルから開くオンデマンド・読み取り専用の容量ビュー（WizTree 風ツリーマップ、フォルダーの掘り下げ、最大ファイル、拡張子別合計）。スキャンは別プロセスで実行。',
+            ko: '디스크 패널에서 여는 온디맨드·읽기 전용 공간 사용량 보기(WizTree식 트리맵, 폴더 탐색, 가장 큰 파일, 확장자별 합계). 분석은 별도 프로세스에서 실행.',
+          },
+          {
             es: 'Autotests SMART, alertas de fallo predictivo e historial de temperatura por disco (las estadísticas en vivo de solo lectura y el SMART bajo demanda ya están desde v18)',
             en: 'SMART self-tests, predictive-failure alerts and per-disk temperature history (live read-only stats and on-demand SMART already shipped in v18)',
             fr: 'Auto-tests SMART, alertes de défaillance prédictive et historique de température par disque (statistiques en direct en lecture seule et SMART à la demande déjà livrés en v18)',

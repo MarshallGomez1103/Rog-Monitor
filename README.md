@@ -148,6 +148,8 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
 - **My system**: provenance report (manufacturer, BIOS, install estimate, disk and
   battery usage) where every value shows its source and confidence; values Linux does
   not expose, such as CPU/GPU lifetime hours, are labelled as not exposed.
+- **Disk space view** (desktop app): on-demand, read-only treemap of a folder you pick,
+  with drill-down, largest files and per-extension totals. It never deletes files.
 - **FPS overlay**: MangoHud log integration, opt-in.
 
 ### Desktop app (Electron + Python)

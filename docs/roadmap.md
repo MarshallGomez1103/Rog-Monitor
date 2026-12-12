@@ -160,8 +160,11 @@ The standout features that make ROG Monitor unique.
   `smartctl` JSON (shown at its power-on hour: smartctl gives no wall-clock date), in the
   disks panel and the TUI. **Missing:** starting SMART self-tests from the app (needs a new
   root action in `rog-ctl.sh`; the panel shows the `sudo smartctl -t short` command instead),
-  predictive-failure alerts and per-disk temperature history (live read-only stats +
-  on-demand SMART shipped in v18).
+  predictive-failure alerts, per-disk temperature history and "open in file manager" from
+  the treemap (live read-only stats + on-demand SMART shipped in v18). **Also done:** an
+  on-demand, read-only disk space view (WizTree-like squarified treemap with drill-down,
+  largest files and per-extension totals) from the Disks panel; the scan runs in a
+  separate process.
 * [~] **System provenance / anti-scam report** — *partial*. **Done (Unreleased):** a
   **My System Info** view (app: System → My system; TUI: `s`) with DMI manufacturer, model
   and BIOS, an OS-install estimate (root filesystem birth time, `/etc/machine-id`,
