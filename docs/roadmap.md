@@ -128,10 +128,12 @@ The standout features that make ROG Monitor unique.
   bundles all four. (`game_session.py` is the base.)
 * [~] **Serious benchmarks** — *partial*. **Done (v21):** reproducible CPU and local-GPU
   load tests with recorded conditions, warm-up, repetitions, p50 / p95 / p99, throughput,
-  throttle events, fan-cap verdict and export. **Missing:** the GPU Path Tracing stress in
-  Vulkan (BVH build on the CPU, graceful without RT cores — do **not** assume RTX), the CPU
-  AVX / int / float split reported per P-core / E-core, and a clear verdict:
-  stable / throttling / headroom.
+  throttle events, fan-cap verdict and export. **Done (unreleased):** a clear per-run verdict
+  (stable / throttling / headroom) with the reasons and numbers that decided it, and the
+  CPU int / float / bulk split reported per P-core / E-core (pinned workers), in the app and
+  the terminal report. **Missing:** the GPU Path Tracing stress in Vulkan (BVH build on the
+  CPU, graceful without RT cores — do **not** assume RTX) and an honest AVX measurement
+  (needs native code; not faked).
 * [ ] **Guardian 2.0** — *future (owner decision, not scheduled)*. **Done (v21):** simulation
   mode (on by default the first time), every decision logged with its reason, gradual and
   crash-safe power restore. **Future work:** one owner per fan/power attribute (asusd also

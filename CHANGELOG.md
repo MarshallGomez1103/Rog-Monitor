@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Benchmarks: every run now has a **verdict** — STABLE, THROTTLING or HEADROOM — with the one or two reasons that decided it, with numbers (p95 temperature vs TjMax / alert limit, throughput drop between the first and last third, package throttle time, CPU clock vs max, fan-cap verdict). Pure `compute_verdict` with table-driven tests; named thresholds in `docs/BENCHMARKS.md`. Shown in the benchmark detail view (neutral; amber/red only for THROTTLING) and in the new terminal report (`python -m rog_monitor.benchmarks cpu --text`), 8 languages.
+- Benchmarks: CPU **sub-tests by operation type** (integer, floating point, "bulk" native-stdlib `zlib.crc32`) per P-core / E-core group on Intel hybrid CPUs (one group otherwise), one worker pinned per logical CPU with `os.sched_setaffinity` (falls back to unpinned and says so). Run after the CPU test in the app (`--split-seconds 3`, about 12 s on 4 CPUs, about 25 s on a hybrid laptop) or alone with `split`. **AVX is not measured**: it needs native code, and the app, the terminal report and the docs say so instead of faking it. `SIGTERM` now stops the load workers cleanly.
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.
