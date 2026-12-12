@@ -58,6 +58,7 @@ class ParseArgs(unittest.TestCase):
         flags = {
             "--once": "once", "--desktop": "desktop", "--json": "json",
             "--json-stream": "json_stream", "--procs-all": "procs_all",
+            "--json-summary": "json_summary",
             "--no-gpu": "no_gpu",
         }
         for flag, attr in flags.items():
@@ -189,6 +190,22 @@ class MainModes(unittest.TestCase):
         # prime de lectores por delta antes de la foto
         app.procs.read.assert_called_once_with()
         app.rapl.read_watts.assert_called_once_with()
+        self.sleep.assert_called_once_with(0.5)
+
+    def test_json_summary_prints_the_small_widget_json(self):
+        snap = {"schema": 1, "version": "22.0.0", "ts": 1.5, "ppd_profile": "quiet",
+                "cpu": {"avg": 90.0, "usage": 12.25}, "gpu": {"active": None},
+                "limits": {"cpu": [70, 85, 92], "gpu": [60, 75, 83]}}
+        self.FakeApp.snapshots = iter([json.dumps(snap)])
+        rc, out, _ = run_main(["--json-summary"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.count("\n"), 1)
+        data = json.loads(out)
+        self.assertEqual(data["cpu"], {"temp": 90.0, "usage": 12.2, "level": "hot"})
+        self.assertEqual(data["gpu"]["level"], "na")
+        self.assertEqual(data["profile"], "power-saver")
+        app = self.FakeApp.instances[0]
+        app.procs.read.assert_called_once_with()
         self.sleep.assert_called_once_with(0.5)
 
     def test_json_schema_two_is_opt_in_and_legacy_still_works(self):
