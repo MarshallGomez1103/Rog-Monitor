@@ -684,6 +684,25 @@ main {
 /* El último bloque de cada columna se estira para llenar la altura → sin hueco. */
 .col > .block:last-child { flex: 1 1 auto; }
 
+/* Tablero que aprovecha el espacio (dashboard.js + layout-pack.js). Lo de arriba es la
+   maquetación de reserva (sin JS); con main.dash-packed todas las tarjetas pasan a una
+   sola rejilla de N pistas iguales y filas finas de --dash-unit: dashboard.js da a cada
+   tarjeta su pista (grid-column), su alto en filas (grid-row) y min-height para igualar
+   los fondos. Las columnas y el .split siguen en el DOM (orden guardado, arrastre) pero
+   no generan caja. */
+main.dash-packed {
+  grid-template-columns: repeat(var(--dash-tracks, 2), minmax(0, 1fr));
+  grid-auto-rows: var(--dash-unit, 4px);
+  row-gap: 0;
+  align-items: start;
+}
+main.dash-packed > .col,
+main.dash-packed .split { display: contents; }
+main.dash-packed .block { min-width: 0; }
+/* Solo durante la medición (un reflow, nunca se pinta): Procesos con sus 5 filas base. */
+main.dash-measuring #procs-body tr:nth-child(n+6) { display: none; }
+
+
 .block {
   position: relative;
   background: var(--panel);
@@ -1625,3 +1644,14 @@ html[data-theme="thomas"] body {
 }
 html[data-theme="thomas"] :is(.lamp, .dot, .periph-dot) { border-radius: 1px; box-shadow: none; }
 html[data-theme="thomas"] #gpu-block .widget-empty-msg .empty-icon::before { content: "\2B1A"; }
+
+/* Ventanas pequeñas: tarjetas más densas (menos margen y separación, mismo contenido).
+   Al final del archivo para ganar a las reglas base de .block/.bignum/.statgrid. */
+@media (max-width: 1440px), (max-height: 820px) {
+  main { gap: 12px; padding: 12px 16px; }
+  .col { gap: 12px; }
+  .block { padding: 12px 14px; }
+  .block h2 { margin-bottom: 9px; }
+  .bignum { font-size: 44px; margin: 2px 0 10px; }
+  .statgrid { gap: 8px 12px; }
+}
