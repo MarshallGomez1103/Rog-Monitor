@@ -279,6 +279,7 @@
         else _filters[axis].add(key);
         _saveFilters();
         _syncChips();
+        if (_pager) _pager = _paged.reset(_pager);   /* otro filtro: vuelve a los 10 más recientes */
         _renderList(_lastEvents);
       });
       bar.appendChild(btn);
@@ -303,19 +304,35 @@
   }
 
   /* ------------------------------------------------------------------ list render */
+  /* De 10 en 10 (RogPagedList): sin el botón o sin el módulo se muestran todos. */
+  const _paged = (typeof window !== 'undefined' && window.RogPagedList) || null;
+  let _pager = _paged ? _paged.createPager() : null;
+
+  function _moreButton() {
+    const btn = _paged ? document.getElementById('events-more') : null;
+    if (btn && !btn.dataset.wired) {
+      btn.dataset.wired = '1';
+      btn.addEventListener('click', () => { _pager = _paged.more(_pager); _renderList(_lastEvents); });
+    }
+    return btn;
+  }
+
   function _renderList(events) {
     _lastEvents = events || [];
     const ul = document.getElementById('events');
     if (!ul) return;
 
     const filtered = _lastEvents.filter(_matches);
+    const moreBtn = _moreButton();
+    if (moreBtn) _paged.syncButton(moreBtn, _pager, filtered.length, _t);
 
     if (!filtered.length) {
       ul.innerHTML = `<li class="dim">${_esc(_t('events.none'))}</li>`;
       return;
     }
 
-    ul.innerHTML = filtered.map((e) => {
+    const shown = moreBtn ? _paged.visible(_pager, filtered) : filtered;
+    ul.innerHTML = shown.map((e) => {
       const [ts, level, msg, rawKey, ctx] = e;
       const key = _resolveKey(rawKey);
       const type = ctx && ctx.type ? ctx.type : 'telemetry';

@@ -13,6 +13,7 @@
   the same Xvfb test. Electron stays the default.
 - CI: new `tauri-shell` job (rustfmt, clippy with warnings as errors, Rust tests, release
   build, launch under Xvfb with a RAM check).
+- App: los eventos y el modal de todos los procesos muestran 10 filas y un botón "Mostrar 10 más"; cambiar de filtro, de orden o reabrir vuelve a 10, y el refresco de cada pocos segundos conserva lo que ya abriste. Los eventos usan los 60 que guarda el backend (antes 30). El orden por CPU, RAM, PID o nombre sigue en las cabeceras.
 
 ## 22.0.0 — 2026-10-14
 

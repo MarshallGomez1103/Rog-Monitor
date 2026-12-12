@@ -2011,7 +2011,9 @@ function update(stats) {
   }
 
   /* events — [hora, nivel, msg, categoría, ctx]; 4º y 5º opcionales (aditivos) */
-  const events = (stats.events || []).slice(-30).reverse();
+  // Todos los que guarda el backend (hasta 60), el más reciente primero; la lista
+  // muestra 10 y "Mostrar 10 más" (event-detail.js + paged-list.js).
+  const events = (stats.events || []).slice(-60).reverse();
   const eventsSig = (window.i18n ? window.i18n.get() : '') + '\n' + events.map((e) => `${e[0]}|${e[1]}|${e[2]}`).join('\n');
   if (eventsSig === lastEventsSig) { /* sin cambios: no tocar el DOM */ }
   else if (window.RogEventDetail) { lastEventsSig = eventsSig; window.RogEventDetail.renderList(events); }
@@ -3688,6 +3690,14 @@ document.querySelectorAll('#ram-procs th.sortable').forEach((th) => th.addEventL
   let allRows = [];
   let timer = null;
   let sort = createSortState('cpu', 'desc');   // por defecto: mayor uso de CPU primero
+  // 10 filas y "Mostrar 10 más"; el límite se mantiene en el refresco de cada 3 s.
+  // Sin paged-list.js (o sin el botón) se muestran todas las filas, como antes.
+  const paged = window.RogPagedList || {
+    createPager: () => null, reset: (p) => p, more: (p) => p,
+    visible: (_p, items) => items, syncButton: () => {},
+  };
+  const moreBtn = $('allprocs-more');
+  let pager = paged.createPager();
 
   function rowHtml(p) {
     const core = procCoresHtml(p);
@@ -3707,8 +3717,9 @@ document.querySelectorAll('#ram-procs th.sortable').forEach((th) => th.addEventL
     const table = $('allprocs');
     if (table) table.dataset.sortCol = colClass(sort.key);
     body.innerHTML = rows.length
-      ? rows.map(rowHtml).join('')
+      ? paged.visible(pager, rows).map(rowHtml).join('')
       : `<tr><td colspan="5" class="dim">${t('procs.all_none')}</td></tr>`;
+    paged.syncButton(moreBtn, pager, rows.length, t);
     countEl.textContent = t('procs.all_count', { shown: rows.length, total: allRows.length });
     if (table) applySortIndicators(table, sort);
   }
@@ -3724,6 +3735,7 @@ document.querySelectorAll('#ram-procs th.sortable').forEach((th) => th.addEventL
   }
 
   function open() {
+    pager = paged.reset(pager);
     modal.classList.remove('hidden');
     body.innerHTML = `<tr><td colspan="5" class="dim">${t('procs.all_loading')}</td></tr>`;
     countEl.textContent = '';
@@ -3748,11 +3760,13 @@ document.querySelectorAll('#ram-procs th.sortable').forEach((th) => th.addEventL
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
   });
-  filterEl.addEventListener('input', render);
+  filterEl.addEventListener('input', () => { pager = paged.reset(pager); render(); });
+  if (moreBtn) moreBtn.addEventListener('click', () => { pager = paged.more(pager); render(); });
 
   // Ordenar al hacer clic en la cabecera (1er clic mayor→menor, texto A→Z; 2º invierte)
   modal.querySelectorAll('#allprocs th.sortable').forEach((th) => th.addEventListener('click', () => {
     sort = toggleSort(sort, th.dataset.sort);
+    pager = paged.reset(pager);   // otro orden: los 10 primeros de ese orden
     render();
   }));
 
