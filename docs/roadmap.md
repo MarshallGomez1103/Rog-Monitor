@@ -168,8 +168,12 @@ The standout features that make ROG Monitor unique.
 * [ ] **Smarter, space-aware layout**: auto-fill empty areas (e.g. the gap left when the
   Lighting block is short), denser cards on small windows, and a tidy default arrangement
   so no large dead space remains.
-* [ ] **CoolerControl-level fans**: multiple temperature sources, mixed / function
-  curves, and a GPU fan curve.
+* [x] ~~**CoolerControl-level fans**: multiple temperature sources, mixed / function
+  curves, and a GPU fan curve.~~ Covered by the v22 software fan control: each fan has its
+  own 8-point curve per profile and its own sensor (CPU fan: package; GPU fan: dGPU, and
+  the CPU from 88 °C; mid and extra fans: the hotter of the two), read at a smoothed mean
+  with up-at-once / down-after-hold hysteresis, plus the rpm cap and the measured
+  calibration. Nothing more is planned here; the fan code stays as it is.
 * [ ] **Full RGB**: music-by-zone, an OpenRGB bridge for non-ASUS peripherals, and
   AniMe Matrix where present. **Redragon** stays BLOCKED until a Windows USB capture
   (Sinowealth family, documented brick risk) — never send blind commands.
