@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Tauri 2 desktop shell (preview, opt-in) in `desktop/src-tauri/`: same renderer, same
+  backend and the same 67 IPC channels as the Electron shell; ~240 MB vs ~437 MB PSS in
+  the same Xvfb test. Electron stays the default.
+- CI: new `tauri-shell` job (rustfmt, clippy with warnings as errors, Rust tests, release
+  build, launch under Xvfb with a RAM check).
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.
