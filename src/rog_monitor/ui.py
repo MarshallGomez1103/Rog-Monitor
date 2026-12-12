@@ -10,6 +10,8 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from .drivers_view import profile_label as profile_label_of
+
 THEMES = {
     "rog": {
         "accent": "bold red",
@@ -104,7 +106,7 @@ def _grid() -> Table:
 
 
 # Labels are dropped in this order (key letter kept) when the bar is wider than the terminal.
-KEYS_DROP_ORDER = ("u", "i", "f", "e", "t", "g", "p", "v", "q")  # h keeps its label
+KEYS_DROP_ORDER = ("d", "u", "i", "f", "e", "t", "g", "p", "v", "q")  # h keeps its label
 
 
 def keys_bar(t, th, message: str = "", width: int | None = None) -> Text:
@@ -283,7 +285,8 @@ def profile_panel(state, t, th) -> Panel:
     cpu = state["cpu"]
     table = _grid()
     na = f"N/A ({t('na_unavail')})"
-    _kv(table, t("asus_profile"), Text(state["asus_profile"] or na, style=th["accent"]))
+    profile_label, profile_value = profile_label_of(state, t)
+    _kv(table, profile_label, Text(profile_value or na, style=th["accent"]))
     _kv(table, t("ppd_profile"), Text(state["ppd_profile"] or na, style=th["accent"]))
     _kv(table, t("epp"), cpu["epp"] or na)
     gov = Text(cpu["governor"] or na)
@@ -815,11 +818,13 @@ def build(state, t, console_width: int, console_height: int | None = None):
                   border_style=th["border"]),
         )
 
-    if state.get("detail_view") in ("cpu", "gpu"):
+    if state.get("detail_view") in ("cpu", "gpu", "drivers"):
         if state["detail_view"] == "cpu":
             from .cpu_info_view import rows
-        else:
+        elif state["detail_view"] == "gpu":
             from .gpu_info_view import rows
+        else:
+            from .drivers_view import rows
         table = Table.grid(expand=True)
         table.add_column(ratio=1, no_wrap=True, overflow="ellipsis")
         table.add_column(ratio=2, no_wrap=True, overflow="ellipsis")

@@ -1098,7 +1098,8 @@ STRINGS = {
 
 from .cpu_info_view import LABELS as CPU_INFO_LABELS
 from .gpu_info_view import LABELS as GPU_INFO_LABELS
-for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS).items():
+from .drivers_view import LABELS as DRIVERS_LABELS
+for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | DRIVERS_LABELS).items():
     for _lang, _value in _translations.items():
         STRINGS[_lang][_key] = _value
 for _lang, _strings in STRINGS.items():
@@ -1107,6 +1108,8 @@ for _lang, _strings in STRINGS.items():
     _strings['help_body'] += '\ni  ' + _label
     _strings['keys_pairs'].extend([['[', '‹'], [']', '›'], ['u', _strings['gpu.info.title']]])
     _strings['help_body'] += '\n[  ‹\n]  ›\nu  ' + _strings['gpu.info.title']
+    _strings['keys_pairs'].append(['d', _strings['drivers.title']])
+    _strings['help_body'] += '\nd  ' + _strings['drivers.title']
 
 def detect_lang() -> str:
     lang = os.environ.get("LANG", "")

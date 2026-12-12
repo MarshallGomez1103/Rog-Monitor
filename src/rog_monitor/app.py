@@ -27,13 +27,16 @@ from .power_control import PowerControl
 from .procs import ProcReader
 from .cpu_info import CpuInfoReader
 from .gpu_info import GpuInfoReader
+from .cached import Cached
+from .drivers import DriverInventory
+from .platform_profile import PlatformProfileReader
 from .sysinfo import SysReader
 
 THEME_CYCLE = list(ui.THEMES)
 ERROR_LOG = DATA_DIR / "error.log"
 # El escritorio muestra los procesos que quepan en su bloque (hasta PROCS_TOP); la TUI, 5.
 PROCS_TOP = 25
-BOUND_KEYS = frozenset("qhvtpgefiu[]")  # teclas con acción; cualquier otra se ignora
+BOUND_KEYS = frozenset("qhvtpgefiud[]")  # teclas con acción; cualquier otra se ignora
 EVENT_FILTERS = ("all", "warn", "crit")  # filtro de severidad del panel de eventos (f)
 
 
@@ -113,6 +116,11 @@ class App:
         self.alerts = AlertEngine(self.config, self.t)
         self.aura = AuraManager()
         self.power = PowerControl(enabled=not args.no_gpu)
+        self.platform_profile = PlatformProfileReader()
+        # Inventario de drivers (solo TUI, vista «d»): lento (pacman/rpm/dpkg, pci.ids), en
+        # segundo plano y cacheado 300 s; nunca entra en el snapshot JSON (el escritorio lo
+        # pide bajo demanda con rog_monitor.drivers --json).
+        self.drivers = Cached(DriverInventory().read, ttl=300.0, sync_first=False)
 
         secs = int(self.config["history_seconds"])
         self.series = {
@@ -211,6 +219,8 @@ class App:
             "rapl_available": self.rapl.available,
             "asus_profile": active_profile,
             "ppd_profile": safe("ppd_profile", ppd_profile, None),
+            # platform_profile genérico (cualquier fabricante), solo lectura: choices y si hay asus-wmi.
+            "platform_profile": safe("platform_profile", self.platform_profile.read, None),
             "battery": safe("battery", self.battery.read, None),
             "sys": sysd,
             "procs": safe("procs", lambda: self.procs.read(top=PROCS_TOP), list),
@@ -229,17 +239,24 @@ class App:
             "theme": self.theme,
             "detail_view": getattr(self, "detail_view", None),
             "detail_page": getattr(self, "detail_page", 0),
+            "drivers": self._drivers_state(),
             "help_visible": self.help_visible,
             "events_visible": self.events_visible,
             "events_filter": self.events_filter,
             "message": self.message,
         }
 
+    def _drivers_state(self):
+        """Inventario solo mientras la vista «d» está abierta (None = cargando)."""
+        if getattr(self, "detail_view", None) != "drivers" or not hasattr(self, "drivers"):
+            return None
+        return self._safe("drivers", self.drivers.get, None)
+
     def snapshot_json(self, state: dict | None = None) -> str:
         """Serializable snapshot for --json / --json-stream (Electron backend)."""
         state = state or self.sample()
         payload = {k: v for k, v in state.items()
-                   if k not in ("series", "events", "detail_view", "detail_page", "help_visible",
+                   if k not in ("series", "events", "detail_view", "detail_page", "drivers", "help_visible",
                                 "events_visible", "events_filter", "message", "theme")}
         payload["series"] = {name: serie.values() for name, serie in self.series.items()}
         payload["events"] = [list(e) for e in self.alerts.events]
@@ -262,9 +279,9 @@ class App:
             self.detail_view = None
         elif key in ("[", "]"):
             self.detail_page = max(0, getattr(self, "detail_page", 0) + (1 if key == "]" else -1))
-        elif key in ("i", "u"):
+        elif key in ("i", "u", "d"):
             self.detail_page = 0
-            target = "cpu" if key == "i" else "gpu"
+            target = {"i": "cpu", "u": "gpu", "d": "drivers"}[key]
             self.detail_view = None if getattr(self, "detail_view", None) == target else target
             self.help_visible = self.events_visible = False
         elif key == "h":
@@ -427,6 +444,7 @@ class App:
                             # Muestrear aquí avanzaba las gráficas y rompía los deltas.
                             state.update(theme=self.theme,
                                          detail_view=self.detail_view,
+                                         drivers=self._drivers_state(),
                                          detail_page=self.detail_page,
                                          help_visible=self.help_visible,
                                          events_visible=self.events_visible,

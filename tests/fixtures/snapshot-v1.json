@@ -245,6 +245,7 @@
  "cpu_watts": 6.8,
  "rapl_available": true,
  "asus_profile": "performance",
+ "platform_profile": {"available": true, "current": "performance", "choices": ["quiet", "balanced", "performance"], "providers": [], "asus_wmi": true, "source": "/sys/firmware/acpi/platform_profile", "writable": false},
  "ppd_profile": "performance",
  "battery": {
   "capacity": 80,
