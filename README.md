@@ -26,7 +26,7 @@ background internet calls, and no root access for the main monitoring path.
 | 🛡️ **Safe by design** | No telemetry. Monitoring needs no root. Privileged actions go through an allowlist and root only runs root-owned copies. Every change can be undone ([RECOVERY.md](docs/RECOVERY.md)). |
 | 🔔 **Useful alerts** | CPU/GPU heat, throttling, stopped fans, power spikes, RAM / swap pressure and nearly-full disks — with cooldown and hysteresis, no spam. |
 | 📈 **Honest data** | Every panel has one of six states, and a `NO DATA` notice appears if the backend stops sending samples, so stale numbers are never shown as live ([details](#widget-states-and-no-data)). |
-| 🖥️ **Desktop + terminal** | Electron 44 app with 12 themes in 8 languages, and a lightweight TUI (3 color themes) for SSH or a TTY. |
+| 🖥️ **Desktop + terminal** | Electron 44 app with 13 themes in 8 languages, and a lightweight TUI (3 color themes) for SSH or a TTY. |
 
 What changed recently: [CHANGELOG.md](CHANGELOG.md) · what is next: [roadmap](docs/roadmap.md).
 
@@ -128,8 +128,9 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
   and Processes.
 - **Power Center**: CPU/GPU power limit control with firmware clamps (ASUS
   hardware; see below).
-- **12 palettes** x light/dark mode: Magma, Nebula, Ocean, Glacier, Reactor,
-  Graphite, Neon, Sunset, Neon Nights, Cyberpunk, Aurora, and Dawn.
+- **13 palettes** x light/dark mode: Thomas (default: cool graphite with one accent,
+  square indicators, no glow), Magma, Nebula, Ocean, Glacier, Reactor, Graphite, Neon,
+  Sunset, Neon Nights, Cyberpunk, Aurora, and Dawn.
 - **Interactive history charts**: temperature/power or usage mode (CPU % and GPU % on
   0–100, RAM and swap in GiB on 0..total); hover shows the exact value and how many
   seconds ago it was recorded.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- App: new default theme **Thomas** (Thomas Design System): cool graphite, a single signal accent, no background glow, square status indicators and a dotted square instead of a circle for "no data". Amber and red stay for alerts only. The other 12 themes (Neon Nights and Glacier included) remain selectable, and a theme you already picked is kept.
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.
