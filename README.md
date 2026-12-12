@@ -141,16 +141,22 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
   click-through panel in a high-contrast MangoHud style (near-black background,
   bold white numbers, one coloured label per row). The **OVERLAY** button in the
   top bar (or `Ctrl+Shift+O`, or the tray menu) turns it on; the button next to
-  it opens the settings: monitor (Monitor 1 = left-most), one of 7 positions
-  plus an offset, size **S/M/L/XL** (100–200 %, applied live) and each metric on
-  its own (CPU/GPU usage, temperature, watts and clock; RAM; VRAM; FPS; fan RPM;
-  a missing reading shows `—`). On KDE Wayland the compositor ignores the position, so the
-  settings offer an **overlay compatibility mode (XWayland)** that restarts the
-  app and then honours monitor and corner (measured on 2 monitors). A **game
-  mode** writes its own marked block to `~/.config/MangoHud/MangoHud.conf` so
-  MangoHud draws the same metrics inside the game (`mangohud %command%`). It
-  dims and shows `NO DATA` when samples stop for 6 s. Not yet verified over real
-  fullscreen games (see roadmap and ADR-0007).
+  it opens the settings, with a **live preview** of the same card at the top:
+  monitor (Monitor 1 = left-most), one of 7 positions plus an X/Y offset from it
+  (bounded to what fits on that monitor; **Back to the anchor** resets it), size
+  **S/M/L/XL** (100–200 %, applied live), look (**Classic**, the default;
+  **Plain**, text only with a black outline; **Compact row**, everything on one
+  line), the **row order** (↑ ↓ buttons) and each metric on its own (CPU/GPU
+  usage, temperature, watts and clock; RAM; VRAM; FPS; fan RPM; disk read/write;
+  battery % and W; a missing reading shows `—`). On KDE Wayland the compositor
+  ignores the position and the offset, so the settings offer an **overlay
+  compatibility mode (XWayland)** that restarts the app and then honours monitor,
+  corner and offset (measured on 2 monitors). A **game mode** writes its own
+  marked block to `~/.config/MangoHud/MangoHud.conf` so MangoHud draws the same
+  metrics inside the game (`mangohud %command%`; no fans, disk or battery, and
+  MangoHud keeps its own row order). It dims and shows `NO DATA` when samples
+  stop for 6 s. Not yet verified over real fullscreen games (see roadmap and
+  ADR-0007).
 - **First-run wizard**: detects fans, calibrates with `pkexec`, runs CPU/GPU
   benchmarks, and tours the app.
 - **Six widget states** per panel (below) and a `NO DATA` notice when the

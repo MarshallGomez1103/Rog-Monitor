@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Overlay personalizable: 3 aspectos (Clásico, el panel de siempre y por defecto; Sin fondo, solo texto con contorno negro; Fila compacta, todo en una línea), orden de filas con botones subir/bajar (accesibles con teclado), vista previa en vivo dentro del editor (la misma tarjeta que el overlay, con datos en vivo o de ejemplo), desplazamiento X/Y acotado a lo que cabe en el monitor elegido con botón «Volver al anclaje», y métricas nuevas: lectura/escritura de disco (MB/s) y batería % / W (amarillo ≤ 20 % y rojo ≤ 10 % solo descargando). Las preferencias guardadas se migran solas (v3): sin cambiar nada, el overlay se ve igual que antes. Sin temporizadores ni IPC nuevos por muestra; el modo juego MangoHud no cambia y avisa de que disco y batería no se reflejan. `scripts/contrast-check.mjs` comprueba también el contraste de cada aspecto.
+
 ## 22.0.0 — 2026-10-14
 
 - TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.
