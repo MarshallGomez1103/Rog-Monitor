@@ -15,6 +15,10 @@ def _row(*values):
 
 
 LABELS = {
+    "back_hint": _row("Esc · espacio · clic derecho: volver", "Esc · Space · right click: back",
+                      "Échap · Espace · clic droit : retour", "Esc · Spazio · clic destro: indietro",
+                      "Esc · Espaço · clique direito: voltar", "Esc · 空格 · 右键：返回",
+                      "Esc · Space · 右クリック：戻る", "Esc · Space · 우클릭: 뒤로"),
     "lh.key": _row("historial 24 h", "24 h history", "historique 24 h", "storico 24 h",
                    "histórico 24 h", "24 小时历史", "24 時間履歴", "24시간 기록"),
     "lh.title": _row("HISTORIAL PERSISTENTE · ÚLTIMAS 24 h", "LONG-TERM HISTORY · LAST 24 h",
@@ -97,4 +101,50 @@ def rows(summary, t, spark_width: int = 32):
         unit = info.get("unit", "")
         out.append((t(f"lh.{m}"), _num(info.get("min"), unit), _num(info.get("avg"), unit),
                     _num(info.get("max"), unit), unit, sparkline(info.get("spark"), spark_width)))
+    return out
+
+
+def fit(values, width: int) -> list:
+    """`values` stretched or squeezed to exactly `width` columns (bucket mean when there are
+    more values, nearest value when there are fewer), so a chart always fills its width."""
+    data = list(values or [])
+    if width <= 0 or not data:
+        return []
+    n = len(data)
+    if n >= width:
+        out = []
+        for i in range(width):
+            grp = [v for v in data[i * n // width:(i + 1) * n // width] if v is not None]
+            out.append(sum(grp) / len(grp) if grp else None)
+        return out
+    return [data[i * n // width] for i in range(width)]
+
+
+def scale(lo, hi, unit: str) -> tuple[float, float]:
+    """Y range for a chart: a little room above and below, never empty; % stays 0..100."""
+    if unit == "%":
+        return 0.0, 100.0
+    lo, hi = float(lo), float(hi)
+    pad = max(1.0, (hi - lo) * 0.1)
+    lo = max(0.0, lo - pad)
+    return lo, max(hi + pad, lo + 1.0)
+
+
+def charts(summary, t, width: int, rows_each: int) -> list[tuple]:
+    """[(title_parts, y_hi, y_lo, chart_lines)] for the metrics with data: one chart of
+    `rows_each` rows and `width` cells each (the y labels are drawn by the caller)."""
+    from .graph import render
+
+    out = []
+    metrics = (summary or {}).get("metrics") or {}
+    for m in METRICS:
+        info = metrics.get(m)
+        if not info or info.get("max") is None:
+            continue
+        unit = info.get("unit", "")
+        lo, hi = scale(info.get("min") if info.get("min") is not None else 0, info["max"], unit)
+        lines = render(fit(info.get("spark"), width), width, rows_each, lo, hi)
+        title = (t(f"lh.{m}"), _num(info.get("min"), unit), _num(info.get("avg"), unit),
+                 _num(info.get("max"), unit), unit)
+        out.append((title, hi, lo, lines))
     return out
