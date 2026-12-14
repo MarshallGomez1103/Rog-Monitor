@@ -306,8 +306,11 @@ pending (see the changelog).
   automatic (finds the beat and its tempo), kick drum, snare, bass, vocals, the
   whole song, or the classic volume mode.
 - Aura profiles stored in `~/.config/rog-monitor/aura.json`.
-- Third-party USB RGB keyboard detection is present; write control is blocked
-  until the protocol is verified.
+- External RGB keyboards and mice are detected generically (USB or Bluetooth,
+  vendor family and HID interfaces read from sysfs; no model list, nothing is
+  written to the device). With OpenRGB's SDK server running, the panel marks
+  the devices OpenRGB controls; families known to be fragile (Sinowealth) are
+  only shown.
 
 ### Power Center
 

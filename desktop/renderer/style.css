@@ -1134,7 +1134,10 @@ html.fan-eco .fan-blades { animation-timing-function: steps(10); }
   background: var(--chip); font-size: 12.5px;
 }
 .periph-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--okstate); }
-.periph.pending .periph-dot { background: var(--hot); }
+.periph.pending .periph-dot { background: var(--dim); }
+.periph.careful .periph-dot { background: var(--hot); }
+#peripherals .aura-subhead { display: block; margin-top: 14px; }
+.periph-hint { margin-top: 8px; }
 .periph-name { font-weight: 600; }
 .periph-link { color: var(--dim); font-family: var(--mono); font-size: 11px; }
 .periph-note { flex-basis: 100%; color: var(--dim); font-size: 11.5px; }

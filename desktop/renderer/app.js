@@ -1142,22 +1142,34 @@ function auraSignature(aura) {
     openrgb: [aura?.openrgb?.available, aura?.openrgb?.sdk_reachable],
     music: aura?.music?.available,
     zones: [aura?.music?.zones?.supported, (aura?.music?.zones?.ids || []).join(','), aura?.music?.zones?.reason_code],
-    periph: (aura?.peripherals || []).map((p) => [p.name, p.link, p.supported]),
+    periph: (aura?.peripherals || []).map((p) => [p.name, p.link, p.status, p.openrgb_name]),
     grid: (aura?.mode_grid || []).map((t) => [t.id, t.supported]),
   });
 }
 
+// External RGB keyboards and mice, detected generically by the backend
+// (bus, vendor family and HID interfaces; no model list). Read only.
+const PERIPH_STATUS = ['openrgb_active', 'openrgb_likely', 'careful', 'lamparray', 'detected'];
 function renderPeripherals(peripherals) {
   const host = $('peripherals');
   if (!peripherals?.length) { host.classList.add('hidden'); host.innerHTML = ''; return; }
   host.classList.remove('hidden');
-  host.innerHTML = peripherals.map((p) => `
-    <div class="periph${p.supported ? '' : ' pending'}">
+  const rows = peripherals.map((p) => {
+    const status = PERIPH_STATUS.includes(p.status) ? p.status : 'detected';
+    const kind = p.kind === 'mouse' ? t('periph.kind_mouse') : t('periph.kind_keyboard');
+    const link = p.link === 'bluetooth' ? 'Bluetooth' : 'USB';
+    const note = t(`periph.${status}`, { name: p.openrgb_name || '', family: p.family || '' });
+    return `
+    <div class="periph${p.supported ? '' : ' pending'}${status === 'careful' ? ' careful' : ''}">
       <span class="periph-dot"></span>
       <span class="periph-name">${escapeHtml(p.name)}</span>
-      <span class="periph-link">${escapeHtml(p.link)} · ${escapeHtml(p.vid_pid)}</span>
-      <span class="periph-note">${p.supported ? 'listo' : escapeHtml(p.note || '')}</span>
-    </div>`).join('');
+      <span class="periph-link">${escapeHtml(kind)} · ${escapeHtml(link)} · ${escapeHtml(p.vid_pid)}</span>
+      <span class="periph-note">${escapeHtml(note)}</span>
+    </div>`;
+  }).join('');
+  const hasKeyboard = peripherals.some((p) => p.kind !== 'mouse');
+  host.innerHTML = `<span class="aura-subhead">${escapeHtml(t('periph.head'))}</span>${rows}`
+    + (hasKeyboard ? `<p class="note periph-hint">${escapeHtml(t('periph.firmware_hint'))}</p>` : '');
 }
 
 function renderAura(aura, resetForm = false) {
