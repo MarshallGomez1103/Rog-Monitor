@@ -503,7 +503,7 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 | `h` | Help |
 | `d` | Driver inventory (read-only; shows the update command to copy, never runs it) |
 | `w` | Disk space: what takes up the most, folder by folder, yours vs the system's, or by file type (`y`). Read-only; moves with the arrows or `j`/`k`, opens with Enter or `o`, goes up with ← or `b`, `r` scans again. Works on Windows and macOS too |
-| `c` | Settings: power profile, GPU mode, fan caps, Gaming cap, charge limit, theme, language and refresh. System changes are confirmed first and show the exact command; Windows and macOS are read-only |
+| `c` | Settings: power profile, GPU mode, fan caps, Gaming cap, charge limit, theme, language, refresh and which of the History, System and Processes panels show. System changes are confirmed first and show the exact command; Windows and macOS are read-only |
 
 When the TUI runs from a git clone (`scripts/install.sh`) and that clone is behind
 GitHub, it asks once on start: **a** updates now (`git pull --ff-only` plus the Python

@@ -43,6 +43,8 @@ DEFAULTS = {
         "zoom_level": 0,
     },
     "dashboard_layout": {},
+    # TUI panels the user turned off in settings (c): "history", "system", "procs"
+    "tui_panels_hidden": [],
     "dashboard_edit_mode": False,
     "aura_draft": {},
     "fan_max_rpm": {},

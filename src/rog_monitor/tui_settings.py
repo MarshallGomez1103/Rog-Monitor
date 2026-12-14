@@ -127,6 +127,9 @@ def _cap_options(top: int) -> list:
     return [None] + list(range(fanstore.CAP_MIN, top + 1, fanstore.CAP_STEP))
 
 
+HIDEABLE_PANELS = ("history", "system", "procs")  # main-screen panels the user can turn off
+
+
 def build_items(state: dict, view: dict) -> list[Item]:
     """The settings list for the current snapshot. `view` is SettingsMode.view()."""
     env = view["env"]
@@ -202,6 +205,10 @@ def build_items(state: dict, view: dict) -> list[Item]:
                       kind="config"))
     items.append(Item("ui.interval", "ui", "set.interval", view.get("interval"),
                       list(INTERVALS), kind="config"))
+    hidden = set(state.get("panels_hidden") or ())
+    for name in HIDEABLE_PANELS:
+        items.append(Item(f"ui.panel.{name}", "ui", f"set.panel_{name}",
+                          "off" if name in hidden else "on", ["on", "off"], kind="config"))
     return items
 
 
@@ -219,6 +226,8 @@ def show_value(item: Item, value, t) -> str:
         return f"{value:g} s"
     if item.key == "ui.lang":
         return f"{value} · {LANG_NAMES.get(value, value)}"
+    if item.key.startswith("ui.panel."):
+        return t("set.shown") if value == "on" else t("set.hidden")
     return str(value)
 
 

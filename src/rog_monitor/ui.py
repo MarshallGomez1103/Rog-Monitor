@@ -1022,20 +1022,25 @@ def build(state, t, console_width: int, console_height: int | None = None):
     hero = hero_strip(state, t, th, console_width)
     badge = alert_badge(state, t, th, console_width)
 
+    hidden = set(state.get("panels_hidden") or ())  # turned off in settings (c)
+    show_hist, show_sys = "history" not in hidden, "system" not in hidden
     k, with_smart, procs = None, True, 5  # one-shot print (no height): default caps, no budget
     if console_height is not None:
         fixed = (1 + sum(_height(r, console_width) for r in (bar_line, hero, top))
                  + (badge is not None))
         k, with_smart, procs = _budget(
             console_height - fixed,
-            _height(system_panel(state, t, th), console_width),
-            _height(system_panel(state, t, th, smart=False), console_width),
-            {n: history_height(state, console_width, n) for n in (1, 2, 3)})
+            _height(system_panel(state, t, th), console_width) if show_sys else 0,
+            _height(system_panel(state, t, th, smart=False), console_width) if show_sys else 0,
+            {n: history_height(state, console_width, n) if show_hist else 0 for n in (1, 2, 3)})
+    if "procs" in hidden:
+        procs = 0
 
     rows = [header, bar_line, hero] + ([badge] if badge is not None else []) + [top]
-    if k != 0:
+    if k != 0 and show_hist:
         rows.append(history_panel(state, t, th, console_width, k))
-    rows.append(system_panel(state, t, th, with_smart))
+    if show_sys:
+        rows.append(system_panel(state, t, th, with_smart))
     if procs:
         rows.append(processes_panel(state, t, th, procs))
     return Group(*rows)

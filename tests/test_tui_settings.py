@@ -73,7 +73,8 @@ class Items(unittest.TestCase):
         self.assertEqual(keys, ["cpu.profile", "cpu.epp", "cpu.governor", "gpu.mode",
                                 "fans.profile", "fans.cap.cpu", "fans.cap.gpu", "fans.cap.mid",
                                 "fans.gaming", "battery.limit", "ui.theme", "ui.lang",
-                                "ui.interval"])
+                                "ui.interval", "ui.panel.history", "ui.panel.system",
+                                "ui.panel.procs"])
 
     def test_linux_with_everything_enables_all_but_epp_and_governor(self):
         items = {i.key: i for i in ts.build_items(state(), mode_with(linux_env()).view())}
@@ -386,3 +387,49 @@ class SimulatedPlatforms(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Panels(unittest.TestCase):
+    """Main-screen panels the user can turn off from settings (History, System, Processes)."""
+
+    def test_items_follow_the_hidden_set(self):
+        st = state(panels_hidden=["system"])
+        items = {i.key: i for i in ts.build_items(st, mode_with(linux_env(), st).view())}
+        self.assertEqual(items["ui.panel.system"].current, "off")
+        self.assertEqual(items["ui.panel.history"].current, "on")
+        self.assertTrue(items["ui.panel.procs"].enabled)
+        t = Translator("es")
+        self.assertEqual(ts.show_value(items["ui.panel.system"], "off", t), "oculto")
+        self.assertEqual(ts.show_value(items["ui.panel.system"], "on", t), "visible")
+
+    def test_toggle_returns_a_config_effect(self):
+        st = state()
+        m = mode_with(linux_env(), st)
+        go_to(m, st, "ui.panel.procs")
+        m.handle("RIGHT", st)
+        self.assertEqual(m.handle("ENTER", st), ("config", "ui.panel.procs", "off"))
+
+    def test_hidden_panels_leave_the_screen(self):
+        full = draw(state(), 160, 60, "en")
+        self.assertIn("PROCESSES", full.upper())
+        lean = draw(state(panels_hidden=["history", "system", "procs"]), 160, 60, "en")
+        for title in ("HISTORY", "SYSTEM", "PROCESSES"):
+            self.assertIn(title, full.upper())
+        self.assertNotIn("PROCESSES", lean.upper().split("\n", 3)[3])
+        self.assertLess(len(lean.rstrip().splitlines()), len(full.rstrip().splitlines()) + 1)
+
+    def test_app_saves_the_choice(self):
+        a = object.__new__(app.App)
+        a.t = Translator("en")
+        a.panels_hidden = set()
+        a.message, a._message_until = "", 0.0
+        a.config = mock.Mock(data={})
+        a.config.save.return_value = True
+        st = {}
+        a._settings_effect(("config", "ui.panel.history", "off"), st)
+        self.assertEqual(a.panels_hidden, {"history"})
+        self.assertEqual(st["panels_hidden"], ["history"])
+        self.assertEqual(a.config.data["tui_panels_hidden"], ["history"])
+        self.assertIn("History panel", a.message)
+        a._settings_effect(("config", "ui.panel.history", "on"), st)
+        self.assertEqual(a.config.data["tui_panels_hidden"], [])

@@ -155,6 +155,9 @@ class App:
             "gpu_util": Series(secs),
         }
         self.theme = self.config["theme"]
+        hidden = self.config.data.get("tui_panels_hidden")
+        self.panels_hidden = {p for p in hidden if p in tui_settings.HIDEABLE_PANELS} \
+            if isinstance(hidden, list) else set()
         self.detail_view = None
         self.detail_page = 0
         self.help_visible = False
@@ -398,6 +401,7 @@ class App:
         state["settings_view"] = self._settings_view()
         state["update_view"] = self._update_view()
         state["disk_view"] = self._disk_view()
+        state["panels_hidden"] = sorted(getattr(self, "panels_hidden", ()))
         return state
 
     # --- update offer -------------------------------------------------------------
@@ -496,7 +500,7 @@ class App:
         state = state or self.sample()
         payload = {k: v for k, v in state.items()
                    if k not in ("series", "events", "detail_view", "detail_page", "drivers", "help_visible",
-                                "events_visible", "events_filter", "message", "theme", "update_view", "disk_view",
+                                "events_visible", "events_filter", "message", "theme", "update_view", "disk_view", "panels_hidden",
                                 "os", "long_history")}
         payload["series"] = {name: serie.values() for name, serie in self.series.items()}
         payload["events"] = [list(e) for e in self.alerts.events]
@@ -583,6 +587,18 @@ class App:
         if not effect or effect[0] == "close":
             return
         t = self.t
+        if effect[0] == "config" and effect[1].startswith("ui.panel."):
+            _, key, value = effect
+            panel = key.rsplit(".", 1)[1]
+            hidden = set(getattr(self, "panels_hidden", set()))
+            (hidden.add if value == "off" else hidden.discard)(panel)
+            self.panels_hidden = hidden
+            state["panels_hidden"] = sorted(hidden)
+            self.config.data["tui_panels_hidden"] = sorted(hidden)
+            item = tui_settings.Item(key, "ui", "", value)
+            self.flash(t("set.applied", what=t("set.panel_" + panel), value=tui_settings.show_value(item, value, t))
+                       if self.config.save() else t("set.config_failed"))
+            return
         if effect[0] == "config":
             _, key, value = effect
             name = {"ui.theme": "theme", "ui.lang": "lang", "ui.interval": "interval"}[key]
@@ -835,6 +851,7 @@ class App:
                                          message=self.message,
                                          settings_view=self._settings_view(),
                                          disk_view=self._disk_view(),
+                                         panels_hidden=sorted(getattr(self, "panels_hidden", ())),
                                          update_view=self._update_view())
                             live.update(ui.build(state, self.t, console.width, console.height),
                                         refresh=True)
