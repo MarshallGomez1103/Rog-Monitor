@@ -309,8 +309,6 @@ if (window.i18n && window.i18n.register) {
     'maint.status_error': { es: 'Error: {err}', en: 'Error: {err}', fr: 'Erreur : {err}', it: 'Errore: {err}', pt: 'Erro: {err}', zh: '错误：{err}', ja: 'エラー: {err}', ko: '오류: {err}' },
 
     /* ---- theme picker ---- */
-    'theme.newui.name': { es: 'New UI', en: 'New UI', fr: 'New UI', it: 'New UI', pt: 'New UI', zh: 'New UI', ja: 'New UI', ko: 'New UI' },
-    'theme.newui.desc': { es: 'Grafito frío y un solo acento', en: 'Cool graphite, one signal accent', fr: 'Graphite froid, un seul accent', it: 'Grafite fredda, un solo accento', pt: 'Grafite frio, um só destaque', zh: '冷灰石墨，单一强调色', ja: '冷たいグラファイトと一つのアクセント', ko: '차가운 그래파이트, 하나의 강조색' },
     'theme.magma.name': { es: 'Magma', en: 'Magma', fr: 'Magma', it: 'Magma', pt: 'Magma', zh: '岩浆', ja: 'マグマ', ko: '마그마' },
     'theme.magma.desc': { es: 'Rojo volcánico — firma ROG', en: 'Volcanic red — ROG signature', fr: 'Rouge volcanique — signature ROG', it: 'Rosso vulcanico — firma ROG', pt: 'Vermelho vulcânico — assinatura ROG', zh: '火山红 — ROG 标志色', ja: '火山の赤 — ROG の象徴', ko: '화산 레드 — ROG 시그니처' },
     'theme.nebula.name': { es: 'Nébula', en: 'Nebula', fr: 'Nébuleuse', it: 'Nebulosa', pt: 'Nébula', zh: '星云', ja: 'ネビュラ', ko: '성운' },
@@ -416,7 +414,6 @@ const AURA_PRIMARY_EFFECTS = ['static', 'breathe', 'rainbow-cycle', 'rainbow-wav
 
 const THEMES = [
   // id, name, description, [dark bg, dark accent], [light bg, light accent]
-  ['newui',     'New UI',      'Cool graphite, one signal accent', ['#0e1011', '#4fb8c6'], ['#eff1f2', '#136e7b']],
   ['magma',      'Magma',       'Volcanic red — ROG signature',     ['#140d0b', '#f25c3d'], ['#f5e0d6', '#c2401f']],
   ['nebula',     'Nebula',      'Space violet with magenta',        ['#120c1c', '#b07af5'], ['#e8ddf7', '#6f2fd0']],
   ['oceano',     'Ocean',       'Deep, calm teal',                  ['#0a1416', '#2fbfb0'], ['#cde8e4', '#0c7f72']],
@@ -433,9 +430,14 @@ const THEMES = [
 
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
 
+// A theme that is no longer offered (or a bad value) falls back to the default.
+function knownTheme(id) {
+  return THEMES.some(([t]) => t === id) ? id : 'magma';
+}
+
 function appearance() {
   return {
-    theme: localStorage.getItem('theme') || 'newui',
+    theme: knownTheme(localStorage.getItem('theme')),
     mode: localStorage.getItem('mode') || 'dark',
   };
 }

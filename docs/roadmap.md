@@ -66,9 +66,8 @@ English-first public docs and an 8-language UI, with a guardian nobody else ship
   retired from the pending list, and Flatpak moved to the longer-horizon packaging track. *(v20)*
 * [x] **i18n long-tail polish**: history-chart hover text, fan-curve generated labels,
   and Power Center Guardian labels now follow the active UI language. *(v20)*
-* [x] **Visual audit pass** of every view and dialog in the New UI theme (dark and light,
-  1600×1000 and 1280×800): flat canvas charts, no leftover emoji, radius, gradients or glow
-  in New UI; aligned dialog buttons, one-row top bar at 1280 px and the last untranslated
+* [x] **Visual audit pass** of every view and dialog (dark and light, 1600×1000 and
+  1280×800): aligned dialog buttons, one-row top bar at 1280 px and the last untranslated
   benchmark / toast strings fixed for every theme. *(Unreleased)*
 
 * [x] **v21 — hardening release** (full audit, 90 checkpoints): root only runs root-owned
@@ -99,7 +98,7 @@ items marked *partial* below say what is still missing.
 * [x] TUI on other Linux machines: NVMe/SATA temperatures, CPU temperature fallbacks, AMD
   GPU fixes and more filesystems; Fedora and Arch CI containers.
 * [x] Tauri 2 desktop shell as an opt-in preview with the same renderer and backend.
-* [x] Default **New UI** theme and a polkit policy for the root-owned helpers.
+* [x] A polkit policy for the root-owned helpers.
 
 ## Done — v22.0.0
 
@@ -230,26 +229,10 @@ The standout features that make ROG Monitor unique.
   offline check is honest (NVIDIA module/library mismatch, running kernel's modules removed).
   App modal (SYSTEM > DRIVERS) and TUI view (`d`). **Missing:** latest-version checks (need
   network), missing-firmware messages (root-only dmesg), guided updates with a recovery path.
-* [~] **Smarter, space-aware layout**: auto-fill empty areas (e.g. the gap left when the
-  Lighting block is short), denser cards on small windows, and a tidy default arrangement
-  so no large dead space remains.
-  *partial* — **Done (unreleased):** the dashboard is one grid of equal tracks (1–6 by
-  window width, `desktop/renderer/layout-pack.js`); hardware cards go first and data cards
-  after, each group in the saved order, which is also kept inside every track. A small
-  search picks the track for each card (and whether History/Processes take two tracks)
-  with the fewest gaps (counting the blank inside cards, such as a centered empty state),
-  refines it by moving or swapping cards, then evens out the bottoms by sharing the slack;
-  the Processes card always takes one page of 10 rows (empty ruled rows when fewer are
-  active), so the arrangement does not depend on the live process count. Denser
-  padding/gaps at ≤1440×820. It re-lays out
-  only on resize (debounced), order/hidden changes, theme/language, a block's empty↔data
-  switch or when a card outgrows its slot — never on the 1 s refresh; a card that outgrows
-  its slot keeps every card in its track and only pushes the ones below. Saved order,
-  hidden cards and drag-and-drop keep working. Measured with the e2e smoke
-  (`scripts/layout-gaps.mjs`, checked at 1600×1000 and 1280×800 with a 150 px limit): the
-  longest empty vertical run went from 629/655 px (no Lighting) and 610/594 px (no
-  battery/disks/bench) to 88/70 px and 99/70 px (78/66 px with every card; the same with
-  15 busy processes), and the board from ~1380–1460 px tall at every size to 652–1096 px.
+* [ ] **Smarter, space-aware layout**: auto-fill empty areas (e.g. the gap left when the
+  Lighting block is short) without giving up the two columns. A packed grid of equal tracks
+  was tried and removed: it broke the long panels (History, Lighting at the bottom, big
+  fans and System) into small boxes, so the two-column dashboard is back.
   **Missing:** picking a card's width by hand, charts that grow into spare height (at
   2560×1440 the board ends at ~820 px and the rest of the window stays empty), and a check
   with real hardware data (only Xvfb with empty sensors so far).

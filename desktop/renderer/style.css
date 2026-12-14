@@ -36,20 +36,6 @@ html[data-mode="dark"] {
   /* líneas de rejilla de las gráficas — en oscuro: igual que --hair (ya tenue) */
   --chart-grid: var(--hair);
 }
-/* New UI — cool graphite and a single "signal" accent (New UI design system): no glow,
-   colour is kept for state (amber / red). */
-html[data-mode="dark"][data-theme="newui"] {
-  --bg: #0e1011; --panel: #141719; --hair: #30373b;
-  --accent: #4fb8c6; --accent2: #86d3dd; --chip: #212629;
-  --ink: #e7e9ea; --dim: #a9b0b5; --glow: transparent;
-  /* Alert colors (New UI only): one amber for warning (--hot = --state-warn = --lvl-hot) and
-     one red for critical (--crit = --lvl-crit), both >= 4.5:1 on --panel. Normal and cold
-     states are plain ink, not green or blue. --hair-strong: dashed edges that must reach 3:1. */
-  --hot: #e5a12e; --state-warn: #e5a12e; --lvl-hot: #e5a12e;
-  --crit: #f25555; --lvl-crit: #f25555;
-  --okstate: #e7e9ea; --cold: #e7e9ea; --lvl-ok: #e7e9ea; --lvl-cold: #e7e9ea;
-  --hair-strong: #5f6970;
-}
 /* Magma — rojo volcánico sobre negro carbón (firma ROG) */
 html[data-mode="dark"][data-theme="magma"] {
   --bg: #140d0b; --panel: #1c1210; --hair: #3a201a;
@@ -145,17 +131,6 @@ html[data-mode="light"] {
      (las 3 líneas horizontales molestaban mucho sobre fondos claros tintados).
      color-mix al 18% con transparent → casi invisibles, solo orientativas. */
   --chart-grid: color-mix(in srgb, var(--hair) 18%, transparent);
-}
-/* New UI light — white and graphite, deep signal accent */
-html[data-mode="light"][data-theme="newui"] {
-  --bg: #eff1f2; --panel: #ffffff; --hair: #a7aeb3;
-  --accent: #136e7b; --accent2: #0c5560; --chip: #eff1f2;
-  --ink: #14181b; --dim: #49525a;
-  /* Same alert rules as dark New UI, darkened for a white panel. */
-  --hot: #8f5c00; --state-warn: #8f5c00; --lvl-hot: #8f5c00;
-  --crit: #c42020; --lvl-crit: #c42020;
-  --okstate: #14181b; --cold: #14181b; --lvl-ok: #14181b; --lvl-cold: #14181b;
-  --hair-strong: #80888e;
 }
 /* Magma claro — ladrillo ascua sobre lienzo casi blanco con susurro rojizo */
 html[data-mode="light"][data-theme="magma"] {
@@ -702,21 +677,6 @@ main {
 /* El último bloque de cada columna se estira para llenar la altura → sin hueco. */
 .col > .block:last-child { flex: 1 1 auto; }
 
-/* Dashboard that uses the space (dashboard.js + layout-pack.js). The rules above are the
-   fallback layout (no JS); with main.dash-packed all the cards move into a
-   single grid of N equal tracks and thin rows of --dash-unit: dashboard.js gives each
-   card its track (grid-column), its height in rows (grid-row) and min-height to even out
-   the bottoms. The columns and the .split stay in the DOM (saved order, dragging) but
-   generate no box. */
-main.dash-packed {
-  grid-template-columns: repeat(var(--dash-tracks, 2), minmax(0, 1fr));
-  grid-auto-rows: var(--dash-unit, 4px);
-  row-gap: 0;
-  align-items: start;
-}
-main.dash-packed > .col,
-main.dash-packed .split { display: contents; }
-main.dash-packed .block { min-width: 0; }
 
 
 .block {
@@ -1659,16 +1619,3 @@ body.hist-dragging, body.hist-dragging * { cursor: grabbing !important; user-sel
 .hist-seg-btn:hover { background: color-mix(in srgb, var(--accent) 16%, var(--chip)); }
 .hist-seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .hist-edit-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* New UI design system component overrides live in styles/newui.css (loaded last). */
-
-/* Small windows: denser cards (less margin and spacing, same content).
-   At the end of the file to win over the base rules of .block/.bignum/.statgrid. */
-@media (max-width: 1440px), (max-height: 820px) {
-  main { gap: 12px; padding: 12px 16px; }
-  .col { gap: 12px; }
-  .block { padding: 12px 14px; }
-  .block h2 { margin-bottom: 9px; }
-  .bignum { font-size: 44px; margin: 2px 0 10px; }
-  .statgrid { gap: 8px 12px; }
-}
