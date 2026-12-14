@@ -130,9 +130,10 @@ on a real Mac.
 
 ## Security at a glance
 
-- **No telemetry, no background internet traffic.** The only intended internet
-  use is `git fetch` when you press **UPDATE** (the report button just opens
-  GitHub in your browser). The one other socket is a loopback probe: the Aura
+- **No telemetry.** The only intended internet use is `git fetch` on your own
+  clone: when you press **UPDATE** in the app, and once when the TUI starts, to
+  offer a new version (set `ROG_MONITOR_NO_UPDATE_CHECK=1` to turn that off). The
+  report button just opens GitHub in your browser. The one other socket is a loopback probe: the Aura
   code checks whether an OpenRGB server answers on `127.0.0.1:6742` (and, in
   music mode, sends it colours for the external devices it controls), which
   never leaves your machine.
@@ -503,6 +504,13 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 | `d` | Driver inventory (read-only; shows the update command to copy, never runs it) |
 | `c` | Settings: power profile, GPU mode, fan caps, Gaming cap, charge limit, theme, language and refresh. System changes are confirmed first and show the exact command; Windows and macOS are read-only |
 
+When the TUI runs from a git clone (`scripts/install.sh`) and that clone is behind
+GitHub, it asks once on start: **a** updates now (`git pull --ff-only` plus the Python
+dependencies, never over local changes), **o** skips this version until a newer one
+is out, **Esc** asks again next time. Up to three lines say what is new. Open
+`monitor` again to apply the update; if `VERSION` changed, run
+`sudo bash scripts/install-system.sh` again too.
+
 ## CLI
 
 ```text
@@ -616,7 +624,8 @@ See [docs/supported-devices.md](docs/supported-devices.md) for:
 ## No telemetry, no network
 
 No data is sent to any server. The only allowed network actions are the update
-button (`git fetch` on your own clone) and the report button, which opens GitHub
+button and the TUI's check on start (`git fetch` on your own clone; turn the check
+off with `ROG_MONITOR_NO_UPDATE_CHECK=1`) and the report button, which opens GitHub
 with system information pre-filled. ROG Monitor never runs `git push`. The only
 other socket is the loopback probe to a local OpenRGB server
 (`127.0.0.1:6742`) described under Security.

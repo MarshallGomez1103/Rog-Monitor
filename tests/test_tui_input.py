@@ -158,7 +158,7 @@ class TuiPty(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out_file = os.path.join(tmp, "calls")
             env = dict(os.environ, TERM="xterm-256color", PYTHONPATH=str(SRC),
-                       XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp)
+                       XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp, ROG_MONITOR_NO_UPDATE_CHECK="1")
             master, slave = os.openpty()
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
             started = time.monotonic()
@@ -202,7 +202,7 @@ class TuiPty(unittest.TestCase):
     def test_sigterm_restores_terminal(self):
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, TERM="xterm-256color", PYTHONPATH=str(SRC),
-                       XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp)
+                       XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp, ROG_MONITOR_NO_UPDATE_CHECK="1")
             master, slave = os.openpty()
             proc = subprocess.Popen(
                 [sys.executable, "-c", _launcher(Path(tmp) / "calls")],
@@ -230,7 +230,7 @@ class TuiPty(unittest.TestCase):
 
     def _run_tui(self, tmp, rows, cols):
         env = dict(os.environ, TERM="xterm-256color", PYTHONPATH=str(SRC),
-                   XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp)
+                   XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp, ROG_MONITOR_NO_UPDATE_CHECK="1")
         master, slave = os.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         proc = subprocess.Popen(
