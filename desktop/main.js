@@ -833,12 +833,17 @@ ipcMain.handle('readSmart', async (_e, device) => {
 /* ---------- disk space usage (WizTree-like view, read-only) ----------
    Only when a button is pressed and a folder picked. The scanner runs in another Python
    process (rog_monitor.disk_usage, nice 10): the telemetry stream never waits. Progress via
-   'disk-usage-progress', result via 'disk-usage-done'. Never deletes anything. */
+   'disk-usage-progress', result via 'disk-usage-done'. Items are only ever moved to the
+   trash, one at a time, after the user confirms ('disk-usage-trash'). */
 const diskScan = createDiskScanManager({
   spawn, fs, command: PYTHON, env: PY_ENV, cwd: REPO,
   onProgress: (p) => sendToWin('disk-usage-progress', p),
-  onDone: (d) => sendToWin('disk-usage-done', d),
+  onDone: (d) => {
+    if (d && d.ok && d.result && typeof d.result.root === 'string') diskScanRoot = d.result.root;
+    sendToWin('disk-usage-done', d);
+  },
 });
+let diskScanRoot = null; // folder of the last finished scan: the only place items can be trashed from
 
 ipcMain.handle('disk-usage-pick-folder', async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(win || undefined, {
@@ -852,6 +857,19 @@ ipcMain.handle('disk-usage-start', (_e, payload) =>
   diskScan.start(payload && typeof payload === 'object' ? payload.path : payload));
 
 ipcMain.handle('disk-usage-cancel', () => diskScan.cancel());
+
+// Moves one item of the last scan to the trash, after the user confirmed it in the view.
+// rog_monitor.disk_trash re-checks everything (inside the scanned folder, owned by the user,
+// not a system folder) and only renames into the trash: there is no permanent delete.
+ipcMain.handle('disk-usage-trash', async (_e, payload) => {
+  const target = payload && typeof payload === 'object' ? payload.path : payload;
+  if (typeof target !== 'string' || !target || target.length > 4096 || target.includes('\0')) {
+    return { ok: false, reason: 'invalid_path' };
+  }
+  if (!diskScanRoot) return { ok: false, reason: 'no_scan' };
+  const res = await runJsonModule('rog_monitor.disk_trash', ['--root', diskScanRoot, '--path', target], 30000);
+  return res && typeof res === 'object' ? res : { ok: false, reason: 'trash_failed' };
+});
 
 /* ---------- settings (alert thresholds / colors) ---------- */
 
