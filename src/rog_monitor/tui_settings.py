@@ -30,7 +30,7 @@ from rich.table import Table
 from rich.text import Text
 from rich.cells import cell_len
 
-from . import amdgpu_ctl, flatpak_host, osinfo, tui_fanstore as fanstore
+from . import amdgpu_ctl, flatpak_host, helper_client, osinfo, tui_fanstore as fanstore
 
 PPD_BUS = ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
            "org.freedesktop.UPower.PowerProfiles")
@@ -330,6 +330,12 @@ def default_runner(argv: list[str], timeout: float) -> tuple[bool, str]:
     env = dict(os.environ)
     if argv and argv[0] == PKEXEC:
         env["PATH"] = SYSTEM_PATH
+        # Resident helper first (one polkit-checked root process); None = use pkexec.
+        target = helper_client.split_pkexec(argv, PKEXEC, str(LIBEXEC))
+        if target and helper_client.available(*target):
+            res = helper_client.request(*target, timeout)
+            if res is not None:
+                return res
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
                               stdin=subprocess.DEVNULL, start_new_session=True, env=env)

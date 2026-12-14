@@ -9,6 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const priv = require('./priv');
 const flatpakHost = require('./flatpak-host');
+const helperClient = require('./helper-client');
 const smartCache = require('./smart');
 const { createMusicEngine } = require('./aura-music');
 const { createExternalRgb } = require('./external-rgb');
@@ -231,6 +232,13 @@ function runHost(cmd, args, timeoutMs, env) {
 async function runPriv(name, args = [], timeoutMs = 30000) {
   const h = privHelper(name);
   if (!h.ok) return { ok: false, out: '', err: h.err, needsInstall: !!h.needsInstall };
+  // Resident helper first (one polkit-checked root process, see helper-client.js);
+  // null means it is not there or never answered, so pkexec runs the same helper.
+  // Inside the Flatpak sandbox the host socket is not visible, so it goes to pkexec on the host.
+  if (helperClient.available(name, args)) {
+    const viaDaemon = await helperClient.request(name, args, timeoutMs);
+    if (viaDaemon) return viaDaemon;
+  }
   const { cmd, args: argv } = flatpakHost.hostArgv(priv.pkexecArgv(h.path, args), HOST_BRIDGE);
   return run(cmd, argv, timeoutMs, PRIV_ENV);
 }
