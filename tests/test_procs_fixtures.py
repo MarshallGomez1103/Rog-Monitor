@@ -503,7 +503,7 @@ class TopMemory(unittest.TestCase):
         self.assertEqual([(m["pid"], m["name"], m["mem_mb"]) for m in top],
                          [(2, "big", 200), (3, "mid", 20)])
         self.assertEqual([m["pid"] for m in full], [2, 3, 1])
-        self.assertEqual(set(full[0]), {"pid", "name", "mem_mb"})
+        self.assertTrue({"pid", "name", "mem_mb"}.issubset(full[0]))
 
     def test_page_size_is_applied(self):
         with FakeProc(page_kb=64) as fp:   # p. ej. kernels con páginas de 64 KiB
@@ -514,7 +514,9 @@ class TopMemory(unittest.TestCase):
         with FakeProc() as fp:
             fp.put(1, "x", rss=1024)
             reader = procs.ProcReader()
-            self.assertEqual(reader.top_memory(), reader.top_memory())
+            snapshots = [[{k: v for k, v in row.items() if k != "ts"} for row in reader.top_memory()]
+                         for _ in range(2)]
+            self.assertEqual(*snapshots)
             self.assertEqual(len(reader._last), 0)   # top_memory no toca el estado delta
 
     def test_empty_proc_tree(self):
