@@ -72,6 +72,9 @@ def user_facing(subject: str) -> bool:
 
 
 def is_checkout(root: Path = REPO_ROOT) -> bool:
+    from . import PORTABLE
+    if PORTABLE:  # the portable .pyz never updates itself, even if it sits in a clone
+        return False
     return (root / ".git").exists()
 
 
