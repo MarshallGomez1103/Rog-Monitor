@@ -471,33 +471,64 @@ def history_panel(state, t, th, console_width: int, max_rows: int | None = None)
     return Panel(table, title=Text(f" {t('history')} ", style=th["title"]), border_style=th["border"])
 
 
-def long_history_panel(state, t, th, console_width: int) -> Panel:
-    """Key l: last 24 h of the SQLite history (min/avg/max + sparkline per metric)."""
-    from .history_view import rows
+def long_history_panel(state, t, th, console_width: int, height: int | None = None) -> Panel:
+    """Key l (or a click on a graph): last 24 h of the SQLite history over the whole screen,
+    one chart per metric (min/avg/max in its title). Too little room: the compact table."""
+    from .history_view import charts, rows
 
     data = state.get("long_history") or {}
-    spark_w = max(8, min(96, console_width - 52))
-    entries = rows(data, t, spark_w)
+    entries = rows(data, t, 8)
+    subtitle = t("lh.rows", n=data.get("rows", 0)) + " · " + t("back_hint")
+    panel_kw = dict(title=Text(f" {t('lh.title')} ", style=th["title"]), subtitle=subtitle,
+                    border_style=th["border"])
     if data.get("enabled") is False and not entries:
-        body = Text(t("lh.disabled"), style="grey58")
-    elif not entries:
-        body = Text(t("lh.empty"), style="grey58")
-    else:
-        body = Table.grid(padding=(0, 1))
-        body.add_column(min_width=16, no_wrap=True, overflow="ellipsis")
-        for _ in range(3):
-            body.add_column(justify="right", min_width=7, no_wrap=True)
-        body.add_column(no_wrap=True)
-        body.add_column(no_wrap=True, overflow="crop")
-        body.add_row(Text(""), *[Text(t(k), style="grey58") for k in ("graph_min", "graph_avg",
-                                                                        "graph_max")],
-                     Text(""), Text(""))
-        for label, lo, avg, hi, unit, spark in entries:
-            body.add_row(Text(label, style=th["dim"]), Text(lo), Text(avg, style="bold"),
-                         Text(hi), Text(unit, style="grey58"), Text(spark, style=th["graph_cpu"]))
-    subtitle = t("lh.rows", n=data.get("rows", 0)) + " · l / Esc"
-    return Panel(body, title=Text(f" {t('lh.title')} ", style=th["title"]),
-                 subtitle=subtitle, border_style=th["border"])
+        return Panel(Text(t("lh.disabled"), style="grey58"), **panel_kw)
+    if not entries:
+        return Panel(Text(t("lh.empty"), style="grey58"), **panel_kw)
+    inner_h = (height if height is not None else 40) - 2
+    n = len(entries)
+    cols = 2 if console_width >= 120 and n > 2 else 1
+    per_col = -(-n // cols)
+    each = inner_h // per_col  # title + chart rows for one metric
+    gap = 3
+    width = (console_width - 4 - gap * (cols - 1)) // cols
+    if each >= 3 and width - Y_LABEL >= 20:
+        blocks = []
+        for (label, lo_t, avg_t, hi_t, unit), hi, lo, lines in charts(data, t, width - Y_LABEL, each - 1):
+            title = Text(no_wrap=True, overflow="ellipsis")
+            title.append(label, style=th["dim"])
+            title.append(f"  {t('graph_min')} {lo_t}  ", style="grey62")
+            title.append(f"{t('graph_avg')} {avg_t}", style="bold")
+            title.append(f"  {t('graph_max')} {hi_t} {unit}", style="grey62")
+            title.truncate(width, overflow="ellipsis")
+            out = [title]
+            for i, row in enumerate(lines):
+                y = f"{hi:.0f}" if i == 0 else (f"{lo:.0f}" if i == len(lines) - 1 else "")
+                line = Text(f"{y:>{Y_LABEL - 1}} ", style="grey58")
+                line.append(row, style=th["graph_cpu"])
+                out.append(line)
+            blocks.append(Group(*out))
+        grid = Table.grid(padding=(0, gap))
+        for _ in range(cols):
+            grid.add_column(width=width)
+        for i in range(0, len(blocks), cols):
+            part = blocks[i:i + cols]
+            grid.add_row(*part, *[""] * (cols - len(part)))
+        return Panel(grid, height=height, **panel_kw)
+    spark_w = max(8, min(96, console_width - 52))
+    body = Table.grid(padding=(0, 1))
+    body.add_column(min_width=16, no_wrap=True, overflow="ellipsis")
+    for _ in range(3):
+        body.add_column(justify="right", min_width=7, no_wrap=True)
+    body.add_column(no_wrap=True)
+    body.add_column(no_wrap=True, overflow="crop")
+    body.add_row(Text(""), *[Text(t(k), style="grey58") for k in ("graph_min", "graph_avg",
+                                                                    "graph_max")],
+                 Text(""), Text(""))
+    for label, lo, avg, hi, unit, spark in rows(data, t, spark_w):
+        body.add_row(Text(label, style=th["dim"]), Text(lo), Text(avg, style="bold"),
+                     Text(hi), Text(unit, style="grey58"), Text(spark, style=th["graph_cpu"]))
+    return Panel(body, height=height, **panel_kw)
 
 
 def _ago(age_s: float, t) -> str:
@@ -1055,10 +1086,13 @@ def build(state, t, console_width: int, console_height: int | None = None):
         for _, label, value, source in entries[page * size:(page + 1) * size]:
             table.add_row(Text(label), Text(str(value) + (" · " + source if source else "")))
         title = t("prov.title").upper() if state["detail_view"] == "provenance" else state["detail_view"].upper()
-        return Group(header, bar_line, Panel(table, title=title, subtitle=f"[ / ] · {page + 1}/{pages}", border_style=th["border"]))
+        return Group(header, bar_line, Panel(table, title=title, subtitle=f"[ / ] · {page + 1}/{pages} · {t('back_hint')}",
+                                             border_style=th["border"]))
 
     if state.get("detail_view") == "history":
-        return Group(header, bar_line, long_history_panel(state, t, th, console_width))
+        used = 1 + bar_h
+        return Group(header, bar_line, long_history_panel(
+            state, t, th, console_width, None if console_height is None else console_height - used))
 
     if state.get("events_visible"):
         return Group(header, bar_line, events_panel(state, t, th, full=True))

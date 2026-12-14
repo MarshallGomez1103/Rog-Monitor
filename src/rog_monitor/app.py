@@ -355,7 +355,7 @@ class App:
             hist = getattr(self, "config", None) and self.config.get("history")
             enabled = isinstance(hist, dict) and bool(hist.get("enabled", True))
             try:
-                self._long_history = {**history_store.summary(), "enabled": enabled}
+                self._long_history = {**history_store.summary(points=240), "enabled": enabled}
             except Exception:
                 self._long_history = {"ok": False, "rows": 0, "metrics": {}, "enabled": enabled}
             self._long_history_at = now
@@ -646,6 +646,8 @@ class App:
             self.help_visible = self.events_visible = False
             self.detail_view = None
             return True
+        if key == " " and (getattr(self, "detail_view", None) or self.help_visible or self.events_visible):
+            key = ESC  # Space leaves a detail screen too (Esc, right click and its own key also do)
         if key == ESC:  # Esc cierra ayuda/eventos (no hace nada si no hay overlay)
             self.help_visible = self.events_visible = False
             self.detail_view = None
