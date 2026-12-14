@@ -167,8 +167,14 @@ The standout features that make ROG Monitor unique.
   small C kernel (`native/vec_fma.c`, fp32 FMA chains) built once with the system C compiler
   runs scalar, AVX2 + FMA and AVX-512 (when the CPU has them) per core group, in GFLOP/s per
   thread; without a compiler or on a non-x86 CPU it says why instead of guessing. The Tauri
-  app now runs the per-type split too. **Missing:** the GPU Path Tracing stress in Vulkan
-  (BVH build on the CPU, graceful without RT cores — do **not** assume RTX).
+  app now runs the per-type split too. **Done (unreleased):** a GPU stress by path tracing in
+  Vulkan (`native/vk_pathtrace.c` + `pathtrace.comp`): about 40 000 triangles with their BVH
+  built on the CPU (binned SAH), 1920×1080, 4 bounces per path, measured in paths per second
+  with a throughput-drop verdict. The BVH is walked in software in a compute shader, so it runs
+  on any Vulkan 1.0 GPU without RT cores; it needs only a C compiler and the GPU's Vulkan
+  driver, and falls back to the demo tools (and says why) when it cannot run. **Missing:**
+  trying it on real NVIDIA, AMD and Intel GPUs (CI renders it on a software Vulkan device), and
+  an optional RT-core path (ray query) when the GPU has them — do **not** assume RTX.
 * [~] **Single privileged helper** — *partial*. **Done (v21):** one root-owned entry point
   (`rog-ctl.sh`) with validated arguments and an allowlist in the app. **Done (v23):** a polkit
   policy (`polkit/org.rogmonitor.helpers.policy`) for the exact root-owned helpers, so the

@@ -24,6 +24,11 @@ jobs:
       - name: Install Python deps
         run: pip install -r requirements.txt coverage
 
+      - name: Vulkan for the GPU path tracer tests (software device, headers, shader compiler)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan-dev glslang-tools
+
       - name: Compile Python package
         run: python -m py_compile src/rog_monitor/*.py
 
