@@ -11,6 +11,7 @@ const priv = require('./priv');
 const smartCache = require('./smart');
 const { createMusicEngine } = require('./aura-music');
 const { createExternalRgb } = require('./external-rgb');
+const updatePlan = require('./update-plan');
 const { settingsNeedBackendRestart } = require('./settings-model');
 const { cleanGpuPending, cleanGpuAction } = require('./gpu-pending');
 const { createBackendBridge } = require('./backend-bridge');
@@ -327,26 +328,21 @@ ipcMain.handle('set-gpu-mode', async (_e, mode) => {
   };
 });
 
-ipcMain.handle('check-update', async () => {
-  const fetch = await run('git', ['fetch', '--quiet'], 30000);
-  if (!fetch.ok) return { ok: false, err: fetch.err || 'git fetch failed' };
-  const count = await run('git', ['rev-list', '--count', 'HEAD..@{upstream}'], 10000);
-  const log = await run('git', ['log', '--oneline', 'HEAD..@{upstream}', '-5'], 10000);
-  return { ok: count.ok, behind: parseInt(count.out || '0', 10) || 0, log: log.out };
-});
+// Compares against GitHub's main branch, not the branch the copy tracks (update-plan.js).
+ipcMain.handle('check-update', async () => updatePlan.check(run));
 
 // After the pull, desktop/ dependencies are reinstalled only when the lock file changed
 // (e.g. a new Electron); `npm ci` needs no root. The shell itself keeps running the old
 // binaries until the app is reopened, so the result says so (`restart`).
 ipcMain.handle('do-update', async () => {
   const before = await run('git', ['rev-parse', 'HEAD'], 10000);
-  const pull = await run('git', ['pull', '--ff-only'], 60000);
+  const pull = await updatePlan.apply(run);
   if (!pull.ok) return pull;
   await run(path.join(REPO, '.venv', 'bin', 'pip'),
     ['install', '--quiet', '--upgrade', '-r', 'requirements.txt'], 120000);
   const npm = await updateDesktopDeps(before.ok ? before.out : '');
   bridge.restart();
-  return { ok: true, out: pull.out, npm, restart: npm === 'updated' };
+  return { ok: true, out: pull.out, npm, restart: npm === 'updated', branch: pull.branch, switched: pull.switched };
 });
 
 // 'skipped' (lock unchanged), 'updated', 'failed' or 'missing' (no npm on PATH).

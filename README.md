@@ -506,7 +506,7 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 | `c` | Settings: power profile, GPU mode, fan caps, Gaming cap, charge limit, theme, language, refresh and which of the History, System and Processes panels show. System changes are confirmed first and show the exact command; Windows and macOS are read-only |
 
 When the TUI runs from a git clone (`scripts/install.sh`) and that clone is behind
-GitHub, it asks once on start: **a** updates now (`git pull --ff-only` plus the Python
+GitHub's main branch, it asks once on start: **a** updates now (a fast-forward to `master`, moving off an old branch only when nothing would be lost, plus the Python
 dependencies, never over local changes), **o** skips this version until a newer one
 is out, **Esc** asks again next time. Up to three lines say what is new. Open
 `monitor` again to apply the update; if `VERSION` changed, run

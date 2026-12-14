@@ -75,6 +75,23 @@ def is_checkout(root: Path = REPO_ROOT) -> bool:
     return (root / ".git").exists()
 
 
+FALLBACK_BRANCH = "master"
+_BRANCH = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._/-]*$")
+
+
+def main_branch(root: Path = REPO_ROOT) -> str:
+    """GitHub's main branch (origin/HEAD), not the branch this copy happens to track:
+    a clone left on an old feature branch would otherwise never see an update.
+    Same rule as desktop/update-plan.js and the Tauri shell."""
+    args = ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]
+    ref = _out(_git(root, args, 10))
+    if not ref:
+        _git(root, ["remote", "set-head", "origin", "--auto"], 30)
+        ref = _out(_git(root, args, 10))
+    name = ref[len("origin/"):] if ref and ref.startswith("origin/") else ""
+    return name if _BRANCH.match(name) and ".." not in name else FALLBACK_BRANCH
+
+
 def check(root: Path = REPO_ROOT, fetch_timeout: float = 30.0) -> dict | None:
     """What is new upstream, or None (nothing new, no git, no upstream, offline).
 
@@ -83,14 +100,15 @@ def check(root: Path = REPO_ROOT, fetch_timeout: float = 30.0) -> dict | None:
     """
     if not is_checkout(root):
         return None
-    if _git(root, ["fetch", "--quiet"], fetch_timeout) is None:
+    if _git(root, ["fetch", "--quiet", "origin"], fetch_timeout) is None:
         return None
-    sha = _out(_git(root, ["rev-parse", "@{upstream}"], 10))
-    behind = _out(_git(root, ["rev-list", "--count", "HEAD..@{upstream}"], 10))
+    target = "origin/" + main_branch(root)
+    sha = _out(_git(root, ["rev-parse", target], 10))
+    behind = _out(_git(root, ["rev-list", "--count", f"HEAD..{target}"], 10))
     if not sha or not behind or not behind.isdigit() or int(behind) == 0:
         return None
     subjects = _out(_git(root, ["log", "--no-merges", "--format=%s", "-20",
-                                "HEAD..@{upstream}"], 10)) or ""
+                                f"HEAD..{target}"], 10)) or ""
     notes: list[str] = []
     for subject in sorted(subjects.splitlines(), key=lambda s: not user_facing(s)):  # stable
         line = note_line(subject)
@@ -105,7 +123,7 @@ def check(root: Path = REPO_ROOT, fetch_timeout: float = 30.0) -> dict | None:
     return {
         "sha": sha,
         "behind": int(behind),
-        "version": _out(_git(root, ["show", "@{upstream}:VERSION"], 10)) or local_version,
+        "version": _out(_git(root, ["show", f"{target}:VERSION"], 10)) or local_version,
         "local_version": local_version,
         "notes": notes,
     }
@@ -139,17 +157,60 @@ def _pip(root: Path) -> Path | None:
     return pip if pip.exists() else None
 
 
+def _fail(res, fallback: str) -> dict:
+    if res is None:
+        return {"ok": False, "err": "git"}
+    lines = (res.stderr or res.stdout).strip().splitlines()
+    return {"ok": False, "err": lines[-1] if lines else fallback}
+
+
+def _to_main_branch(root: Path) -> dict:
+    """Fast-forward to origin/<main branch>. A copy on another branch moves to it only when
+    nothing is lost (no local changes to tracked files, every local commit already there)."""
+    fetch = _git(root, ["fetch", "--quiet", "origin"], 120)
+    if fetch is None or fetch.returncode != 0:
+        return _fail(fetch, "git fetch")
+    branch = main_branch(root)
+    target = "origin/" + branch
+    current = _out(_git(root, ["rev-parse", "--abbrev-ref", "HEAD"], 10)) or ""
+    if current != branch:
+        dirty = _git(root, ["status", "--porcelain", "--untracked-files=no"], 10)
+        if dirty is None or dirty.returncode != 0:
+            return _fail(dirty, "git status")
+        if dirty.stdout.strip():
+            return {"ok": False, "code": "local_changes",
+                    "err": f"local changes on {current or 'this branch'}; commit or discard them before moving to {branch}"}
+        inside = _git(root, ["merge-base", "--is-ancestor", "HEAD", target], 10)
+        if inside is None or inside.returncode != 0:
+            return {"ok": False, "code": "diverged",
+                    "err": f"this copy is on {current or 'another branch'} with commits that are not in {branch}"}
+        local = f"refs/heads/{branch}"
+        if _out(_git(root, ["rev-parse", "--verify", "--quiet", local], 10)):
+            behind_only = _git(root, ["merge-base", "--is-ancestor", local, target], 10)
+            if behind_only is None or behind_only.returncode != 0:
+                return {"ok": False, "code": "diverged",
+                        "err": f"the local {branch} branch has commits that are not on GitHub"}
+        sw = _git(root, ["checkout", "--quiet", branch], 30)
+        if sw is None or sw.returncode != 0:
+            sw = _git(root, ["checkout", "--quiet", "-b", branch, "--track", target], 30)
+        if sw is None or sw.returncode != 0:
+            return _fail(sw, "git checkout")
+    ff = _git(root, ["merge", "--ff-only", "--quiet", target], 120)
+    if ff is None or ff.returncode != 0:
+        return _fail(ff, "git merge")
+    return {"ok": True, "branch": branch, "switched": current if current != branch else None}
+
+
 def apply(root: Path = REPO_ROOT) -> dict:
-    """git pull --ff-only, then the Python dependencies. Never touches local changes:
-    a pull that cannot fast-forward fails and leaves the checkout as it was.
+    """Fast-forward to GitHub's main branch, then the Python dependencies. Never touches
+    local changes: an update that cannot fast-forward fails and leaves the checkout as it was.
 
     {"ok": bool, "err": str, "version_changed": bool, "deps": "updated"|"failed"|"skipped"}
     """
     before = (root / "VERSION").read_text(encoding="utf-8").strip() if (root / "VERSION").exists() else ""
-    pull = _git(root, ["pull", "--ff-only", "--quiet"], 120)
-    if pull is None or pull.returncode != 0:
-        err = "git" if pull is None else (pull.stderr or pull.stdout).strip().splitlines()
-        return {"ok": False, "err": err if isinstance(err, str) else (err[-1] if err else "git pull")}
+    moved = _to_main_branch(root)
+    if not moved["ok"]:
+        return moved
     deps = "skipped"
     pip = _pip(root)
     if pip is not None and (root / "requirements.txt").exists():

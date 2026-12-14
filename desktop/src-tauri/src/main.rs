@@ -18,6 +18,7 @@ mod privb;
 mod procs;
 mod smart;
 mod telemetry;
+mod update_plan;
 mod util;
 
 use std::sync::atomic::{AtomicBool, Ordering};
