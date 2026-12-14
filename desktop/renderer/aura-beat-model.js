@@ -9,7 +9,8 @@
  *   samples -> frames of 1024 every 512 (hop ~23 ms) -> Hann FFT magnitudes
  *   -> per band: log-compressed spectral flux (onsets) and RMS energy (level)
  *   -> online peak picking (Böck et al. 2012: local max of the last 3 frames,
- *      above an adaptive mean of the last 8, at least 3 frames apart,
+ *      above an adaptive mean of the last 8 plus 10% of the band's recent
+ *      flux peak, at least 3 frames apart,
  *      silence gate at -50 dBFS)
  *   -> tempo every ~1 s: autocorrelation of the last 8 s of the onset curve
  *      over lags 0.33-1.0 s (60-185 BPM), clarity = peak / zero lag
@@ -43,6 +44,11 @@
   const SWITCH_EVALS = 4;
   const SILENCE_RMS = 0.00316; // -50 dBFS
   const MAX_PREDICTED = 8;
+  // Onset floor relative to the band's recent flux peak, so a quiet song or a quiet
+  // band (snare, whole mix) still finds its hits; a fixed floor missed them.
+  const FLUX_DECAY = 0.999; // ~16 s half-life
+  const FLUX_FLOOR = 0.1;
+  const FLUX_FLOOR_MIN = 0.0005;
   const MIN_ONSETS = 6; // onsets in the 8 s window before a band can lead
 
   const BANDS = {
@@ -80,6 +86,7 @@
       period: 0, // frames, 0 = unknown
       agcMax: 0,
       smooth: 0,
+      fluxMax: 0, // running peak of the flux curve (scale of this band)
     };
   }
 
@@ -202,9 +209,10 @@
         let sum = flux;
         for (let j = 1; j <= hist; j++) sum += bs.odf[(bs.count - j + HISTORY) % HISTORY];
         const avg = sum / (hist + 1);
+        bs.fluxMax = Math.max(flux, bs.fluxMax * FLUX_DECAY);
         const onset = gateOpen
           && flux >= bs.prev[0] && flux >= bs.prev[1]
-          && flux >= avg * thrMult + 0.01
+          && flux >= avg * thrMult + Math.max(FLUX_FLOOR_MIN, FLUX_FLOOR * bs.fluxMax)
           && n - bs.lastOnset >= 3;
         if (onset) bs.lastOnset = n;
         bs.hits[bs.count % HISTORY] = onset ? 1 : 0;

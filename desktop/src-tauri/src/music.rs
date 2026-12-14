@@ -7,6 +7,9 @@
 //! Same cadence as Electron: never two writes in flight, at least MIN_GAP_MS between batches and
 //! at most one brightness + ONE colour per batch (with N zones, the zone furthest from what was written).
 //! If a write with --zone fails, zones are switched off for the session and not retried.
+//!
+//! Beat modes (a band is chosen): brightness and colour have separate lanes, so the pulse never waits
+//! behind a colour write (~1 s); see `Engine::plan` and writeLanes in aura-music.js.
 
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
@@ -24,6 +27,11 @@ use crate::overlay::truthy;
 use crate::util::{append_error_log, run_app, run_json_module, sv, which};
 
 pub const MIN_GAP_MS: f64 = 90.0;
+/// Beat modes: brightness writes at least this far apart (their own lane, see `plan`).
+pub const BRIGHT_GAP_MS: f64 = 40.0;
+/// PCM bytes per block: 2048 samples (~93 ms), or 1024 (~46 ms) in beat mode with one zone.
+pub const BLOCK_BYTES: usize = 4096;
+pub const BEAT_BLOCK_BYTES: usize = 2048;
 
 /// readPcm from aura-music.js: up to `max_samples` normalized samples and the peak of the WHOLE block
 /// (s16le; an odd byte at the end is ignored).
@@ -107,6 +115,11 @@ pub struct Engine {
     written: Vec<Option<String>>,
     last_apply_ts: f64,
     applying: bool,
+    // beat modes: one lane per kind of write
+    bright_applying: bool,
+    last_bright_ts: f64,
+    colour_applying: bool,
+    last_colour_ts: f64,
     agc_max: Option<Vec<f64>>,
     smooth: Option<Vec<f64>>,
     hold: Option<HoldState>,
@@ -145,6 +158,10 @@ impl Engine {
             written: Vec::new(),
             last_apply_ts: f64::NEG_INFINITY,
             applying: false,
+            bright_applying: false,
+            last_bright_ts: f64::NEG_INFINITY,
+            colour_applying: false,
+            last_colour_ts: f64::NEG_INFINITY,
             agc_max: None,
             smooth: None,
             hold: None,
@@ -198,8 +215,8 @@ impl Engine {
             self.phase = z::advance_phase(self.phase, dt, beat.beat);
         }
         if n == 1 && !self.options.rainbow {
-            let (colour, brightness) = z::single_zone_frame(beat.level, &self.base_colour);
-            return MusicFrame { brightness, colours: vec![colour] };
+            // Only the brightness follows the beat; the colour stays put (no slow writes).
+            return MusicFrame { brightness: z::brightness_for_level(beat.level), colours: vec![self.base_colour.clone()] };
         }
         MusicFrame { brightness: z::brightness_for_level(beat.level), colours: z::zone_colours(&levels, &self.base_colour, self.options.rainbow, self.phase) }
     }
@@ -264,8 +281,87 @@ impl Engine {
         MusicFrame { brightness: z::brightness_for_level(loudest), colours: z::zone_colours(&levels, &self.base_colour, self.options.rainbow, self.phase) }
     }
 
+    /// Beat modes: brightness and colour have separate lanes, so the pulse (brightness, ~20 ms)
+    /// never waits behind a colour write (~1 s). Same as writeLanes in aura-music.js.
+    pub fn split_lanes(&self) -> bool {
+        self.tracker.is_some()
+    }
+
+    /// PCM bytes the capture loop gathers before each `feed`.
+    pub fn block_bytes(&self) -> usize {
+        if self.tracker.is_some() && self.zone_ids.len() < 2 {
+            BEAT_BLOCK_BYTES
+        } else {
+            BLOCK_BYTES
+        }
+    }
+
+    fn plan_lanes(&mut self, frame: &MusicFrame, ts: f64) -> Option<WritePlan> {
+        let write_brightness = !self.bright_applying && ts - self.last_bright_ts >= BRIGHT_GAP_MS && Some(frame.brightness) != self.last_brightness;
+        let idx = if self.colour_applying || ts - self.last_colour_ts < MIN_GAP_MS { None } else { z::pick_zone_write(&frame.colours, &self.written) };
+        if !write_brightness && idx.is_none() {
+            return None;
+        }
+        if write_brightness {
+            self.bright_applying = true;
+            self.last_bright_ts = ts;
+        }
+        if idx.is_some() {
+            self.colour_applying = true;
+            self.last_colour_ts = ts;
+        }
+        Some(WritePlan {
+            brightness: frame.brightness,
+            write_brightness,
+            colour: idx.map(|i| ColourWrite { idx: i, zone: self.zone_ids.get(i).cloned(), colour: frame.colours[i].clone() }),
+        })
+    }
+
+    /// Beat modes: result of the brightness lane.
+    pub fn finish_brightness(&mut self, plan: &WritePlan, ok: bool) {
+        if plan.write_brightness {
+            self.bright_applying = false;
+            if ok {
+                self.last_brightness = Some(plan.brightness);
+            }
+        }
+    }
+
+    /// Beat modes: result of the colour lane. Returns true if the zones were switched off.
+    pub fn finish_colour(&mut self, plan: &WritePlan, outcome: Option<ColourOutcome>) -> bool {
+        let Some(cw) = &plan.colour else { return false };
+        self.colour_applying = false;
+        let Some(res) = outcome else { return false };
+        if res.ok {
+            if self.written.len() <= cw.idx {
+                self.written.resize(cw.idx + 1, None);
+            }
+            self.written[cw.idx] = Some(cw.colour.clone());
+            // The colour apply also set a (by now old) brightness: write it again next block.
+            self.last_brightness = None;
+            false
+        } else if res.zone_failed && !self.zone_ids.is_empty() {
+            self.disable_zones();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn disable_zones(&mut self) {
+        self.zone_ids.clear();
+        self.written.clear();
+        self.edges = None;
+        self.agc_max = None;
+        self.smooth = None;
+        self.hold = None;
+    }
+
     /// Batch to write for this frame, or None (write in flight, < MIN_GAP_MS or nothing new).
     pub fn plan(&mut self, frame: &MusicFrame, ts: f64) -> Option<WritePlan> {
+        if self.split_lanes() {
+            return self.plan_lanes(frame, ts);
+        }
         if self.applying || ts - self.last_apply_ts < MIN_GAP_MS {
             return None;
         }
@@ -309,6 +405,10 @@ impl Engine {
 
     /// Result of the batch. Returns true if the keyboard rejected --zone and the zones were switched off.
     pub fn finish(&mut self, plan: &WritePlan, brightness_ok: bool, colour: Option<ColourOutcome>) -> bool {
+        if self.split_lanes() {
+            self.finish_brightness(plan, brightness_ok);
+            return self.finish_colour(plan, colour);
+        }
         self.applying = false;
         if plan.write_brightness && brightness_ok {
             self.last_brightness = Some(plan.brightness);
@@ -323,12 +423,7 @@ impl Engine {
             false
         } else if res.zone_failed && !self.zone_ids.is_empty() {
             // A single zone from now on, no retries.
-            self.zone_ids.clear();
-            self.written.clear();
-            self.edges = None;
-            self.agc_max = None;
-            self.smooth = None;
-            self.hold = None;
+            self.disable_zones();
             true
         } else {
             false
@@ -410,6 +505,26 @@ impl Music {
     }
 
     async fn run_plan(self: Arc<Self>, ctx: Arc<Ctx>, engine: Arc<Mutex<Engine>>, base: Value, plan: WritePlan, raw_zones: Value) {
+        let split = engine.lock().unwrap().split_lanes();
+        if split {
+            // Beat modes: the two writes run side by side, each frees its own lane.
+            let bright = async {
+                if plan.write_brightness {
+                    let ok = self.write_brightness(&ctx, plan.brightness).await;
+                    engine.lock().unwrap().finish_brightness(&plan, ok);
+                }
+            };
+            let colour = async {
+                if let Some(cw) = &plan.colour {
+                    let res = Self::write_colour(&ctx, &base, cw, plan.brightness).await;
+                    if engine.lock().unwrap().finish_colour(&plan, Some(res)) {
+                        append_error_log(&ctx, "music-zones-disabled", json!({"zones": raw_zones}));
+                    }
+                }
+            };
+            tokio::join!(bright, colour);
+            return;
+        }
         let brightness_ok = plan.write_brightness && self.write_brightness(&ctx, plan.brightness).await;
         let colour = match &plan.colour {
             Some(cw) => Some(Self::write_colour(&ctx, &base, cw, plan.brightness).await),
@@ -486,7 +601,8 @@ impl Music {
                     Ok(0) | Err(_) => break,
                     Ok(n) => {
                         buf.extend_from_slice(&chunk[..n]);
-                        if buf.len() < 4096 {
+                        let need = engine.lock().unwrap().block_bytes();
+                        if buf.len() < need {
                             continue;
                         }
                         let current = {
@@ -896,6 +1012,67 @@ mod tests {
         assert!(statuses.len() < 20, "{} statuses", statuses.len());
         let tail: Vec<&String> = log.iter().filter(|l| l.starts_with("b:")).rev().take(30).collect();
         assert!(tail.iter().any(|l| *l == "b:high") && tail.iter().any(|l| *l == "b:low"), "{tail:?}");
+    }
+
+    fn kick_pcm(seconds: f64, block: usize) -> Vec<Vec<u8>> {
+        let sr = 22050.0;
+        let total = (sr * seconds) as usize;
+        let mut sig = vec![0.0f64; total];
+        let mut t = 0.0;
+        while t < seconds {
+            let at = z::js_round(t * sr) as usize;
+            let mut i = 0usize;
+            while (i as f64) < sr * 0.12 && at + i < total {
+                sig[at + i] += 0.8 * (2.0 * std::f64::consts::PI * 60.0 * i as f64 / sr).sin() * (-(i as f64) / (sr * 0.03)).exp();
+                i += 1;
+            }
+            t += 0.5;
+        }
+        sig.chunks(block).map(|b| b.iter().flat_map(|v| (z::js_round(v * 32767.0).clamp(-32768.0, 32767.0) as i16).to_le_bytes()).collect()).collect()
+    }
+
+    #[test]
+    fn beat_mode_brightness_never_waits_behind_a_slow_colour_write() {
+        let mut e = Engine::new(z::normalize_music_options(&json!({"band": "kick", "rainbow": true})), &base(), &json!([]));
+        assert!(e.split_lanes());
+        let (mut clock, mut colour_writes, mut late) = (1000.0, 0, Vec::new());
+        for pcm in kick_pcm(12.0, 1024) {
+            if let Some(plan) = e.feed(&pcm, clock) {
+                if plan.colour.is_some() {
+                    colour_writes += 1; // never finished: asusctl can take about a second
+                }
+                if plan.write_brightness {
+                    if clock > 9000.0 {
+                        late.push(plan.brightness);
+                    }
+                    e.finish_brightness(&plan, true);
+                }
+            }
+            clock += 1024.0 / 22050.0 * 1000.0;
+        }
+        assert_eq!(colour_writes, 1, "one colour write in flight at most");
+        assert!(late.contains(&"high") && late.contains(&"low"), "{late:?}");
+    }
+
+    #[test]
+    fn beat_mode_one_zone_keeps_the_base_colour_and_short_blocks() {
+        let mut e = Engine::new(z::normalize_music_options(&json!({"band": "auto"})), &json!({"colour": "00ff88"}), &json!([]));
+        assert_eq!(e.block_bytes(), BEAT_BLOCK_BYTES);
+        let (mut clock, mut colours) = (1000.0, Vec::new());
+        for pcm in kick_pcm(10.0, 1024) {
+            if let Some(plan) = e.feed(&pcm, clock) {
+                if let Some(cw) = &plan.colour {
+                    colours.push(cw.colour.clone());
+                }
+                e.finish(&plan, true, plan.colour.as_ref().map(|_| OK));
+            }
+            clock += 46.0;
+        }
+        assert_eq!(colours, ["00ff88"]);
+        let peak = Engine::new(z::normalize_music_options(&json!({"band": "peak"})), &base(), &json!([]));
+        assert_eq!(peak.block_bytes(), BLOCK_BYTES);
+        let zones = Engine::new(z::normalize_music_options(&json!({"band": "auto", "zones": true})), &base(), &json!(["1", "2"]));
+        assert_eq!(zones.block_bytes(), BLOCK_BYTES);
     }
 
     #[test]
