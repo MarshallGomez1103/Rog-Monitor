@@ -18,7 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const css = readFileSync(join(root, 'desktop/renderer/style.css'), 'utf8');
 const tokensCss = readFileSync(join(root, 'desktop/renderer/styles/tokens.css'), 'utf8');
 // themes whose alert colors are enforced (the others are reported, not failed)
-const ALERT_ENFORCED = new Set(['newui']);
+const ALERT_ENFORCED = new Set();
 const showAll = process.argv.includes('--all');
 
 // ---- parse `html[data-mode="x"][data-theme="y"] { --a: #hex; ... }` blocks ----

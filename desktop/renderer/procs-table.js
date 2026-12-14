@@ -82,7 +82,7 @@
   }
 
   /* Dashboard card (#procs): its height must not depend on how many processes are live,
-     because the dashboard packer measures card heights (layout-pack.js). The rows that
+     so the card keeps the same size while processes come and go. The rows that
      are missing up to `reserve` (one page, 10) are filled with empty ruled rows. */
   function padCount(shown, reserve) {
     const r = Number.isInteger(reserve) && reserve > 0 ? reserve : 0;

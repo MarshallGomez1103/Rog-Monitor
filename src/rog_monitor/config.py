@@ -38,7 +38,7 @@ DEFAULTS = {
     "close_action": "quit",
     "ui_prefs_migrated": False,
     "appearance": {
-        "theme": "newui",
+        "theme": "magma",
         "mode": "dark",
         "zoom_level": 0,
     },
