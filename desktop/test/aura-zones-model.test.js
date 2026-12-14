@@ -187,9 +187,9 @@ test('pickZoneWrite picks the zone most out of date, -1 if everything is up to d
 test('zones and options: only "1".."4", a view with reasons and fallback to 1 zone', () => {
   assert.deepEqual(Z.sanitizeZoneIds(['1', 2, '2', 'Key3', '--zone', '5', '0', '4', '3']), ['1', '2', '4', '3']);
   assert.deepEqual(Z.sanitizeZoneIds('1,2'), []);
-  assert.deepEqual(Z.normalizeMusicOptions(null), { zones: false, rainbow: false, sensitivity: 1 });
+  assert.deepEqual(Z.normalizeMusicOptions(null), { zones: false, rainbow: false, sensitivity: 1, band: 'peak' });
   assert.deepEqual(Z.normalizeMusicOptions({ zones: 'yes', rainbow: true, sensitivity: 200 }),
-    { zones: false, rainbow: true, sensitivity: 2 });
+    { zones: false, rainbow: true, sensitivity: 2, band: 'peak' });
   assert.deepEqual(Z.zoneView({ supported: true, ids: ['1', '2', '3', '4'] }),
     { supported: true, count: 4, ids: ['1', '2', '3', '4'], reasonKey: null });
   assert.deepEqual(Z.zoneView({ supported: true, ids: ['1'] }).reasonKey, 'aura.zones_reason_unknown');

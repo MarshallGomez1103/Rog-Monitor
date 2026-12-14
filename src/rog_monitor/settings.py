@@ -117,6 +117,10 @@ def _normalize_appearance(raw) -> dict | None:
     return out
 
 
+# Music-mode band choices (desktop/renderer/aura-beat-model.js).
+MUSIC_BANDS = ("auto", "kick", "snare", "bass", "vocals", "full", "peak")
+
+
 def _normalize_aura_draft(raw) -> dict | None:
     if not isinstance(raw, dict):
         return None
@@ -136,6 +140,9 @@ def _normalize_aura_draft(raw) -> dict | None:
     sens = raw.get("music_sensitivity")
     if isinstance(sens, (int, float)) and not isinstance(sens, bool) and math.isfinite(sens):
         out["music_sensitivity"] = int(_clamp(round(sens), 50, 200))
+    band = raw.get("music_band")
+    if isinstance(band, str) and band in MUSIC_BANDS:
+        out["music_band"] = band
     return out
 
 

@@ -1016,6 +1016,7 @@ function currentAuraFormState() {
     music_zones: $('aura-music-zones').checked,
     music_rainbow: $('aura-music-rainbow').checked,
     music_sensitivity: Number($('aura-music-sens').value) || 100,
+    music_band: $('aura-music-band').value || 'auto',
   };
 }
 
@@ -1024,7 +1025,28 @@ function currentMusicOptions() {
     zones: $('aura-music-zones').checked,
     rainbow: $('aura-music-rainbow').checked,
     sensitivity: Number($('aura-music-sens').value) || 100,
+    band: $('aura-music-band').value || 'auto',
   });
+}
+
+// Readout under the music options: which band leads and the tempo.
+let lastMusicStatus = null;
+function renderMusicBeat() {
+  const el = $('aura-music-beat');
+  const band = $('aura-music-band').value;
+  if (!musicModeActive || band === 'peak') {
+    el.textContent = '';
+    el.classList.add('hidden');
+    return;
+  }
+  const s = lastMusicStatus;
+  let text;
+  if (!s) text = t('aura.beat_listening');
+  else if (s.choice === 'auto' && !s.clear && s.band === 'bass') text = t('aura.beat_no_pulse');
+  else if (s.clear && s.bpm > 0) text = t('aura.beat_status', { band: t(`aura.band_${s.band}`), bpm: s.bpm });
+  else text = t('aura.beat_listening');
+  el.textContent = text;
+  el.classList.remove('hidden');
 }
 
 // Square cells of the preview + zone-support note. The colours
@@ -1081,6 +1103,9 @@ function setAuraForm(state) {
   if (state.brightness) $('aura-brightness').value = state.brightness;
   if (typeof state.music_zones === 'boolean') $('aura-music-zones').checked = state.music_zones;
   if (typeof state.music_rainbow === 'boolean') $('aura-music-rainbow').checked = state.music_rainbow;
+  if (typeof state.music_band === 'string' && window.RogAuraZones.MUSIC_BANDS.includes(state.music_band)) {
+    $('aura-music-band').value = state.music_band;
+  }
   if (state.music_sensitivity) {
     const sens = String(Math.round(window.RogAuraZones.normalizeSensitivity(state.music_sensitivity) * 100));
     if ([...$('aura-music-sens').options].some((o) => o.value === sens)) $('aura-music-sens').value = sens;
@@ -2345,8 +2370,14 @@ if (window.rog.onBackendReconnecting) {
     renderHeader(lastStats);
   });
 }
+window.rog.onMusicStatus((status) => {
+  lastMusicStatus = status && typeof status === 'object' ? status : null;
+  renderMusicBeat();
+});
 window.rog.onMusicStopped(() => {
   musicModeActive = false;
+  lastMusicStatus = null;
+  renderMusicBeat();
   $('aura-music').textContent = t('aura.music');
   renderMusicOptions();
   markAuraDirty(false);
@@ -2857,9 +2888,11 @@ async function startMusicFromForm() {
   });
   if (!res.ok) { toast(t('aura.music_start_failed', { err: res.err })); return false; }
   musicModeActive = true;
+  lastMusicStatus = null;
   $('aura-music').textContent = t('aura.music_stop');
   markAuraDirty(false);
   renderMusicOptions();
+  renderMusicBeat();
   toast(res.zones >= 2 ? t('aura.music_on_zones', { n: res.zones }) : t('toast.music_on'));
   return true;
 }
@@ -2869,6 +2902,8 @@ $('aura-music').addEventListener('click', async () => {
     const res = await window.rog.setMusicMode({ enabled: false, state: currentAuraFormState() });
     if (!res.ok) { toast(t('aura.music_stop_failed', { err: res.err })); return; }
     musicModeActive = false;
+    lastMusicStatus = null;
+    renderMusicBeat();
     $('aura-music').textContent = t('aura.music');
     markAuraDirty(false);
     renderMusicOptions();
@@ -2879,9 +2914,9 @@ $('aura-music').addEventListener('click', async () => {
   await startMusicFromForm();
 });
 
-// Changing zones/rainbow/sensitivity: saved in the draft and, if the
+// Changing zones/rainbow/sensitivity/band: saved in the draft and, if the
 // music is already playing, the engine restarts with the new options.
-['aura-music-zones', 'aura-music-rainbow', 'aura-music-sens'].forEach((id) => {
+['aura-music-zones', 'aura-music-rainbow', 'aura-music-sens', 'aura-music-band'].forEach((id) => {
   $(id).addEventListener('change', async () => {
     saveAuraDraft(currentAuraFormState());
     renderMusicOptions();

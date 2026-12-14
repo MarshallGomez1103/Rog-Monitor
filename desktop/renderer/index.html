@@ -278,7 +278,19 @@
                 <option value="200">200%</option>
               </select>
             </label>
+            <label class="aura-music-sens" for="aura-music-band"><span data-i18n="aura.music_band">Seguir</span>
+              <select id="aura-music-band">
+                <option value="auto" data-i18n="aura.band_auto" selected>Automático (ritmo)</option>
+                <option value="kick" data-i18n="aura.band_kick">Bombo</option>
+                <option value="snare" data-i18n="aura.band_snare">Caja</option>
+                <option value="bass" data-i18n="aura.band_bass">Bajos</option>
+                <option value="vocals" data-i18n="aura.band_vocals">Voces</option>
+                <option value="full" data-i18n="aura.band_full">Toda la canción</option>
+                <option value="peak" data-i18n="aura.band_peak">Volumen (clásico)</option>
+              </select>
+            </label>
           </div>
+          <p id="aura-music-beat" class="note hidden" aria-live="polite"></p>
           <div class="zone-preview" id="aura-zone-preview" role="img" data-i18n-attr="aria-label:aura.zone_preview" aria-label="Vista previa de zonas"></div>
           <p id="aura-zone-note" class="note" data-i18n="aura.music_zones_hint">Graves a la izquierda, agudos a la derecha.</p>
         </div>

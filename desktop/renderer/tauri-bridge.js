@@ -31,6 +31,7 @@
     onBackendDown: subscribe('backend-down'),
     onBackendReconnecting: subscribe('backend-reconnecting', false),
     onMusicStopped: subscribe('music-stopped', false),
+    onMusicStatus: subscribe('music-status'),
     onCloseRequest: subscribe('close-request', false),
     onOverlayState: subscribe('overlay-state'),
     onDiskUsageProgress: subscribe('disk-usage-progress'),

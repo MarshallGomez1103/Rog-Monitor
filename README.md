@@ -302,7 +302,9 @@ pending (see the changelog).
 
 - Aura grid with firmware-detected hardware modes when exposed by ASUS.
 - **Music Mode**: captures system audio through PipeWire and drives Aura
-  brightness/color in real time.
+  brightness/color in real time. **Follow** picks what the light reacts to:
+  automatic (finds the beat and its tempo), kick drum, snare, bass, vocals, the
+  whole song, or the classic volume mode.
 - Aura profiles stored in `~/.config/rog-monitor/aura.json`.
 - Third-party USB RGB keyboard detection is present; write control is blocked
   until the protocol is verified.

@@ -421,6 +421,14 @@ class AuraDraft(SettingsBase):
         res = settings.update_settings({"aura_draft": {"music_sensitivity": 12.4}})
         self.assertEqual(res["aura_draft"], {"music_sensitivity": 50})
 
+    def test_music_band_kept_only_when_known(self):
+        for band in ("auto", "kick", "snare", "bass", "vocals", "full", "peak"):
+            res = settings.update_settings({"aura_draft": {"music_band": band}})
+            self.assertEqual(res["aura_draft"], {"music_band": band})
+        for bad in ("drums", "AUTO", 3, None, "x" * 60):
+            res = settings.update_settings({"aura_draft": {"music_band": bad}})
+            self.assertEqual(res["aura_draft"], {})
+
     def test_bad_music_options_dropped(self):
         raw = {"music_zones": "yes", "music_rainbow": 1, "music_sensitivity": True}
         self.assertEqual(settings.update_settings({"aura_draft": raw})["aura_draft"], {})

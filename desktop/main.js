@@ -1048,6 +1048,10 @@ async function startMusicMode(baseState, rawOptions) {
     writeColour: musicWriteColour,
     // The keyboard rejected --zone: the engine continues with 1 zone; it stays in the log.
     onZonesDisabled: () => appendErrorLog('music-zones-disabled', { zones: zoneIds }),
+    // Band and tempo for the readout under the music options (on change only).
+    onStatus: (status) => {
+      if (win && !win.isDestroyed()) win.webContents.send('music-status', status);
+    },
   });
   musicMode = { active: true, baseState: baseState || {}, engine };
 
@@ -1068,7 +1072,9 @@ async function startMusicMode(baseState, rawOptions) {
     musicMode.active = false;
     if (win && !win.isDestroyed()) win.webContents.send('music-stopped');
   });
-  return { ok: true, active: true, zones: engine.zoneIds.length, rainbow: engine.options.rainbow };
+  return {
+    ok: true, active: true, zones: engine.zoneIds.length, rainbow: engine.options.rainbow, band: engine.options.band,
+  };
 }
 
 async function stopMusicMode(restore = true) {
