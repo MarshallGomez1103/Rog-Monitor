@@ -1,6 +1,6 @@
 # ROG Monitor — lo que falta (insumo para el agente de plan)
 
-Fecha: 2026-10-14 · Autor: sesión Opus que hizo v22 hasta aquí · Para: agente de planificación del propietario (Marshall)
+Fecha: 2026-10-14 · Autor: sesión Opus que hizo v22 hasta aquí · Para: agente de planificación del propietario (el propietario)
 
 Este documento junta **todo lo pendiente**:
 - lo que pidió el propietario hoy, con sus 7 capturas descritas;

@@ -224,7 +224,7 @@ class Disks(unittest.TestCase):
     USAGE = {
         "/var/home": Usage(1_000_000_000_000, 400_000_000_000, 0),
         "/run/media/system/2nd": Usage(500_000_000_000, 100_000_000_000, 0),
-        "/run/media/marshall/USB STICK": Usage(32_000_000_000, 8_000_000_000, 0),
+        "/run/media/user/USB STICK": Usage(32_000_000_000, 8_000_000_000, 0),
         "/boot": Usage(1_000_000_000, 100_000_000, 0),
         "/boot/efi": Usage(300_000_000, 10_000_000, 0),
     }
@@ -284,7 +284,7 @@ class Disks(unittest.TestCase):
     def test_inventory_without_double_counting(self):
         disks = self.sample()["disks"]
         self.assertEqual([d["mount"] for d in disks],
-                         ["/var/home", "/run/media/system/2nd", "/run/media/marshall/USB STICK"])
+                         ["/var/home", "/run/media/system/2nd", "/run/media/user/USB STICK"])
         # ostree: 5 montajes de nvme1n1p6 (/etc, /sysroot, /var, /var/home, bind) -> 1 fila
         home = disks[0]
         self.assertEqual((home["label"], home["fstype"], home["percent"]), ("home", "btrfs", 40))
