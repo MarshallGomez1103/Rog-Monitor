@@ -5,6 +5,7 @@ mod app;
 mod backend;
 mod commands;
 mod ctx;
+mod disk_scan;
 mod disk_usage;
 mod external_rgb;
 mod fans;

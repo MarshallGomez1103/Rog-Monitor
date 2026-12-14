@@ -1,33 +1,32 @@
 //! On-demand disk space usage (WizTree-style view), a port of disk-usage-runner.js.
 //!
-//! The scanner is `python -m rog_monitor.disk_usage` in a SEPARATE process: the telemetry
-//! stream never waits. Here: folder validation (no shell), one scan at a time,
-//! NDJSON progress forwarded to the renderer ('disk-usage-progress') and the result at the end
-//! ('disk-usage-done'). Cancel = SIGTERM (the scanner still prints the partial tree) and SIGKILL
-//! if it does not exit in time. Items are only ever moved to the trash, one at a time,
-//! after the user confirms (`rog_monitor.disk_trash`, which re-checks every rule).
+//! The scan runs natively (`disk_scan`, the same walk and result as `rog_monitor.disk_usage`)
+//! on its own low-priority threads: the telemetry stream never waits. Here: folder validation,
+//! one scan at a time, progress forwarded to the renderer ('disk-usage-progress') and the result
+//! at the end ('disk-usage-done'). Cancel stops the walk and still sends the partial tree.
+//! Items are only ever moved to the trash, one at a time, after the user confirms
+//! (`rog_monitor.disk_trash`, which re-checks every rule).
 
 use std::path::{Component, Path, PathBuf};
-use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
-use tokio::process::Command;
 
 use crate::ctx::Ctx;
+use crate::disk_scan::{Limits, Scanner};
 
 pub const VIRTUAL_ROOTS: [&str; 4] = ["/proc", "/sys", "/dev", "/run"];
+/// Real disks inside a virtual root: udisks mounts them at /run/media/<user>/<label>.
+pub const REAL_UNDER_VIRTUAL: [&str; 1] = ["/run/media"];
 const MAX_PATH_LENGTH: usize = 4096;
-/// The trimmed tree weighs < 1 MB; a larger line is dropped (like Electron's NDJSON parser).
-const RESULT_MAX_LINE: usize = 32 * 1024 * 1024;
-const KILL_GRACE: Duration = Duration::from_millis(3000);
-/// The scanner stops on its own at 120 s; this is the safety net.
-const HARD_TIMEOUT: Duration = Duration::from_millis(180_000);
+
+fn under(p: &str, roots: &[&str]) -> bool {
+    roots.iter().any(|v| p == *v || p.starts_with(&format!("{v}/")))
+}
 
 pub fn is_virtual(p: &str) -> bool {
-    VIRTUAL_ROOTS.iter().any(|v| p == *v || p.starts_with(&format!("{v}/")))
+    !under(p, &REAL_UNDER_VIRTUAL) && under(p, &VIRTUAL_ROOTS)
 }
 
 /// Node's path.normalize for absolute paths: removes `.`, resolves `..` and double slashes.
@@ -105,28 +104,9 @@ pub fn done_payload(id: u64, cancelled: bool, result: Option<Value>, error: Opti
     })
 }
 
-/// Classifies one NDJSON line from the scanner.
-pub enum Line {
-    Progress(Value),
-    Result(Value),
-    Error(Value),
-    Other,
-}
-
-pub fn classify(line: &str) -> Line {
-    let Ok(msg) = serde_json::from_str::<Value>(line.trim()) else { return Line::Other };
-    match msg["type"].as_str() {
-        Some("progress") => Line::Progress(msg),
-        Some("result") if msg["ok"] == json!(true) && !msg["tree"].is_null() => Line::Result(msg),
-        Some("error") => Line::Error(msg),
-        _ => Line::Other,
-    }
-}
-
 struct Job {
     id: u64,
-    pid: Option<u32>,
-    cancelled: bool,
+    cancel: Arc<AtomicBool>,
 }
 
 pub type Emit = Arc<dyn Fn(&str, Value) + Send + Sync>;
@@ -150,15 +130,8 @@ pub fn trash_args(input: &Value, root: Option<&str>) -> Result<Vec<String>, &'st
     Ok(vec!["--root".into(), root.to_string(), "--path".into(), p.to_string()])
 }
 
-fn signal(pid: Option<u32>, sig: i32) {
-    if let Some(pid) = pid {
-        // SAFETY: kill(2) on our own child; if it already exited, ESRCH and nothing happens.
-        unsafe { libc::kill(pid as i32, sig) };
-    }
-}
-
 impl DiskScan {
-    pub fn start(self: &Arc<Self>, ctx: &Ctx, input: &Value, emit: Emit) -> Value {
+    pub fn start(self: &Arc<Self>, _ctx: &Ctx, input: &Value, emit: Emit) -> Value {
         let mut cur = self.current.lock().unwrap();
         if cur.is_some() {
             return json!({"ok": false, "reason": "busy"});
@@ -172,124 +145,58 @@ impl DiskScan {
             *n += 1;
             *n
         };
-        // argv without a shell: the path travels as one more argument, it is never interpreted
-        let spawned = Command::new(&ctx.python)
-            .args(["-m", "rog_monitor.disk_usage", "--root"])
-            .arg(&path)
-            .current_dir(&ctx.repo)
-            .env_clear()
-            .envs(&ctx.py_env)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn();
-        let mut child = match spawned {
-            Ok(c) => c,
-            Err(e) => return json!({"ok": false, "reason": "spawn_failed", "err": e.to_string()}),
-        };
-        *cur = Some(Job { id, pid: child.id(), cancelled: false });
+        let cancel = Arc::new(AtomicBool::new(false));
+        *cur = Some(Job { id, cancel: cancel.clone() });
         drop(cur);
 
         let me = self.clone();
-        let stdout = child.stdout.take();
-        let stderr = child.stderr.take();
-        tokio::spawn(async move {
-            let stderr_task = tokio::spawn(async move {
-                let mut buf = Vec::new();
-                if let Some(mut e) = stderr {
-                    let _ = e.read_to_end(&mut buf).await;
+        let root = path.clone();
+        let spawned = std::thread::Builder::new().name("disk-scan".into()).spawn(move || {
+            crate::disk_scan::lower_priority();
+            let progress_emit = emit.clone();
+            let progress = move |m: Value| progress_emit("disk-usage-progress", clean_progress(&m, id));
+            let outcome = Scanner::new(Limits::default(), cancel.clone(), Some(&progress)).scan(&root);
+            let cancelled = cancel.load(Ordering::Relaxed);
+            let payload = match outcome {
+                Ok(result) => {
+                    if let Some(r) = result["root"].as_str() {
+                        *me.last_root.lock().unwrap() = Some(r.to_string());
+                    }
+                    done_payload(id, cancelled, Some(result), None, "", None)
                 }
-                let s = String::from_utf8_lossy(&buf).into_owned();
-                let n = s.chars().count();
-                s.chars().skip(n.saturating_sub(4000)).collect::<String>()
-            });
-            let (mut result, mut error) = (None, None);
-            if let Some(out) = stdout {
-                let mut reader = BufReader::new(out);
-                let mut line = Vec::new();
-                loop {
-                    line.clear();
-                    match reader.read_until(b'\n', &mut line).await {
-                        Ok(0) | Err(_) => break,
-                        Ok(_) => {}
-                    }
-                    if line.len() > RESULT_MAX_LINE {
-                        eprintln!("[disk-usage] line too large; dropped");
-                        continue;
-                    }
-                    match classify(&String::from_utf8_lossy(&line)) {
-                        Line::Progress(m) => emit("disk-usage-progress", clean_progress(&m, id)),
-                        Line::Result(m) => {
-                            if let Some(r) = m["root"].as_str() {
-                                *me.last_root.lock().unwrap() = Some(r.to_string());
-                            }
-                            result = Some(m)
-                        }
-                        Line::Error(m) => error = Some(m),
-                        Line::Other => {}
-                    }
-                }
-            }
-            let code = match tokio::time::timeout(HARD_TIMEOUT, child.wait()).await {
-                Ok(Ok(st)) => st.code(),
-                Ok(Err(_)) => None,
-                Err(_) => {
-                    // safety net: like cancel() and, if it does not exit, SIGKILL
-                    me.cancel();
-                    match tokio::time::timeout(KILL_GRACE, child.wait()).await {
-                        Ok(Ok(st)) => st.code(),
-                        _ => {
-                            let _ = child.start_kill();
-                            child.wait().await.ok().and_then(|s| s.code())
-                        }
-                    }
-                }
+                Err(e) => done_payload(id, cancelled, None, Some(json!({"reason": e.reason, "err": e.err})), "", None),
             };
-            let stderr_text = stderr_task.await.unwrap_or_default();
-            let cancelled = {
+            {
                 let mut cur = me.current.lock().unwrap();
-                let c = cur.as_ref().map(|j| j.cancelled).unwrap_or(false);
                 if cur.as_ref().map(|j| j.id) == Some(id) {
                     *cur = None;
                 }
-                c
-            };
-            emit("disk-usage-done", done_payload(id, cancelled, result, error, &stderr_text, code));
+            }
+            emit("disk-usage-done", payload);
         });
+        if let Err(e) = spawned {
+            *self.current.lock().unwrap() = None;
+            return json!({"ok": false, "reason": "spawn_failed", "err": e.to_string()});
+        }
         json!({"ok": true, "id": id, "path": path.to_string_lossy()})
     }
 
-    /// SIGTERM: the scanner stops and still prints the partial tree. If it does not exit within KILL_GRACE, SIGKILL.
+    /// The walk stops at its next check and still sends the partial tree.
     pub fn cancel(self: &Arc<Self>) -> Value {
-        let mut cur = self.current.lock().unwrap();
-        let Some(job) = cur.as_mut() else { return json!({"ok": false, "reason": "idle"}) };
-        if job.cancelled {
-            return json!({"ok": true, "id": job.id});
-        }
-        job.cancelled = true;
-        let (id, pid) = (job.id, job.pid);
-        drop(cur);
-        signal(pid, libc::SIGTERM);
-        let me = self.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(KILL_GRACE).await;
-            let still = me.current.lock().unwrap().as_ref().map(|j| j.id) == Some(id);
-            if still {
-                signal(pid, libc::SIGKILL);
-            }
-        });
-        json!({"ok": true, "id": id})
+        let cur = self.current.lock().unwrap();
+        let Some(job) = cur.as_ref() else { return json!({"ok": false, "reason": "idle"}) };
+        job.cancel.store(true, Ordering::Relaxed);
+        json!({"ok": true, "id": job.id})
     }
 
     pub fn last_root(&self) -> Option<String> {
         self.last_root.lock().unwrap().clone()
     }
 
-    /// On app exit: no orphaned scanners.
+    /// On app exit: the scan stops reading the disk.
     pub fn kill_now(&self) {
         if let Some(j) = self.current.lock().unwrap().as_ref() {
-            signal(j.pid, libc::SIGKILL);
+            j.cancel.store(true, Ordering::Relaxed);
         }
     }
 }
@@ -314,6 +221,10 @@ mod tests {
         assert!(is_virtual("/sys/class"));
         assert!(!is_virtual("/process"));
         assert!(!is_virtual("/home"));
+        assert!(is_virtual("/run/user/1000"));
+        assert!(!is_virtual("/run/media"));
+        assert!(!is_virtual("/run/media/me/Data"));
+        assert!(is_virtual("/run/mediaX"));
     }
 
     #[test]
@@ -344,15 +255,6 @@ mod tests {
         assert!(p.get("evil").is_none());
         let long = "x".repeat(2000);
         assert_eq!(clean_progress(&json!({"current": long}), 1)["current"].as_str().unwrap().len(), 1024);
-    }
-
-    #[test]
-    fn classify_lines() {
-        assert!(matches!(classify(r#"{"type":"progress","entries":1}"#), Line::Progress(_)));
-        assert!(matches!(classify(r#"{"type":"result","ok":true,"tree":{}}"#), Line::Result(_)));
-        assert!(matches!(classify(r#"{"type":"result","ok":true}"#), Line::Other));
-        assert!(matches!(classify(r#"{"type":"error","reason":"x"}"#), Line::Error(_)));
-        assert!(matches!(classify("no json"), Line::Other));
     }
 
     #[test]

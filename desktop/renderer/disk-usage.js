@@ -1,10 +1,11 @@
 /* Disk space usage (WizTree-style view), read-only.
  * Opened from the Disks panel. The scan starts ONLY when the button is pressed and a
  * folder is chosen (default: home); it runs in a separate process (main → rog_monitor.disk_usage),
- * so the telemetry stream does not wait. "Squarified" map (rectangles, square corners,
- * 1 px gaps, neutral fills by depth), click/Enter to go in, breadcrumbs to
+ * so the telemetry stream does not wait. The modal fills the window; the mounted disks are
+ * one click away (secondary disks included). "Squarified" map (rectangles, square corners,
+ * 1 px gaps, folders in neutral fills by depth, files coloured by type), click/Enter to go in, breadcrumbs to
  * go up, a list of the largest files in the current folder and totals by extension,
- * both 10 at a time. Each block says whether it is the user's or the system's; a second view
+ * both 10 at a time, each row with a bar. Each block says whether it is the user's or the system's; a second view
  * groups the space by file type. A file or folder of the user's can be moved to the trash after
  * a confirmation (never a permanent delete; rog_monitor.disk_trash checks every rule again).
  * Pure functions (squarify, layoutTreemap, fmtBytes, …) exported for node:test. */
@@ -15,8 +16,10 @@
     open: ['USO DE ESPACIO', 'SPACE USAGE', 'ESPACE UTILISÉ', 'USO SPAZIO', 'USO DE ESPAÇO', '空间占用', '容量の内訳', '공간 사용량'],
     title: ['Uso de espacio en disco', 'Disk space usage', 'Utilisation de l’espace disque', 'Utilizzo dello spazio su disco', 'Uso do espaço em disco', '磁盘空间占用', 'ディスク容量の内訳', '디스크 공간 사용량'],
     intro: ['Analiza una carpeta y muestra qué ocupa más espacio. Solo mueve a la papelera lo que tú confirmes; nunca borra para siempre.', 'Scans a folder and shows what takes the most space. It only moves to the trash what you confirm; it never deletes for good.', 'Analyse un dossier et montre ce qui occupe le plus d’espace. Ne met à la corbeille que ce que vous confirmez ; ne supprime jamais définitivement.', 'Analizza una cartella e mostra cosa occupa più spazio. Sposta nel cestino solo ciò che confermi; non elimina mai per sempre.', 'Analisa uma pasta e mostra o que ocupa mais espaço. Só move para o lixo o que confirmar; nunca apaga para sempre.', '扫描一个文件夹并显示占用空间最多的内容。只会把你确认的内容移到回收站，从不永久删除。', 'フォルダーをスキャンし、容量を多く使っているものを表示します。確認したものだけをゴミ箱へ移し、完全に削除することはありません。', '폴더를 분석해 공간을 가장 많이 차지하는 항목을 보여 줍니다. 확인한 항목만 휴지통으로 옮기며 영구 삭제하지 않습니다.'],
-    scope: ['Se queda en el mismo sistema de archivos, no sigue enlaces simbólicos y omite /proc, /sys, /dev y /run.', 'Stays on the same filesystem, does not follow symlinks and skips /proc, /sys, /dev and /run.', 'Reste sur le même système de fichiers, ne suit pas les liens symboliques et ignore /proc, /sys, /dev et /run.', 'Resta sullo stesso file system, non segue i collegamenti simbolici e salta /proc, /sys, /dev e /run.', 'Fica no mesmo sistema de ficheiros, não segue ligações simbólicas e ignora /proc, /sys, /dev e /run.', '仅限同一文件系统，不跟随符号链接，并跳过 /proc、/sys、/dev 和 /run。', '同じファイルシステム内だけを調べ、シンボリックリンクはたどらず、/proc・/sys・/dev・/run は除外します。', '같은 파일 시스템 안에서만 분석하고, 심볼릭 링크를 따라가지 않으며 /proc, /sys, /dev, /run은 건너뜁니다.'],
+    scope: ['Se queda en el mismo sistema de archivos, no sigue enlaces simbólicos y omite /proc, /sys, /dev y /run (los discos en /run/media sí se analizan).', 'Stays on the same filesystem, does not follow symlinks and skips /proc, /sys, /dev and /run (disks under /run/media are scanned).', 'Reste sur le même système de fichiers, ne suit pas les liens symboliques et ignore /proc, /sys, /dev et /run (les disques sous /run/media sont analysés).', 'Resta sullo stesso file system, non segue i collegamenti simbolici e salta /proc, /sys, /dev e /run (i dischi in /run/media vengono analizzati).', 'Fica no mesmo sistema de ficheiros, não segue ligações simbólicas e ignora /proc, /sys, /dev e /run (os discos em /run/media são analisados).', '仅限同一文件系统，不跟随符号链接，并跳过 /proc、/sys、/dev 和 /run（/run/media 下的磁盘会扫描）。', '同じファイルシステム内だけを調べ、シンボリックリンクはたどらず、/proc・/sys・/dev・/run は除外します（/run/media のディスクはスキャンします）。', '같은 파일 시스템 안에서만 분석하고, 심볼릭 링크를 따라가지 않으며 /proc, /sys, /dev, /run은 건너뜁니다(/run/media의 디스크는 분석합니다).'],
     pick: ['Elegir carpeta y analizar…', 'Choose folder and scan…', 'Choisir un dossier et analyser…', 'Scegli cartella e analizza…', 'Escolher pasta e analisar…', '选择文件夹并扫描…', 'フォルダーを選んでスキャン…', '폴더 선택 후 분석…'],
+    disks: ['Discos:', 'Disks:', 'Disques :', 'Dischi:', 'Discos:', '磁盘：', 'ディスク：', '디스크:'],
+    scan_disk: ['Analizar todo el disco montado en {mount} ({used} de {total})', 'Scan the whole disk mounted at {mount} ({used} of {total})', 'Analyser tout le disque monté sur {mount} ({used} sur {total})', 'Analizza tutto il disco montato su {mount} ({used} di {total})', 'Analisar todo o disco montado em {mount} ({used} de {total})', '扫描挂载在 {mount} 的整个磁盘（已用 {used}，共 {total}）', '{mount} にマウントされたディスク全体をスキャン（{used} / {total}）', '{mount}에 마운트된 디스크 전체 분석 ({used} / {total})'],
     again: ['Analizar otra carpeta…', 'Scan another folder…', 'Analyser un autre dossier…', 'Analizza un’altra cartella…', 'Analisar outra pasta…', '扫描其他文件夹…', '別のフォルダーをスキャン…', '다른 폴더 분석…'],
     scanning: ['Analizando {path}…', 'Scanning {path}…', 'Analyse de {path}…', 'Analisi di {path}…', 'A analisar {path}…', '正在扫描 {path}…', '{path} をスキャン中…', '{path} 분석 중…'],
     progress: ['{entries} entradas · {size} · {secs} s', '{entries} entries · {size} · {secs} s', '{entries} entrées · {size} · {secs} s', '{entries} voci · {size} · {secs} s', '{entries} entradas · {size} · {secs} s', '{entries} 个条目 · {size} · {secs} 秒', '{entries} 項目 · {size} · {secs} 秒', '항목 {entries}개 · {size} · {secs}초'],
@@ -259,6 +262,37 @@
   function categoryOf(ext) {
     return EXT_CATEGORY[String(ext || '').toLowerCase()] || 'other';
   }
+  // Same rule as the scanner's extension_of: no dotfiles, at most 10 letters or digits.
+  function extensionOf(name) {
+    const n = String(name || '');
+    const dot = n.lastIndexOf('.');
+    if (dot <= 0 || dot === n.length - 1) return '';
+    const ext = n.slice(dot + 1).toLowerCase();
+    return ext.length <= 10 && /^[\p{L}\p{N}]+$/u.test(ext) ? ext : '';
+  }
+  const fileCategory = (name) => categoryOf(extensionOf(name));
+
+  // Bar width (0-100) of each row against the biggest one in the list.
+  function barWidths(sizes) {
+    const max = Math.max(0, ...sizes.map((v) => Number(v) || 0));
+    return sizes.map((v) => (max > 0 ? Math.max(0.5, Math.round(((Number(v) || 0) / max) * 1000) / 10) : 0));
+  }
+
+  // The disks the Disks panel shows, as scan shortcuts: real mount points only, each once.
+  function diskShortcuts(disks) {
+    const seen = new Set();
+    const out = [];
+    for (const d of Array.isArray(disks) ? disks : []) {
+      const mount = d && typeof d.mount === 'string' ? d.mount : '';
+      if (!mount.startsWith('/') || seen.has(mount) || /^\/(proc|sys|dev)(\/|$)/.test(mount)
+        || (/^\/run(\/|$)/.test(mount) && !/^\/run\/media\//.test(mount))) continue;
+      seen.add(mount);
+      const gb = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) * 1e9 : null);
+      out.push({ mount, label: String(d.label || mount.slice(mount.lastIndexOf('/') + 1) || mount),
+        used: gb(d.used_gb), total: gb(d.total_gb) });
+    }
+    return out;
+  }
 
   // Tree for the "file types" view: one folder per type, its extensions inside.
   function typeTree(res, label = (cat) => cat) {
@@ -343,6 +377,7 @@
   let modal = null; let returnFocus = null; let initialized = false;
   let state = { phase: 'idle', result: null, view: [], scanId: null, progress: null, message: '', path: '',
     mode: 'folders', selected: null, confirm: null, busy: false, folderItem: null };
+  let disks = [];
   let pages = { files: 10, ext: 10, types: 10 };
   let unsubscribe = [];
   let resizeObserver = null;
@@ -427,6 +462,18 @@
       const b = el('button', { class: 'ghost', type: 'button', id: 'du-pick' }, text(state.result ? 'again' : 'pick'));
       b.addEventListener('click', pickAndScan);
       actions.appendChild(b);
+      if (disks.length) {
+        const group = el('div', { class: 'du-disks', role: 'group', 'aria-labelledby': 'du-disks-label' });
+        group.appendChild(el('span', { class: 'du-disks-label', id: 'du-disks-label' }, text('disks')));
+        for (const d of disks) {
+          const tip = text('scan_disk', { mount: d.mount, used: fmtBytes(d.used), total: fmtBytes(d.total) });
+          const db = el('button', { class: 'ghost du-disk', type: 'button', title: tip, 'aria-label': tip });
+          db.append(el('span', { class: 'du-disk-name' }, d.label), el('small', null, d.mount));
+          db.addEventListener('click', () => startScan(d.mount));
+          group.appendChild(db);
+        }
+        actions.appendChild(group);
+      }
     }
     const status = $('#du-status');
     if (state.phase === 'scanning') {
@@ -509,7 +556,8 @@
       legend.append(el('span', { class: 'du-sw du-sw-mine', 'aria-hidden': 'true' }), el('span', null, text('legend_mine')),
         el('span', { class: 'du-sw du-sw-sys', 'aria-hidden': 'true' }), el('span', null, text('legend_sys')));
     }
-    mapWrap.append(map, info, legend, el('p', { class: 'du-hint' }, text('hint') + ' ' + text('info_hint')));
+    const cats = (current.children || []).filter((c) => c && c.kind === 'file').map((c) => fileCategory(c.name));
+    mapWrap.append(map, info, legend, categoryLegend(cats), el('p', { class: 'du-hint' }, text('hint') + ' ' + text('info_hint')));
     const side = el('div', { class: 'du-side' });
     layout.append(mapWrap, side);
     body.appendChild(layout);
@@ -602,6 +650,7 @@
       const selected = selectable && state.selected && state.selected.path === fullPath;
       const blk = el(tag, {
         class: `du-blk du-${node.kind} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''}`
+          + (node.kind === 'file' ? ' du-cat-' + fileCategory(node.name) : '')
           + (owner === 'sys' ? ' du-own-sys' : owner === 'mixed' ? ' du-own-mixed' : '') + (selected ? ' du-selected' : ''),
         type: tag === 'button' ? 'button' : null,
         title: tip,
@@ -635,7 +684,7 @@
     const mapWrap = el('div', { class: 'du-map-wrap' });
     const map = el('div', { class: 'du-map du-types', role: 'group', 'aria-label': text('view_types') });
     const info = el('div', { class: 'du-info', id: 'du-info', 'aria-live': 'polite' });
-    mapWrap.append(map, info, el('p', { class: 'du-hint' }, text('types_hint')));
+    mapWrap.append(map, info, categoryLegend(tree.children.map((g) => g.cat)), el('p', { class: 'du-hint' }, text('types_hint')));
     const side = el('div', { class: 'du-side' });
     layout.append(mapWrap, side);
     body.appendChild(layout);
@@ -655,7 +704,8 @@
       const count = node.kind === 'other' ? node.files : node.count;
       const tag = b.depth === 1 ? 'button' : 'div';
       const blk = el(tag, {
-        class: `du-blk du-${b.depth === 1 ? 'dir' : 'file'} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''}`,
+        class: `du-blk du-${b.depth === 1 ? 'dir' : 'file'} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''}`
+          + ` du-cat-${group.cat || 'other'}`,
         type: tag === 'button' ? 'button' : null,
         title: `${label}\n${fmtBytes(node.size)} · ${pct} %` + (count ? ' · ' + text('count', { n: fmtCount(count) }) : ''),
         'aria-label': tag === 'button' ? `${label}, ${fmtBytes(node.size)}, ${pct} %` : null,
@@ -679,10 +729,11 @@
     showInfo(whole);
     if (resizeObserver) { resizeObserver.disconnect(); resizeObserver.observe(map); }
     side.appendChild(el('h4', null, text('by_type')));
-    side.appendChild(pagedList(tree.children, 'types', (g) => {
+    const typeBars = barWidths(tree.children.map((g) => g.size));
+    side.appendChild(pagedList(tree.children, 'types', (g, i) => {
       const li = el('li');
       li.append(el('span', { class: 'du-name', title: text('count', { n: fmtCount(g.count) }) }, g.name),
-        el('span', { class: 'du-num' }, fmtBytes(g.size)));
+        el('span', { class: 'du-num' }, fmtBytes(g.size)), bar(typeBars[i], g.cat));
       return li;
     }));
   }
@@ -691,7 +742,8 @@
     const files = filesUnder(res.top_files, currentPath);
     side.appendChild(el('h4', null, text('files_here')));
     if (!files.length) side.appendChild(el('p', { class: 'du-empty' }, text('none_here')));
-    else side.appendChild(pagedList(files, 'files', (f) => {
+    const fileBars = barWidths(files.map((f) => f.size));
+    if (files.length) side.appendChild(pagedList(files, 'files', (f, i) => {
       const rel = f.path.slice(currentPath === '/' ? 1 : currentPath.length + 1);
       const owner = typeof f.mine === 'boolean' ? (f.mine ? 'mine' : 'sys') : null;
       const item = { path: f.path, name: f.path.slice(f.path.lastIndexOf('/') + 1), size: f.size,
@@ -699,7 +751,8 @@
         pct: currentPath && state.folderItem && state.folderItem.size ? ((f.size / state.folderItem.size) * 100).toFixed(1) : null };
       const selected = state.selected && state.selected.path === f.path;
       const li = el('li', { class: 'du-pick' + (selected ? ' du-selected' : ''), tabindex: '0', role: 'button', 'aria-pressed': selected ? 'true' : 'false' });
-      li.append(el('span', { class: 'du-name', title: f.path }, rel), el('span', { class: 'du-num' }, fmtBytes(f.size)));
+      li.append(el('span', { class: 'du-name', title: f.path }, rel), el('span', { class: 'du-num' }, fmtBytes(f.size)),
+        bar(fileBars[i], fileCategory(item.name)));
       const pick = () => {
         select(item);
         for (const row of modal.querySelectorAll('.du-pick')) row.setAttribute('aria-pressed', 'false');
@@ -713,11 +766,12 @@
     const rows = (res.extensions || []).filter((r) => r && r.bytes > 0);
     const otherExt = res.extensions_other;
     if (otherExt && otherExt.kinds) rows.push({ ext: null, bytes: otherExt.bytes, count: otherExt.count, kinds: otherExt.kinds });
-    side.appendChild(pagedList(rows, 'ext', (r) => {
+    const extBars = barWidths(rows.map((r) => r.bytes));
+    side.appendChild(pagedList(rows, 'ext', (r, i) => {
       const li = el('li');
       const label = r.ext === null ? text('ext_other', { n: r.kinds }) : r.ext ? '.' + r.ext : text('no_ext');
       li.append(el('span', { class: 'du-name', title: text('count', { n: fmtCount(r.count) }) }, label),
-        el('span', { class: 'du-num' }, fmtBytes(r.bytes)));
+        el('span', { class: 'du-num' }, fmtBytes(r.bytes)), bar(extBars[i], r.ext === null ? 'other' : categoryOf(r.ext)));
       return li;
     }));
   }
@@ -782,11 +836,28 @@
     if (f) f.focus();
   }
 
+  // A bar under a list row, as long as its share of the biggest row, in the colour of its type.
+  function bar(width, cat) {
+    const track = el('span', { class: 'du-bar', 'aria-hidden': 'true' });
+    const fill = el('i', { class: 'du-cat-' + (CATEGORIES.includes(cat) ? cat : 'other') });
+    fill.style.width = (Number(width) || 0) + '%';
+    track.appendChild(fill);
+    return track;
+  }
+
+  // One swatch per file type present, in the map's order of types.
+  function categoryLegend(cats) {
+    const present = CATEGORIES.filter((c) => cats.includes(c));
+    const legend = el('p', { class: 'du-legend du-cats' });
+    for (const c of present) legend.append(el('span', { class: 'du-sw du-cat-' + c, 'aria-hidden': 'true' }), el('span', null, text('cat_' + c)));
+    return legend;
+  }
+
   function pagedList(items, key, row) {
     const wrap = el('div');
     const list = el('ol', { class: 'du-list' });
     const info = pageInfo(items.length, pages[key]);
-    items.slice(0, info.visible).forEach((it) => list.appendChild(row(it)));
+    items.slice(0, info.visible).forEach((it, i) => list.appendChild(row(it, i)));
     wrap.appendChild(list);
     if (info.remaining > 0) {
       const more = el('button', { type: 'button', class: 'ghost du-more' }, text('more', { n: info.next }));
@@ -830,7 +901,14 @@
     }
     const picked = await rog.diskUsagePickFolder();
     if (!picked || !picked.ok || !picked.path) return;
-    const res = await rog.diskUsageStart(picked.path);
+    await startScan(picked.path);
+  }
+
+  async function startScan(path) {
+    const rog = api();
+    if (typeof rog.diskUsageStart !== 'function') { state.message = errorText('unavailable'); render(); return; }
+    if (state.phase === 'scanning') return;
+    const res = await rog.diskUsageStart(path);
     if (!res || !res.ok) { state.message = errorText(res && res.reason); render(); return; }
     state = { ...state, phase: 'scanning', scanId: res.id, path: res.path, progress: null, message: '' };
     render();
@@ -877,10 +955,13 @@
     const btn = document.getElementById('disk-usage-open');
     if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); open(btn); });
     if (typeof root.ResizeObserver === 'function') {
-      let lastW = 0;
+      let lastW = 0; let lastH = 0;
       resizeObserver = new root.ResizeObserver((entries) => {
-        const w = Math.floor(entries[0] && entries[0].contentRect ? entries[0].contentRect.width : 0);
-        if (w && Math.abs(w - lastW) > 4 && state.phase === 'done') { lastW = w; renderBody(); }
+        const box = entries[0] && entries[0].contentRect;
+        const w = Math.floor(box ? box.width : 0); const h = Math.floor(box ? box.height : 0);
+        if (w && (Math.abs(w - lastW) > 4 || Math.abs(h - lastH) > 4) && state.phase === 'done') {
+          lastW = w; lastH = h; renderBody();
+        }
       });
     }
   }
@@ -904,9 +985,18 @@
     if (returnFocus && returnFocus.isConnected) returnFocus.focus();
   }
 
+  // The Disks panel passes the mounted disks on every telemetry update.
+  function setDisks(list) {
+    const next = diskShortcuts(list);
+    const same = next.length === disks.length && next.every((d, i) => d.mount === disks[i].mount && d.label === disks[i].label);
+    disks = next;
+    if (!same && modal && !modal.classList.contains('hidden') && state.phase !== 'scanning') render();
+  }
+
   if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
   const exported = { squarify, layoutTreemap, fmtBytes, fmtCount, nodeAt, joinPath, filesUnder, pageInfo,
-    categoryOf, typeTree, ownerOf, removeFromResult, CATEGORIES, TEXT, init, open, close };
+    categoryOf, extensionOf, fileCategory, barWidths, diskShortcuts, typeTree, ownerOf, removeFromResult,
+    CATEGORIES, TEXT, init, open, close, setDisks };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (root) root.RogDiskUsage = exported;
   if (root && typeof document !== 'undefined') {

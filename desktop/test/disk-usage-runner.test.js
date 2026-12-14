@@ -53,6 +53,10 @@ test('validateScanPath: rejects invalid input and resolves the root', () => {
   assert.equal(validateScanPath('/x', statFails).reason, 'missing');
   assert.equal(isVirtual('/process'), false);
   assert.equal(isVirtual('/run/user/1000'), true);
+  // secondary and removable disks mounted by udisks are real filesystems
+  assert.equal(isVirtual('/run/media'), false);
+  assert.equal(isVirtual('/run/media/me/Data'), false);
+  assert.equal(isVirtual('/run/mediaX'), true);
 });
 
 test('cleanProgress: only finite numbers and a bounded path', () => {

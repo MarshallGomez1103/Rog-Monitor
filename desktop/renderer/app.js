@@ -2111,6 +2111,10 @@ function update(stats) {
   if (window.disksModule) {
     window.disksModule.render(sys.disks || [], sys.nvme_temps || [], sys);
   }
+  // the space-usage window offers the same disks as one-click scans
+  if (window.RogDiskUsage && typeof window.RogDiskUsage.setDisks === 'function') {
+    window.RogDiskUsage.setDisks(sys.disks || []);
+  }
 
   $('net').textContent = SV.fmtNet(sys);
   $('load').textContent = SV.fmtLoad(sys.load);
