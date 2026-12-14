@@ -441,14 +441,16 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             json!({"ok": count.ok, "behind": count.out.parse::<i64>().unwrap_or(0), "log": log.out})
         }
         "do-update" => {
+            let before = run_app(ctx, "git", &sv(&["rev-parse", "HEAD"]), 10000).await;
             let pull = run_app(ctx, "git", &sv(&["pull", "--ff-only"]), 60000).await;
             if !pull.ok {
                 return pull.to_json();
             }
             let pip = ctx.repo.join(".venv/bin/pip").to_string_lossy().into_owned();
             run_app(ctx, &pip, &sv(&["install", "--quiet", "--upgrade", "-r", "requirements.txt"]), 120000).await;
+            let npm = update_desktop_deps(ctx, if before.ok { &before.out } else { "" }).await;
             st.restart_backend();
-            json!({"ok": true, "out": pull.out})
+            json!({"ok": true, "out": pull.out, "npm": npm, "restart": npm == "updated"})
         }
         "set-battery-limit" => match privb::validate_battery_limit(&a0) {
             None => err("El límite debe ser un entero entre 20 y 100."),
@@ -1040,6 +1042,28 @@ pub async fn aura_startup_with_retry(ctx: Arc<Ctx>) {
             return;
         }
         tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+}
+
+/// Same as main.js updateDesktopDeps: `npm ci` in desktop/ only when the pull changed
+/// desktop/package-lock.json. "skipped", "updated", "failed" or "missing" (no npm).
+async fn update_desktop_deps(ctx: &Ctx, before: &str) -> &'static str {
+    if before.is_empty() {
+        return "skipped";
+    }
+    let range = format!("{before}..HEAD");
+    let diff = run_app(ctx, "git", &sv(&["diff", "--name-only", &range, "--", "desktop/package-lock.json"]), 10000).await;
+    if !diff.ok || diff.out.is_empty() {
+        return "skipped";
+    }
+    if !run_app(ctx, "npm", &sv(&["--version"]), 10000).await.ok {
+        return "missing";
+    }
+    let ci = run_app(ctx, "npm", &sv(&["--prefix", "desktop", "ci", "--no-audit", "--no-fund"]), 600000).await;
+    if ci.ok {
+        "updated"
+    } else {
+        "failed"
     }
 }
 
