@@ -8,6 +8,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const priv = require('./priv');
+const flatpakHost = require('./flatpak-host');
 const smartCache = require('./smart');
 const { createMusicEngine } = require('./aura-music');
 const { createExternalRgb } = require('./external-rgb');
@@ -212,12 +213,25 @@ function run(cmd, args, timeoutMs = 10000, env = APP_ENV) {
    el instalador, que el usuario confirma de forma explícita. */
 const PRIV_ENV = { ...process.env, PATH: priv.SYSTEM_PATH.join(path.delimiter) };
 
-function privHelper(name) { return priv.resolveHelper(name, APP_VERSION); }
+// Flatpak with the user's opt-in override (desktop/flatpak-host.js): the helpers live on
+// the host, so they are checked and started there through flatpak-spawn --host.
+const HOST_BRIDGE = flatpakHost.bridgeEnabled();
+const HOST_FS = HOST_BRIDGE ? flatpakHost.hostFs() : null;
+
+function privHelper(name) {
+  return priv.resolveHelper(name, APP_VERSION, HOST_FS ? { fsImpl: HOST_FS } : {});
+}
+
+// A host tool (busctl, supergfxctl): through the bridge when it is on.
+function runHost(cmd, args, timeoutMs, env) {
+  const h = flatpakHost.hostArgv({ cmd, args }, HOST_BRIDGE);
+  return run(h.cmd, h.args, timeoutMs, env);
+}
 
 async function runPriv(name, args = [], timeoutMs = 30000) {
   const h = privHelper(name);
   if (!h.ok) return { ok: false, out: '', err: h.err, needsInstall: !!h.needsInstall };
-  const { cmd, args: argv } = priv.pkexecArgv(h.path, args);
+  const { cmd, args: argv } = flatpakHost.hostArgv(priv.pkexecArgv(h.path, args), HOST_BRIDGE);
   return run(cmd, argv, timeoutMs, PRIV_ENV);
 }
 
@@ -287,10 +301,10 @@ const PPD = [
 // Sets the PPD profile and reads it back so the renderer can confirm the
 // change really landed (the 1 Hz stats refresh made it look unresponsive).
 ipcMain.handle('set-profile', async (_e, profile) => {
-  const res = await run('busctl', ['--system', 'set-property', ...PPD, 'ActiveProfile', 's', profile]);
+  const res = await runHost('busctl', ['--system', 'set-property', ...PPD, 'ActiveProfile', 's', profile]);
   if (!res.ok) return res;
   for (let i = 0; i < 5; i++) {
-    const got = await run('busctl', ['--system', 'get-property', ...PPD, 'ActiveProfile'], 3000);
+    const got = await runHost('busctl', ['--system', 'get-property', ...PPD, 'ActiveProfile'], 3000);
     if (got.ok && got.out.includes(`"${profile}"`)) return { ok: true, profile, applied: true };
     await new Promise((r) => setTimeout(r, 250));
   }
@@ -301,12 +315,12 @@ const GPU_MODES = new Set(['Integrated', 'Hybrid', 'AsusMuxDgpu']);
 
 
 async function readGpuModeState() {
-  const current = await run('supergfxctl', ['-g'], 10000);
+  const current = await runHost('supergfxctl', ['-g'], 10000);
   if (!current.ok) {
     return { mode: null, pending: null, pending_action: null, err: current.err || current.out };
   }
-  const pending = await run('supergfxctl', ['-P'], 10000);
-  const action = await run('supergfxctl', ['-p'], 10000);
+  const pending = await runHost('supergfxctl', ['-P'], 10000);
+  const action = await runHost('supergfxctl', ['-p'], 10000);
   return {
     mode: current.out || null,
     pending: pending.ok ? cleanGpuPending(pending.out, current.out) : null,
@@ -319,7 +333,7 @@ ipcMain.handle('set-gpu-mode', async (_e, mode) => {
     return { ok: false, err: `Modo GPU no permitido: ${mode}` };
   }
   const before = await readGpuModeState();
-  const res = await run('supergfxctl', ['--mode', mode], 90000);
+  const res = await runHost('supergfxctl', ['--mode', mode], 90000);
   const after = await readGpuModeState();
   return {
     ...res,

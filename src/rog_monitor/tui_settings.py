@@ -30,7 +30,7 @@ from rich.table import Table
 from rich.text import Text
 from rich.cells import cell_len
 
-from . import osinfo, tui_fanstore as fanstore
+from . import flatpak_host, osinfo, tui_fanstore as fanstore
 
 PPD_BUS = ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
            "org.freedesktop.UPower.PowerProfiles")
@@ -82,6 +82,8 @@ def read_env(hwmon_root: Path | None = None, store_path: Path | None = None,
            "helper": "set.r_readonly"}
     if plat != "linux":
         return env
+    if which is shutil.which and flatpak_host.enabled():
+        which = flatpak_host.host_which  # the tools run on the host through the bridge
     env["busctl"] = bool(which("busctl"))
     env["supergfxctl"] = bool(which("supergfxctl"))
     env["fan_chip"] = fanstore.curve_chip(hwmon_root) is not None
@@ -235,7 +237,8 @@ def show_value(item: Item, value, t) -> str:
 # Plans: what a confirmed change runs
 # ---------------------------------------------------------------------------
 def pkexec_argv(*args: str, libexec: Path = LIBEXEC) -> list[str]:
-    return [PKEXEC, str(Path(libexec) / "rog-ctl.sh"), *map(str, args)]
+    # Inside a Flatpak with the opt-in host bridge: flatpak-spawn --host pkexec ...
+    return flatpak_host.host_argv([PKEXEC, str(Path(libexec) / "rog-ctl.sh"), *map(str, args)])
 
 
 def tilde(path: str) -> str:
@@ -260,13 +263,13 @@ def make_plan(item: Item, value, view: dict, state: dict, libexec: Path = LIBEXE
     if item.key == "cpu.profile":
         if value not in PPD_PROFILES:
             raise ValueError(value)
-        plan["steps"].append({"run": ["busctl", "--system", "set-property", *PPD_BUS,
-                                      "ActiveProfile", "s", value],
+        plan["steps"].append({"run": flatpak_host.host_argv(["busctl", "--system", "set-property", *PPD_BUS,
+                                                            "ActiveProfile", "s", value]),
                               "timeout": TIMEOUTS["profile"], "privileged": False})
     elif item.key == "gpu.mode":
         if value not in GPU_MODES:
             raise ValueError(value)
-        plan["steps"].append({"run": ["supergfxctl", "--mode", value],
+        plan["steps"].append({"run": flatpak_host.host_argv(["supergfxctl", "--mode", value]),
                               "timeout": TIMEOUTS["gpu"], "privileged": False})
         plan["notes"].append("set.gpu_logout")
     elif item.key == "battery.limit":

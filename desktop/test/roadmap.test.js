@@ -406,15 +406,17 @@ test('Flatpak and Plasma widget: PARTIAL, they say what is missing and what is d
   const fp = MD.find((b) => /Packaging — Flatpak/.test(b.text));
   assert.strictEqual(fp.mark, '~');
   assert.match(fp.text, /\*partial\*/);
-  assert.match(fp.text, /Missing:[^]*flatpak-builder[^]*not wired/);
+  assert.match(fp.text, /Done:[^]*real `flatpak-builder` build[^]*host bridge[^]*Missing:[^]*ASUS hardware/);
   const pl = MD.find((b) => /\*\*Plasma widget\*\*/.test(b.text));
   assert.strictEqual(pl.mark, '~');
   assert.match(pl.text, /Missing:[^]*real Plasma session[^]*OEM/);
   const jsFp = findTodo(/Flatpak/)[0].points[0].en;
-  assert.match(jsFp, /Missing:[^]*not wired/);
+  assert.match(jsFp, /done:[^]*real flatpak-builder build[^]*host bridge[^]*Missing:[^]*ASUS/);
+  assert.doesNotMatch(jsFp, /not wired/);
   const jsPl = findTodo(/^Plasma widget/)[0].points[0].en;
   assert.match(jsPl, /Missing:[^]*real Plasma session/);
   for (const rel of ['packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json', 'docs/FLATPAK.md',
+    '.github/workflows/flatpak.yml', 'packaging/flatpak/smoke.sh', 'desktop/flatpak-host.js', 'src/rog_monitor/flatpak_host.py',
     'packaging/plasma/metadata.json', 'packaging/plasma/contents/ui/main.qml', 'desktop/renderer/modal-focus.js']) {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), rel);
   }
