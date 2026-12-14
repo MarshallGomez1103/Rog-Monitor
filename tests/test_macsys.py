@@ -355,6 +355,17 @@ class Readers(unittest.TestCase):
         self.assertEqual(p.top_memory(1)[0], {"pid": 300, "name": "python3", "mem_mb": 3072})
         self.assertEqual(p.by_core(), {})
 
+    def test_nombre_solo_se_pide_para_pids_nuevos(self):
+        calls = []
+        orig = self.api.process_name
+        self.api.process_name = lambda pid: calls.append(pid) or orig(pid)
+        p = macsys.MacProcReader(self.api)
+        p.read()
+        first = len(calls)
+        p.read()
+        self.assertEqual(len(calls), first)  # mismos pids: sin llamadas nuevas
+        self.assertEqual(p.names[300], "python3")
+
     def test_procesos_sin_libproc_usa_solo_ps(self):
         self.api.pids = mock.Mock(side_effect=OSError("proc_listallpids"))
         p = macsys.MacProcReader(self.api)
