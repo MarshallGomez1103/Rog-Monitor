@@ -1,0 +1,113 @@
+name: Flatpak
+
+# Real flatpak-builder build of packaging/flatpak, then a smoke run of the installed app
+# inside its sandbox. Runs on every push to master, on pull requests that touch the
+# packaging or the pinned sources, and by hand.
+on:
+  push:
+    branches: [master]
+  pull_request:
+    paths:
+      - "packaging/flatpak/**"
+      - ".github/workflows/flatpak.yml"
+      - "requirements-lock.txt"
+      - "desktop/package-lock.json"
+      - "VERSION"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_ID: io.github.marshallgomez1103.RogMonitor
+  MANIFEST: packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install flatpak and flatpak-builder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends flatpak xvfb dbus-daemon
+          # Ubuntu 24.04 blocks unprivileged user namespaces through AppArmor; bubblewrap
+          # (the Flatpak sandbox) needs them.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak --version
+
+      - name: Cache the Flatpak runtimes
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/flatpak
+          key: flatpak-runtimes-25.08-${{ runner.os }}
+
+      - name: Cache flatpak-builder downloads and modules
+        uses: actions/cache@v4
+        with:
+          path: .flatpak-builder
+          key: flatpak-builder-${{ hashFiles('packaging/flatpak/*.json') }}
+          restore-keys: flatpak-builder-
+
+      - name: Runtime, SDK and the Electron base (25.08)
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub \
+            org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 \
+            org.electronjs.Electron2.BaseApp//25.08
+          # Flathub's own builder: a current flatpak-builder, appstream and the linter. The
+          # Ubuntu 24.04 package (appstream 1.0.2) fails the AppStream compose on this app.
+          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+          flatpak run org.flatpak.Builder --version
+
+      - name: flatpak-builder
+        run: |
+          # The Builder app talks to the host flatpak over the session bus, which a CI
+          # runner does not have, so it gets one of its own.
+          dbus-run-session -- flatpak run org.flatpak.Builder --user --install --install-deps-from=flathub \
+            --force-clean --repo=repo \
+            --disable-rofiles-fuse build-dir "$MANIFEST"
+          flatpak info --user "$APP_ID"
+
+      - name: AppStream hints (only when the build failed)
+        if: failure()
+        run: |
+          test -d build-dir/files || exit 0
+          mkdir -p hints
+          flatpak run --command=appstreamcli --filesystem="$PWD" org.freedesktop.Sdk//25.08 \
+            compose --prefix=/ --origin=ci --result-root="$PWD/build-dir/files" \
+            --data-dir="$PWD/hints/data" --hints-dir="$PWD/hints" \
+            --components="$APP_ID,$APP_ID.desktop" "$PWD/build-dir/files" || true
+          cat hints/*.yaml || true
+
+      - name: Flathub linter (report only for now)
+        continue-on-error: true
+        run: |
+          dbus-run-session -- flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest "$MANIFEST" || true
+          dbus-run-session -- flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo || true
+
+      - name: Smoke inside the sandbox (TUI, JSON, files, permissions)
+        run: dbus-run-session -- bash packaging/flatpak/smoke.sh "$APP_ID" "$(cat VERSION)"
+
+      - name: Smoke the desktop app (Electron under Xvfb, starts and stays up)
+        run: |
+          xvfb-run -a dbus-run-session -- timeout 25 flatpak run "$APP_ID" > electron.log 2>&1 && code=0 || code=$?
+          tail -40 electron.log
+          # timeout returns 124 when the app was still running after 25 s: that is the pass.
+          if [ "$code" != 124 ]; then echo "desktop app exited early with code $code"; exit 1; fi
+
+      - name: Bundle
+        run: flatpak build-bundle repo rog-monitor.flatpak "$APP_ID"
+
+      - name: Upload the bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: rog-monitor-flatpak
+          path: rog-monitor.flatpak
+          retention-days: 14

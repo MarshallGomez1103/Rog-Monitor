@@ -32,8 +32,10 @@ def cycle_profile(current: str | None) -> tuple[bool, str]:
     target = next_profile(current)
     from .power import PPD_BUS
 
-    ok, _ = _run(["busctl", "--system", "set-property", *PPD_BUS,
-                  "ActiveProfile", "s", target])
+    from . import flatpak_host
+
+    ok, _ = _run(flatpak_host.host_argv(["busctl", "--system", "set-property", *PPD_BUS,
+                                         "ActiveProfile", "s", target]))
     return ok, target
 
 

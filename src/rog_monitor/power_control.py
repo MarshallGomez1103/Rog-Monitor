@@ -44,7 +44,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import gpu, hwmon
+from . import flatpak_host, gpu, hwmon
 
 # ---------------------------------------------------------------------------
 # Constants / paths
@@ -67,30 +67,36 @@ _NEEDS_INSTALL = (
 
 
 
-def _helper_problem(script: Path, libexec: Path = _LIBEXEC, check_version: bool = True) -> dict | None:
+def _helper_problem(script: Path, libexec: Path = _LIBEXEC, check_version: bool = True,
+                    fs=None) -> dict | None:
     """Misma regla que desktop/priv.js resolveHelper (F1-02): el ayudante existe,
     su VERSION coincide con la app y él y su directorio son de root sin escritura
     para otros. Devuelve el dict de error o None si se puede usar.
     check_version=False cuando ya corremos como root: entonces somos la copia
-    instalada (rog-profile-sync -> rog-py.sh), que no tiene VERSION propio."""
-    if not script.is_file():
+    instalada (rog-profile-sync -> rog-py.sh), que no tiene VERSION propio.
+    fs: where to look (flatpak_host.LocalFS / HostFS); by default the host's
+    /usr/local/libexec, which inside a Flatpak with the opt-in bridge is HostFS."""
+    if fs is None:
+        fs = flatpak_host.system_fs()
+    if not fs.is_file(script):
         return {"ok": False, "needsInstall": True, "err": f"{_NEEDS_INSTALL} ({script})"}
     if not check_version:
-        return _owner_problem(script, libexec)
+        return _owner_problem(script, libexec, fs)
     from . import __version__
     try:
-        installed = (libexec / "VERSION").read_text().strip()
+        installed = fs.read_text(libexec / "VERSION").strip()
     except OSError:
         installed = None
     if installed != str(__version__).strip():
         return {"ok": False, "needsInstall": True,
                 "err": f"{_NEEDS_INSTALL} (instalado/installed: {installed or '-'}, app: {__version__})"}
-    return _owner_problem(script, libexec)
+    return _owner_problem(script, libexec, fs)
 
 
-def _owner_problem(script: Path, libexec: Path) -> dict | None:
+def _owner_problem(script: Path, libexec: Path, fs=None) -> dict | None:
+    fs = fs or flatpak_host.LocalFS()
     for p in (libexec, script):
-        st = p.stat()
+        st = fs.stat(p)
         if st.st_uid != 0 or st.st_mode & 0o022:
             return {"ok": False, "err": f"{p} no es de root o es escribible por otros: no se ejecuta como root."}
     return None
@@ -577,7 +583,7 @@ class PowerControl:
                 problem = _helper_problem(_SCRIPT, check_version=not run_as_root)
                 if problem:
                     return problem
-                cmd = ([str(_SCRIPT)] if run_as_root else [_PKEXEC, str(_SCRIPT)]) + args
+                cmd = ([str(_SCRIPT)] if run_as_root else flatpak_host.host_argv([_PKEXEC, str(_SCRIPT)])) + args
                 env = None
             try:
                 proc = subprocess.run(
@@ -615,7 +621,7 @@ class PowerControl:
             if problem:
                 return problem
 
-            gpu_cmd = [gpu_script_path] if run_as_root else [_PKEXEC, gpu_script_path]
+            gpu_cmd = [gpu_script_path] if run_as_root else flatpak_host.host_argv([_PKEXEC, gpu_script_path])
             gpu_cmd += [
                 "set",
                 "--core", str(core_mhz),

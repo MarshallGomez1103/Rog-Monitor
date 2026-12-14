@@ -1,6 +1,6 @@
 """Flatpak (packaging/flatpak): static consistency of the manifest, .desktop and metainfo.
 
-Builds nothing (flatpak-builder is not in CI): checks that the manifest is valid JSON,
+The real build runs in .github/workflows/flatpak.yml. These tests check that the manifest is valid JSON,
 that the id matches in all three files, that every remote source carries a
 sha256 and a version pinned the same as the repo lockfiles, and that the default permissions
 stay "monitoring only" (docs/FLATPAK.md explains why).
@@ -10,7 +10,9 @@ import configparser
 import json
 import os
 import re
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -182,6 +184,84 @@ class LauncherEnv(unittest.TestCase):
             # XDG_DATA_HOME == ~/.local/share: same directory, no link to itself
             self.assertFalse((home / ".local" / "share" / "rog-monitor").exists())
             self.assertEqual(self.run_env(home), "/app/lib/rog-monitor/src")
+
+
+class SmokeScript(unittest.TestCase):
+    """packaging/flatpak/smoke.sh (what CI runs on the real build) against a fake `flatpak`
+    that installs the app with the manifest's own build-commands into a temp /app."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        tmp = Path(cls.tmp.name)
+        stage = tmp / "stage"
+        stage.mkdir()
+        for name in ("src", "VERSION", "requirements.txt", "desktop", "packaging"):
+            (stage / name).symlink_to(ROOT / name)
+        (stage / "electron").mkdir()
+        fake_electron = stage / "electron" / "electron"
+        fake_electron.write_text("#!/bin/sh\nexit 0\n")
+        fake_electron.chmod(0o755)
+        cls.app = tmp / "app"
+        cmds = [c for m in MANIFEST["modules"] if m["name"] == "rog-monitor" for c in m["build-commands"]]
+        for cmd in cmds:
+            subprocess.run(["sh", "-c", cmd.replace("/app/", f"{cls.app}/")], cwd=stage, check=True)
+        bin_dir = tmp / "bin"
+        bin_dir.mkdir()
+        flatpak = bin_dir / "flatpak"
+        flatpak.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{ROOT / "tests" / "fixtures" / "fake_flatpak.py"}" "$@"\n')
+        flatpak.chmod(0o755)
+        cls.flatpak = flatpak
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def smoke(self, manifest=FLATPAK / f"{APP_ID}.json"):
+        work = Path(self.tmp.name) / "work"
+        shutil.rmtree(work, ignore_errors=True)
+        (work / "home").mkdir(parents=True)
+        env = {
+            "PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin",
+            "HOME": str(work / "home"),
+            "FLATPAK": str(self.flatpak),
+            "PY": sys.executable,
+            "FAKE_APP": str(self.app),
+            "FAKE_MANIFEST": str(manifest),
+        }
+        version = (ROOT / "VERSION").read_text().strip()
+        return subprocess.run(["bash", str(FLATPAK / "smoke.sh"), APP_ID, version], cwd=work, env=env,
+                              capture_output=True, text=True, timeout=180)
+
+    def test_smoke_passes_on_the_manifest_layout(self):
+        r = self.smoke()
+        self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+        self.assertIn("ALL FLATPAK SMOKE CHECKS PASSED", r.stdout)
+
+    def test_smoke_fails_when_the_sandbox_can_escape(self):
+        bad = dict(MANIFEST, **{"finish-args": MANIFEST["finish-args"] + ["--talk-name=org.freedesktop.Flatpak"]})
+        path = Path(self.tmp.name) / "bad.json"
+        path.write_text(json.dumps(bad))
+        r = self.smoke(path)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("sandbox escape", r.stderr)
+
+    def test_smoke_fails_when_network_is_shared(self):
+        bad = dict(MANIFEST, **{"finish-args": MANIFEST["finish-args"] + ["--share=network"]})
+        path = Path(self.tmp.name) / "net.json"
+        path.write_text(json.dumps(bad))
+        r = self.smoke(path)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("network is shared", r.stderr)
+
+    def test_smoke_fails_when_the_config_folder_is_not_shared(self):
+        args = [a for a in MANIFEST["finish-args"] if not a.startswith("--filesystem=xdg-config/rog-monitor")]
+        bad = dict(MANIFEST, **{"finish-args": args})
+        path = Path(self.tmp.name) / "nocfg.json"
+        path.write_text(json.dumps(bad))
+        r = self.smoke(path)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("sandbox config/data folders", r.stderr)
 
 
 if __name__ == "__main__":

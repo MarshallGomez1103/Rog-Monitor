@@ -480,7 +480,7 @@ The output lands in `desktop/dist/`.
 
 ### Flatpak and Plasma widget (experimental)
 
-* **Flatpak** (monitoring only, not built or hardware-tested yet):
+* **Flatpak** (monitoring by default, built in CI, not hardware-tested yet; the controls need the host install and an opt-in override):
   [docs/FLATPAK.md](docs/FLATPAK.md) has the build steps and what works inside the sandbox.
 * **KDE Plasma 6 widget** (CPU/GPU temperature, usage and profile):
   [packaging/plasma/README.md](packaging/plasma/README.md).

@@ -3,25 +3,30 @@
 `packaging/flatpak/` holds a Flatpak manifest that packages the **desktop app (Electron)**
 and the **terminal monitor (TUI)** as `io.github.marshallgomez1103.RogMonitor`.
 
-**Status: experimental, not built yet.** The manifest, the `.desktop` file and the AppStream
-metainfo are validated statically (JSON, `desktop-file-validate`, `appstreamcli validate`,
-`tests/test_flatpak_packaging.py`), but nobody has run `flatpak-builder` on it or used the
-result on an ASUS laptop. Expect fixes after the first real build.
+**Status: built in CI, not tested on an ASUS laptop yet.** `.github/workflows/flatpak.yml`
+runs `flatpak-builder` on the manifest, installs the result and runs
+`packaging/flatpak/smoke.sh` inside the sandbox (JSON snapshot, JSON summary, one TUI frame,
+the installed files, the shared config link, the permissions), starts the desktop app under
+Xvfb, and uploads a `.flatpak` bundle as a build artifact. Nobody has used it on real ASUS
+hardware yet, so expect fixes after the first real run.
 
-The Flatpak **only monitors**. Anything that changes the machine (power limits, fan curves
-and calibration, GPU mode, Aura lighting, the thermal guardian, the root-side services)
-still needs the normal host install (`scripts/install-system.sh`). Inside the sandbox those
-controls fail with "needs root / not exposed" instead of doing anything.
+By default the Flatpak **only monitors**. Anything that changes the machine (power limits,
+fan curves and calibration, GPU mode, Aura lighting, the thermal guardian, the root-side
+services) needs the normal host install (`scripts/install-system.sh`); inside the sandbox
+those controls fail with "needs root / not exposed" instead of doing anything. With that host
+install in place, a user can opt in to running them from the Flatpak too (see
+[Privileged actions](#privileged-actions-the-opt-in-host-bridge)).
 
 ## Build and run
 
 ```bash
-# once: runtime, SDK and the Electron base (all 25.08)
+# once: runtime, SDK, the Electron base (all 25.08) and Flathub's builder
 flatpak install --user flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 \
-    org.electronjs.Electron2.BaseApp//25.08
+    org.electronjs.Electron2.BaseApp//25.08 org.flatpak.Builder
 
-# from the repository root
-flatpak-builder --user --install --force-clean build-dir \
+# from the repository root (CI runs exactly this; an old distro flatpak-builder,
+# like Ubuntu 24.04's, can fail the AppStream step)
+flatpak run org.flatpak.Builder --user --install --install-deps-from=flathub --force-clean build-dir \
     packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json
 
 flatpak run io.github.marshallgomez1103.RogMonitor                         # desktop app
@@ -75,24 +80,25 @@ shared (`/sys/firmware`, `/sys/kernel`, `/sys/module`) cannot be added with `--f
 | NVIDIA GPU (NVML) | expected | needs `--device=dri` (granted) and the NVIDIA GL extension; not verified |
 | AMD GPU (`amdgpu` hwmon) | yes | |
 | History, alerts, overlay, tray, notifications | yes | overlay over full-screen games not verified |
-| Active power profile | **no** (shows —) | `busctl` is not in the runtime and `/sys/firmware/acpi/platform_profile` is not shared |
+| Active power profile | **only with the opt-in host bridge** (otherwise —) | `busctl` is not in the runtime and `/sys/firmware/acpi/platform_profile` is not shared; with the bridge, `busctl` runs on the host |
 | Process list and closing processes | **sandbox only** | Flatpak gives the app its own PID namespace, so `/proc` lists only its own processes |
 | Disk usage per mount | partial | the sandbox sees its own mounts; `/sys/block` and `/proc/diskstats` are fine |
-| SMART | no | needs root (`pkexec`) |
-| Aura / RGB, GPU mode | no | `asusctl` / `supergfxctl` are host tools |
-| Power Center, fan curves, calibration, guardian, safe mode | no | `pkexec` + `systemd` on the host |
+| SMART | only with the opt-in host bridge | needs root: `pkexec` + the host helper |
+| GPU mode | only with the opt-in host bridge | `supergfxctl` is a host tool |
+| Aura / RGB | no | `asusctl` and the asusd D-Bus calls are not routed through the bridge yet |
+| Power Center, fan curves, calibration, guardian, safe mode | only with the opt-in host bridge | `pkexec` + the host helpers and `systemd` units from the host install |
 | Autostart toggle | no | it writes `~/.config/autostart`, which is not exposed (the Background portal is not used yet) |
 | Maintenance (update / reinstall / uninstall) | no | use `flatpak update` / `flatpak uninstall` |
 | MangoHud FPS | partial | the app cannot write `~/.config/MangoHud/MangoHud.conf`; logs in `~/.local/share/rog-monitor` are readable |
 
-## Privileged actions: the opt-in design (not implemented)
+## Privileged actions: the opt-in host bridge
 
 The only way for a Flatpak to reach `pkexec` and the root-owned helpers in
 `/usr/local/libexec/rog-monitor` is to run them **on the host** with
-`flatpak-spawn --host pkexec /usr/local/libexec/rog-monitor/<helper> ...`. That needs
-`--talk-name=org.freedesktop.Flatpak`, which lets the app run *any* command on the host as
-your user: it is a full sandbox escape, so it must stay out of the default manifest. A user
-who wants it would opt in explicitly:
+`flatpak-spawn --host`. That needs `--talk-name=org.freedesktop.Flatpak`, which lets the app
+run *any* command on the host as your user: it is a full sandbox escape, so it stays out of
+the default manifest. A user who already has the host install and wants the controls in the
+Flatpak opts in explicitly:
 
 ```bash
 flatpak override --user --talk-name=org.freedesktop.Flatpak io.github.marshallgomez1103.RogMonitor
@@ -100,14 +106,25 @@ flatpak override --user --talk-name=org.freedesktop.Flatpak io.github.marshallgo
 flatpak override --user --reset io.github.marshallgomez1103.RogMonitor
 ```
 
-**Today this override changes nothing**: the app does not use `flatpak-spawn` yet. Wiring
-it needs code changes that were left out on purpose (they touch the privilege boundary):
-`desktop/priv.js` `pkexecArgv()` and the Python `power_control` path would prefix
-`flatpak-spawn --host` when `FLATPAK_ID` is set and the permission is present, and the
-root-owned checks on `/usr/local/libexec/rog-monitor` would have to `stat` the host path
-through `flatpak-spawn --host` because `/usr` inside the sandbox is the runtime. Until then,
-install ROG Monitor on the host for control and use the Flatpak (or the Plasma widget) for
-monitoring.
+What changes with the override (`desktop/flatpak-host.js` and `src/rog_monitor/flatpak_host.py`,
+same rules in both):
+
+* The app reads `/.flatpak-info` and turns the bridge on only when `FLATPAK_ID` is set and
+  `[Session Bus Policy]` grants `org.freedesktop.Flatpak` `talk` (or `own`).
+* `pkexec` + helper, `busctl` (power profile) and `supergfxctl` (GPU mode) are started as
+  `/usr/bin/flatpak-spawn --host <command> ...`. polkit still asks for your password on the
+  host, exactly as with a host install.
+* The privilege check does not change, it only looks in the right place: the helper must
+  exist on the **host**, its `VERSION` must match the app, and it and its folder must be
+  root-owned and not writable by others. The check reads the host files with fixed
+  `test`, `cat` and `stat` commands through `flatpak-spawn --host`, because `/usr` inside the
+  sandbox is the runtime.
+* The power profile shows (and can be changed) because `busctl` runs on the host.
+
+Without the override nothing changes: the commands run inside the sandbox and fail as before.
+The bridge does not widen what the override already allows; it only uses it. It is tested
+with fake hosts (`tests/test_flatpak_host.py`, `desktop/test/flatpak-host.test.js`), not on a
+real machine yet.
 
 ## App ID
 
@@ -121,7 +138,12 @@ taskbar can match the window; whether Plasma/GNOME match it on Wayland is not ve
 ## Checks
 
 * CI (`.github/workflows/ci.yml`): manifest JSON, `desktop-file-validate` and
-  `appstreamcli validate --no-net` on the packaging files, plus the static tests.
+  `appstreamcli validate --no-net` on the packaging files, plus the static tests and
+  `smoke.sh` against a fake `flatpak` that installs the app with the manifest's own
+  build-commands.
+* CI (`.github/workflows/flatpak.yml`): the real `flatpak-builder` build, `smoke.sh` on the
+  installed app, the desktop app under Xvfb, and the `.flatpak` bundle as an artifact.
 * Locally: `appstreamcli validate --no-net packaging/flatpak/*.metainfo.xml` passes (with
   `--pedantic` it only notes that the ID has upper-case letters, which Flathub accepts).
-* Not done: a `flatpak-builder` build, `flatpak-builder-lint`, and any run on real hardware.
+* Not done: `flatpak-builder-lint`, and any run on real hardware (sensors, NVML, the
+  overlay over a full-screen game, the host bridge with a real polkit prompt).

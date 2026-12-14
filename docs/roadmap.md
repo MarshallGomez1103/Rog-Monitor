@@ -205,13 +205,16 @@ Mostly done (owner's call, Dec 2026): what is left is listed in each item.
   (`scripts/rog-amdgpu.sh`, root, password); the kernel resets both on reboot.
   **Missing:** ryzenadj CPU limits, amdgpu clock/voltage curves, validation on a real AMD
   laptop, more ASUS SKUs.
-* [~] **Packaging — Flatpak** — *partial*. **Done:** a monitoring-only manifest
-  (`packaging/flatpak/`, freedesktop 25.08 + Electron base app, pinned sources), `.desktop`
-  and AppStream metainfo validated in CI, and `docs/FLATPAK.md` with what works inside the
-  sandbox (read-only `/sys` sensors) and what does not. **Missing:** a real `flatpak-builder`
-  build and a test on ASUS hardware, the power profile inside the sandbox, and privileged
-  actions through `flatpak-spawn --host` (opt-in, not wired): the sandbox conflicts with
-  `/sys` writes, udev, `pkexec`, and systemd.
+* [~] **Packaging — Flatpak** — *partial*. **Done:** the manifest (`packaging/flatpak/`,
+  freedesktop 25.08 + Electron base app, pinned sources), `.desktop` and AppStream metainfo
+  validated in CI, a real `flatpak-builder` build in CI (`.github/workflows/flatpak.yml`) with
+  `packaging/flatpak/smoke.sh` run inside the sandbox and the desktop app started under Xvfb,
+  a downloadable `.flatpak` bundle, an opt-in host bridge (`flatpak override
+  --talk-name=org.freedesktop.Flatpak`) that runs the privileged helpers, the power profile
+  and the GPU mode on the host with the same root-owned helper check
+  (`docs/FLATPAK.md`), built with Flathub's `org.flatpak.Builder` and its linter run in CI
+  (report only). **Missing:** a test on ASUS hardware, Aura/RGB through the bridge, and a
+  clean `flatpak-builder-lint` report.
 * [~] **Disk depth** — *partial*. **Done (Unreleased):** temperature of every disk (NVMe
   via hwmon, SATA via `drivetemp`, otherwise the SMART-cache value with its age), last and
   next periodic TRIM (`systemctl show fstrim.timer`, no root; cached 10 min) plus continuous

@@ -5,7 +5,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import hwmon
+from . import flatpak_host, hwmon
 from .cached import Cached
 
 PLATFORM_PROFILE = Path("/sys/firmware/acpi/platform_profile")
@@ -66,8 +66,9 @@ def _read_ppd() -> str | None:
     # powerprofilesctl is not present everywhere (Bazzite uses tuned-ppd),
     # but both implement the same D-Bus interface.
     try:
+        # Inside a Flatpak only with the opt-in host bridge (flatpak_host).
         out = subprocess.run(
-            ["busctl", "--system", "get-property", *PPD_BUS, "ActiveProfile"],
+            flatpak_host.host_argv(["busctl", "--system", "get-property", *PPD_BUS, "ActiveProfile"]),
             capture_output=True, text=True, timeout=1, check=True,
             stdin=subprocess.DEVNULL,
         ).stdout.strip()
