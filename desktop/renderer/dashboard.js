@@ -517,11 +517,9 @@
         el.style.minHeight = '';
         return { key, col, span, el };
       });
-      // dash-measuring: Procesos se mide con sus 5 filas base; las que app.js añade para
-      // llenar el hueco (fitProcsRows) no cuentan, o cada recolocación lo haría crecer.
-      main.classList.add('dash-measuring');
+      // Processes shows a fixed page of rows (10, "Show 10 more"), so its measured height is
+      // its real height: no rows are added to fill space after placing.
       items.forEach((it) => { it.h = it.el.getBoundingClientRect().height; });
-      main.classList.remove('dash-measuring');
       const fixed = keep && lastChoice && lastChoice.n === n ? lastChoice.tracks : null;
       return { n, wide, items, res: pack.pack(items, n, { gap, unit, fixed }) };
     };

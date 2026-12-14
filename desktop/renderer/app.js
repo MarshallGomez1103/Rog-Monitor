@@ -1807,25 +1807,14 @@ function procCoresHtml(p) {
   return `<span class="procs-core" title="${escapeHtml(t('tip.proc_cores', { n: cores.toFixed(2) }))}">${cores.toFixed(cores < 10 ? 2 : 1)}</span>`;
 }
 
-/* Tantos procesos como quepan en el bloque (antes siempre 5 y quedaba un hueco).
-   Se mide el espacio libre bajo la tabla y se ajusta el nº de filas; converge en
-   1-2 pintadas y se recalcula al redimensionar la ventana. */
-let procsFit = 5;
-function fitProcsRows() {
-  const block = $('procs-block'), table = $('procs');
-  const row = table && table.tBodies[0] && table.tBodies[0].rows[0];
-  if (!block || !row) return;
-  const free = block.getBoundingClientRect().bottom - table.getBoundingClientRect().bottom
-    - parseFloat(getComputedStyle(block).paddingBottom || 0);
-  const rowH = row.getBoundingClientRect().height || 30;
-  const want = Math.max(3, Math.min(25, procsFit + Math.floor(free / rowH)));
-  if (want !== procsFit) {
-    procsFit = want;
-    lastProcsSig = '';                       // repintar con el nuevo número de filas
-    if (lastStats) requestAnimationFrame(() => update(lastStats));
-  }
-}
-window.addEventListener('resize', () => { procsFit = 5; lastProcsSig = ''; });
+/* Dashboard Processes card: 10 rows and "Show 10 more" (RogPagedList, paged-list.js), like the
+   event list and "All processes". The limit survives the live refresh and goes back to 10 when
+   the sort changes. Without paged-list.js every row is shown. */
+const procsPaged = window.RogPagedList || {
+  createPager: () => null, reset: (p) => p, more: (p) => p,
+  visible: (_p, items) => items, syncButton: () => {},
+};
+let procsPager = procsPaged.createPager();
 
 /* Orden de las 3 tablas de procesos (#procs, #ram-procs, #allprocs): el modelo
    (estado, orden, aria-sort, formato) vive en procs-table.js; aquí solo se pinta. */
@@ -1841,7 +1830,7 @@ function applySortIndicators(table, state) {
   });
 }
 
-let procsSort = createSortState('cpu', 'desc');   // #procs (top-5 del dashboard)
+let procsSort = createSortState('cpu', 'desc');   // #procs (dashboard card)
 let ramSort = createSortState('mem_mb', 'desc');  // #ram-procs (modal RAM)
 
 function renderRamProcs(procs) {
@@ -2100,12 +2089,13 @@ function update(stats) {
      % NÚCLEO (uso de un solo núcleo, estilo `top`). Antes iban pegados. */
   const procsTable = $('procs');
   const procRows = stats.procs || [];
-  const procsSig = `${procsSort.key}|${procsSort.dir}|${window.i18n ? window.i18n.get() : ''}|`
+  const procsSig = `${procsSort.key}|${procsSort.dir}|${procsPager ? procsPager.limit : ''}|${window.i18n ? window.i18n.get() : ''}|`
     + procRows.map((p) => `${p.pid}:${p.name}:${p.cpu}:${p.cpu_core}:${p.mem_mb}`).join(',');
   if (visible && procsSig !== lastProcsSig) {
   lastProcsSig = procsSig;
   if (procsTable) procsTable.dataset.sortCol = colClass(procsSort.key);
-  $('procs-body').innerHTML = sortRows(procRows, procsSort).slice(0, procsFit).map((p) => {
+  const sortedProcs = sortRows(procRows, procsSort);
+  $('procs-body').innerHTML = procsPaged.visible(procsPager, sortedProcs).map((p) => {
     const core = procCoresHtml(p);
     return `<tr data-pid="${escapeHtml(p.pid)}" data-name="${escapeHtml(p.name)}" title="${escapeHtml(t('procs.kill', { name: p.name }))}">
         <td class="pid">${escapeHtml(p.pid)}</td><td class="pname">${escapeHtml(p.name)}</td>
@@ -2114,7 +2104,7 @@ function update(stats) {
         <td class="mem r">${formatMem(p.mem_mb, 'MiB')}</td></tr>`;
   }).join('');
   applySortIndicators(procsTable, procsSort);
-  fitProcsRows();
+  procsPaged.syncButton($('procs-more'), procsPager, sortedProcs.length, t);
   }
 
   renderHeader(stats);
@@ -3763,11 +3753,17 @@ document.querySelectorAll('#size-seg button').forEach((btn) => {
   }
 })();
 
-/* ---------- ordenar #procs (top-5) y #ram-procs al clic en su cabecera ---------- */
+/* ---------- ordenar #procs (dashboard) y #ram-procs al clic en su cabecera ---------- */
 document.querySelectorAll('#procs th.sortable').forEach((th) => th.addEventListener('click', () => {
   procsSort = toggleSort(procsSort, th.dataset.sort);
+  procsPager = procsPaged.reset(procsPager);   // another order: the first 10 of that order
   if (lastStats) update(lastStats);
 }));
+if ($('procs-more')) $('procs-more').addEventListener('click', (e) => {
+  e.stopPropagation();
+  procsPager = procsPaged.more(procsPager);
+  if (lastStats) update(lastStats);
+});
 document.querySelectorAll('#ram-procs th.sortable').forEach((th) => th.addEventListener('click', () => {
   ramSort = toggleSort(ramSort, th.dataset.sort);
   renderRamProcs(lastStats?.procs_mem || []);

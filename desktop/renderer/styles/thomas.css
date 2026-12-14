@@ -1,0 +1,182 @@
+/* ROG Monitor — Thomas Design System: component overrides for the `thomas` theme only.
+ *
+ * The Thomas palette (including its alert tokens: one amber, one red, ink for normal/cold)
+ * lives in the html[data-mode][data-theme="thomas"] blocks of style.css, where
+ * scripts/contrast-check.mjs reads it. This file removes what the shared component layer
+ * draws on top of the palette and that Thomas does not allow: glow, gradients, pulsing,
+ * round shapes, green/blue state tints, text under 11px and emoji that CSS can replace.
+ *
+ * Rules:
+ * - Every selector starts with `html[data-theme="thomas"]`, so the other 12 themes are
+ *   untouched. Most add `[data-mode]` (always set) to outrank the `html[data-mode=...]`
+ *   rules of styles/neon.css.
+ * - Loaded last (index.html). The blanket resets (no glow, no round corners, no text under
+ *   11px) use `:where()` + `!important`: they must win over id selectors in the feature
+ *   files, while the few exceptions below them (solid rings) still win by specificity.
+ * - The game overlay card (.ovc, styles/overlay-card.css) and everything fan-related
+ *   (fan animation, fan curve, fan tabs and banners) are deliberately not touched.
+ */
+
+/* ---------- Flat canvas: no texture, no radial accent glow ---------- */
+html[data-theme="thomas"][data-mode] body { background: var(--bg); }
+
+/* ---------- Top bar: plain 1px hairline, no accent gradient, no shadow ---------- */
+html[data-theme="thomas"][data-mode] #topbar {
+  border-bottom: 1px solid var(--hair);
+  border-image: none;
+  box-shadow: none;
+}
+
+/* ---------- No text glow anywhere (sorted header, big numbers, .ghost.attention,
+   .event-explain strong, core tiles, Aura tiles...). The overlay card keeps its black
+   outline, which is a legibility stroke over games, not a glow. ---------- */
+html[data-theme="thomas"][data-mode] body :not(.ovc, .ovc *, .diag-display-hint),
+html[data-theme="thomas"][data-mode] body :not(.ovc, .ovc *)::before,
+html[data-theme="thomas"][data-mode] body :not(.ovc, .ovc *)::after {
+  text-shadow: none !important;
+}
+/* Card number plate: no accent drop-shadow */
+html[data-theme="thomas"][data-mode] .block h2 i { filter: none; }
+
+/* ---------- No colored box-shadow glow. Solid 1-2px rings that mark selection or focus
+   are kept (theme cards, Aura chips, dragged card); neutral elevation shadows of menus,
+   toasts and tooltips are kept. ---------- */
+html[data-theme="thomas"][data-mode] :where(
+  .lamp, .dot, .periph-dot,
+  .status-pill, .status-pill:has(.lamp.normal),
+  .control-menu-toggle.active, .ghost.primary-action, #power-btn, #power-btn:hover,
+  .segment button.active,
+  .ghost:hover, .ghost:focus-visible, .ghost.attention,
+  .select-row select:focus, .hist-btn:hover, .hist-btn:focus-visible,
+  #core-detail-modal .cores-close-row .modal-close:hover,
+  .core-tile, .core-tile:focus-visible, .core-bar-fill, .cores-rb.active, .cd-bar-fill,
+  .block, .dash-handle:hover, .dash-drop-indicator, .dash-show-btn:hover,
+  .diag-kb-wrap.kb-on, .diag-key.pressed,
+  .disk-bar-fill, .disk-smart-btn:hover,
+  .bench-card, .bench-card:hover, .bench-card:focus-within,
+  .event-explain, .benchd-ev-dot,
+  #allprocs-filter:focus, #edit-mode-btn.active,
+  .gs-stop-btn, .gs-compare-run-btn, .gs-metric-card.gs-clickable:hover, .gs-cost-cell.gs-cost-total,
+  .mode-tile.mode-idle:hover, .mode-tile.mode-active,
+  .bat-limit-apply, .bat-limit-apply:hover, #bat-limit-value:focus
+) {
+  box-shadow: none !important;
+}
+/* (pseudo-elements cannot go inside :where()) */
+html[data-theme="thomas"][data-mode] :is(.roadmap-item, .core-detail-live)::before { box-shadow: none !important; }
+/* Rings only (state shown by a solid edge, no blur) */
+html[data-theme="thomas"][data-mode] .status-pill:has(.lamp.hot) { border-color: var(--hot); box-shadow: 0 0 0 1px var(--hot) !important; }
+html[data-theme="thomas"][data-mode] .status-pill:has(.lamp.critical) { border-color: var(--crit); box-shadow: 0 0 0 1px var(--crit) !important; }
+html[data-theme="thomas"][data-mode] .status-pill:has(.lamp.normal) { border-color: var(--hair); }
+html[data-theme="thomas"][data-mode] .block.dash-dragging { box-shadow: 0 0 0 2px var(--accent) !important; }
+html[data-theme="thomas"][data-mode] .mode-tile:focus-visible { box-shadow: 0 0 0 2px var(--accent) !important; }
+html[data-theme="thomas"][data-mode] #power-tabs button.active { box-shadow: inset 0 0 0 1px var(--accent) !important; }
+
+/* ---------- No pulsing: critical is solid red ---------- */
+html[data-theme="thomas"][data-mode] .bignum span,
+html[data-theme="thomas"][data-mode] .lamp { animation: none; }
+
+/* ---------- Status colors: normal and cold are plain ink (tokens in style.css). The dark
+   card border no longer takes a green or blue tint; amber/red tints stay. ---------- */
+html[data-theme="thomas"][data-mode] .block:has(.bignum span.t-cold),
+html[data-theme="thomas"][data-mode] .block:has(.bignum span.t-normal) { border-color: var(--hair); }
+/* P/E core bars are not alerts: neutral ink (P) and dim (E) instead of amber/red and green */
+html[data-theme="thomas"][data-mode] {
+  --p-core: var(--ink); --p-core-2: var(--ink);
+  --e-core: var(--dim); --e-core-2: var(--dim);
+}
+/* Benchmark detail events: ok and info neutral, warning amber, critical red */
+html[data-theme="thomas"][data-mode] :is(.benchd-ev-ok, .benchd-ev-info) .benchd-ev-dot { background: var(--dim); }
+html[data-theme="thomas"][data-mode] .benchd-ev-warn .benchd-ev-dot { background: var(--hot); }
+html[data-theme="thomas"][data-mode] .benchd-ev-crit .benchd-ev-dot { background: var(--crit); }
+html[data-theme="thomas"][data-mode] .benchd-ev-crit { border-color: color-mix(in srgb, var(--crit) 45%, var(--hair)); }
+
+/* ---------- Gradients ---------- */
+/* Cut corner of the cards: a solid hairline along the 45° edge instead of the accent stripe
+   (17px cut -> 24.04px diagonal; rotated around its top-left end, the 1px line lies inside
+   the clipped card). */
+html[data-theme="thomas"][data-mode] .block::before {
+  top: -1px; right: -8.04px;
+  width: 24.04px; height: 1px;
+  background: var(--hair);
+  transform-origin: 0 0;
+  transform: rotate(45deg);
+}
+/* Title hairline: solid, not fading */
+html[data-theme="thomas"][data-mode] .block h2::after { background: var(--hair); }
+/* Segmented control: no light sweep on the active option */
+html[data-theme="thomas"][data-mode] .segment button.active::after { display: none; animation: none; }
+
+/* ---------- Square shapes (radius <= 2px) ---------- */
+html[data-theme="thomas"][data-mode] :where(
+  .lamp, .dot, .periph-dot, .benchd-ev-dot, .gs-cmp-dot, .theme-card .swatch i
+) { border-radius: 1px !important; }
+html[data-theme="thomas"][data-mode] :is(.roadmap-item, .core-detail-live)::before { border-radius: 1px; }
+html[data-theme="thomas"][data-mode] .power-slider-offset::-webkit-slider-thumb { border-radius: 1px; }
+html[data-theme="thomas"][data-mode] :where(
+  .power-source, .status-pill, .note code, input[type="text"], input[type="color"],
+  input[type="number"], .effect-chip, .profile-item .pswatch, .profile-item .pbtn,
+  .select-row select, .meter .track, .meter .track > div, #bat-limit-value,
+  .core-tile, .core-bar, .core-hint, .core-badge, .cores-rb, .cd-stat, .cd-bar, .cd-prow,
+  .dash-handle, .dash-hide-btn, .col-right[data-drop-target], .dash-hidden-list li,
+  .diag-kb-wrap, .diag-key, .bench-card, .bench-card-kind, .bench-card-delete,
+  .bench-mini-spark, .roadmap-status-pill, .benchd-ev, .benchd-chart, .procs-tool-btn,
+  #allprocs-filter, .allprocs-scroll, .bench-sparkline, .gs-badge, .gs-stop-btn,
+  .gs-compare-run-btn, .gs-zoom-canvas, .gs-cmp-panel, .skel-line, .skel-bignum,
+  .event-explain
+) { border-radius: var(--radius) !important; }
+html[data-theme="thomas"][data-mode] ::-webkit-scrollbar-thumb { border-radius: var(--radius); }
+
+/* "No data" icon: a dashed square on every card (the HTML has a dotted circle, U+25CC, and
+   the CPU/fans cards an emoji). The glyph in the markup is hidden, ::before draws U+2B1A. */
+html[data-theme="thomas"][data-mode] .widget-empty-msg .empty-icon { font-size: 0; }
+html[data-theme="thomas"][data-mode] .widget-empty-msg .empty-icon::before,
+html[data-theme="thomas"][data-mode] #gpu-block .widget-empty-msg .empty-icon::before {
+  content: "\2B1A" !important;
+  font-size: 28px;
+}
+html[data-theme="thomas"][data-mode] :is(.widget-empty-msg.inline, [data-partial] .widget-empty-msg) .empty-icon::before { font-size: 14px; }
+
+/* ---------- Contrast of dashed edges: "Show 10 more" reaches 3:1 on --panel and --bg ---------- */
+html[data-theme="thomas"][data-mode] .list-more { border-color: var(--hair-strong); }
+html[data-theme="thomas"][data-mode] .list-more:is(:hover, :focus-visible) { border-color: var(--accent); }
+
+/* ---------- Text: nothing under 11px ---------- */
+html[data-theme="thomas"][data-mode] :where(
+  .control-group-label, .profile-item .ptag, .proc-table th, #vram-procs th, .event-key-badge,
+  .bat-limit-apply, .core-num, .core-ghz small, .core-hint, .core-badge i, .cores-rb, .cd-k,
+  .cd-v small, .cd-phead, .diag-card-label, .du-lab small, .disk-fstype, .disk-smart-btn,
+  .disk-smart-refresh, .bench-card-statline .bench-stat-unit, .bench-detail-cell label,
+  .bench-detail-tool, .roadmap-sep, .roadmap-item-date, .roadmap-item-arrow, .benchd-legend,
+  .benchd-table thead th, .benchd-note, .bench-opts label, .procs-core, .procs-tool-btn,
+  .procs-cores-link, .benchd-verdict-k, .gs-badge, .gs-live-item span, .gs-stat-label,
+  .gs-cost-cell span, .gs-cmp-mini-label, .mode-label, .mode-reason, .power-control-default,
+  .power-default-tick, .power-control.locked .power-control-reason, .power-live-note,
+  .power-range-note, .power-thermal-status, #power-advanced-btn, .power-danger-beyond,
+  .power-danger-rails, .power-advanced-fieldlabel, .power-advanced-model-chip,
+  .power-advanced-doclabel, .power-advanced-source, .disk-selftest-hint
+) { font-size: 11px !important; }
+html[data-theme="thomas"][data-mode] .power-advanced-links a::after { font-size: 11px; }
+
+/* ---------- Plain glyphs instead of emoji where CSS can do it ---------- */
+/* Language button: the language code instead of the globe emoji (the accessible name stays
+   the translated "Language" label). */
+html[data-theme="thomas"][data-mode] #lang-btn { font-size: 0; }
+html[data-theme="thomas"][data-mode] #lang-btn::before {
+  content: "EN";
+  font: 600 12.5px var(--mono);
+  letter-spacing: 1px;
+}
+html[data-theme="thomas"][data-mode][lang="es"] #lang-btn::before { content: "ES"; }
+html[data-theme="thomas"][data-mode][lang="fr"] #lang-btn::before { content: "FR"; }
+html[data-theme="thomas"][data-mode][lang="it"] #lang-btn::before { content: "IT"; }
+html[data-theme="thomas"][data-mode][lang="pt"] #lang-btn::before { content: "PT"; }
+html[data-theme="thomas"][data-mode][lang="zh"] #lang-btn::before { content: "ZH"; }
+html[data-theme="thomas"][data-mode][lang="ja"] #lang-btn::before { content: "JA"; }
+html[data-theme="thomas"][data-mode][lang="ko"] #lang-btn::before { content: "KO"; }
+/* Warning toast: "!" instead of the warning-sign pictograph */
+html[data-theme="thomas"][data-mode] #toast.toast-warn .toast-icon::before { content: "!"; font-weight: 700; font-family: var(--mono); }
+/* "Backend down" badge: "!" instead of the warning-sign pictograph that precedes the label */
+html[data-theme="thomas"][data-mode] .widget-error-chip .error-badge { font-size: 0; }
+html[data-theme="thomas"][data-mode] .widget-error-chip .error-badge > span { font-size: 13px; }
+html[data-theme="thomas"][data-mode] .widget-error-chip .error-badge::before { content: "!"; font-size: 13px; font-weight: 700; }

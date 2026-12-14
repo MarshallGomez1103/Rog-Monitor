@@ -25,6 +25,8 @@
   <link rel="stylesheet" href="styles/a11y.css" />
   <link rel="stylesheet" href="styles/overlay-ui.css" />
   <link rel="stylesheet" href="styles/overlay-card.css" />
+  <!-- Thomas Design System overrides: last, so they win over the shared component layer -->
+  <link rel="stylesheet" href="styles/thomas.css" />
 </head>
 <body>
   <header id="topbar">
@@ -460,6 +462,7 @@
             </thead>
             <tbody id="procs-body"></tbody>
           </table>
+          <button type="button" id="procs-more" class="ghost list-more" hidden></button>
         </article>
       </div>
     </section>
