@@ -68,7 +68,9 @@ jobs:
 
       - name: flatpak-builder
         run: |
-          flatpak run org.flatpak.Builder --user --install --install-deps-from=flathub \
+          # The Builder app talks to the host flatpak over the session bus, which a CI
+          # runner does not have, so it gets one of its own.
+          dbus-run-session -- flatpak run org.flatpak.Builder --user --install --install-deps-from=flathub \
             --force-clean --repo=repo \
             --disable-rofiles-fuse build-dir "$MANIFEST"
           flatpak info --user "$APP_ID"
@@ -87,11 +89,11 @@ jobs:
       - name: Flathub linter (report only for now)
         continue-on-error: true
         run: |
-          flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest "$MANIFEST" || true
-          flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo || true
+          dbus-run-session -- flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest "$MANIFEST" || true
+          dbus-run-session -- flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo || true
 
       - name: Smoke inside the sandbox (TUI, JSON, files, permissions)
-        run: bash packaging/flatpak/smoke.sh "$APP_ID" "$(cat VERSION)"
+        run: dbus-run-session -- bash packaging/flatpak/smoke.sh "$APP_ID" "$(cat VERSION)"
 
       - name: Smoke the desktop app (Electron under Xvfb, starts and stays up)
         run: |
