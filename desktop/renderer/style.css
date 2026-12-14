@@ -42,6 +42,13 @@ html[data-mode="dark"][data-theme="thomas"] {
   --bg: #0e1011; --panel: #141719; --hair: #30373b;
   --accent: #4fb8c6; --accent2: #86d3dd; --chip: #212629;
   --ink: #e7e9ea; --dim: #a9b0b5; --glow: transparent;
+  /* Alert colors (Thomas only): one amber for warning (--hot = --state-warn = --lvl-hot) and
+     one red for critical (--crit = --lvl-crit), both >= 4.5:1 on --panel. Normal and cold
+     states are plain ink, not green or blue. --hair-strong: dashed edges that must reach 3:1. */
+  --hot: #e5a12e; --state-warn: #e5a12e; --lvl-hot: #e5a12e;
+  --crit: #f25555; --lvl-crit: #f25555;
+  --okstate: #e7e9ea; --cold: #e7e9ea; --lvl-ok: #e7e9ea; --lvl-cold: #e7e9ea;
+  --hair-strong: #5f6970;
 }
 /* Magma — rojo volcánico sobre negro carbón (firma ROG) */
 html[data-mode="dark"][data-theme="magma"] {
@@ -144,6 +151,11 @@ html[data-mode="light"][data-theme="thomas"] {
   --bg: #eff1f2; --panel: #ffffff; --hair: #a7aeb3;
   --accent: #136e7b; --accent2: #0c5560; --chip: #eff1f2;
   --ink: #14181b; --dim: #49525a;
+  /* Same alert rules as dark Thomas, darkened for a white panel. */
+  --hot: #8f5c00; --state-warn: #8f5c00; --lvl-hot: #8f5c00;
+  --crit: #c42020; --lvl-crit: #c42020;
+  --okstate: #14181b; --cold: #14181b; --lvl-ok: #14181b; --lvl-cold: #14181b;
+  --hair-strong: #80888e;
 }
 /* Magma claro — ladrillo ascua sobre lienzo casi blanco con susurro rojizo */
 html[data-mode="light"][data-theme="magma"] {
@@ -699,8 +711,6 @@ main.dash-packed {
 main.dash-packed > .col,
 main.dash-packed .split { display: contents; }
 main.dash-packed .block { min-width: 0; }
-/* Solo durante la medición (un reflow, nunca se pinta): Procesos con sus 5 filas base. */
-main.dash-measuring #procs-body tr:nth-child(n+6) { display: none; }
 
 
 .block {
@@ -1630,20 +1640,7 @@ body.hist-dragging, body.hist-dragging * { cursor: grabbing !important; user-sel
 .hist-seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .hist-edit-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* ---------- Thomas Design System: retoques de forma (sólo tema thomas) ----------
-   Pedido del dueño: nada de círculos, elipses ni brillos "de IA". Fondo plano con el
-   rayado de fibra, indicadores cuadrados y el icono de "sin datos" como un cuadro
-   punteado en vez de un círculo. Los ventiladores y su animación no se tocan. */
-html[data-theme="thomas"] body {
-  background:
-    repeating-linear-gradient(-45deg,
-      transparent 0 16px,
-      color-mix(in srgb, var(--ink) 2%, transparent) 16px 17px),
-    var(--bg);
-  background-attachment: fixed;
-}
-html[data-theme="thomas"] :is(.lamp, .dot, .periph-dot) { border-radius: 1px; box-shadow: none; }
-html[data-theme="thomas"] #gpu-block .widget-empty-msg .empty-icon::before { content: "\2B1A"; }
+/* Thomas Design System component overrides live in styles/thomas.css (loaded last). */
 
 /* Ventanas pequeñas: tarjetas más densas (menos margen y separación, mismo contenido).
    Al final del archivo para ganar a las reglas base de .block/.bignum/.statgrid. */

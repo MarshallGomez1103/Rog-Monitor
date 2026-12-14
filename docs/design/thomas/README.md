@@ -7,6 +7,7 @@ and the rest keep their own palettes and effects).
 
 This page describes what the code does today. Values come from
 [`desktop/renderer/style.css`](../../../desktop/renderer/style.css),
+[`desktop/renderer/styles/thomas.css`](../../../desktop/renderer/styles/thomas.css),
 [`desktop/renderer/styles/tokens.css`](../../../desktop/renderer/styles/tokens.css) and
 [`desktop/renderer/app.js`](../../../desktop/renderer/app.js). Where the shared component
 layer still breaks a Thomas rule, the item is listed under [Known gaps](#known-gaps) instead
@@ -42,12 +43,13 @@ Every Thomas screen follows these rules. Where the code does not yet, see
 
 | Avoided | What the Thomas theme does |
 |---|---|
-| Neon glow around text and borders | Thomas defines no `--neon-*` tokens and sets `--glow: transparent`, so the glow rules in `styles/neon.css` that read those tokens without a fallback draw nothing. |
-| Radial accent glow in the page background | The body background is the flat `--bg` with a 2 % diagonal hairline texture; the radial accent glow used by other themes is removed. |
-| Breathing or pulsing card overlays | Other themes animate a `.block::after` overlay; Thomas gives it no background, so cards do not animate. |
-| Round status dots | `.lamp`, `.dot` and `.periph-dot` are squares (1px radius) and the Thomas override sets `box-shadow: none` (lamps still glow in practice; see [Known gaps](#known-gaps)). |
-| Circle icons | The GPU "no data" icon is a dashed square (U+2B1A) instead of a dotted circle. |
-| Soft, large radii | One radius, `--radius: 2px`. Cards, buttons and modals use a 45° cut corner (`clip-path`) instead of rounding. |
+| Neon glow around text and borders | Thomas defines no `--neon-*` tokens and sets `--glow: transparent`; `styles/thomas.css` removes every `text-shadow` (except the game overlay's outline) and every colored `box-shadow` glow and `drop-shadow`. Selection and focus keep solid 1–2px rings. |
+| Radial accent glow and textures in the background | The body background is the flat `--bg`: no radial accent glow, no diagonal texture. |
+| Breathing or pulsing card overlays | Other themes animate a `.block::after` overlay; Thomas gives it no background, so cards do not animate. Critical values are solid red; they do not pulse. |
+| Gradients | None: the top bar ends in a 1px `--hair` line, the card title hairline is solid, the cut corner is edged with a solid `--hair` line and the active segmented option has no light sweep. |
+| Round status dots | `.lamp`, `.dot`, `.periph-dot`, benchmark event dots, roadmap markers and the other small markers are squares (1px radius). |
+| Circle icons and emoji | Every "no data" icon is a dashed square (U+2B1A) instead of a dotted circle or an emoji. The language button shows the language code (`EN`, `ES`...) and the warning toast and "backend down" badge show `!`. |
+| Soft, large radii | One radius, `--radius: 2px`, also on inputs, badges and the power-source badge (no pills). Cards, buttons and modals use a 45° cut corner (`clip-path`) instead of rounding. |
 | Saturated, tinted surfaces | Cool greys for surfaces and text; the accent appears only on interactive state. |
 | Trendy web fonts | No fonts are bundled; the stacks fall back to installed system fonts. |
 
@@ -69,20 +71,23 @@ Only these eight palette variables change between themes. Hex values are copied 
 
 `--glow` is `transparent` in both modes.
 
-Alert colors are shared by all themes (`:root` in `style.css`):
+Alert and state colors. The other themes share `--crit` `#e23b3b`, `--hot` `#e8833a`,
+`--cold`, `--okstate` (`:root` in `style.css`), the yellow `--state-warn` `#ffcc33`
+(`styles/tokens.css`) and the `--lvl-*` big-number colors. Thomas overrides all of them in its
+own palette blocks, so it has exactly one red, one amber and nothing else:
 
-| Token | Value | Meaning |
-|---|---|---|
-| `--crit` | `#e23b3b` | Critical (red) |
-| `--hot` | `#e8833a` | Warning (amber) |
+| Token | Dark | Light | Meaning |
+|---|---|---|---|
+| `--crit`, `--lvl-crit` | `#f25555` | `#c42020` | Critical (red) |
+| `--hot`, `--state-warn`, `--lvl-hot` | `#e5a12e` | `#8f5c00` | Warning (amber), one tone |
+| `--okstate`, `--cold`, `--lvl-ok`, `--lvl-cold` | `#e7e9ea` | `#14181b` | Normal and cold: plain `--ink` |
+| `--hair-strong` | `#5f6970` | `#80888e` | Dashed edges that must reach 3:1 ("Show 10 more") |
 
-The event list (`#events`) uses exactly these two: `li.warn` is `--hot`, `li.crit` is
-`--crit`, informational entries use `--dim`.
-
-The shared layer also defines `--cold` (`#3b9dd9`, blue), `--okstate` (`#34a853`, green),
-`--state-warn` (`#ffcc33`, yellow) and the `--lvl-*` colors for large numbers. They are not
-part of the Thomas alert palette; where they still show in the Thomas theme is listed under
-[Known gaps](#known-gaps).
+Warning and critical text reach 4.5:1 on `--panel` in both modes (see
+[Accessibility](#accessibility)). The event list (`#events`) uses exactly these two: `li.warn`
+is `--hot`, `li.crit` is `--crit`, informational entries use `--dim`. Benchmark detail events
+follow the same rule (ok and info neutral, warning amber, critical red), the dark card border
+takes no green or blue tint, and P/E core bars are ink and `--dim`.
 
 ## Typography
 
@@ -94,14 +99,16 @@ part of the Thomas alert palette; where they still show in the Thomas theme is l
 | Stat label | `--sans`, uppercase, 1px tracking, `--dim` | 11px | `.statgrid label` |
 | Stat value | `--mono` | 16px / 600 | `.statgrid b` |
 | Large reading | `--mono` | 52px / 700 (44px in windows up to 1440px wide or 820px tall) | `.bignum` |
-| Table header | `--sans`, uppercase, `--dim` | 10.5px / 600 | `.proc-table th` |
+| Table header | `--sans`, uppercase, `--dim` | 11px / 600 (10.5px in other themes) | `.proc-table th` |
 | Table cell | `--mono`, `--ink`; PID in `--dim` at 12px | 13.5px | `.proc-table td` |
 | Event time | `--mono`, `--dim` | 12px | `#events li time` |
 
 `--mono` is JetBrains Mono, Fira Code, Cascadia Mono, monospace. `b` and `.num` also set
 `font-variant-numeric: tabular-nums`, so numbers in a proportional font keep fixed-width
 digits. The semantic type scale in `styles/tokens.css` is 11 / 12 / 13 / 15 / 18px
-(`--font-size-xs` to `--font-size-lg`).
+(`--font-size-xs` to `--font-size-lg`). In Thomas, `styles/thomas.css` raises the text the
+shared layer draws below 11px (table headers, event key badges, core tiles, benchmark and
+power labels...) to 11px; the exceptions are under [Known gaps](#known-gaps).
 
 ## Spacing and grid
 
@@ -118,11 +125,12 @@ digits. The semantic type scale in `styles/tokens.css` is 11 / 12 / 13 / 15 / 18
 ## Components
 
 All components are shared by every theme; Thomas changes their colors through the tokens
-above and the three shape overrides at the end of `style.css`.
+above, and `styles/thomas.css` (loaded last, every selector starting with
+`html[data-theme="thomas"]`) removes glow, gradients, pulsing and round shapes from them.
 
 **Cards** (`.block`). `--panel` background, 1px `--hair` border, `--radius`, top-right
-corner cut at 45° (17px). Title row: number plate, uppercase title, optional `<small>`
-subtitle in `--dim`, then a hairline. In the packed dashboard the leftover height of each
+corner cut at 45° (17px) and edged with a 1px `--hair` line. Title row: number plate,
+uppercase title, optional `<small>` subtitle in `--dim`, then a solid hairline. In the packed dashboard the leftover height of each
 track is shared among its cards so the track bottoms line up.
 
 **Tables** (`.proc-table`, shared by the dashboard Processes card, the "All processes" modal
@@ -132,15 +140,17 @@ cells. Clicking a header sorts by that column and toggles direction; the sorted 
 and "All processes", RAM descending in the RAM modal. Clicking a row opens the
 close-process action for it.
 
-**Paged lists** (`paged-list.js`, `window.RogPagedList`). The event list and "All
-processes" render 10 rows and a full-width `.list-more` button ("Show 10 more", i18n key
+**Paged lists** (`paged-list.js`, `window.RogPagedList`). The event list, the dashboard
+Processes card and "All processes" render 10 rows and a full-width `.list-more` button ("Show 10 more", i18n key
 `list.more`) with a "shown of total" tooltip (`list.more_title`). The limit survives the
 live refresh and resets to 10 when the filter, sort or view changes. The button is
-dashed `--hair`, `--dim` text, and takes `--accent` on hover and focus.
+dashed `--hair-strong` (3:1 on `--panel` and `--bg`), `--dim` text, and takes `--accent`
+on hover and focus.
 
 **Process filter and sort.** "All processes" has a text filter (name or PID) and sortable
-PID, name, % CPU, cores and RAM columns. The dashboard Processes card shows as many top
-rows as fit (3 to 25, default 5) and has the same sortable headers.
+PID, name, % CPU, cores and RAM columns. The dashboard Processes card has the same sortable
+headers (default % CPU descending) and shows 10 rows with "Show 10 more" (up to the 25 the
+backend sends; "All processes" has the full list). Changing the sort goes back to 10 rows.
 
 **Event filters** (`.event-chip`). Toggle chips by source (CPU, GPU, fan, disk, RAM, power,
 system) and severity (info, warning, critical), saved between sessions. Active chips use
@@ -148,7 +158,8 @@ system) and severity (info, warning, critical), saved between sessions. Active c
 
 **Buttons** (`.ghost`). `--chip` background, 1px border mixing `--accent` into `--hair`,
 12.5px / 600 text, cut bottom-right corner (7px). Segmented controls (`.segment`) mark the
-active option with an `--accent` background and `--bg` text.
+active option with an `--accent` background and `--bg` text. On hover and focus the border
+turns `--accent`; there is no glow.
 
 **Modals** (`.modal`, `.modal-card`). Fixed backdrop `rgba(0,0,0,.45)`; card on `--bg`
 with a `--hair` border, `--radius` and the cut corner; `aria-modal`, focus is kept inside
@@ -169,8 +180,13 @@ white values, `#d0d0d0` units, square corners and monospace numbers, in three sk
 
 - Contrast is checked by
   [`scripts/contrast-check.mjs`](../../../scripts/contrast-check.mjs), which parses the
-  palettes straight from `style.css`. Result on this tree: **416/416 pairs pass** across
-  13 themes × 2 modes, and **42/42** overlay text pairs pass.
+  palettes straight from `style.css` (and the default warning tone from `styles/tokens.css`).
+  Result on this tree: **416/416 pairs pass** across 13 themes × 2 modes, **42/42** overlay
+  text pairs pass, and **12/12** Thomas alert checks pass. The alert text colors (`--hot`,
+  `--crit`, `--state-warn`) on `--panel` are checked for every theme and mode but only fail
+  the script for Thomas; for the other themes they are printed as information (their colors
+  are unchanged, and many are below 4.5:1).
+- Thomas results (text pairs need 4.5:1; focus ring and dashed edges 3:1; large numbers 3:1):
 - Thomas results (text pairs need 4.5:1; focus ring 3:1; large numbers 3:1):
 
   | Pair | Dark | Light |
@@ -181,7 +197,10 @@ white values, `#d0d0d0` units, square corners and monospace numbers, in three sk
   | `--accent` on `--panel` | 7.72 | 5.93 |
   | `--bg` on `--accent` (active segment) | 8.18 | 5.23 |
   | Focus ring (`--accent2`) on `--bg` | 11.24 | 7.46 |
-  | `--lvl-crit` on `--panel` | 5.51 | 6.20 |
+  | `--hot` / `--state-warn` (warning text) on `--panel` | 8.12 | 5.68 |
+  | `--crit` (critical text) on `--panel` | 5.32 | 5.87 |
+  | `--hair-strong` (dashed edge) on `--panel` | 3.21 | 3.60 |
+  | `--hair-strong` (dashed edge) on `--bg` | 3.40 | 3.18 |
 
   Light Thomas is the worst case of all themes for "bg on accent" (5.23).
 - Keyboard focus: `styles/a11y.css` draws a 2px `--focus-ring` outline inside every
@@ -215,69 +234,50 @@ dark mode. Every other theme stays available in the same grid.
 
 ## Known gaps
 
-The Thomas theme overrides only the palette and three shape rules. The shared component
-layer still produces the following in the Thomas theme. Each item was checked against the
-CSS; computed styles were confirmed in Electron for the lamp, large-number, sorted-header,
-top bar and card items.
+`styles/thomas.css` and the Thomas palette blocks close the glow, gradient, round-shape,
+status-color, alert-contrast and list gaps of the shared component layer. What the Thomas
+theme still shows, checked against the CSS and in Electron (computed styles and
+screenshots, dark and light):
 
-**Status colors other than red and amber**
-- Green `--okstate` and blue `--cold`: temperature lamps and their labels (`.lamp.normal`,
-  `.lamp.cold`), large numbers (`.bignum .t-normal`, `.t-cold`), `.dot.ok`, `.periph-dot`,
-  the success toast, the AC power badge, and some disk and battery status text.
-- The card border is tinted green or blue in dark mode when its large number is normal or
-  cold (`styles/neon.css`, `.block:has(.bignum span.t-normal)`).
-- The benchmark detail event list uses a hard-coded green `#4cc38a` for "ok" events and
-  the accent for "info" events (`.benchd-ev-*` in `styles/extras.css`).
-- Two warning tones coexist: amber `--hot` (`#e8833a`) and yellow `--state-warn`
-  (`#ffcc33`, warning toast and alert-settings dots).
+**Left alone on purpose**
+- Fan views keep their own look: the accent glow on the fan curve line (`.fan-curve-line`
+  `drop-shadow`) and on the active fan profile tab (`.fan-ptab.active`), the accent pulse of
+  the save button (`#fan-save.pulse`), the 6–8px radii of the fan curve tooltip and the
+  "unsaved curve" banner, and labels under 11px in the fan panel (`.fan-active-indicator`,
+  `.fan-curve-head span`, `.fan-curve-metrics b`, `.fan-cap-per-fan label span`).
+- Game overlay: row labels keep one hue per component (CPU blue, GPU green, RAM pink, VRAM
+  violet, FPS yellow, fan cyan) and values use three levels: yellow `#f1c21b`, orange
+  `#ff832b`, red `#ff6b6b`. The overlay card keeps its black text outline.
+- The display test in Diagnostics draws a color gradient on purpose (it is a screen test).
 
-**Glow**
-- Lamps keep a two-layer colored `box-shadow`: the mode rules in `styles/neon.css` are more
-  specific than the Thomas override.
-- Large numbers keep a colored `text-shadow`, and critical values pulse
-  (`temp-crit-pulse`).
-- The sorted table header, `.ghost.attention` and `.event-explain strong` use a
-  `0 0 5–6px currentColor` text-shadow fallback because Thomas has no `--neon-glow-soft`.
-- `.ghost` buttons glow on hover and focus; the top bar has an accent-tinted shadow; the
-  card number plate has an accent `drop-shadow` in both modes.
-
-**Gradients**
-- Body texture (`repeating-linear-gradient`, 2 %), the top bar's accent-to-hairline
-  `border-image`, the accent stripe on each card's cut corner, the fading hairline after
-  card titles, and the light sweep on the active segmented-control option.
+**Colors**
+- History chart lines take their color from state tokens (`charts-catalog.js`): in Thomas
+  the CPU and GPU temperature and CPU usage lines are now ink, but the GPU power and GPU usage
+  lines are amber (`--hot`) and the CPU power and RAM lines use `--accent`. Game-session
+  metric lines do the same (`game-session.js`: GPU temperature and GPU fan amber, watts and
+  the compare run in `--accent`/`--accent2`). Series colors are picked in JavaScript, so a
+  neutral chart palette for Thomas needs a code change.
 
 **Round shapes**
-- Dotted-circle "no data" icons (U+25CC) on the cards other than GPU, the roadmap
-  timeline markers, the live dot in core detail, benchmark event dots, game-session
-  compare dots, the power slider thumb, and the rounded bars in the theme card swatches
-  (5px radius).
+- The roadmap's feature list uses round list bullets, and the stale-card badge is the clock
+  glyph U+25F7.
 
-**Contrast not covered by the script**
-- `contrast-check.mjs` does not test the alert text colors. Measured on `--panel`:
-  `--crit` 4.22:1 (dark) and 4.27:1 (light); `--hot` 6.64:1 (dark) but 2.71:1 (light).
-  Warning and critical event text in light Thomas is below 4.5:1.
-- `--hair` against `--panel` is 1.49:1 (dark) and 2.25:1 (light). Edges drawn only with
-  `--hair`, such as the dashed "Show 10 more" button, are below the 3:1 non-text guideline.
+**Text under 11px**
+- Keyboard test legends in Diagnostics (`.diag-key`, 9.6px), kept small to fit the key grid.
+  Inline font sizes set from JavaScript were not reviewed.
 
-**Overlay**
-- Row labels keep one hue per component (CPU blue, GPU green, RAM pink, VRAM violet,
-  FPS yellow, fan cyan) and values use three levels: yellow `#f1c21b`, orange `#ff832b`,
-  red `#ff6b6b`.
-
-**Lists**
-- The dashboard Processes card fills its card with up to 25 rows and has no "Show 10
-  more" button (it links to "All processes", which is paged).
-
-**Other**
-- Some text is below 11px (table headers 10.5px, event key badges 9.5px).
-- Emoji and pictographs remain in the UI (language button, Light/Dark/System buttons,
-  toast icons).
+**Emoji and pictographs**
+- These come from translated strings, so replacing them means changing the string in all 8
+  languages for every theme: the Light/Dark/System buttons (☀ 🌙 🖥), the 🌡 in the event
+  help and the alert settings labels (🌡 ⚡ 🌀), and the ⚙ and ⚠ in the fan help.
+- The Configuration subtitle still says to change the language "with the 🌐 button", while
+  the Thomas language button now shows the language code.
 
 ## Relation to the original proposal
 
 An earlier written proposal (v0.1) described a separate `--tds-*` token namespace,
 `.tds-*` components, a 12-column dashboard layout, sparkline rules and a green "ok" state.
 None of that was adopted as written: the implementation reuses the app's existing variables
-and components and only adds the `thomas` palette and shape overrides. The proposal's
-component CSS and preview pages are therefore not included here; `tokens.css` in this
-folder follows the implementation.
+and components and only adds the `thomas` palette and a theme-scoped override sheet
+(`styles/thomas.css`). The proposal's component CSS and preview pages are therefore not
+included here; `tokens.css` in this folder follows the implementation.

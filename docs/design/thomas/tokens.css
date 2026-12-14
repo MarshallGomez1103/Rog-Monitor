@@ -3,10 +3,12 @@
    ---------------------------------------------------------------------
    REFERENCE ONLY. The desktop app does not import this file. The live
    values are in desktop/renderer/style.css (palette blocks
-   html[data-mode][data-theme="thomas"], the :root state colors and the
-   html[data-mode] level colors) and desktop/renderer/styles/tokens.css
-   (spacing, type sizes, radius, focus ring). Every value below is copied
-   from those files; if they change, update this file to match.
+   html[data-mode][data-theme="thomas"], including the Thomas alert and
+   state colors) and desktop/renderer/styles/tokens.css (spacing, type
+   sizes, radius, focus ring). Component overrides (no glow, gradients,
+   pulsing or round shapes) are in desktop/renderer/styles/thomas.css.
+   Every value below is copied from those files; if they change, update
+   this file to match.
 
    Variable names are the app's own (--bg, --panel, --ink, ...), so a
    block copied from here drops straight into style.css.
@@ -47,37 +49,27 @@ html[data-mode="light"][data-theme="thomas"] {
 }
 
 /* ---------------------------------------------------------------------
-   3. Alert colors (shared by every theme, defined in :root of style.css)
-   Thomas uses exactly two alert colors:
+   3. Alert and state colors (Thomas palette blocks in style.css)
+   Thomas uses exactly two alert colors, both >= 4.5:1 on --panel:
      --crit  red    critical (events, values over the critical threshold)
      --hot   amber  warning  (events, values over the warning threshold)
+   --state-warn and the big-number levels use the same two values, and
+   normal/cold states are plain --ink. The other themes keep the shared
+   values: --crit #e23b3b, --hot #e8833a, --cold #3b9dd9 (blue),
+   --okstate #34a853 (green), --state-warn #ffcc33 (yellow, tokens.css)
+   and the --lvl-* colors of the html[data-mode] blocks.
    --------------------------------------------------------------------- */
-:root {
-  --crit: #e23b3b;
-  --hot:  #e8833a;
-
-  /* Shared state colors that the Thomas rules do NOT allow for alerts.
-     They still exist in the shared component layer (lamps, big numbers,
-     some badges) and are listed under "Known gaps" in README.md. */
-  --cold:    #3b9dd9;   /* blue "cold" temperature state */
-  --okstate: #34a853;   /* green "normal" state */
-  /* desktop/renderer/styles/tokens.css also defines --state-warn: #ffcc33
-     (yellow), used by the warning toast and the alert-settings dots. */
+html[data-mode="dark"][data-theme="thomas"] {
+  --crit: #f25555;  --lvl-crit: #f25555;
+  --hot:  #e5a12e;  --state-warn: #e5a12e;  --lvl-hot: #e5a12e;
+  --okstate: #e7e9ea;  --cold: #e7e9ea;  --lvl-ok: #e7e9ea;  --lvl-cold: #e7e9ea;
+  --hair-strong: #5f6970;  /* dashed edges ("Show 10 more"): 3:1 on --panel and --bg */
 }
-
-/* Level colors for large numbers (style.css, html[data-mode] blocks).
-   Thomas does not override them. */
-html[data-mode="dark"] {
-  --lvl-cold: #4db8ff;
-  --lvl-ok:   #3ce087;
-  --lvl-hot:  #ffb13c;
-  --lvl-crit: #ff4d4d;
-}
-html[data-mode="light"] {
-  --lvl-cold: #0a6dc2;
-  --lvl-ok:   #157a3f;
-  --lvl-hot:  #b35a00;
-  --lvl-crit: #c01818;
+html[data-mode="light"][data-theme="thomas"] {
+  --crit: #c42020;  --lvl-crit: #c42020;
+  --hot:  #8f5c00;  --state-warn: #8f5c00;  --lvl-hot: #8f5c00;
+  --okstate: #14181b;  --cold: #14181b;  --lvl-ok: #14181b;  --lvl-cold: #14181b;
+  --hair-strong: #80888e;
 }
 
 /* ---------------------------------------------------------------------

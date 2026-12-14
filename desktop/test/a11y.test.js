@@ -27,6 +27,7 @@ const FILLED_BY_JS = {
   // "mostrar 10 más": RogPagedList.syncButton (paged-list.js) pone texto y title en cada render
   'events-more': ['event-detail.js', /_paged\.syncButton\(moreBtn,/],
   'allprocs-more': ['app.js', /paged\.syncButton\(moreBtn,/],
+  'procs-more': ['app.js', /procsPaged\.syncButton\(\$\('procs-more'\),/],
   'drivers-more': ['drivers-info.js', /more\.textContent = text\('drivers\.more'/],
   'drivers-refresh': ['drivers-info.js', /querySelector\('#drivers-refresh'\)\.textContent = text\('drivers\.refresh'/],
   'drivers-close': ['drivers-info.js', /querySelector\('#drivers-close'\)\.textContent = text\('drivers\.close'/],
