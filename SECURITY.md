@@ -44,6 +44,7 @@ which asks first and runs the same script through `pkexec`):
 | systemd units | `/etc/systemd/system/rog-*.service` | `root:root`, 0644 (`ExecStart` points into libexec) |
 | Resume hook for the charge limit | `/etc/systemd/system-sleep/rog-battery-limit` | `root:root`, 0755 (calls the libexec copy) |
 | polkit policy for those helpers | `/usr/share/polkit-1/actions/org.rogmonitor.helpers.policy` | `root:root`, 0644 (skipped when `/usr` is read-only) |
+| Optional passwordless rule (`--passwordless`) | `/etc/polkit-1/rules.d/49-rog-monitor.rules` | `root:root`, 0644 |
 
 - Root Python always runs isolated through `rog-py.sh`
   (`/usr/bin/python3 -I`, `sys.path` fixed to `/usr/local/lib/rog-monitor`), so
@@ -65,6 +66,20 @@ which asks first and runs the same script through `pkexec`):
   inactive sessions get no shortcut, and `calibrate-fans.sh` is not listed, so
   fan calibration keeps polkit's default prompt. Delete the file to go back to
   one prompt per action.
+- **Passwordless helpers (opt-in, off by default).**
+  `sudo bash scripts/install-system.sh --passwordless` creates the `rog-monitor` system
+  group, adds the user who ran `sudo` (never root) to it, and installs
+  `/etc/polkit-1/rules.d/49-rog-monitor.rules` (`root:root`, 0644). The rule answers YES
+  only for `rog-ctl.sh`, `apply-power-control.sh` and `apply-gpu-clocks.sh`, run by pkexec
+  at their exact path in `/usr/local/libexec/rog-monitor/`, for a member of the group in the
+  local active session; everything else falls back to the policy above. Risk: any program
+  running as a member of that group in the local active session can call those three root
+  helpers without a password. The helpers still validate their arguments and only accept the
+  allowlisted actions, values and limits, they are root-owned, and fan calibration, asusd
+  setup and safe mode still ask. Undo: `sudo bash scripts/install-system.sh --no-passwordless`
+  or `rog-monitor-safe-mode.sh uninstall` (both remove the rule; the group stays until
+  `sudo groupdel rog-monitor`). On Fedora Atomic, where the policy file cannot be installed,
+  the rule matches polkit's generic pkexec action by the same exact helper paths.
 - Before every privileged call the app checks that the helper exists, that its
   `VERSION` matches the app, and that the helper and its directory are owned by
   uid 0 and not group/world-writable. Otherwise it returns `needsInstall` and
