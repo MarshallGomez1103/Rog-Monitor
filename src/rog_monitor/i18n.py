@@ -1154,7 +1154,8 @@ from .provenance_view import LABELS as PROVENANCE_LABELS
 from .drivers_view import LABELS as DRIVERS_LABELS
 from .tui_i18n import LABELS as TUI_LABELS
 from .tui_update import LABELS as UPDATE_LABELS
-for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS | PROVENANCE_LABELS | DRIVERS_LABELS | BENCH_LABELS | TUI_LABELS | UPDATE_LABELS).items():
+from .tui_disk import LABELS as DISK_LABELS
+for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS | PROVENANCE_LABELS | DRIVERS_LABELS | BENCH_LABELS | TUI_LABELS | UPDATE_LABELS | DISK_LABELS).items():
     for _lang, _value in _translations.items():
         STRINGS[_lang][_key] = _value
 for _lang, _strings in STRINGS.items():
@@ -1171,6 +1172,9 @@ for _lang, _strings in STRINGS.items():
 
     _strings['keys_pairs'].append(['d', _strings['drivers.title']])
     _strings['help_body'] += '\nd  ' + _strings['drivers.title']
+
+    _strings['keys_pairs'].append(['w', _strings['dk.key']])
+    _strings['help_body'] += '\nw  ' + _strings['dk.help']
 
     _strings['keys_pairs'].append(['c', _strings['set.key']])
     _strings['help_body'] += '\nc  ' + _strings['set.help']

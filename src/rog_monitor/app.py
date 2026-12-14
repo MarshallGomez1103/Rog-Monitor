@@ -12,7 +12,7 @@ import traceback
 from rich.console import Console
 from rich.live import Live
 
-from . import actions, history_store, hwmon, tui_settings, tui_update, ui
+from . import actions, history_store, hwmon, tui_disk, tui_settings, tui_update, ui
 from .alerts import AlertEngine
 from .aura import AuraManager
 from .config import DATA_DIR, Config
@@ -39,7 +39,7 @@ THEME_CYCLE = list(ui.THEMES)
 ERROR_LOG = DATA_DIR / "error.log"
 # El escritorio muestra los procesos que quepan en su bloque (hasta PROCS_TOP); la TUI, 5.
 PROCS_TOP = 25
-BOUND_KEYS = frozenset("qhvtpgefiulsdc[]")  # keys with an action; any other key is ignored
+BOUND_KEYS = frozenset("qhvtpgefiulsdcw[]")  # keys with an action; any other key is ignored
 EVENT_FILTERS = ("all", "warn", "crit")  # filtro de severidad del panel de eventos (f)
 LONG_HISTORY_TTL = 60.0  # s: the 24 h view (key l) re-reads SQLite at most once a minute
 
@@ -155,6 +155,9 @@ class App:
             "gpu_util": Series(secs),
         }
         self.theme = self.config["theme"]
+        hidden = self.config.data.get("tui_panels_hidden")
+        self.panels_hidden = {p for p in hidden if p in tui_settings.HIDEABLE_PANELS} \
+            if isinstance(hidden, list) else set()
         self.detail_view = None
         self.detail_page = 0
         self.help_visible = False
@@ -168,6 +171,8 @@ class App:
         self._profile_results: queue.Queue = queue.Queue()
         # Settings mode (key c): system changes run in a worker, results drained per tick
         self.settings = tui_settings.SettingsMode()
+        # Disk space view (key w): read-only scan in a background thread
+        self.disk = tui_disk.DiskMode()
         self._settings_thread: threading.Thread | None = None
         self._settings_results: queue.Queue = queue.Queue()
         self._resized = False  # bandera para SIGWINCH
@@ -395,6 +400,8 @@ class App:
         state = self.sample()
         state["settings_view"] = self._settings_view()
         state["update_view"] = self._update_view()
+        state["disk_view"] = self._disk_view()
+        state["panels_hidden"] = sorted(getattr(self, "panels_hidden", ()))
         return state
 
     # --- update offer -------------------------------------------------------------
@@ -472,6 +479,11 @@ class App:
         elif key == ESC:
             self.update_offer = None
 
+    def _disk_view(self):
+        """What the disk space screen draws; None while it is closed."""
+        disk = getattr(self, "disk", None)
+        return disk.view() if disk is not None and disk.is_open else None
+
     def _settings_view(self):
         """What the settings screen draws; None while it is closed."""
         settings = getattr(self, "settings", None)
@@ -488,7 +500,7 @@ class App:
         state = state or self.sample()
         payload = {k: v for k, v in state.items()
                    if k not in ("series", "events", "detail_view", "detail_page", "drivers", "help_visible",
-                                "events_visible", "events_filter", "message", "theme", "update_view",
+                                "events_visible", "events_filter", "message", "theme", "update_view", "disk_view", "panels_hidden",
                                 "os", "long_history")}
         payload["series"] = {name: serie.values() for name, serie in self.series.items()}
         payload["events"] = [list(e) for e in self.alerts.events]
@@ -512,6 +524,15 @@ class App:
         settings = getattr(self, "settings", None)
         if settings is not None and settings.is_open:
             self._settings_effect(settings.handle(key, state), state)
+            return True
+        disk = getattr(self, "disk", None)
+        if disk is not None and disk.is_open:
+            disk.handle(key)
+            return True
+        if key == "w" and disk is not None:
+            disk.open()
+            self.help_visible = self.events_visible = False
+            self.detail_view = None
             return True
         if key == "c" and settings is not None:
             settings.open(state, lang=self.t.lang, interval=self.interval)
@@ -566,6 +587,18 @@ class App:
         if not effect or effect[0] == "close":
             return
         t = self.t
+        if effect[0] == "config" and effect[1].startswith("ui.panel."):
+            _, key, value = effect
+            panel = key.rsplit(".", 1)[1]
+            hidden = set(getattr(self, "panels_hidden", set()))
+            (hidden.add if value == "off" else hidden.discard)(panel)
+            self.panels_hidden = hidden
+            state["panels_hidden"] = sorted(hidden)
+            self.config.data["tui_panels_hidden"] = sorted(hidden)
+            item = tui_settings.Item(key, "ui", "", value)
+            self.flash(t("set.applied", what=t("set.panel_" + panel), value=tui_settings.show_value(item, value, t))
+                       if self.config.save() else t("set.config_failed"))
+            return
         if effect[0] == "config":
             _, key, value = effect
             name = {"ui.theme": "theme", "ui.lang": "lang", "ui.interval": "interval"}[key]
@@ -742,6 +775,9 @@ class App:
         try:
             self._run_tui(console)
         finally:
+            disk = getattr(self, "disk", None)
+            if disk is not None:
+                disk.shutdown()  # a scan in progress stops with the TUI
             self._stop_history()
 
     def _run_tui(self, console) -> None:
@@ -794,6 +830,7 @@ class App:
                                 self._log_error()
                         key = keyboard.get(timeout=0.1)
                         settings_open = (self._settings_view() is not None
+                                         or self._disk_view() is not None
                                          or getattr(self, "update_offer", None) is not None)
                         if key is None or (key not in BOUND_KEYS and key != ESC
                                            and not settings_open):
@@ -813,6 +850,8 @@ class App:
                                          events_filter=self.events_filter,
                                          message=self.message,
                                          settings_view=self._settings_view(),
+                                         disk_view=self._disk_view(),
+                                         panels_hidden=sorted(getattr(self, "panels_hidden", ())),
                                          update_view=self._update_view())
                             live.update(ui.build(state, self.t, console.width, console.height),
                                         refresh=True)

@@ -106,7 +106,7 @@ def _grid() -> Table:
 
 
 # Labels are dropped in this order (key letter kept) when the bar is wider than the terminal.
-KEYS_DROP_ORDER = ("d", "s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q", "c")  # h keeps its label
+KEYS_DROP_ORDER = ("w", "d", "s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q", "c")  # h keeps its label
 
 
 def keys_bar(t, th, message: str = "", width: int | None = None) -> Text:
@@ -969,6 +969,13 @@ def build(state, t, console_width: int, console_height: int | None = None):
                   border_style=th["border"]),
         )
 
+    if state.get("disk_view"):
+        from .tui_disk import disk_panel
+        used = 1 + _height(bar_line, console_width)
+        return Group(header, bar_line, disk_panel(
+            state["disk_view"], t, th, console_width,
+            None if console_height is None else console_height - used))
+
     if state.get("settings_view"):
         from .tui_settings import settings_panel
         used = 1 + _height(bar_line, console_width)
@@ -1015,20 +1022,25 @@ def build(state, t, console_width: int, console_height: int | None = None):
     hero = hero_strip(state, t, th, console_width)
     badge = alert_badge(state, t, th, console_width)
 
+    hidden = set(state.get("panels_hidden") or ())  # turned off in settings (c)
+    show_hist, show_sys = "history" not in hidden, "system" not in hidden
     k, with_smart, procs = None, True, 5  # one-shot print (no height): default caps, no budget
     if console_height is not None:
         fixed = (1 + sum(_height(r, console_width) for r in (bar_line, hero, top))
                  + (badge is not None))
         k, with_smart, procs = _budget(
             console_height - fixed,
-            _height(system_panel(state, t, th), console_width),
-            _height(system_panel(state, t, th, smart=False), console_width),
-            {n: history_height(state, console_width, n) for n in (1, 2, 3)})
+            _height(system_panel(state, t, th), console_width) if show_sys else 0,
+            _height(system_panel(state, t, th, smart=False), console_width) if show_sys else 0,
+            {n: history_height(state, console_width, n) if show_hist else 0 for n in (1, 2, 3)})
+    if "procs" in hidden:
+        procs = 0
 
     rows = [header, bar_line, hero] + ([badge] if badge is not None else []) + [top]
-    if k != 0:
+    if k != 0 and show_hist:
         rows.append(history_panel(state, t, th, console_width, k))
-    rows.append(system_panel(state, t, th, with_smart))
+    if show_sys:
+        rows.append(system_panel(state, t, th, with_smart))
     if procs:
         rows.append(processes_panel(state, t, th, procs))
     return Group(*rows)
