@@ -324,12 +324,21 @@
     return out;
   }
 
+  // Music band choice (see aura-beat-model.js). Anything unknown, or nothing,
+  // is "peak": the original music mode.
+  const MUSIC_BANDS = ['auto', 'kick', 'snare', 'bass', 'vocals', 'full', 'peak'];
+  function normalizeBand(value) {
+    const s = String(value || '').toLowerCase();
+    return MUSIC_BANDS.includes(s) ? s : 'peak';
+  }
+
   function normalizeMusicOptions(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     return {
       zones: src.zones === true,
       rainbow: src.rainbow === true,
       sensitivity: normalizeSensitivity(src.sensitivity ?? 1),
+      band: normalizeBand(src.band),
     };
   }
 
@@ -368,7 +377,7 @@
     fft, fftMagnitudes, logBandEdges, bandAmplitudes,
     normalizeSensitivity, applyAgc, smoothLevels, peakHold, quantize, detectBeat, advancePhase,
     rainbowHues, quantizeHue, brightnessForLevel, singleZoneFrame, zoneBaseColour, zoneColours,
-    pickZoneWrite, sanitizeZoneIds, normalizeMusicOptions, zoneView, previewCells,
+    pickZoneWrite, sanitizeZoneIds, MUSIC_BANDS, normalizeBand, normalizeMusicOptions, zoneView, previewCells,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

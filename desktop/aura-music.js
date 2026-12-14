@@ -16,6 +16,7 @@
  * the keyboard rejected.
  */
 const Z = require('./renderer/aura-zones-model');
+const B = require('./renderer/aura-beat-model');
 
 const MIN_GAP_MS = 90;
 
@@ -43,6 +44,11 @@ function createMusicEngine(opts) {
 
   let zoneIds = options.zones ? Z.sanitizeZoneIds(opts.zoneIds) : [];
   if (zoneIds.length < 2) zoneIds = [];
+  // Band choice: "peak" (or nothing) is the original music mode, byte for byte.
+  const tracker = options.band === 'peak'
+    ? null
+    : B.createBeatTracker({ band: options.band, sensitivity: options.sensitivity });
+  let lastStatus = null;
 
   const st = {
     lastBrightness: null,
@@ -69,10 +75,12 @@ function createMusicEngine(opts) {
   }
 
   // Computes the desired frame: { brightness, colours[] } and advances the DSP state.
-  function computeFrame(samples, peak, ts) {
+  // `beat` is the tracker's block summary when a band is chosen.
+  function computeFrame(samples, peak, ts, beat) {
     const dt = st.lastFrameTs === null ? 0 : ts - st.lastFrameTs;
     st.lastFrameTs = ts;
     const n = zoneCount();
+    if (beat) return beatFrame(samples, beat, dt, n);
 
     // The usual behaviour: 1 zone, base colour, level = peak * sensitivity.
     if (n === 1 && !options.rainbow) {
@@ -104,6 +112,40 @@ function createMusicEngine(opts) {
       brightness: Z.brightnessForLevel(Math.max(...levels)),
       colours: Z.zoneColours({ levels, baseColour: base.colour, rainbow: options.rainbow, phase: st.phase }),
     };
+  }
+
+  // Band mode: the tracker gives the overall level and the beats; zones (if
+  // any) keep showing the spectrum, and the rainbow moves on the tracker's beats.
+  function beatFrame(samples, beat, dt, n) {
+    let levels = [beat.level];
+    if (n > 1) {
+      const amps = Z.bandAmplitudes(Z.fftMagnitudes(samples, fftSize), edgesFor(n));
+      const agc = Z.applyAgc(st.agcMax, amps, { sensitivity: options.sensitivity });
+      st.agcMax = agc.max;
+      st.smooth = Z.smoothLevels(st.smooth, agc.levels);
+      const held = Z.peakHold(st.hold, st.smooth);
+      st.hold = held.state;
+      levels = held.out;
+    }
+    if (options.rainbow) st.phase = Z.advancePhase(st.phase, dt, beat.beat);
+    if (n === 1 && !options.rainbow) {
+      const f = Z.singleZoneFrame(beat.level, base.colour);
+      return { brightness: f.brightness, colours: [f.colour] };
+    }
+    return {
+      brightness: Z.brightnessForLevel(beat.level),
+      colours: Z.zoneColours({ levels, baseColour: base.colour, rainbow: options.rainbow, phase: st.phase }),
+    };
+  }
+
+  // Tells the window which band leads and the tempo, only when it changes.
+  function reportStatus(beat) {
+    if (typeof opts.onStatus !== 'function') return;
+    const s = { choice: beat.choice, band: beat.band, bpm: beat.bpm, clear: beat.clear };
+    if (lastStatus && lastStatus.band === s.band && lastStatus.clear === s.clear
+      && Math.abs(lastStatus.bpm - s.bpm) < 2) return;
+    lastStatus = s;
+    opts.onStatus(s);
   }
 
   async function writeFrame(frame, ts) {
@@ -143,8 +185,19 @@ function createMusicEngine(opts) {
   // write's promise, or null if no write was due.
   function feed(buffer) {
     const ts = now();
-    const { samples, peak } = readPcm(buffer, fftSize);
-    const frame = computeFrame(samples, peak, ts);
+    let beat = null;
+    let samples;
+    let peak;
+    if (tracker) {
+      const all = readPcm(buffer, Infinity);
+      beat = tracker.push(all.samples);
+      reportStatus(beat);
+      samples = all.samples.subarray(0, fftSize);
+      peak = all.peak;
+    } else {
+      ({ samples, peak } = readPcm(buffer, fftSize));
+    }
+    const frame = computeFrame(samples, peak, ts, beat);
     if (st.applying || ts - st.lastApplyTs < minGap) return null;
     return writeFrame(frame, ts);
   }

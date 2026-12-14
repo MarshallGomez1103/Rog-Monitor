@@ -17,6 +17,7 @@ use tokio::io::AsyncReadExt;
 use tokio::process::{Child, Command};
 
 use crate::ctx::Ctx;
+use crate::music_beat::{BeatOut, BeatTracker};
 use crate::music_zones::{self as z, BeatState, HoldState, MusicOptions};
 use crate::overlay::truthy;
 use crate::util::{append_error_log, run_app, run_json_module, sv, which};
@@ -113,6 +114,9 @@ pub struct Engine {
     last_frame_ts: Option<f64>,
     edges: Option<Vec<(usize, usize)>>,
     bass_edges: Option<Vec<(usize, usize)>>,
+    tracker: Option<BeatTracker>,
+    last_status: Option<(&'static str, bool, i64)>,
+    pending_status: Option<Value>,
 }
 
 /// `base.colour || 'ff5500'` (also for a numeric colour, like String() in JS).
@@ -146,7 +150,54 @@ impl Engine {
             last_frame_ts: None,
             edges: None,
             bass_edges: None,
+            // Band choice: "peak" is the original music mode, byte for byte.
+            tracker: (options.band != "peak").then(|| BeatTracker::new(options.band, options.sensitivity)),
+            last_status: None,
+            pending_status: None,
         }
+    }
+
+    /// Band and tempo for the window (music-status), only when they changed.
+    pub fn take_status(&mut self) -> Option<Value> {
+        self.pending_status.take()
+    }
+
+    fn report_status(&mut self, b: &BeatOut) {
+        if let Some((band, clear, bpm)) = self.last_status {
+            if band == b.band && clear == b.clear && (bpm - b.bpm).abs() < 2 {
+                return;
+            }
+        }
+        self.last_status = Some((b.band, b.clear, b.bpm));
+        self.pending_status = Some(json!({"choice": b.choice, "band": b.band, "bpm": b.bpm, "clear": b.clear}));
+    }
+
+    /// Band mode (beatFrame in JS): the tracker gives the level and the beats; zones keep the spectrum.
+    fn beat_frame(&mut self, samples: &[f64], beat: &BeatOut, dt: f64, n: usize) -> MusicFrame {
+        let sens = self.options.sensitivity;
+        let mut levels = vec![beat.level];
+        if n > 1 {
+            if self.edges.as_ref().map(Vec::len) != Some(n) {
+                self.edges = Some(z::log_band_edges(n, z::FFT_SIZE / 2, z::SAMPLE_RATE, z::BAND_MIN_HZ, z::BAND_MAX_HZ));
+            }
+            let mags = z::fft_magnitudes(samples, z::FFT_SIZE);
+            let amps = z::band_amplitudes(&mags, self.edges.as_deref().unwrap_or(&[]));
+            let (max, agc_levels) = z::apply_agc(self.agc_max.as_deref(), &amps, sens);
+            self.agc_max = Some(max);
+            let smooth = z::smooth_levels(self.smooth.as_deref(), &agc_levels);
+            let (hold, out) = z::peak_hold(self.hold.as_ref(), &smooth);
+            self.smooth = Some(smooth);
+            self.hold = Some(hold);
+            levels = out;
+        }
+        if self.options.rainbow {
+            self.phase = z::advance_phase(self.phase, dt, beat.beat);
+        }
+        if n == 1 && !self.options.rainbow {
+            let (colour, brightness) = z::single_zone_frame(beat.level, &self.base_colour);
+            return MusicFrame { brightness, colours: vec![colour] };
+        }
+        MusicFrame { brightness: z::brightness_for_level(beat.level), colours: z::zone_colours(&levels, &self.base_colour, self.options.rainbow, self.phase) }
     }
 
     pub fn zone_ids(&self) -> &[String] {
@@ -163,9 +214,16 @@ impl Engine {
 
     /// Wanted frame; advances the DSP state (smoothing, AGC, phase) on each block.
     pub fn compute_frame(&mut self, samples: &[f64], peak: f64, ts: f64) -> MusicFrame {
+        self.compute_frame_with(samples, peak, ts, None)
+    }
+
+    fn compute_frame_with(&mut self, samples: &[f64], peak: f64, ts: f64, beat: Option<&BeatOut>) -> MusicFrame {
         let dt = self.last_frame_ts.map_or(0.0, |prev| ts - prev);
         self.last_frame_ts = Some(ts);
         let n = self.zone_count();
+        if let Some(beat) = beat {
+            return self.beat_frame(samples, beat, dt, n);
+        }
         let sens = self.options.sensitivity;
 
         // Original behaviour: 1 zone, base colour, level = peak * sensitivity.
@@ -223,8 +281,18 @@ impl Engine {
 
     /// One mono s16le PCM block: always analysed, a batch only if the cadence allows it.
     pub fn feed(&mut self, pcm: &[u8], ts: f64) -> Option<WritePlan> {
-        let (samples, peak) = read_pcm(pcm, z::FFT_SIZE);
-        let frame = self.compute_frame(&samples, peak, ts);
+        let frame = if self.tracker.is_some() {
+            let (all, peak) = read_pcm(pcm, usize::MAX);
+            let beat = self.tracker.as_mut().map(|t| t.push(&all));
+            if let Some(b) = &beat {
+                self.report_status(b);
+            }
+            let head = &all[..all.len().min(z::FFT_SIZE)];
+            self.compute_frame_with(head, peak, ts, beat.as_ref())
+        } else {
+            let (samples, peak) = read_pcm(pcm, z::FFT_SIZE);
+            self.compute_frame(&samples, peak, ts)
+        };
         self.plan(&frame, ts)
     }
 
@@ -344,7 +412,14 @@ impl Music {
 
     /// `on_stop` notifies the window (music-stopped) when the capture ends on its own.
     /// `raw_options` = the renderer's options ({zones, rainbow, sensitivity}); Null = original mode.
-    pub async fn start(self: &Arc<Self>, ctx: Arc<Ctx>, base: Value, raw_options: Value, on_stop: Arc<dyn Fn() + Send + Sync>) -> Value {
+    pub async fn start(
+        self: &Arc<Self>,
+        ctx: Arc<Ctx>,
+        base: Value,
+        raw_options: Value,
+        on_stop: Arc<dyn Fn() + Send + Sync>,
+        on_status: Arc<dyn Fn(Value) + Send + Sync>,
+    ) -> Value {
         self.stop(&ctx, false).await;
         let base = if base.is_null() { json!({}) } else { base };
         // The zones come from the backend (D-Bus reads + asusctl help), never from the renderer.
@@ -375,7 +450,7 @@ impl Music {
         };
         let mut stdout = child.stdout.take().unwrap();
         let engine = Engine::new(z::normalize_music_options(&raw_options), &base, &raw_zones);
-        let reply = json!({"ok": true, "active": true, "zones": engine.zone_ids().len(), "rainbow": engine.options().rainbow});
+        let reply = json!({"ok": true, "active": true, "zones": engine.zone_ids().len(), "rainbow": engine.options().rainbow, "band": engine.options().band});
         let engine = Arc::new(Mutex::new(engine));
         let generation = {
             let mut s = self.st.lock().unwrap();
@@ -401,8 +476,17 @@ impl Music {
                             let s = me.st.lock().unwrap();
                             s.active && s.generation == generation
                         };
-                        let plan = if current { engine.lock().unwrap().feed(&buf, started.elapsed().as_secs_f64() * 1000.0) } else { None };
+                        let (plan, status) = if current {
+                            let mut e = engine.lock().unwrap();
+                            let plan = e.feed(&buf, started.elapsed().as_secs_f64() * 1000.0);
+                            (plan, e.take_status())
+                        } else {
+                            (None, None)
+                        };
                         buf.clear();
+                        if let Some(status) = status {
+                            on_status(status);
+                        }
                         if let Some(plan) = plan {
                             let task = me.clone().run_plan(ctx.clone(), engine.clone(), base.clone(), plan, raw_zones.clone());
                             tokio::spawn(task);
@@ -743,6 +827,51 @@ mod tests {
     const OK: ColourOutcome = ColourOutcome { ok: true, zone_failed: false };
 
     #[test]
+    fn band_mode_pulses_on_a_kick_and_reports_the_tempo() {
+        // Same signal as the JS engine test: a 60 Hz kick every 0.5 s for 16 s.
+        let sr = 22050.0;
+        let total = (sr * 16.0) as usize;
+        let mut sig = vec![0.0f64; total];
+        let mut t = 0.0;
+        while t < 16.0 {
+            let at = z::js_round(t * sr) as usize;
+            let mut i = 0usize;
+            while (i as f64) < sr * 0.12 && at + i < total {
+                sig[at + i] += 0.8 * (2.0 * std::f64::consts::PI * 60.0 * i as f64 / sr).sin() * (-(i as f64) / (sr * 0.03)).exp();
+                i += 1;
+            }
+            t += 0.5;
+        }
+        let mut e = Engine::new(z::normalize_music_options(&json!({"band": "auto"})), &base(), &json!([]));
+        assert_eq!(e.options().band, "auto");
+        let (mut log, mut statuses, mut clock) = (Vec::new(), Vec::new(), 1000.0);
+        for block in sig.chunks(2048) {
+            let pcm: Vec<u8> = block.iter().flat_map(|v| (z::js_round(v * 32767.0).clamp(-32768.0, 32767.0) as i16).to_le_bytes()).collect();
+            if let Some(plan) = e.feed(&pcm, clock) {
+                write(&mut e, &plan, &mut log, |_| OK);
+            }
+            if let Some(s) = e.take_status() {
+                statuses.push(s);
+            }
+            clock += 93.0;
+        }
+        let last = statuses.last().unwrap();
+        assert_eq!(last["choice"], "auto");
+        assert_eq!(last["clear"], true);
+        assert!((last["bpm"].as_i64().unwrap() - 120).abs() <= 2, "{last}");
+        assert!(statuses.len() < 20, "{} statuses", statuses.len());
+        let tail: Vec<&String> = log.iter().filter(|l| l.starts_with("b:")).rev().take(30).collect();
+        assert!(tail.iter().any(|l| *l == "b:high") && tail.iter().any(|l| *l == "b:low"), "{tail:?}");
+    }
+
+    #[test]
+    fn band_peak_keeps_the_original_engine() {
+        let mut e = Engine::new(z::normalize_music_options(&json!({"band": "peak"})), &base(), &json!([]));
+        assert!(e.feed(&pcm(&[440.0], 0.62), 0.0).is_some());
+        assert!(e.take_status().is_none());
+    }
+
+    #[test]
     fn frames_and_writes_match_js_engine() {
         for (name, options, ids, step, frames, writes) in cases() {
             let opts = z::normalize_music_options(&options);
@@ -836,7 +965,7 @@ mod tests {
     #[test]
     fn defaults_and_sensitivity_like_js() {
         let mut e = Engine::new(z::normalize_music_options(&Value::Null), &json!({}), &Value::Null);
-        assert_eq!(e.options(), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0 });
+        assert_eq!(e.options(), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
         assert_eq!(e.compute_frame(&[0.0; 2048], 0.0, 0.0).colours, ["ff5500"]);
         let mut low = Engine::new(z::normalize_music_options(&json!({"sensitivity": 50})), &base(), &Value::Null);
         let mut high = Engine::new(z::normalize_music_options(&json!({"sensitivity": 200})), &base(), &Value::Null);

@@ -9,6 +9,7 @@ mod disk_usage;
 mod fans;
 mod js;
 mod music;
+mod music_beat;
 mod music_zones;
 mod order;
 mod overlay;

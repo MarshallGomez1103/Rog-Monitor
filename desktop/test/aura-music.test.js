@@ -192,7 +192,54 @@ test('sensitivity scales the 1-zone level', () => {
 
 test('default options and empty base state', () => {
   const engine = createMusicEngine({ writeBrightness: async () => true, writeColour: async () => ({ ok: true }) });
-  assert.deepEqual(engine.options, { zones: false, rainbow: false, sensitivity: 1 });
+  assert.deepEqual(engine.options, { zones: false, rainbow: false, sensitivity: 1, band: 'peak' });
   const f = engine.computeFrame(new Float64Array(2048), 0, Date.now());
   assert.equal(f.colours[0], 'ff5500');
+});
+
+test('band mode: a 120 BPM kick pulses the brightness and reports band and tempo', async () => {
+  let clock = 1000;
+  const writes = [];
+  const statuses = [];
+  const engine = createMusicEngine({
+    baseState: { colour: 'ff0000', effect: 'static' },
+    options: { band: 'auto' },
+    now: () => clock,
+    writeBrightness: async (b) => { writes.push(b); return true; },
+    writeColour: async () => ({ ok: true }),
+    onStatus: (s) => statuses.push(s),
+  });
+  assert.equal(engine.options.band, 'auto');
+  const sr = 22050;
+  const total = sr * 16;
+  const sig = new Float64Array(total);
+  for (let t = 0; t < 16; t += 0.5) {
+    const at = Math.round(t * sr);
+    for (let i = 0; i < sr * 0.12 && at + i < total; i++) sig[at + i] += 0.8 * Math.sin(2 * Math.PI * 60 * i / sr) * Math.exp(-i / (sr * 0.03));
+  }
+  for (let i = 0; i < total; i += 2048) {
+    const p = engine.feed(pcm((k) => sig[i + k] || 0));
+    if (p) await p;
+    clock += 93;
+  }
+  const last = statuses[statuses.length - 1];
+  assert.equal(last.choice, 'auto');
+  assert.equal(last.clear, true);
+  assert.ok(Math.abs(last.bpm - 120) <= 2, `bpm ${last.bpm}`);
+  const tail = writes.slice(-30);
+  assert.ok(tail.includes('high') && tail.includes('low'), `brightness ${tail.join(',')}`);
+  // Statuses are sent on change only, never once per block.
+  assert.ok(statuses.length < 20, `${statuses.length} statuses`);
+});
+
+test('band "peak" (or none) keeps the original engine: no tracker, no status', async () => {
+  const statuses = [];
+  const engine = createMusicEngine({
+    options: { band: 'peak' },
+    writeBrightness: async () => true,
+    writeColour: async () => ({ ok: true }),
+    onStatus: (s) => statuses.push(s),
+  });
+  await engine.feed(tone(440, 0.62));
+  assert.equal(statuses.length, 0);
 });
