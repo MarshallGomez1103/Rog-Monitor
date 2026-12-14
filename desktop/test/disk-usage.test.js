@@ -251,7 +251,8 @@ test('UI: the panel button opens the modal; scan with progress, result, drill-do
   const level1 = b.qa('.du-map button');
   assert.equal(level1.length, 3);
   assert.match(level1[0].getAttribute('aria-label'), /^a, /);
-  assert.equal(level1[1].getAttribute('aria-disabled'), 'true');
+  assert.equal(level1[1].getAttribute('aria-disabled'), null); // a file: it can be selected
+  assert.equal(level1[2].getAttribute('aria-disabled'), 'true'); // "other": nothing to do
   assert.match(b.q('.du-other').title, /du\.other/);
   assert.ok(b.qa('.du-blk').length > 3); // anidados
   assert.ok(b.qa('.du-blk').every((n) => n.style.left.endsWith('px')));
@@ -335,4 +336,176 @@ test('UI: start-up errors, cancel on close, final failure and missing API', asyn
   assert.equal(f.q('.du-side .du-empty').textContent, 'T:du.none_here');
   f.subs.done({ id: 1, ok: true, result: { ...RESULT, tree: { name: '/r', size: 5, kind: 'dir', collapsed: true, children: [] } } });
   assert.equal(f.q('.du-map .du-empty').textContent, 'T:du.not_detailed');
+});
+
+/* ------------------------------------------------------------ owners, types, trash */
+
+function mineTree() {
+  return { name: '/r', size: 1000, kind: 'dir', mine: 700, files: 5, dirs: 2, children: [
+    { name: 'a', size: 600, kind: 'dir', mine: 600, files: 3, dirs: 1, children: [
+      { name: 'a1', size: 400, kind: 'dir', mine: 400, files: 1, dirs: 0, children: [{ name: 'x.bin', size: 400, kind: 'file', mine: 400 }] },
+      { name: 'a2.txt', size: 200, kind: 'file', mine: 200 }] },
+    { name: 'b.iso', size: 300, kind: 'file', mine: 0 },
+    { name: '', size: 100, kind: 'other', count: 7, mine: 100 },
+  ] };
+}
+
+test('types: extensions grouped by file type, biggest first, unknown ones under "other"', () => {
+  assert.equal(M.categoryOf('MKV'), 'video');
+  assert.equal(M.categoryOf('jpg'), 'image');
+  assert.equal(M.categoryOf('iso'), 'disk');
+  assert.equal(M.categoryOf('so'), 'program');
+  assert.equal(M.categoryOf('weird'), 'other');
+  assert.equal(M.categoryOf(''), 'other');
+  assert.ok(M.CATEGORIES.includes('other'));
+  const t = M.typeTree({
+    extensions: [{ ext: 'mkv', bytes: 500, count: 2 }, { ext: 'mp4', bytes: 100, count: 1 }, { ext: 'jpg', bytes: 300, count: 30 },
+      { ext: '', bytes: 50, count: 4 }, { ext: 'zzz', bytes: 0, count: 1 }],
+    extensions_other: { bytes: 20, count: 9, kinds: 3 },
+  }, (c) => 'C:' + c);
+  assert.deepEqual(t.children.map((g) => [g.name, g.size, g.count]), [['C:video', 600, 3], ['C:image', 300, 30], ['C:other', 70, 7]]);
+  assert.deepEqual(t.children[0].children.map((c) => c.name), ['.mkv', '.mp4']);
+  assert.equal(t.size, 970);
+  const other = t.children[2].children.find((c) => c.kind === 'other');
+  assert.deepEqual([other.size, other.count, other.files], [20, 3, 9]);
+  assert.deepEqual(M.typeTree({}).children, []);
+});
+
+test('owners: mine, system or mixed from the bytes the scan marked as the user\'s', () => {
+  assert.equal(M.ownerOf({ size: 100, mine: 100 }), 'mine');
+  assert.equal(M.ownerOf({ size: 100, mine: 95 }), 'mine');
+  assert.equal(M.ownerOf({ size: 100, mine: 0 }), 'sys');
+  assert.equal(M.ownerOf({ size: 100, mine: 50 }), 'mixed');
+  assert.equal(M.ownerOf({ size: 100 }), null); // older scans did not say
+  assert.equal(M.ownerOf({ size: 0, mine: 0 }), null);
+});
+
+test('removeFromResult: takes a file or folder out and fixes sizes, counts, top files and extensions', () => {
+  const res = { root: '/r', tree: mineTree(), total_bytes: 1000, mine_bytes: 700, files: 5, dirs: 2,
+    top_files: [{ path: '/r/a/a1/x.bin', size: 400, mine: true }, { path: '/r/b.iso', size: 300, mine: false }],
+    extensions: [{ ext: 'bin', bytes: 400, count: 1 }, { ext: 'txt', bytes: 200, count: 1 }] };
+  assert.ok(M.removeFromResult(res, { path: '/r/a/a2.txt', size: 200, mine: 200, kind: 'file' }));
+  assert.equal(res.tree.size, 800);
+  assert.equal(res.tree.children[0].size, 400);
+  assert.deepEqual(res.tree.children[0].children.map((c) => c.name), ['a1']);
+  assert.deepEqual([res.total_bytes, res.mine_bytes, res.files], [800, 500, 4]);
+  assert.deepEqual(res.extensions[1], { ext: 'txt', bytes: 0, count: 0 });
+  // a folder: everything below it leaves the top files
+  assert.ok(M.removeFromResult(res, { path: '/r/a/a1', size: 400, mine: 400, kind: 'dir', files: 1, dirs: 0 }));
+  assert.deepEqual(res.top_files.map((f) => f.path), ['/r/b.iso']);
+  assert.deepEqual([res.tree.size, res.files, res.dirs, res.tree.children[0].size], [400, 3, 1, 0]);
+  // a file that only the top list knew: it was inside "other"
+  const r2 = { root: '/r', tree: mineTree(), total_bytes: 1000, top_files: [{ path: '/r/hidden.bin', size: 60 }] };
+  assert.ok(M.removeFromResult(r2, { path: '/r/hidden.bin', size: 60, mine: 60, kind: 'file' }));
+  const other = r2.tree.children.find((c) => c.kind === 'other');
+  assert.deepEqual([other.size, other.count, other.mine, r2.tree.size], [40, 6, 40, 940]);
+  assert.deepEqual(r2.top_files, []);
+  // outside the scan or the scan root itself: refused
+  assert.equal(M.removeFromResult(r2, { path: '/x/y', size: 1 }), false);
+  assert.equal(M.removeFromResult(r2, { path: '/r', size: 1 }), false);
+  assert.equal(M.removeFromResult(r2, { path: '/r/', size: 1 }), false);
+  assert.equal(M.removeFromResult(null, { path: '/r/a' }), false);
+});
+
+async function scanned(overrides = {}, result = {}) {
+  const b = browser(overrides);
+  b.window.RogDiskUsage.open();
+  await b.q('#du-pick').dispatch('click');
+  b.subs.done({ id: 1, ok: true, result: { ...RESULT, tree: mineTree(), mine_bytes: 700,
+    top_files: [{ path: '/r/a/a1/x.bin', size: 400, mine: true }, { path: '/r/b.iso', size: 300, mine: false }], ...result } });
+  return b;
+}
+
+test('UI: owner summary, legend, hatched system blocks and the info bar', async () => {
+  const b = await scanned();
+  assert.ok(b.qa('.du-notes li').some((li) => li.textContent === 'T:du.owner_summary'));
+  assert.ok(b.q('.du-sw-mine') && b.q('.du-sw-sys'));
+  const iso = b.qa('.du-map button')[1];
+  assert.ok(iso.classList.contains('du-own-sys'));
+  assert.match(iso.getAttribute('aria-label'), /T:du\.owner_sys$/);
+  // the bar shows the folder on screen, then the block under the pointer
+  assert.equal(b.q('.du-info-path').textContent, '/r');
+  assert.equal(b.q('.du-trash'), null); // the scanned folder itself never goes to the trash
+  await iso.dispatch('mouseover');
+  assert.equal(b.q('.du-info-path').textContent, '/r/b.iso');
+  assert.equal(b.q('.du-info-note').textContent, 'T:du.trash_not_mine');
+  const other = b.qa('.du-map button')[2];
+  await other.dispatch('mouseover');
+  assert.equal(b.q('.du-info-path').textContent, '/r · T:du.other');
+  assert.equal(b.q('.du-trash'), null);
+  await b.q('.du-map').dispatch('mouseleave');
+  assert.equal(b.q('.du-info-path').textContent, '/r');
+});
+
+test('UI: types view groups by file type and keeps its own list', async () => {
+  const b = await scanned({}, { extensions: [{ ext: 'mkv', bytes: 600, count: 2 }, { ext: 'jpg', bytes: 300, count: 9 }] });
+  const views = b.qa('.du-view');
+  assert.deepEqual(views.map((v) => v.getAttribute('aria-pressed')), ['true', 'false']);
+  await views[1].dispatch('click');
+  assert.ok(b.q('.du-map.du-types'));
+  assert.equal(b.qa('.du-crumb').length, 0);
+  assert.equal(b.q('.du-side h4').textContent, 'T:du.by_type');
+  const groups = b.qa('.du-map button');
+  assert.equal(groups.length, 3); // video, image, other ("otras" extensions)
+  assert.match(groups[0].getAttribute('aria-label'), /^T:du\.cat_video, /);
+  await groups[0].dispatch('mouseover');
+  assert.equal(b.q('.du-info-path').textContent, 'T:du.cat_video');
+  assert.equal(b.q('.du-trash'), null);
+  await b.qa('.du-view')[0].dispatch('click');
+  assert.ok(b.qa('.du-crumb').length >= 1);
+});
+
+test('UI: a file goes to the trash only after the confirmation; Escape and Cancel keep it', async () => {
+  const trashed = [];
+  const b = await scanned({ diskUsageTrash: async (p) => { trashed.push(p); return { ok: true, path: p }; } });
+  // select the file from the list of largest files
+  const row = b.qa('.du-pick')[0];
+  await row.dispatch('click');
+  assert.equal(row.getAttribute('aria-pressed'), 'true');
+  assert.equal(b.q('.du-info-path').textContent, '/r/a/a1/x.bin');
+  await b.q('.du-trash').dispatch('click');
+  assert.ok(b.q('.du-confirm'));
+  assert.equal(b.document.activeElement, b.q('#du-confirm-no')); // the safe answer has the focus
+  assert.equal(b.q('.du-confirm-path').textContent, '/r/a/a1/x.bin');
+  const tab = await b.key('Tab');
+  assert.ok(tab.defaultPrevented);
+  assert.equal(b.document.activeElement, b.q('#du-confirm-yes'));
+  await b.key('Escape'); // closes the question, not the window
+  assert.equal(b.q('.du-confirm'), null);
+  assert.ok(!b.q('#disk-usage-modal').classList.contains('hidden'));
+  await b.q('.du-trash').dispatch('click');
+  await b.q('#du-confirm-no').dispatch('click');
+  assert.deepEqual(trashed, []);
+  await b.q('.du-trash').dispatch('click');
+  await b.q('#du-confirm-yes').dispatch('click');
+  assert.deepEqual(trashed, ['/r/a/a1/x.bin']);
+  assert.equal(b.q('#du-status').textContent, 'T:du.trashed');
+  assert.equal(b.q('.du-notes li').textContent, 'T:du.summary');
+  assert.ok(!b.qa('.du-pick').some((r) => r.textContent.includes('x.bin')));
+});
+
+test('UI: a folder can be moved from inside it; refusals are explained and nothing changes', async () => {
+  const answers = [{ ok: false, reason: 'not_mine' }, { ok: false, reason: 'no_trash' }, { ok: false, reason: 'protected' },
+    { ok: false, reason: 'missing' }, { ok: false, reason: 'whatever' }, { ok: true }];
+  const b = await scanned({ diskUsageTrash: async () => answers.shift() });
+  await b.qa('.du-map button')[0].dispatch('click'); // into "a"
+  assert.equal(b.q('.du-info-path').textContent, '/r/a');
+  for (const key of ['err_trash_not_mine', 'err_trash_no_trash', 'err_trash_protected', 'err_trash_missing', 'err_trash_failed']) {
+    await b.q('.du-trash').dispatch('click');
+    assert.equal(b.q('.du-trash'), b.q('.du-trash')); // still there
+    await b.q('#du-confirm-yes').dispatch('click');
+    assert.equal(b.q('#du-status').textContent, 'T:du.' + key);
+    assert.equal(b.qa('.du-crumb').length, 2);
+  }
+  await b.q('.du-trash').dispatch('click');
+  await b.q('#du-confirm-yes').dispatch('click');
+  assert.equal(b.q('#du-status').textContent, 'T:du.trashed');
+  assert.equal(b.qa('.du-crumb').length, 1); // back to the parent, "a" is gone
+  assert.equal(b.qa('.du-map button').length, 2);
+
+  const old = await scanned({ diskUsageTrash: undefined });
+  await old.qa('.du-pick')[0].dispatch('click');
+  await old.q('.du-trash').dispatch('click');
+  await old.q('#du-confirm-yes').dispatch('click');
+  assert.equal(old.q('#du-status').textContent, 'T:du.err_unavailable');
 });

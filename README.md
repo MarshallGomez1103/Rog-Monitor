@@ -177,8 +177,13 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
 - **My system**: provenance report (manufacturer, BIOS, install estimate, disk and
   battery usage) where every value shows its source and confidence; values Linux does
   not expose, such as CPU/GPU lifetime hours, are labelled as not exposed.
-- **Disk space view** (desktop app): on-demand, read-only treemap of a folder you pick,
-  with drill-down, largest files and per-extension totals. It never deletes files.
+- **Disk space view** (desktop app): on-demand treemap of a folder you pick, with drill-down,
+  largest files and per-extension totals. Each block shows whether its space is yours or the
+  system's (hatched), a bar under the map gives the path, size and share of what is under the
+  pointer, and a second view groups the space by file type (video, images, games data…). A file
+  or folder of yours can be moved to the trash after a confirmation; system files, other users'
+  files and system folders are refused, and nothing is ever deleted for good (no trash on that
+  drive means no move).
 - **FPS overlay**: MangoHud log integration, opt-in.
 
 ### Desktop app (Electron + Python)
