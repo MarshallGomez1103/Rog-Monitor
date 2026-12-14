@@ -135,12 +135,26 @@ writes its counter with `pwrite`. Three kernels:
 - **bulk**: `zlib.crc32` over a 1 MiB buffer (C from the standard
   library), `MiB/s`.
 
-**AVX is not measured.** Pure Python cannot emit vector instructions, and a
-"vector" kernel written in Python would only measure the interpreter. "bulk" is the
-closest thing without native code: C routines over buffers, which may or may not use
-SIMD (e.g. PCLMULQDQ in the CRC) depending on how zlib was compiled. The result
-declares it (`avx: {measured: false, reason: "native_code_required"}`) and the app and
-the terminal say so. An honest AVX measurement needs a native helper.
+**AVX, measured with native code.** Pure Python cannot emit vector instructions, so
+`native_bench.py` builds one small C file, `src/rog_monitor/native/vec_fma.c`, with the
+system C compiler (`cc`, `gcc` or `clang`, `-O2`, no `-march`) the first time it is needed
+and keeps the program in `~/.cache/rog-monitor/native/` (a new version of the file builds
+again). Each kernel asks for its own instruction set and the program checks the CPU
+(`__builtin_cpu_supports`) before it runs one, so the same build works on any x86-64.
+It runs ten independent fp32 chains per thread, one pinned worker per logical CPU, and
+writes its MFLOP count the same way as the Python kernels:
+
+- **vec_scalar**: one float per instruction (`mulss` + `addss`), the baseline.
+- **vec_avx2**: 8 floats per instruction (`vfmadd` on ymm), only with AVX2 + FMA.
+- **vec_avx512**: 16 floats per instruction (`vfmadd` on zmm), only with AVX-512F.
+
+Shown in GFLOP/s per thread next to the other columns. Compared with the scalar column it
+shows what the vector units give; a vector column far below what the width promises usually
+means the clock drops under that load (heat, power limit or an AVX offset). The result says
+`avx: {measured: true, modes: [...], compiler}`; without a C compiler (`no_compiler`), on a
+CPU that is not x86 (`not_x86`) or if the build fails (`build_failed`) it says
+`measured: false` with that reason, and the app and the terminal explain it. Nothing is
+downloaded, no root is needed, and "bulk" (zlib.crc32) is still not an AVX measurement.
 
 **Core groups**: on Intel hybrid CPUs, `/sys/devices/cpu_core/cpus` (P) and
 `/sys/devices/cpu_atom/cpus` (E); if they do not exist, are invalid or overlap,
@@ -226,8 +240,8 @@ ctx/s, procesos lanzados) usa `scripts/measure.py --cmd "python3 -m rog_monitor
 - Muestreo de 1 Hz: no ve picos de milisegundos. RAPL mide el paquete (no la
   pared). El score es una carga Python sintética: sirve para tendencia, no para
   comparar contra otras CPUs.
-- No AVX measurement (see "CPU sub-tests by type"). No Vulkan path-tracing
-  stress test (pending in the roadmap).
+- AVX needs a C compiler the first time (see "CPU sub-tests by type"). No Vulkan
+  path-tracing stress test (pending in the roadmap).
 - Una sola repetición no tiene CV: usa `--reps 3` o más para saber cuánto vale
   una diferencia.
 

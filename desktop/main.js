@@ -1136,9 +1136,11 @@ ipcMain.handle('set-music-mode', async (_e, { enabled, state, options }) => {
 // opts opcional {warmup, reps}: enteros acotados (el CLI Python aplica los mismos defaults).
 // Plazo = reps × (warm-up + medido + enfriamiento 10 s) + margen de arranque.
 // CPU: after the measured phase the int/float/bulk sub-tests run per core group
-// (≤ 2 P/E groups × 3 types × (1 s start-up + BENCH_SPLIT_SECONDS + ~1 s of spawn/stop)).
+// (≤ 2 P/E groups × 6 types (int, float, bulk + scalar / AVX2 / AVX-512 native kernels)
+// × (1 s start-up + BENCH_SPLIT_SECONDS + ~1 s of spawn/stop)) + building the native kernel once.
 const BENCH_SPLIT_SECONDS = 3;
-const BENCH_SPLIT_BUDGET_S = 2 * 3 * (1 + BENCH_SPLIT_SECONDS + 1) + 5;
+const BENCH_SPLIT_BUILD_S = 30;
+const BENCH_SPLIT_BUDGET_S = 2 * 6 * (1 + BENCH_SPLIT_SECONDS + 1) + 5 + BENCH_SPLIT_BUILD_S;
 function runBenchmarkModule(kind, seconds, opts) {
   const clamp = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
   const sec = clamp(seconds, 5, 600, 45);

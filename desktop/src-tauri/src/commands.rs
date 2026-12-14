@@ -133,18 +133,28 @@ fn clamp_int(v: &Value, lo: i64, hi: i64, d: i64) -> i64 {
     }
 }
 
-async fn run_benchmark(ctx: &Ctx, kind: &str, seconds: &Value, opts: &Value) -> Value {
+/// CPU split after the CPU run (same as main.js): seconds measured per sub-test, and its time
+/// budget (≤ 2 P/E groups × 6 types × (1 s start-up + seconds + ~1 s spawn/stop) + building the
+/// native vector kernel once).
+pub const BENCH_SPLIT_SECONDS: i64 = 3;
+pub const BENCH_SPLIT_BUDGET_S: i64 = 2 * 6 * (1 + BENCH_SPLIT_SECONDS + 1) + 5 + 30;
+
+pub fn benchmark_args(kind: &str, seconds: &Value, opts: &Value) -> (Vec<String>, u64) {
     let sec = if seconds.is_null() { 45 } else { clamp_int(seconds, 5, 600, 45) };
     let warm = clamp_int(opts.get("warmup").unwrap_or(&Value::Null), 0, 60, 5);
     let reps = clamp_int(opts.get("reps").unwrap_or(&Value::Null), 1, 10, 1);
-    let timeout = ((reps * (sec + warm + 12) + 25) * 1000) as u64;
-    run_json_module(
-        ctx,
-        "rog_monitor.benchmarks",
-        &sv(&[kind, "--seconds", &sec.to_string(), "--warmup", &warm.to_string(), "--reps", &reps.to_string()]),
-        timeout,
-    )
-    .await
+    let mut args = sv(&[kind, "--seconds", &sec.to_string(), "--warmup", &warm.to_string(), "--reps", &reps.to_string()]);
+    let split = kind == "cpu";
+    if split {
+        args.extend(sv(&["--split-seconds", &BENCH_SPLIT_SECONDS.to_string()]));
+    }
+    let timeout = ((reps * (sec + warm + 12) + 25 + if split { BENCH_SPLIT_BUDGET_S } else { 0 }) * 1000) as u64;
+    (args, timeout)
+}
+
+async fn run_benchmark(ctx: &Ctx, kind: &str, seconds: &Value, opts: &Value) -> Value {
+    let (args, timeout) = benchmark_args(kind, seconds, opts);
+    run_json_module(ctx, "rog_monitor.benchmarks", &args, timeout).await
 }
 
 fn stamp_date() -> String {
@@ -1186,6 +1196,17 @@ mod tests {
         assert_eq!(clamp_int(&json!(3), 5, 600, 45), 45);
         assert_eq!(clamp_int(&json!(30.5), 5, 600, 45), 45);
         assert_eq!(clamp_int(&json!("30"), 5, 600, 45), 45);
+    }
+
+    #[test]
+    fn cpu_benchmark_also_runs_the_split_like_electron() {
+        let (args, timeout) = benchmark_args("cpu", &json!(30), &json!({"warmup": 5, "reps": 1}));
+        assert_eq!(args, sv(&["cpu", "--seconds", "30", "--warmup", "5", "--reps", "1", "--split-seconds", "3"]));
+        // main.js: (reps * (sec + warmup + 12) + 25 + BENCH_SPLIT_BUDGET_S) * 1000, budget = 2*6*5+5+30 = 95
+        assert_eq!(timeout, (47 + 25 + 95) * 1000);
+        let (args, timeout) = benchmark_args("gpu", &json!(30), &json!({}));
+        assert!(!args.iter().any(|a| a == "--split-seconds"));
+        assert_eq!(timeout, (47 + 25) * 1000);
     }
 
     #[test]

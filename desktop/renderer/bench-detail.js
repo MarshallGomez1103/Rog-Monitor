@@ -210,6 +210,13 @@
       'bench.split.kind_int': { es: 'Entero', en: 'Integer', fr: 'Entier', it: 'Intero', pt: 'Inteiro', zh: '整数', ja: '整数', ko: '정수' },
       'bench.split.kind_float': { es: 'Coma flotante', en: 'Floating point', fr: 'Virgule flottante', it: 'Virgola mobile', pt: 'Ponto flutuante', zh: '浮点', ja: '浮動小数点', ko: '부동소수점' },
       'bench.split.kind_bulk': { es: 'Bulk (C nativo)', en: 'Bulk (native C)', fr: 'Bulk (C natif)', it: 'Bulk (C nativo)', pt: 'Bulk (C nativo)', zh: '批量（原生 C）', ja: 'バルク（ネイティブ C）', ko: '벌크(네이티브 C)' },
+      'bench.split.kind_vec_scalar': { es: "Escalar fp32", en: "Scalar fp32", fr: "Scalaire fp32", it: "Scalare fp32", pt: "Escalar fp32", zh: "标量 fp32", ja: "スカラー fp32", ko: "스칼라 fp32" },
+      'bench.split.kind_vec_avx2': { es: "AVX2 + FMA", en: "AVX2 + FMA", fr: "AVX2 + FMA", it: "AVX2 + FMA", pt: "AVX2 + FMA", zh: "AVX2 + FMA", ja: "AVX2 + FMA", ko: "AVX2 + FMA" },
+      'bench.split.kind_vec_avx512': { es: "AVX-512", en: "AVX-512", fr: "AVX-512", it: "AVX-512", pt: "AVX-512", zh: "AVX-512", ja: "AVX-512", ko: "AVX-512" },
+      'bench.split.avx_measured': { es: "AVX medido con código nativo (cadenas FMA en fp32, GFLOP/s por hilo), compilado una vez con {compiler}. Frente a la columna escalar muestra cuánto rinden las unidades vectoriales; si rinden mucho menos de lo esperado, suele ser el reloj bajando por calor o potencia.", en: "AVX measured with native code (fp32 FMA chains, GFLOP/s per thread), built once with {compiler}. Next to the scalar column it shows what the vector units give; if they give much less than expected, the clock is usually dropping for heat or power.", fr: "AVX mesuré avec du code natif (chaînes FMA en fp32, GFLOP/s par thread), compilé une fois avec {compiler}. À côté de la colonne scalaire, il montre ce que donnent les unités vectorielles ; si elles donnent bien moins que prévu, c'est souvent la fréquence qui baisse à cause de la chaleur ou de la puissance.", it: "AVX misurato con codice nativo (catene FMA in fp32, GFLOP/s per thread), compilato una volta con {compiler}. Accanto alla colonna scalare mostra quanto rendono le unità vettoriali; se rendono molto meno del previsto, di solito è la frequenza che scende per calore o potenza.", pt: "AVX medido com código nativo (cadeias FMA em fp32, GFLOP/s por thread), compilado uma vez com {compiler}. Ao lado da coluna escalar mostra quanto rendem as unidades vetoriais; se rendem muito menos do que o esperado, costuma ser a frequência a baixar por calor ou potência.", zh: "AVX 由原生代码测量（fp32 FMA 链，每线程 GFLOP/s），用 {compiler} 编译一次。与标量列对比可看出向量单元的实际收益；若远低于预期，通常是因温度或功耗导致频率下降。", ja: "AVX はネイティブコードで測定（fp32 の FMA チェーン、スレッドあたり GFLOP/s）。{compiler} で一度だけビルドします。スカラー列と比べるとベクトルユニットの効果がわかります。期待よりかなり低い場合は、熱や電力でクロックが下がっていることが多いです。", ko: "AVX는 네이티브 코드로 측정했습니다(fp32 FMA 체인, 스레드당 GFLOP/s). {compiler}(으)로 한 번 빌드합니다. 스칼라 열과 비교하면 벡터 유닛의 효과가 보입니다. 기대보다 훨씬 낮다면 보통 열이나 전력 때문에 클럭이 내려간 것입니다." },
+      'bench.split.avx_no_cc': { es: "AVX: no medido. Hace falta un compilador de C (gcc o clang) para preparar una vez la prueba nativa; con uno instalado, el próximo benchmark de CPU la incluye.", en: "AVX: not measured. A C compiler (gcc or clang) is needed to build the native test once; with one installed, the next CPU benchmark includes it.", fr: "AVX : non mesuré. Un compilateur C (gcc ou clang) est nécessaire pour préparer une fois le test natif ; une fois installé, le prochain benchmark CPU l'inclut.", it: "AVX: non misurato. Serve un compilatore C (gcc o clang) per preparare una volta il test nativo; una volta installato, il prossimo benchmark CPU lo include.", pt: "AVX: não medido. É preciso um compilador de C (gcc ou clang) para preparar uma vez o teste nativo; com um instalado, o próximo benchmark de CPU inclui-o.", zh: "AVX：未测量。需要 C 编译器（gcc 或 clang）来一次性构建原生测试；安装后，下一次 CPU 基准测试会包含它。", ja: "AVX：未測定。ネイティブテストを一度ビルドするには C コンパイラ（gcc または clang）が必要です。インストールすると次の CPU ベンチマークから含まれます。", ko: "AVX: 측정 안 함. 네이티브 테스트를 한 번 빌드하려면 C 컴파일러(gcc 또는 clang)가 필요합니다. 설치하면 다음 CPU 벤치마크부터 포함됩니다." },
+      'bench.split.avx_not_x86': { es: "AVX: no aplica, esta CPU no es x86.", en: "AVX: does not apply, this CPU is not x86.", fr: "AVX : sans objet, ce processeur n'est pas x86.", it: "AVX: non applicabile, questa CPU non è x86.", pt: "AVX: não se aplica, esta CPU não é x86.", zh: "AVX：不适用，此 CPU 不是 x86。", ja: "AVX：対象外です。この CPU は x86 ではありません。", ko: "AVX: 해당 없음. 이 CPU는 x86이 아닙니다." },
+      'bench.split.avx_failed': { es: "AVX: no medido. La prueba nativa no se pudo preparar con el compilador de C de este equipo.", en: "AVX: not measured. The native test could not be built with this computer's C compiler.", fr: "AVX : non mesuré. Le test natif n'a pas pu être compilé avec le compilateur C de cet ordinateur.", it: "AVX: non misurato. Il test nativo non è stato compilato con il compilatore C di questo computer.", pt: "AVX: não medido. Não foi possível compilar o teste nativo com o compilador de C deste computador.", zh: "AVX：未测量。无法用本机的 C 编译器构建原生测试。", ja: "AVX：未測定。このコンピューターの C コンパイラでネイティブテストをビルドできませんでした。", ko: "AVX: 측정 안 함. 이 컴퓨터의 C 컴파일러로 네이티브 테스트를 빌드하지 못했습니다." },
       'bench.split.group_P': { es: 'Núcleos P', en: 'P-cores', fr: 'Cœurs P', it: 'Core P', pt: 'Núcleos P', zh: 'P 核', ja: 'P コア', ko: 'P 코어' },
       'bench.split.group_E': { es: 'Núcleos E', en: 'E-cores', fr: 'Cœurs E', it: 'Core E', pt: 'Núcleos E', zh: 'E 核', ja: 'E コア', ko: 'E 코어' },
       'bench.split.group_all': { es: 'Todos', en: 'All cores', fr: 'Tous les cœurs', it: 'Tutti i core', pt: 'Todos', zh: '全部核心', ja: '全コア', ko: '전체 코어' },
@@ -660,9 +667,17 @@
       </section>`;
   }
 
+  // which note explains the AVX columns, or why there are none (older results: avx_note)
+  const AVX_REASON_KEYS = { no_compiler: 'avx_no_cc', not_x86: 'avx_not_x86', build_failed: 'avx_failed', probe_failed: 'avx_failed', source_missing: 'avx_failed' };
+  function avxNoteKey(avx) {
+    if (avx && avx.measured) return 'bench.split.avx_measured';
+    return 'bench.split.' + (AVX_REASON_KEYS[avx && avx.reason] || 'avx_note');
+  }
+
   function fmtRate(v, unit) {
     if (v == null) return '--';
     if (unit === 'iter/s' && v >= 1e6) return `${fmtNum(v / 1e6, 1)} M ${unit}`;
+    if (unit === 'GFLOP/s') return `${fmtNum(v, 1)} ${unit}`;
     return `${fmtNum(Math.round(v), 0)} ${unit || ''}`.trim();
   }
 
@@ -680,7 +695,8 @@
       const cells = kinds.map((k) => `<td>${_esc(fmtRate((res[k] || {}).per_thread, (res[k] || {}).unit))}</td>`).join('');
       return `<tr><th scope="row">${_esc(name)}</th><td>${_esc(`${g.threads ?? '--'} · ${g.cpus || ''}`)}</td>${cells}</tr>`;
     }).join('');
-    const avx = sp.avx && sp.avx.measured ? '' : `<p class="benchd-note">${_esc(_t('bench.split.avx_note'))}</p>`;
+    const avxInfo = sp.avx || {};
+    const avx = `<p class="benchd-note">${_esc(_t(avxNoteKey(avxInfo), { compiler: avxInfo.compiler || 'cc' }))}</p>`;
     return `<h4 class="benchd-h4">${_esc(_t('bench.split.title'))}</h4>
       <div class="benchd-table-wrap"><table class="benchd-table benchd-split"><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div>
       <p class="benchd-note">${_esc(_t('bench.split.note', { seconds: sp.seconds ?? '--', warmup: sp.warmup_seconds ?? '--', elapsed: fmtNum(sp.elapsed_s, 1) }))}</p>

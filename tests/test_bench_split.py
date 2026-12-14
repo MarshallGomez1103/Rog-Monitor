@@ -241,8 +241,8 @@ class SplitLoad:
     def __init__(self, clock, rates, pinned=True, error=None):
         self.clock, self.rates, self.pinned_ok, self.error = clock, rates, pinned, error
 
-    def __call__(self, workers, script, pin=None):
-        kind = next(k for k, s in bm.CPU_KERNELS.items() if s is script)
+    def __call__(self, workers, script=None, pin=None, argv=None):
+        kind = f"vec_{argv[1]}" if argv else next(k for k, s in bm.CPU_KERNELS.items() if s is script)
         load = types.SimpleNamespace(workers=workers, pin=pin, kind=kind, stops=0, t0=None, pinned=None)
         clock, rate, ok = self.clock, self.rates[kind], self.pinned_ok
 
@@ -263,12 +263,17 @@ class SplitLoad:
         return load
 
 
+NO_NATIVE = {"program": None, "modes": [], "compiler": None, "reason": "no_compiler"}
+
+
 class RunSplit(unittest.TestCase):
     def setUp(self):
         self.clock = Clock()
         SplitLoad.made = []
         for p in (mock.patch.object(bm.time, "sleep", self.clock.sleep),
-                  mock.patch.object(bm.time, "monotonic", self.clock.monotonic)):
+                  mock.patch.object(bm.time, "monotonic", self.clock.monotonic),
+                  # hermetic: no compiler is looked for unless a test passes `native`
+                  mock.patch.object(bm.native_bench, "prepare", lambda **kw: dict(NO_NATIVE))):
             p.start()
             self.addCleanup(p.stop)
 
@@ -288,10 +293,36 @@ class RunSplit(unittest.TestCase):
         self.assertEqual(p["results"]["int"], {"rate": 40.0, "per_thread": 10.0, "unit": "iter/s"})
         self.assertEqual(e["results"]["bulk"], {"rate": 10.0, "per_thread": 5.0, "unit": "MiB/s"})
         self.assertEqual(out["elapsed_s"], 2 * 3 * 4.0)   # grupos × tipos × (warm-up + medido)
-        self.assertEqual(out["avx"], {"measured": False, "reason": "native_code_required"})
+        self.assertEqual(out["avx"], {"measured": False, "reason": "no_compiler", "compiler": None})
         self.assertEqual([m.pin for m in SplitLoad.made[:3]], [[0, 1, 2, 3]] * 3)
         self.assertTrue(all(m.stops == 1 for m in SplitLoad.made))
         json.dumps(out, allow_nan=False)
+
+    def test_native_vector_kernels_add_gflops_columns(self):
+        # the fake counter is MFLOP: 2000 MFLOP/s per thread = 2.0 GFLOP/s
+        rates = {"int": 1.0, "float": 1.0, "bulk": 1.0, "vec_scalar": 2000.0, "vec_avx2": 32000.0}
+        native = {"program": "/cache/vec_fma-x", "modes": ["scalar", "avx2"], "compiler": "gcc", "reason": None}
+        with self._topo([{"name": "all", "cpus": [0, 1]}], topology="uniform"), \
+                mock.patch.object(bm, "_CpuLoad", SplitLoad(self.clock, rates)):
+            out = bm.run_cpu_split(seconds=2, warmup=0, native=native)
+        self.assertEqual(out["kinds"], ["int", "float", "bulk", "vec_scalar", "vec_avx2"])
+        res = out["groups"][0]["results"]
+        self.assertEqual(res["vec_scalar"], {"rate": 4.0, "per_thread": 2.0, "unit": "GFLOP/s"})
+        self.assertEqual(res["vec_avx2"], {"rate": 64.0, "per_thread": 32.0, "unit": "GFLOP/s"})
+        self.assertEqual(out["avx"], {"measured": True, "modes": ["scalar", "avx2"], "compiler": "gcc",
+                                      "avx2": True, "avx512": False})
+        vec = [m for m in SplitLoad.made if m.kind.startswith("vec_")]
+        self.assertEqual([m.kind for m in vec], ["vec_scalar", "vec_avx2"])
+        json.dumps(out, allow_nan=False)
+
+    def test_native_false_skips_the_vector_kernels(self):
+        rates = {"int": 1.0, "float": 1.0, "bulk": 1.0}
+        with self._topo([{"name": "all", "cpus": [0]}], topology="uniform"), \
+                mock.patch.object(bm, "_CpuLoad", SplitLoad(self.clock, rates)), \
+                mock.patch.object(bm.native_bench, "prepare", side_effect=AssertionError("no build")):
+            out = bm.run_cpu_split(seconds=1, warmup=0, native=False)
+        self.assertEqual(out["kinds"], ["int", "float", "bulk"])
+        self.assertFalse(out["avx"]["measured"])
 
     def test_unpinned_group_is_reported(self):
         rates = {"int": 1.0, "float": 1.0, "bulk": 1.0}

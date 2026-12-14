@@ -163,9 +163,12 @@ The standout features that make ROG Monitor unique.
   throttle events, fan-cap verdict and export. **Done (unreleased):** a clear per-run verdict
   (stable / throttling / headroom) with the reasons and numbers that decided it, and the
   CPU int / float / bulk split reported per P-core / E-core (pinned workers), in the app and
-  the terminal report. **Missing:** the GPU Path Tracing stress in Vulkan (BVH build on the
-  CPU, graceful without RT cores — do **not** assume RTX) and an honest AVX measurement
-  (needs native code; not faked).
+  the terminal report. **Done (unreleased):** an honest AVX measurement with native code: a
+  small C kernel (`native/vec_fma.c`, fp32 FMA chains) built once with the system C compiler
+  runs scalar, AVX2 + FMA and AVX-512 (when the CPU has them) per core group, in GFLOP/s per
+  thread; without a compiler or on a non-x86 CPU it says why instead of guessing. The Tauri
+  app now runs the per-type split too. **Missing:** the GPU Path Tracing stress in Vulkan
+  (BVH build on the CPU, graceful without RT cores — do **not** assume RTX).
 * [~] **Single privileged helper** — *partial*. **Done (v21):** one root-owned entry point
   (`rog-ctl.sh`) with validated arguments and an allowlist in the app. **Done (v23):** a polkit
   policy (`polkit/org.rogmonitor.helpers.policy`) for the exact root-owned helpers, so the
