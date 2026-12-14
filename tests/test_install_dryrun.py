@@ -155,7 +155,7 @@ class RootScriptsDoNotTrustTheRepo(unittest.TestCase):
 
 
 class PolkitPolicy(unittest.TestCase):
-    """polkit/org.rogmonitor.helpers.policy: válida, solo ayudantes de LIBEXEC, sin atajos remotos."""
+    """polkit/org.rogmonitor.helpers.policy: valid, only LIBEXEC helpers, no remote shortcuts."""
 
     POLICY = REPO / "polkit" / "org.rogmonitor.helpers.policy"
     LIBEXEC = "/usr/local/libexec/rog-monitor/"
@@ -179,7 +179,7 @@ class PolkitPolicy(unittest.TestCase):
             self.assertTrue((REPO / "scripts" / name).is_file(), name)
             paths.append(name)
         self.assertEqual(len(paths), len(set(paths)))
-        self.assertNotIn("calibrate-fans.sh", paths)   # la calibración de ventiladores no cambia
+        self.assertNotIn("calibrate-fans.sh", paths)   # fan calibration does not change
 
     def test_admin_password_always_required_and_never_remote(self):
         for a in self.actions():

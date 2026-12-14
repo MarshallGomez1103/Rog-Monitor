@@ -1,5 +1,5 @@
-//! Estado compartido y ventanas: ventana principal, overlay transparente click-through,
-//! bandeja, cierre (salir / bandeja / preguntar) y diálogos nativos.
+//! Shared state and windows: main window, transparent click-through overlay,
+//! tray, close behaviour (quit / tray / ask) and native dialogs.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -84,7 +84,7 @@ pub fn send_to_main<S: serde::Serialize + Clone>(app: &AppHandle, channel: &str,
     let _ = app.emit_to(MAIN, channel, payload);
 }
 
-// ---------- ventana principal ----------
+// ---------- main window ----------
 
 pub fn create_main_window(app: &AppHandle, minimized: bool) -> tauri::Result<WebviewWindow> {
     let mut b = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
@@ -135,7 +135,7 @@ pub fn toggle_main(app: &AppHandle) {
     }
 }
 
-/// Botón X: respeta la preferencia (salir de verdad, bandeja o preguntar).
+/// X button: follows the preference (really quit, tray or ask).
 pub fn on_close_requested(app: &AppHandle, api: &tauri::CloseRequestApi) {
     let st = state(app);
     if st.quitting.load(Ordering::SeqCst) {
@@ -153,7 +153,7 @@ pub fn on_close_requested(app: &AppHandle, api: &tauri::CloseRequestApi) {
     }
 }
 
-/// Salir DE VERDAD: cierra el overlay, para el backend y la música, y termina.
+/// REALLY quit: closes the overlay, stops the backend and the music, and exits.
 pub fn real_quit(app: &AppHandle) {
     let st = state(app);
     st.quitting.store(true, Ordering::SeqCst);
@@ -168,7 +168,7 @@ pub fn real_quit(app: &AppHandle) {
     app.exit(0);
 }
 
-// ---------- bandeja ----------
+// ---------- tray ----------
 
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let title = MenuItem::with_id(app, "title", "ROG Monitor", false, None::<&str>)?;
@@ -195,14 +195,14 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     if let Some(icon) = app.default_window_icon() {
         b = b.icon(icon.clone());
     }
-    // sin bandeja disponible la app sigue funcionando
+    // with no tray available the app keeps working
     let _ = b.build(app);
     Ok(())
 }
 
 // ---------- overlay ----------
 
-/// Monitores en DIP (como display.bounds de Electron); id estable = posición.
+/// Monitors in DIP (like Electron's display.bounds); stable id = position.
 pub fn displays(app: &AppHandle) -> (Vec<Display>, Option<f64>) {
     let to_display = |m: &tauri::Monitor| {
         let s = m.scale_factor();
@@ -261,10 +261,10 @@ fn create_overlay(app: &AppHandle) -> tauri::Result<()> {
         .background_color(tauri::window::Color(0, 0, 0, 0))
         .visible(false)
         .build()?;
-    let _ = win.set_ignore_cursor_events(true); // click-through: nunca se queda con el ratón
+    let _ = win.set_ignore_cursor_events(true); // click-through: never keeps the mouse
     position_overlay(app);
     let handle = app.clone();
-    // la ventana carga sola; se muestra cuando el DOM ya puede recibir la configuración
+    // the window loads on its own; it is shown once the DOM can receive the configuration
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
         push_overlay_config(&handle);
@@ -310,7 +310,7 @@ pub fn toggle_overlay(app: &AppHandle) {
     send_to_main(app, "overlay-state", json!({"enabled": enabled}));
 }
 
-// ---------- diálogos ----------
+// ---------- dialogs ----------
 
 pub async fn confirm(app: &AppHandle, kind: MessageDialogKind, title: &str, message: &str, ok: &str, cancel: &str) -> Option<bool> {
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -354,7 +354,7 @@ pub async fn open_dialog(app: &AppHandle, title: &str, filter: (&str, &[&str])) 
     rx.await.ok().flatten().and_then(|p| p.into_path().ok())
 }
 
-/// Elegir carpeta (vista de uso de disco): empieza en $HOME, sin filtros.
+/// Choose a folder (disk usage view): starts in $HOME, no filters.
 pub async fn pick_folder_dialog(app: &AppHandle, title: &str, start: PathBuf) -> Option<PathBuf> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     let mut d = app.dialog().file().set_title(title).set_directory(start);

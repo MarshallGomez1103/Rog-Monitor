@@ -335,8 +335,8 @@ const PENDING_PROFILE_MS = 8000;
 function normalizeProfile(p) {
   return p === 'quiet' ? 'power-saver' : p;
 }
-// a11y: el seleccionado de un segmento no se dice solo con color: .active + aria-pressed.
-// Solo toca el DOM si cambia (update() corre cada segundo).
+// a11y: the selected item of a segment is not shown by colour alone: .active + aria-pressed.
+// Touches the DOM only when it changes (update() runs every second).
 function setSegActive(btn, on) {
   btn.classList.toggle('active', on);
   const v = on ? 'true' : 'false';
@@ -722,7 +722,7 @@ function drawChart(canvas, values, color, opts = {}) {
   ctx.textAlign = 'right';
   ctx.fillText(hi.toFixed(0), 22, 11);
   ctx.fillText(lo.toFixed(0), 22, h - 14);
-  // time axis: one sample per second (opts.axisLeft lo fija para cubos de otra duración)
+  // time axis: one sample per second (opts.axisLeft sets it for buckets of another length)
   const mins = Math.round(data.length / 60);
   ctx.textAlign = 'left';
   ctx.fillText(opts.axisLeft || (mins >= 1 ? t('chart.ago_minutes', { m: mins }) : t('chart.ago_lt_min')), 2, h - 2);
@@ -976,7 +976,7 @@ function renderModeGrid(selectedValue) {
     const reason = window.RogCapabilityReasons.reasonText(tile);
     const title = escapeHtml(reason || tile.label);
     const ariaDisabled = (!tile.supported) ? ' aria-disabled="true"' : '';
-    // a11y: el modo activo también por aria-pressed (no solo el color de .mode-active).
+    // a11y: the active mode also via aria-pressed (not only the .mode-active colour).
     return `<button type="button" class="mode-tile ${stateClass}" data-mode="${escapeHtml(tile.id)}" data-kind="${escapeHtml(tile.kind)}" title="${title}" aria-pressed="${isActive}"${ariaDisabled}>
       <span class="mode-icon">${escapeHtml(tile.icon)}</span>
       <span class="mode-label">${escapeHtml(tile.label)}</span>
@@ -1001,7 +1001,7 @@ function currentAuraFormState() {
     speed: $('aura-speed').value || 'med',
     direction: $('aura-direction').value || 'right',
     brightness: $('aura-brightness').value || 'high',
-    // Opciones del modo música (Python las ignora al aplicar; viajan en el borrador).
+    // Music-mode options (Python ignores them when applying; they travel in the draft).
     music_zones: $('aura-music-zones').checked,
     music_rainbow: $('aura-music-rainbow').checked,
     music_sensitivity: Number($('aura-music-sens').value) || 100,
@@ -1016,8 +1016,8 @@ function currentMusicOptions() {
   });
 }
 
-// Celdas cuadradas de la vista previa + nota de soporte de zonas. Los colores
-// son los del efecto (base o arcoíris), no del cromado.
+// Square cells of the preview + zone-support note. The colours
+// are the effect's (base or rainbow), not the app chrome's.
 function renderMusicOptions() {
   const Zm = window.RogAuraZones;
   const view = Zm.zoneView(auraState?.music?.zones);
@@ -2032,8 +2032,8 @@ function update(stats) {
     ? `${bat.capacity}%${bat.charge_limit ? ' (' + t('battery.charge_limit_inline', { pct: bat.charge_limit }) + ')' : ''}`
     : '--';
   if (window.RogBattery) window.RogBattery.render(bat);
-  // Perfil: «Perfil ASUS» con asus-wmi; en otros fabricantes, platform_profile genérico + opciones
-  // (solo lectura: cambiarlo requiere root y el helper privilegiado, que aún no existe).
+  // Profile: "ASUS profile" with asus-wmi; on other vendors, generic platform_profile + options
+  // (read-only: changing it needs root and the privileged helper, which does not exist yet).
   const pv = window.RogDrivers ? window.RogDrivers.profileView(stats) : { value: stats.asus_profile || '--', labelKey: 'common.asus_profile', choices: '', title: '' };
   $('asus-profile').textContent = pv.value;
   const profileLabel = $('asus-profile-label');
@@ -2068,8 +2068,8 @@ function update(stats) {
   }
 
   /* events — [hora, nivel, msg, categoría, ctx]; 4º y 5º opcionales (aditivos) */
-  // Todos los que guarda el backend (hasta 60), el más reciente primero; la lista
-  // muestra 10 y "Mostrar 10 más" (event-detail.js + paged-list.js).
+  // Every event the backend keeps (up to 60), newest first; the list
+  // shows 10 and "Show 10 more" (event-detail.js + paged-list.js).
   const events = (stats.events || []).slice(-60).reverse();
   const eventsSig = (window.i18n ? window.i18n.get() : '') + '\n' + events.map((e) => `${e[0]}|${e[1]}|${e[2]}`).join('\n');
   if (eventsSig === lastEventsSig) { /* sin cambios: no tocar el DOM */ }
@@ -2435,7 +2435,7 @@ if (window.i18n) {
     // Re-pintar contenido dinámico ya visible (estados que no son data-i18n).
     // Cada llamada va protegida: un elemento/estado ausente nunca debe lanzar.
     try { if (typeof auraState !== 'undefined' && auraState) renderAura(auraState); } catch (_) {}
-    try { renderMusicOptions(); } catch (_) {} // nota de zonas: renderAura puede no repintar
+    try { renderMusicOptions(); } catch (_) {} // zones note: renderAura may not repaint
     try { if (typeof renderBenchmarkHistory === 'function') renderBenchmarkHistory(); } catch (_) {}
     try {
       // Modal de benchmark abierto: re-pinta resumen y estado del último resultado.
@@ -2859,8 +2859,8 @@ $('aura-music').addEventListener('click', async () => {
   await startMusicFromForm();
 });
 
-// Cambiar zonas/arcoíris/sensibilidad: se guarda en el borrador y, si la
-// música ya suena, se reinicia el motor con las opciones nuevas.
+// Changing zones/rainbow/sensitivity: saved in the draft and, if the
+// music is already playing, the engine restarts with the new options.
 ['aura-music-zones', 'aura-music-rainbow', 'aura-music-sens'].forEach((id) => {
   $(id).addEventListener('change', async () => {
     saveAuraDraft(currentAuraFormState());
@@ -3753,7 +3753,7 @@ document.querySelectorAll('#size-seg button').forEach((btn) => {
   }
 })();
 
-/* ---------- ordenar #procs (dashboard) y #ram-procs al clic en su cabecera ---------- */
+/* ---------- sort #procs (dashboard) and #ram-procs on a click on their header ---------- */
 document.querySelectorAll('#procs th.sortable').forEach((th) => th.addEventListener('click', () => {
   procsSort = toggleSort(procsSort, th.dataset.sort);
   procsPager = procsPaged.reset(procsPager);   // another order: the first 10 of that order
@@ -3779,8 +3779,8 @@ document.querySelectorAll('#ram-procs th.sortable').forEach((th) => th.addEventL
   let allRows = [];
   let timer = null;
   let sort = createSortState('cpu', 'desc');   // por defecto: mayor uso de CPU primero
-  // 10 filas y "Mostrar 10 más"; el límite se mantiene en el refresco de cada 3 s.
-  // Sin paged-list.js (o sin el botón) se muestran todas las filas, como antes.
+  // 10 rows and "Show 10 more"; the limit is kept across the 3 s refresh.
+  // Without paged-list.js (or without the button) every row is shown, as before.
   const paged = window.RogPagedList || {
     createPager: () => null, reset: (p) => p, more: (p) => p,
     visible: (_p, items) => items, syncButton: () => {},
@@ -3855,7 +3855,7 @@ document.querySelectorAll('#ram-procs th.sortable').forEach((th) => th.addEventL
   // Ordenar al hacer clic en la cabecera (1er clic mayor→menor, texto A→Z; 2º invierte)
   modal.querySelectorAll('#allprocs th.sortable').forEach((th) => th.addEventListener('click', () => {
     sort = toggleSort(sort, th.dataset.sort);
-    pager = paged.reset(pager);   // otro orden: los 10 primeros de ese orden
+    pager = paged.reset(pager);   // another order: the first 10 of that order
     render();
   }));
 

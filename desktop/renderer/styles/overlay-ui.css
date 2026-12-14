@@ -119,9 +119,9 @@
   text-align: center;
 }
 
-/* ---- vista previa en vivo (la tarjeta en sí es overlay-card.css, la misma que el overlay) ----
-   Fija arriba del modal mientras se desplaza, para ver cada cambio al hacerlo. El escenario usa el
-   panel de la app (claro u oscuro): así se ve también cómo queda «Sin fondo» sobre algo claro. */
+/* ---- live preview (the card itself is overlay-card.css, the same as the overlay) ----
+   Pinned to the top of the modal while scrolling, to see each change as it is made. The stage uses the
+   app panel (light or dark): so you also see how "No background" looks over something light. */
 .ov-preview {
   position: sticky;
   top: -1px;
@@ -148,12 +148,12 @@
   background: var(--panel);
 }
 
-/* ---- desplazamiento: rango real y volver al anclaje ---- */
+/* ---- offset: real range and back to the anchor ---- */
 .ov-offset-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ov-offset-foot p.sub { margin: 0; }
 .ov-offset-foot .ghost { flex: none; white-space: nowrap; }
 
-/* ---- orden de filas: subir/bajar al final de cada fila (cuadrados, sin iconos redondos) ---- */
+/* ---- row order: up/down at the end of each row (square, no round icons) ---- */
 .ov-mrow { flex-wrap: nowrap; align-items: flex-start; }
 .ov-mchecks { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .ov-moves { display: inline-flex; flex: none; border: 1px solid var(--hair); }

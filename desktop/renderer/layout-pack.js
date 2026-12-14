@@ -1,38 +1,38 @@
 /*
- * Tablero que aprovecha el espacio (roadmap «Smarter, space-aware layout»).
- * Modelo puro: cuántas pistas caben, cuánto ocupa cada tarjeta y dónde va cada una.
- * dashboard.js mide las tarjetas y aplica el resultado con CSS grid (filas finas de
- * `unit` px), solo al cambiar el tamaño de la ventana, el orden o los bloques ocultos,
- * o cuando una tarjeta ya no cabe en su sitio; nunca en cada refresco de 1 s.
+ * Dashboard that uses the space (roadmap "Smarter, space-aware layout").
+ * Pure model: how many tracks fit, how much each card takes and where each one goes.
+ * dashboard.js measures the cards and applies the result with a CSS grid (thin rows of
+ * `unit` px), only when the window size, the order or the hidden blocks change,
+ * or when a card no longer fits in its slot; never on every 1 s refresh.
  *
- * Reglas:
- *   - Las pistas tienen todas el mismo ancho; las tarjetas que lo necesitan (WIDE) pueden
- *     ocupar dos.
- *   - Orden: primero el grupo izquierdo (hardware) y luego el derecho (datos), cada uno en
- *     el orden del usuario. Dentro de cada pista ese orden se respeta siempre, así que el
- *     hardware queda arriba en todas las pistas.
- *   - Qué pista toca a cada tarjeta se busca entre muchas combinaciones (búsqueda en haz,
- *     unas pocas miles de sumas, sin tocar el DOM): la que deja los fondos más parejos y
- *     menos huecos.
- *   - Al final se igualan los fondos: la holgura de cada pista se reparte entre sus
- *     tarjetas, para que no quede una franja vacía al pie ni una tarjeta muy estirada.
+ * Rules:
+ *   - All tracks have the same width; the cards that need it (WIDE) may
+ *     take two.
+ *   - Order: first the left group (hardware) and then the right one (data), each in
+ *     the user's order. Inside each track that order is always kept, so the
+ *     hardware stays on top in every track.
+ *   - The track for each card is searched among many combinations (beam search,
+ *     a few thousand sums, without touching the DOM): the one that leaves the most even
+ *     bottoms and the fewest gaps.
+ *   - At the end the bottoms are evened out: each track's slack is shared among its
+ *     cards, so there is no empty strip at the bottom and no badly stretched card.
  *
- * Script clásico (window.RogLayoutPack) con export CommonJS para probarlo sin Electron.
+ * Classic script (window.RogLayoutPack) with a CommonJS export to test it without Electron.
  */
 (function (root) {
   'use strict';
 
   const DEFAULTS = { minTrack: 360, maxTracks: 6, gap: 16, unit: 4 };
-  // Ancho cómodo (px) de las tarjetas que lo necesitan: Historial con dos gráficas por
-  // fila, Procesos con sus cinco columnas sin apretar. Si una pista es más estrecha, la
-  // tarjeta puede ocupar dos (ver spanFor y candidates).
+  // Comfortable width (px) of the cards that need it: History with two charts per
+  // row, Processes with its five columns not squeezed. If a track is narrower, the
+  // card may take two (see spanFor and candidates).
   const WIDE = { history: 460, procs: 420 };
-  // Tramo vacío aceptable (unidades): 20 × 4 px = 80 px de relleno o hueco. Con el padding
-  // de las tarjetas y la separación (~50-60 px) el e2e ve como mucho ~140 px (umbral 150).
+  // Acceptable empty stretch (units): 20 × 4 px = 80 px of padding or gap. With the cards'
+  // padding and the spacing (~50-60 px) the e2e sees at most ~140 px (threshold 150).
   const OK_GAP_U = 20;
   const BEAM = 64;
 
-  /* Pistas que caben en `width` px con pistas de al menos minTrack y separación gap. */
+  /* Tracks that fit in `width` px with tracks of at least minTrack and spacing gap. */
   function trackCount(width, opts) {
     const o = { ...DEFAULTS, ...(opts || {}) };
     const w = Number(width);
@@ -41,14 +41,14 @@
     return Math.max(1, Math.min(o.maxTracks, n));
   }
 
-  /* Ancho de una pista con n pistas en `width` px. */
+  /* Width of one track with n tracks in `width` px. */
   function trackWidth(width, n, gap) {
     const k = Math.max(1, n | 0);
     return (Number(width) - (k - 1) * (gap ?? DEFAULTS.gap)) / k;
   }
 
-  /* Pistas que ocupa una tarjeta: 1, o las que necesite para su ancho cómodo cuando
-     `wide` está activo y hay 3+ pistas (con 2, una ancha iría debajo de todo). */
+  /* Tracks a card takes: 1, or as many as it needs for its comfortable width when
+     `wide` is on and there are 3+ tracks (with 2, a wide card would go below everything). */
   function spanFor(key, tracks, trackW, wide, gap) {
     const need = WIDE[key];
     if (!wide || !need || tracks < 3 || !(trackW > 0)) return 1;
@@ -57,9 +57,9 @@
     return Math.max(1, Math.min(span, tracks - 1));
   }
 
-  /* Variantes a probar: la cantidad de pistas que cabe y una menos (más anchas a veces
-     encajan mejor); en ventanas grandes también dos menos, pero nunca por debajo de 3
-     pistas por esa vía. Cada una con y sin tarjetas anchas. Elige `choose`. */
+  /* Variants to try: the number of tracks that fits and one fewer (wider ones sometimes
+     fit better); in large windows also two fewer, but never below 3
+     tracks that way. Each one with and without wide cards. `choose` picks. */
   function candidates(nMax) {
     const top = Math.max(1, nMax | 0);
     const low = top - 2 >= 3 ? top - 2 : Math.max(1, top - 1);
@@ -71,19 +71,19 @@
     return out;
   }
 
-  /* Variantes cuando una tarjeta crece más que su sitio (no cambió el ancho): se repite
-     la elección anterior (mismas pistas, mismas anchas) para que el tablero no cambie de
-     forma por un dato nuevo; solo se recalculan los altos. Si cambió el ancho disponible
-     (nMax) o no hay elección previa, todas las variantes. */
+  /* Variants when a card grows beyond its slot (the width did not change): the
+     previous choice is repeated (same tracks, same wide cards) so that the dashboard does not change
+     shape because of a new value; only the heights are recomputed. If the available width changed
+     (nMax) or there is no previous choice, all variants. */
   function candidatesKeeping(nMax, last) {
     const top = Math.max(1, nMax | 0);
     if (last && last.nMax === top && last.n >= 1 && last.n <= top) return [{ n: last.n, wide: !!last.wide }];
     return candidates(top);
   }
 
-  /* Entre variantes ya colocadas ({score, rows}): primero las que no dejan un tramo vacío
-     mayor que OK_GAP_U y, entre ellas, la más baja (se ve más sin desplazar); si ninguna
-     cumple, la de menor tramo vacío. A igualdad, la primera (más pistas). */
+  /* Among variants already placed ({score, rows}): first those that do not leave an empty stretch
+     larger than OK_GAP_U and, among them, the lowest one (more is seen without scrolling); if none
+     qualifies, the one with the smallest empty stretch. On a tie, the first one (more tracks). */
   function choose(cands) {
     const list = (cands || []).filter(Boolean);
     if (!list.length) return null;
@@ -96,10 +96,10 @@
   const covers = (p, t) => p.track <= t && t < p.track + p.span;
   const bottomOf = (p) => p.top + p.hU + p.extraU;
 
-  /* Peor tramo vacío de una colocación, en unidades: en cada pista, el relleno de cada
-     tarjeta (extraU) más el hueco libre que quede debajo hasta la siguiente o hasta el
-     fondo común; también el hueco sobre la primera y una pista vacía entera. Es lo que
-     mide el e2e (scripts/layout-gaps.mjs). Menor es mejor. */
+  /* Worst empty stretch of a placement, in units: in each track, the padding of each
+     card (extraU) plus the free gap left below it down to the next one or down to the
+     common bottom; also the gap above the first one and a whole empty track. This is what
+     the e2e measures (scripts/layout-gaps.mjs). Lower is better. */
   function score(res) {
     const ps = Object.values((res && res.place) || {});
     const gapU = (res && res.gapU) || 0;
@@ -108,7 +108,7 @@
     for (let t = 0; t < ((res && res.tracks) || 0); t++) {
       const chain = ps.filter((p) => covers(p, t)).sort((a, b) => a.top - b.top);
       let prevExtra = 0;
-      let free = 0; // dónde podría empezar la siguiente tarjeta
+      let free = 0; // where the next card could start
       for (const p of chain) {
         worst = Math.max(worst, prevExtra + Math.max(0, p.top - free));
         prevExtra = p.extraU;
@@ -126,13 +126,13 @@
   }
 
   /*
-   * items: [{ key, col: 'left'|'right', h: alto natural en px, span }], en el orden del
-   * usuario. Devuelve { tracks, unit, gapU, rows, score, place: { key: { key, col, track,
-   * span, top, hU, extraU } } } con top/hU/extraU en unidades de `unit` px. La tarjeta
-   * ocupa hU + extraU unidades y deja gapU de separación debajo.
-   * opts.fixed ({ key: pista }): si cubre todas las tarjetas con pistas válidas, no se
-   * busca nada: cada tarjeta se queda en su pista (lo usa dashboard.js cuando una tarjeta
-   * crece, para que el tablero no cambie de forma). Si no, se ignora.
+   * items: [{ key, col: 'left'|'right', h: natural height in px, span }], in the
+   * user's order. Returns { tracks, unit, gapU, rows, score, place: { key: { key, col, track,
+   * span, top, hU, extraU } } } with top/hU/extraU in units of `unit` px. The card
+   * takes hU + extraU units and leaves gapU of spacing below.
+   * opts.fixed ({ key: track }): if it covers every card with valid tracks, nothing
+   * is searched: each card stays in its track (dashboard.js uses it when a card
+   * grows, so that the dashboard does not change shape). Otherwise it is ignored.
    */
   function pack(items, tracks, opts) {
     const o = { ...DEFAULTS, ...(opts || {}) };
@@ -148,9 +148,9 @@
         hU: Math.max(1, Math.ceil((Number(it.h) || 0) / unit)),
       }));
 
-    /* Búsqueda en haz: cada estado = fondo de cada pista + huecos dejados + pista elegida
-       para cada tarjeta. Coste parcial: fondo más alto + huecos; a igualdad, pistas más a
-       la izquierda primero (así la primera tarjeta va arriba a la izquierda). */
+    /* Beam search: each state = bottom of each track + gaps left + track chosen
+       for each card. Partial cost: highest bottom + gaps; on a tie, tracks further
+       left first (so the first card goes top left). */
     const fixed = o.fixed && order.every((it) => {
       const c = o.fixed[it.key];
       return Number.isInteger(c) && c >= 0 && c + it.span <= n;
@@ -158,7 +158,7 @@
     let beam = [{ ends: new Array(n).fill(0), holes: 0, picks: [] }];
     for (const it of order) {
       if (fixed) {
-        // Pistas fijas (una tarjeta creció): cada una sigue en su pista, solo bajan los tops.
+        // Fixed tracks (a card grew): each one stays in its track, only the tops move down.
         const st = beam[0];
         const c = fixed[it.key];
         let top = 0;
@@ -185,7 +185,7 @@
       beam = [...seen.values()].sort((a, b) => cost(a) - cost(b) || cmpPicks(a.picks, b.picks)).slice(0, BEAM);
     }
 
-    /* De los estados finales, el que mejor queda tras igualar fondos. */
+    /* Of the final states, the one that looks best after evening out the bottoms. */
     let best = null;
     for (const st of beam) {
       const place = {};
@@ -204,7 +204,7 @@
     return best;
   }
 
-  /* Iguala el fondo de las pistas repartiendo la holgura (muta extraU/top). */
+  /* Evens out the bottom of the tracks by sharing the slack (mutates extraU/top). */
   function balance(placed, n) {
     if (!placed.length) return;
     const trackEnd = (t) => placed.filter((p) => covers(p, t)).reduce((m, p) => Math.max(m, bottomOf(p)), 0);
@@ -219,7 +219,7 @@
       chain.forEach((p, i) => { if (p.span > 1) lastWide = i; });
       const tail = chain.slice(lastWide + 1);
       if (tail.length) {
-        // Tarjetas de una pista por debajo de la última ancha: crecen y bajan juntas.
+        // Single-track cards below the last wide one: they grow and move down together.
         const per = Math.floor(slack / tail.length);
         let shift = 0;
         tail.forEach((p, i) => {
@@ -231,7 +231,7 @@
         done.add(t);
         continue;
       }
-      // La última es ancha: solo crece si es la última en TODAS sus pistas.
+      // The last one is wide: it only grows if it is the last one in ALL its tracks.
       const wide = chain[chain.length - 1];
       const own = [];
       for (let u = wide.track; u < wide.track + wide.span; u++) own.push(u);
@@ -243,9 +243,9 @@
   }
 
   /*
-   * Qué hacer cuando cambia el alto de una tarjeta ya colocada (ResizeObserver):
-   *   'relayout' si ya no cabe en su sitio (taparía la de abajo);
-   *   'none' si cabe (se queda donde está: así el refresco de 1 s no mueve nada).
+   * What to do when the height of an already placed card changes (ResizeObserver):
+   *   'relayout' if it no longer fits in its slot (it would cover the one below);
+   *   'none' if it fits (it stays where it is: so the 1 s refresh moves nothing).
    */
   function onResize(natural, allocated) {
     if (!(allocated > 0)) return 'relayout';
@@ -253,9 +253,9 @@
   }
 
   /*
-   * Mover `src` antes/después de `target` en el orden guardado ([{key, col}]). La tarjeta
-   * toma el grupo de la de destino (soltarla sobre una de hardware la pasa a ese grupo).
-   * Sin destino va al final conservando su grupo. Devuelve un orden nuevo.
+   * Move `src` before/after `target` in the saved order ([{key, col}]). The card
+   * takes the group of the target (dropping it on a hardware card moves it to that group).
+   * Without a target it goes to the end, keeping its group. Returns a new order.
    */
   function moveBlock(order, src, target, after) {
     const list = (order || []).map((o) => ({ key: o.key, col: o.col }));

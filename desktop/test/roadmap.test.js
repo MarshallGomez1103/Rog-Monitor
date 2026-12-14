@@ -259,7 +259,7 @@ test('PARCIAL/FUTURO se dicen en los 8 idiomas en la primera línea de cada íte
   }
 });
 
-test('Guardian 2.0 figura como FUTURO (decisión del propietario) y el helper único dice lo hecho en v21 en ambos documentos', () => {
+test('Guardian 2.0 is listed as FUTURE (owner decision) and the single helper says what was done in v21 in both documents', () => {
   const helper = MD.find((x) => /\*\*Single privileged helper\*\*/.test(x.text));
   assert.ok(helper && helper.mark === '~' && /Done \(v21\)/.test(helper.text) && /polkit/.test(helper.text));
   for (const re of [/\*\*Guardian 2\.0\*\*/]) {
@@ -290,17 +290,17 @@ test('overlay y benchmarks siguen PARCIALES con su lista de lo que falta; Path T
   assert.strictEqual(bm.mark, '~');
   assert.match(ov.text, /\*partial\*/);
   assert.match(bm.text, /\*partial\*/);
-  // hecho: pieles, orden, vista previa, desplazamiento y las métricas nuevas; falta: el arrastre y KDE Wayland
+  // done: skins, order, preview, offset and the new metrics; missing: dragging and KDE Wayland
   assert.match(ov.text, /Done:[^]*3 skins[^]*row order[^]*live preview[^]*Missing:/);
   assert.match(ov.text, /Done:[^]*disk read\/write and battery[^]*Missing:/);
-  assert.ok(!/Missing:[^]*CPU-usage/.test(ov.text), 'el uso de CPU ya existe: no puede seguir en «Missing»');
+  assert.ok(!/Missing:[^]*CPU-usage/.test(ov.text), 'CPU usage already exists: it cannot stay under "Missing"');
   assert.match(ov.text, /Missing:[^]*mouse-drag/);
   assert.match(ov.text, /Missing:[^]*KDE Wayland/);
   assert.match(bm.text, /Missing:[^]*Path Tracing/);
   assert.ok(bm.text.indexOf('Path Tracing') > bm.text.indexOf('Missing'), 'Path Tracing solo bajo «Missing»');
   const jsOv = findTodo(/^Customizable overlay$/)[0].points[0];
   assert.match(jsOv.en, /done:[^]*3 skins[^]*row order[^]*live preview[^]*Missing:/);
-  assert.ok(!/Missing:[^]*CPU usage/i.test(jsOv.en), 'app: el uso de CPU ya existe');
+  assert.ok(!/Missing:[^]*CPU usage/i.test(jsOv.en), 'app: CPU usage already exists');
   assert.match(jsOv.en, /Missing:[^]*mouse-drag/);
   assert.match(jsOv.en, /Missing:[^]*KDE Wayland/);
   for (const l of LANGS) assert.ok(/KDE Wayland/.test(jsOv[l]), `overlay.${l}: KDE Wayland`);
@@ -329,12 +329,12 @@ test('alineaciones puntuales: telemetría local del Guardián y métricas de CPU
   assert.match(djs, /temperature history/i);
 });
 
-// Ventiladores nivel CoolerControl: cubierto por el control de ventiladores de v22 -> en «hecho».
-test('ventiladores nivel CoolerControl: HECHO en ambos y fuera de POR HACER', () => {
+// CoolerControl-level fans: covered by the v22 fan control -> under "done".
+test('CoolerControl-level fans: DONE in both and out of TO DO', () => {
   const b = MD.filter((x) => /CoolerControl-level fans/.test(x.text));
   assert.strictEqual(b.length, 1);
-  assert.ok(b[0].mark === 'x' && /^Current/.test(b[0].section), '.md: debe estar [x] en Current');
-  assert.strictEqual(findTodo(/CoolerControl/).length, 0, 'la app no lo lista como pendiente');
+  assert.ok(b[0].mark === 'x' && /^Current/.test(b[0].section), '.md: must be [x] under Current');
+  assert.strictEqual(findTodo(/CoolerControl/).length, 0, 'the app does not list it as pending');
   const f = ROADMAP_CURRENT.features.filter((t) => /CoolerControl/.test(t.en));
   assert.strictEqual(f.length, 1);
   for (const l of LANGS) assert.ok(f[0][l].includes('88 °C'), `coolercontrol.${l}`);
@@ -344,7 +344,7 @@ test('ventiladores nivel CoolerControl: HECHO en ambos y fuera de POR HACER', ()
 test('batería: límite de carga HECHO en ambos y fuera de POR HACER', () => {
   const b = MD.filter((x) => /charge-limit|charge limit/i.test(x.text));
   assert.ok(b.length >= 1);
-  assert.ok(b.every((x) => x.mark === 'x' && /^Current/.test(x.section)), '.md: debe estar [x] en Current');
+  assert.ok(b.every((x) => x.mark === 'x' && /^Current/.test(x.section)), '.md: must be [x] under Current');
   assert.deepStrictEqual(MD.filter((x) => /^P[123]/.test(x.section) && /Battery/.test(x.text)), []);
   assert.strictEqual(findTodo(/Batter/i).length, 0, 'la app no lo lista como pendiente');
   const txt = ALL_DONE_EN.filter((t) => /charge limit/i.test(t));
@@ -397,7 +397,7 @@ test('lo parcial/pendiente de v22 no se cuela como hecho: nada de Guardian real,
   assert.ok(!/Guardian 2\.0|polkit|Path Tracing|themes\/skins/i.test(mdV22));
 });
 
-test('RGB completo: PARCIAL con lo hecho (zonas/arcoíris) y lo que falta; Redragon sigue BLOQUEADO', () => {
+test('full RGB: PARTIAL with what is done (zones/rainbow) and what is missing; Redragon still BLOCKED', () => {
   const md = MD.find((b) => /\*\*Full RGB\*\*/.test(b.text));
   assert.strictEqual(md.mark, '~');
   assert.match(md.text, /\*partial\*/);
@@ -410,7 +410,7 @@ test('RGB completo: PARCIAL con lo hecho (zonas/arcoíris) y lo que falta; Redra
   assert.match(js.points[1].en, /^Redragon BLOCKED/);
 });
 
-test('Flatpak y widget de Plasma: PARCIALES, dicen qué falta y lo hecho existe en el repo', () => {
+test('Flatpak and Plasma widget: PARTIAL, they say what is missing and what is done exists in the repo', () => {
   const fp = MD.find((b) => /Packaging — Flatpak/.test(b.text));
   assert.strictEqual(fp.mark, '~');
   assert.match(fp.text, /\*partial\*/);

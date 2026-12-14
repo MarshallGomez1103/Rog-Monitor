@@ -1,5 +1,5 @@
-//! Utilidades compartidas: ejecutar procesos con plazo, módulos Python one-shot, escritura
-//! atómica y el registro local de errores (equivalentes de run/runJsonModule/fsutil en main.js).
+//! Shared utilities: running processes with a deadline, one-shot Python modules, atomic
+//! writes and the local error log (equivalents of run/runJsonModule/fsutil in main.js).
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -13,7 +13,7 @@ use tokio::process::Command;
 
 use crate::ctx::Ctx;
 
-/// Salida de un proceso: misma forma que `{ok, out, err}` de main.js.
+/// Output of a process: same shape as `{ok, out, err}` in main.js.
 #[derive(Debug, Clone, Default)]
 pub struct RunOut {
     pub ok: bool,
@@ -27,10 +27,10 @@ impl RunOut {
     }
 }
 
-/// Tope de stdout para módulos one-shot (sesiones de juego largas: ~1,2 MB por 100 min).
+/// stdout cap for one-shot modules (long game sessions: ~1.2 MB per 100 min).
 pub const MODULE_MAX_BUFFER: usize = 16 * 1024 * 1024;
 
-/// Ejecuta `cmd args` con plazo, sin shell. stdout/stderr recortados como hace execFile.
+/// Runs `cmd args` with a deadline, no shell. stdout/stderr trimmed as execFile does.
 pub async fn run(cmd: &str, args: &[String], timeout_ms: u64, env: &HashMap<String, String>, cwd: &Path) -> RunOut {
     let mut c = Command::new(cmd);
     c.args(args).env_clear().envs(env).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
@@ -42,7 +42,7 @@ pub async fn run(cmd: &str, args: &[String], timeout_ms: u64, env: &HashMap<Stri
     let mut se = child.stderr.take().unwrap();
     let read_out = async move {
         let mut buf = Vec::new();
-        let mut chunk = vec![0u8; 65536]; // en el heap: un array de 64 KB dentro del future desborda la pila en debug
+        let mut chunk = vec![0u8; 65536]; // on the heap: a 64 KB array inside the future overflows the stack in debug
         loop {
             match so.read(&mut chunk).await {
                 Ok(0) | Err(_) => break,
@@ -99,7 +99,7 @@ pub async fn run_python_module(ctx: &Ctx, module: &str, args: &[String], timeout
     run(&ctx.python, &argv, timeout_ms, &ctx.py_env, &ctx.repo).await
 }
 
-/// Módulo Python que responde un JSON en stdout (mismo contrato que runJsonModule).
+/// Python module that answers with JSON on stdout (same contract as runJsonModule).
 pub async fn run_json_module(ctx: &Ctx, module: &str, args: &[String], timeout_ms: u64) -> Value {
     let res = run_python_module(ctx, module, args, timeout_ms).await;
     if !res.ok {
@@ -112,7 +112,7 @@ pub async fn run_json_module(ctx: &Ctx, module: &str, args: &[String], timeout_m
     }
 }
 
-/// Escritura atómica: tmp en el mismo directorio + fsync + rename (fsutil.writeAtomic).
+/// Atomic write: tmp in the same directory + fsync + rename (fsutil.writeAtomic).
 pub fn write_atomic(file: &Path, data: &[u8], mode: Option<u32>) -> std::io::Result<()> {
     use std::os::unix::fs::OpenOptionsExt;
     let dir = file.parent().unwrap_or(Path::new("."));
@@ -145,13 +145,13 @@ pub fn write_json_pretty(file: &Path, v: &Value) -> std::io::Result<()> {
     write_atomic(file, text.as_bytes(), None)
 }
 
-/// Lee un JSON objeto; cualquier fallo -> objeto vacío (como `readAppConfig`).
+/// Reads a JSON object; any failure -> empty object (like `readAppConfig`).
 pub fn read_json_object(file: &Path) -> Map<String, Value> {
     std::fs::read_to_string(file).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default()
 }
 
 pub fn now_iso() -> String {
-    // UTC ISO-8601 sin dependencias externas.
+    // UTC ISO-8601 without external dependencies.
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     iso_from_millis(secs as i64)
 }
@@ -162,7 +162,7 @@ pub fn iso_from_millis(ms: i64) -> String {
     let days = secs.div_euclid(86_400);
     let rem = secs.rem_euclid(86_400);
     let (h, m, s) = (rem / 3600, (rem % 3600) / 60, rem % 60);
-    // Algoritmo civil_from_days (Howard Hinnant).
+    // civil_from_days algorithm (Howard Hinnant).
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -180,7 +180,7 @@ pub fn epoch_secs() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
 
-/// Registro local (errors.jsonl): nunca debe romper la app.
+/// Local log (errors.jsonl): must never break the app.
 pub fn append_error_log(ctx: &Ctx, kind: &str, payload: Value) {
     let _ = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(&ctx.data_dir)?;
@@ -220,7 +220,7 @@ pub fn kernel_release() -> String {
     std::fs::read_to_string("/proc/sys/kernel/osrelease").map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
-/// `which` sin proceso: busca un ejecutable en el PATH dado.
+/// `which` without a process: looks for an executable in the given PATH.
 pub fn which_in(bin: &str, path: &str) -> Option<String> {
     use std::os::unix::fs::PermissionsExt;
     path.split(':').filter(|d| !d.is_empty()).map(|d| Path::new(d).join(bin)).find_map(|p| {
@@ -256,7 +256,7 @@ mod tests {
         write_atomic(&f, b"one", None).unwrap();
         write_atomic(&f, b"two", Some(0o600)).unwrap();
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "two");
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no quedan temporales");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temporary files left");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

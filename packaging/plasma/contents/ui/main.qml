@@ -1,8 +1,8 @@
-// ROG Monitor — plasmoide para KDE Plasma 6.
-// Lee `monitor --json-summary` (resumen pequeño del backend, ver src/rog_monitor/widget_summary.py)
-// con el motor "executable" de Plasma5Support cada intervalSec segundos (5 s por defecto).
-// Neutro por defecto: ámbar (neutralTextColor) y rojo (negativeTextColor) solo en umbrales,
-// y siempre con texto/marca además del color. Sin fondos propios: esquinas del tema.
+// ROG Monitor — plasmoid for KDE Plasma 6.
+// Reads `monitor --json-summary` (small backend summary, see src/rog_monitor/widget_summary.py)
+// with the Plasma5Support "executable" engine every intervalSec seconds (5 s by default).
+// Neutral by default: amber (neutralTextColor) and red (negativeTextColor) only at thresholds,
+// and always with text/a mark besides the color. No backgrounds of its own: theme corners.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
@@ -39,7 +39,7 @@ PlasmoidItem {
             return Kirigami.Theme.neutralTextColor
         return Kirigami.Theme.textColor
     }
-    // Marca no cromática para la vista compacta (el texto completo va en el tooltip).
+    // Non-color mark for the compact view (the full text goes in the tooltip).
     function mark(level) {
         return (level === "hot" || level === "crit") ? "!" : ""
     }
@@ -75,7 +75,7 @@ PlasmoidItem {
         triggeredOnStart: true
         onTriggered: {
             root.nowMs = Date.now()
-            // Nunca dos lecturas a la vez; si una se colgó (>4 intervalos) se suelta y se reintenta.
+            // Never two reads at once; if one hangs (>4 intervals) it is dropped and retried.
             if (root.running && root.nowMs - root.runStartedMs < root.intervalSec * 4000)
                 return
             if (root.running) {
@@ -93,7 +93,7 @@ PlasmoidItem {
     compactRepresentation: MouseArea {
         id: compact
         readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
-        // Cuadrado: el lado libre copia al lado que fija el panel.
+        // Square: the free side copies the side the panel fixes.
         Layout.minimumWidth: vertical ? 0 : height
         Layout.preferredWidth: vertical ? -1 : height
         Layout.minimumHeight: vertical ? width : 0
@@ -192,7 +192,7 @@ PlasmoidItem {
             }
         }
 
-        // Estado en texto (caliente / crítico), no solo color.
+        // State as text (hot / critical), not only color.
         PlasmaComponents.Label {
             Layout.fillWidth: true
             readonly property string cpuState: root.summary ? Logic.levelText(root.summary.cpu.level, root.lang) : ""

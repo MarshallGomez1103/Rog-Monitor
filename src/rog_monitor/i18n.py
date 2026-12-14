@@ -1112,7 +1112,7 @@ STRINGS = {
 }
 
 
-# Textos de la TUI multiplataforma (Windows y equipos sin las interfaces de ASUS)
+# Texts of the cross-platform TUI (Windows and machines without the ASUS interfaces)
 _PLATFORM_STRINGS = {
     "unsupported_os": {
         "es": "no disponible en este sistema", "en": "not available on this system",
@@ -1166,7 +1166,7 @@ for _lang, _strings in STRINGS.items():
 
 
 def _windows_locale() -> str:
-    """Idioma de la cuenta en Windows ("es-CO"); "" fuera de Windows o si falla."""
+    """Windows account language ("es-CO"); "" outside Windows or if it fails."""
     try:
         import ctypes
         buf = ctypes.create_unicode_buffer(85)

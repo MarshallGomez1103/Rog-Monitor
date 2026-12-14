@@ -1,8 +1,8 @@
-// Lógica pura del plasmoide ROG Monitor (sin QML ni Plasma).
-// La importan main.qml y configGeneral.qml (`import "logic.js" as Logic`) y la prueba
-// desktop/test/plasma-widget.test.js la evalúa en un vm de Node. Solo declaraciones
-// `var`/`function` (sin module.exports ni `.pragma`) para que valga en los dos sitios.
-// Textos: los 8 idiomas de la app; los perfiles copian desktop/renderer/i18n.js (profile.*).
+// Pure logic of the ROG Monitor plasmoid (no QML or Plasma).
+// main.qml and configGeneral.qml import it (`import "logic.js" as Logic`) and the test
+// desktop/test/plasma-widget.test.js evaluates it in a Node vm. Only `var`/`function`
+// declarations (no module.exports or `.pragma`) so it works in both places.
+// Texts: the app's 8 languages; the profiles copy desktop/renderer/i18n.js (profile.*).
 
 var LANGS = ['es', 'en', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
 
@@ -47,7 +47,7 @@ var STRINGS = {
   },
 };
 
-// "es_CO" / "pt-BR" / "zh_CN.UTF-8" -> idioma de la lista; cualquier otro -> en.
+// "es_CO" / "pt-BR" / "zh_CN.UTF-8" -> language from the list; anything else -> en.
 function langOf(localeName) {
   var l = String(localeName || '').split(/[_.@-]/)[0].toLowerCase();
   return LANGS.indexOf(l) >= 0 ? l : 'en';
@@ -66,7 +66,7 @@ function _num(v) {
   return typeof v === 'number' && isFinite(v) ? v : null;
 }
 
-// stdout de `--json-summary` -> objeto, o null si no es un resumen schema 1.
+// stdout of `--json-summary` -> object, or null if it is not a schema 1 summary.
 function parseSummary(stdout) {
   var d;
   try { d = JSON.parse(String(stdout || '').trim()); } catch (e) { return null; }
@@ -76,7 +76,7 @@ function parseSummary(stdout) {
   return d;
 }
 
-// Sin dato -> '—' (nunca un 0 falso, igual que la app).
+// No data -> '—' (never a fake 0, same as the app).
 function fmtTemp(v) {
   var n = _num(v);
   return n === null ? '—' : Math.round(n) + '°';
@@ -87,15 +87,15 @@ function fmtPct(v) {
   return n === null ? '—' : Math.round(Math.max(0, Math.min(100, n))) + '%';
 }
 
-// Nivel del backend -> rol de color de Kirigami.Theme. Neutro salvo umbral:
-// hot -> neutralTextColor (ámbar), crit -> negativeTextColor (rojo).
+// Backend level -> Kirigami.Theme color role. Neutral unless at a threshold:
+// hot -> neutralTextColor (amber), crit -> negativeTextColor (red).
 function levelRole(level) {
   if (level === 'crit') return 'negative';
   if (level === 'hot') return 'neutral';
   return 'normal';
 }
 
-// Texto que acompaña al color (el estado no se comunica solo con color).
+// Text that goes with the color (state is never shown by color alone).
 function levelText(level, lang) {
   if (level === 'crit') return tr('level_crit', lang);
   if (level === 'hot') return tr('level_hot', lang);
@@ -113,12 +113,12 @@ function profileLabel(profile, lang) {
   return STRINGS[key] ? tr(key, lang) : String(profile);
 }
 
-// Datos viejos: más de 3 intervalos sin una lectura buena.
+// Stale data: more than 3 intervals without a good read.
 function isStale(lastOkMs, nowMs, intervalSec) {
   return lastOkMs > 0 && nowMs - lastOkMs > Math.max(2, intervalSec) * 3000;
 }
 
-// Una línea para la vista compacta: "62° 51°" (CPU, GPU); GPU se omite si no hay.
+// One line for the compact view: "62° 51°" (CPU, GPU); GPU is left out if there is none.
 function compactLine(summary) {
   if (!summary) return '—';
   var cpu = fmtTemp(summary.cpu.temp);

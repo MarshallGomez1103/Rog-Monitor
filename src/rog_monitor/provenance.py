@@ -1,17 +1,17 @@
-"""Procedencia del equipo («Mi sistema», informe anti-estafa) sin root.
+"""Machine provenance ("My system", anti-scam report) without root.
 
-Cada campo es un dict:
+Each field is a dict:
     {id, group, value, kind, source, confidence, note, [device, model, age_s, stale]}
-- value: el dato tal cual (texto, número o epoch en segundos) o None si no hay.
+- value: the data as is (text, number or epoch in seconds) or None if there is none.
 - kind: text | date (epoch s) | hours | count | seconds | wh | mah | percent.
-- source: archivo o comando del que sale (técnico, sin traducir).
-- confidence: "hardware" (lo reporta el firmware o el propio dispositivo),
-  "kernel" (estimación del kernel/SO: fechas de archivos, registros, diario),
-  "not_exposed" (Linux no lo expone, o exige root). Sin valor siempre es not_exposed.
-- note: código corto que las vistas traducen (needs_root, no_interface, ...).
+- source: file or command it comes from (technical, not translated).
+- confidence: "hardware" (reported by the firmware or the device itself),
+  "kernel" (kernel/OS estimate: file dates, logs, journal),
+  "not_exposed" (Linux does not expose it, or it needs root). No value is always not_exposed.
+- note: short code the views translate (needs_root, no_interface, ...).
 
-Nunca se inventa: las horas de vida de CPU y GPU NO existen en Linux y se dicen así; la
-fecha de instalación es una estimación con su fuente; los seriales (root) no se leen.
+Nothing is invented: CPU and GPU lifetime hours do NOT exist on Linux and are reported as such;
+the install date is an estimate with its source; serial numbers (root) are not read.
 """
 
 import copy
@@ -28,15 +28,15 @@ from .disk_depth import run_tool
 CONF_HW, CONF_KERNEL, CONF_NONE = "hardware", "kernel", "not_exposed"
 GROUPS = ("machine", "age", "usage", "battery")
 
-TTL_S = 60                 # campos dinámicos (uptime, batería, caché SMART)
-INSTALL_TTL_S = 600        # señales de instalación (stat + primera línea de registros)
-JOURNAL_TTL_S = 3600       # journalctl --list-boots puede tardar: en segundo plano, 1 h
+TTL_S = 60                 # dynamic fields (uptime, battery, SMART cache)
+INSTALL_TTL_S = 600        # install signals (stat + first line of logs)
+JOURNAL_TTL_S = 3600       # journalctl --list-boots can be slow: in the background, 1 h
 
 DMI_FIELDS = ("sys_vendor", "product_name", "product_family", "board_vendor", "board_name",
               "bios_vendor", "bios_version", "bios_date")
 PKG_LOGS = ("var/log/pacman.log", "var/log/dnf.rpm.log", "var/log/dnf5.log",
             "var/log/apt/history.log")
-_MIN_EPOCH = 946684800     # 2000-01-01: antes de esto una fecha es basura (reloj sin RTC)
+_MIN_EPOCH = 946684800     # 2000-01-01: a date before this is garbage (clock without RTC)
 _MAX_STR = 120
 
 
@@ -59,14 +59,14 @@ def _int(path: str) -> int | None:
 
 
 def _bios_date(raw: str | None) -> str | None:
-    """DMI da MM/DD/YYYY; se muestra en ISO (sin cambiar el dato)."""
+    """DMI gives MM/DD/YYYY; shown as ISO (without changing the data)."""
     m = re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", raw or "")
     return f"{m.group(3)}-{m.group(1)}-{m.group(2)}" if m else raw
 
 
 def parse_log_stamp(line: str | None) -> int | None:
-    """Epoch de la primera marca ISO de una línea de registro (pacman, dnf, apt).
-    Con zona (Z, +0100, -05:00) se respeta; sin zona se toma la hora local."""
+    """Epoch of the first ISO timestamp in a log line (pacman, dnf, apt).
+    A time zone (Z, +0100, -05:00) is honoured; without one, local time is used."""
     m = re.search(r"(\d{4})-(\d{2})-(\d{2})[T ]+(\d{2}):(\d{2})(?::(\d{2}))?\s*(Z|[+-]\d{2}:?\d{2})?",
                   line or "")
     if not m:
@@ -89,8 +89,8 @@ def parse_log_stamp(line: str | None) -> int | None:
 
 
 def first_log_line(path: str, max_lines: int = 8) -> str | None:
-    """Primera línea no vacía (apt history.log empieza con una vacía). Nunca lee más de
-    max_lines líneas ni 4 KB por línea: el archivo puede pesar cientos de MB."""
+    """First non-empty line (apt history.log starts with an empty one). Never reads more than
+    max_lines lines or 4 KB per line: the file can weigh hundreds of MB."""
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for _ in range(max_lines):
@@ -109,8 +109,8 @@ def _plausible(epoch, now) -> bool:
 
 
 class ProvenanceReader:
-    """Campos de procedencia con TTL. Todo se inyecta para los tests (raíces falsas,
-    lanzador de herramientas, relojes, lector de la caché SMART)."""
+    """Provenance fields with a TTL. Everything is injected for the tests (fake roots,
+    tool runner, clocks, SMART cache reader)."""
 
     def __init__(self, root: str = "/", sys_root: str = "/sys", proc_root: str = "/proc",
                  runner=run_tool, clock=time.monotonic, wall=time.time,
@@ -134,7 +134,7 @@ class ProvenanceReader:
     def invalidate(self) -> None:
         self._value = None
 
-    # -- grupos -----------------------------------------------------------------------
+    # -- groups -----------------------------------------------------------------------
     def _collect(self) -> list[dict]:
         return (self._machine() + self._age() + self._usage() + self._battery())
 
@@ -142,7 +142,7 @@ class ProvenanceReader:
         return os.path.join(self.root, rel)
 
     def _machine(self) -> list[dict]:
-        if self._dmi is None:  # DMI no cambia en caliente
+        if self._dmi is None:  # DMI does not change at runtime
             base = f"{self.sys}/class/dmi/id"
             out = []
             for name in DMI_FIELDS:
@@ -152,7 +152,7 @@ class ProvenanceReader:
                 out.append(field(name, "machine", value[:_MAX_STR] if value else None, "text",
                                  f"/sys/class/dmi/id/{name}", CONF_HW,
                                  "bios_changes" if name == "bios_date" else None))
-            # Seriales: 0400 root en sysfs. Ni se intenta leerlos (privacidad + root).
+            # Serial numbers: 0400 root in sysfs. Not even attempted (privacy + root).
             out.append(field("serial", "machine", None, "text",
                              "/sys/class/dmi/id/product_serial", CONF_NONE, "needs_root"))
             self._dmi = out
@@ -169,7 +169,7 @@ class ProvenanceReader:
             uptime = None
         out.append(field("uptime", "age", uptime, "seconds", "/proc/uptime", CONF_KERNEL))
         journal = self._journal.get()
-        if journal is not None:  # mientras journalctl corre en segundo plano no se muestra
+        if journal is not None:  # not shown while journalctl runs in the background
             out += journal
         return out
 
@@ -213,7 +213,7 @@ class ProvenanceReader:
         cycles = cycles if cycles is not None and cycles >= 0 else None
         out.append(field("battery_cycles", "battery", cycles, "count", f"{src}/cycle_count", CONF_HW,
                          "may_be_unreported" if cycles == 0 else None))
-        # energy_* en µWh; algunos portátiles sólo dan charge_* en µAh
+        # energy_* in µWh; some laptops only give charge_* in µAh
         unit, kind, div = "energy", "wh", 1_000_000
         full, design = _int(f"{path}/energy_full"), _int(f"{path}/energy_full_design")
         if full is None and design is None:
@@ -237,10 +237,10 @@ class ProvenanceReader:
                          f"{src}/manufacture_year|month|day", CONF_HW))
         return out
 
-    # -- fechas de instalación ----------------------------------------------------------
+    # -- install dates ------------------------------------------------------------------
     def _birth_times(self, paths: list[str]) -> dict[str, int]:
-        """{ruta: nacimiento epoch} vía `stat -c %W` (statx; 0 = desconocido). Python <3.15
-        no expone st_birthtime en Linux; si algún día lo hace, se usa primero."""
+        """{path: birth epoch} via `stat -c %W` (statx; 0 = unknown). Python <3.15
+        does not expose st_birthtime on Linux; if it ever does, it is used first."""
         out = {}
         pending = []
         for p in paths:
@@ -302,7 +302,7 @@ class ProvenanceReader:
         self._install, self._install_at = [summary, *signals], now_m
         return copy.deepcopy(self._install)
 
-    # -- diario de systemd (sin root sólo con acceso al diario del sistema) --------------
+    # -- systemd journal (without root only with access to the system journal) ---------
     def _journal_readable(self) -> bool:
         files = glob.glob(self._path("var/log/journal/*/system*.journal")) + \
             glob.glob(self._path("run/log/journal/*/system*.journal"))
@@ -325,8 +325,8 @@ class ProvenanceReader:
                 stamps = [s for s in stamps if isinstance(s, int) and s > 0]
                 first = min(stamps) // 1_000_000 if stamps else None
         else:
-            # systemd sin salida JSON para --list-boots: la ignora (texto) o falla (reintento).
-            # Una línea por arranque: índice + boot ID de 32 hex.
+            # systemd without JSON output for --list-boots: ignores it (text) or fails (retry).
+            # One line per boot: index + 32-hex boot ID.
             if text is None:
                 text = self.runner(["journalctl", "--list-boots", "--no-pager"], 15) or ""
             count = sum(1 for line in text.splitlines() if re.match(r"\s*-?\d+\s+[0-9a-f]{32}", line))
@@ -340,7 +340,7 @@ class ProvenanceReader:
 
 
 def main(argv=None) -> int:
-    """`python -m rog_monitor.provenance`: vuelca los campos en JSON (depuración)."""
+    """`python -m rog_monitor.provenance`: dumps the fields as JSON (debugging)."""
     print(json.dumps(ProvenanceReader(journal_sync=True).read(), indent=2, ensure_ascii=False))
     return 0
 

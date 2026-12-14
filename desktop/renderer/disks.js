@@ -5,8 +5,8 @@
  * con edad y aviso de obsoleto) o, si no hay, llama window.rog.readSmart (pkexec) tras el
  * clic; "Actualizar SMART" repite esa lectura. Presenta: salud, horas, ciclos, desgaste,
  * sectores reasignados, errores de medio, temperatura. Los errores traen su motivo.
- * v22 (disk depth, vía window.RogDiskDepth): última autoprueba SMART en el panel, y al pie
- * la temperatura de TODOS los discos (hwmon/drivetemp/caché SMART) y el estado de TRIM.
+ * v22 (disk depth, via window.RogDiskDepth): last SMART self-test in the panel, and at the bottom
+ * the temperature of ALL disks (hwmon/drivetemp/SMART cache) and the TRIM state.
  */
 
 (function () {
@@ -515,7 +515,7 @@
     age.innerHTML = ageLabel(view.ts);
   }
 
-  /* Pie del panel: temperatura de todos los discos + TRIM. Solo toca el DOM si cambió. */
+  /* Panel footer: temperature of all disks + TRIM. Touches the DOM only if it changed. */
   function depthHtml(sys) {
     const DD = window.RogDiskDepth;
     if (!DD || !sys) return '';
@@ -590,7 +590,7 @@
   }
 
   function getTempForDisk(d, rootTemp) {
-    // v22: sensor propio del disco (hwmon NVMe / drivetemp SATA) cuando el backend lo trae
+    // v22: the disk's own sensor (hwmon NVMe / drivetemp SATA) when the backend provides it
     const ti = d.temp_info;
     if (ti && typeof ti.c === 'number' && Number.isFinite(ti.c) && ti.source !== 'smart_cache') return Math.round(ti.c);
     if (rootTemp != null && d.mount && ['/var/home', '/home', '/'].includes(d.mount)) {

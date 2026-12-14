@@ -2,8 +2,8 @@
 // Versión única (V22-D10): el archivo VERSION es la fuente; este script propaga una versión
 // nueva a las copias literales y comprueba que ninguna diverja. Solo módulos de node.
 //
-//   node scripts/bump-version.mjs 22.1.0            escribe VERSION + package.json + package-lock.json + Cargo.toml (Tauri)
-//                                                    (+ packaging/plasma/metadata.json si existe)
+//   node scripts/bump-version.mjs 22.1.0            writes VERSION + package.json + package-lock.json + Cargo.toml (Tauri)
+//                                                    (+ packaging/plasma/metadata.json if it exists)
 //   node scripts/bump-version.mjs 22.1.0 --dry-run  lo mismo sin escribir
 //   node scripts/bump-version.mjs --check           falla (exit 1) si alguna copia difiere de VERSION
 //   --root <dir>                                     raíz alternativa (tests)
@@ -47,14 +47,14 @@ const JSON_COPIES = [
   },
 ];
 
-// Shell Tauri: la versión del binario sale de Cargo.toml ([package], primera clave version).
-// tauri.conf.json no la repite: apunta a desktop/package.json.
+// Tauri shell: the binary's version comes from Cargo.toml ([package], first version key).
+// tauri.conf.json does not repeat it: it points to desktop/package.json.
 const CARGO_TOML = 'desktop/src-tauri/Cargo.toml';
 const CARGO_VERSION = /^(version[ \t]*=[ \t]*)"([^"]*)"/m;
 const CARGO_LOCK = 'desktop/src-tauri/Cargo.lock';
-const CARGO_LOCK_ROOT = /(\[\[package\]\]\r?\nname = "rog-monitor"\r?\nversion = )"([^"]*)"/;  // si no, --locked falla
-// Copias opcionales: se actualizan y comprueban solo si el archivo existe (árboles de prueba).
-const PLASMA_VERSION = /("Version"[ \t]*:[ \t]*)"[^"]*"/;   // KPlugin.Version del plasmoide
+const CARGO_LOCK_ROOT = /(\[\[package\]\]\r?\nname = "rog-monitor"\r?\nversion = )"([^"]*)"/;  // otherwise --locked fails
+// Optional copies: updated and checked only if the file exists (test trees).
+const PLASMA_VERSION = /("Version"[ \t]*:[ \t]*)"[^"]*"/;   // the plasmoid's KPlugin.Version
 const OPTIONAL_JSON_COPIES = [
   {
     rel: 'packaging/plasma/metadata.json',
@@ -62,8 +62,8 @@ const OPTIONAL_JSON_COPIES = [
     verify: (d, v) => Boolean(d.KPlugin) && d.KPlugin.Version === v,
   },
 ];
-// AppStream del Flatpak: la primera <release> es la versión publicada más nueva. No se
-// escribe sola (lleva fecha), solo se comprueba.
+// Flatpak AppStream: the first <release> is the newest published version. It is not
+// written automatically (it carries a date), only checked.
 const METAINFO = 'packaging/flatpak/io.github.marshallgomez1103.RogMonitor.metainfo.xml';
 
 /** Problemas de coherencia respecto a VERSION; [] = todo coincide. */
@@ -86,11 +86,11 @@ export function checkVersions(root = DEFAULT_ROOT) {
   // Copias opcionales (existen en el repo real; en árboles de prueba pueden faltar).
   if (has(root, CARGO_TOML)) {
     const m = CARGO_VERSION.exec(readText(root, CARGO_TOML));
-    cmp(CARGO_TOML, m ? m[2] : '(sin version)');
+    cmp(CARGO_TOML, m ? m[2] : '(no version)');
   }
   if (has(root, CARGO_LOCK)) {
     const m = CARGO_LOCK_ROOT.exec(readText(root, CARGO_LOCK));
-    cmp(CARGO_LOCK, m ? m[2] : '(sin rog-monitor)');
+    cmp(CARGO_LOCK, m ? m[2] : '(no rog-monitor)');
   }
   if (has(root, 'desktop/renderer/roadmap.js')) {
     const all = [...readText(root, 'desktop/renderer/roadmap.js').matchAll(/\bversion:\s*'v(\d+\.\d+\.\d+)'/g)].map((m) => m[1]);
@@ -106,11 +106,11 @@ export function checkVersions(root = DEFAULT_ROOT) {
     if (!has(root, c.rel)) continue;
     let ok = false;
     try { ok = c.verify(JSON.parse(readText(root, c.rel)), version); } catch (_) { ok = false; }
-    if (!ok) fails.push(`${c.rel}: la versión no coincide con VERSION "${version}"`);
+    if (!ok) fails.push(`${c.rel}: the version does not match VERSION "${version}"`);
   }
   if (has(root, METAINFO)) {
     const m = /<release\b[^>]*\bversion="([^"]+)"/.exec(readText(root, METAINFO));
-    if (!m || m[1] !== version) fails.push(`${METAINFO}: la primera <release> es "${m ? m[1] : '(ninguna)'}", VERSION dice "${version}"`);
+    if (!m || m[1] !== version) fails.push(`${METAINFO}: the first <release> is "${m ? m[1] : '(none)'}", VERSION says "${version}"`);
   }
   if (has(root, 'docs/roadmap.md')) {
     const m = /^## Current \(done\) — through v(\d+)\b/m.exec(readText(root, 'docs/roadmap.md'));
@@ -125,7 +125,7 @@ const CHECKLIST = (v) => [
   `  [ ] CHANGELOG.md: encabezado "## ${v} — AAAA-MM-DD" con las secciones de la versión`,
   `  [ ] desktop/renderer/roadmap.js: nueva entrada "v${v}" en ROADMAP_DONE (8 idiomas, al final)`,
   `  [ ] docs/roadmap.md: "Current (done) — through v${v.split('.')[0]}" y la lista de lo nuevo`,
-  `  [ ] ${METAINFO}: nueva <release version="${v}" date="AAAA-MM-DD"> la primera`,
+  `  [ ] ${METAINFO}: new <release version="${v}" date="YYYY-MM-DD"> as the first one`,
   '  [ ] README.md: nota de actualización si cambian scripts root (la app pedirá reinstalar: VERSION cambia)',
   '  [ ] node scripts/bump-version.mjs --check && node --test desktop/test/*.test.js',
   '  [ ] sudo bash scripts/install-system.sh (copia VERSION al helper root; sin esto la app pide reinstalar)',
@@ -169,12 +169,12 @@ export function main(argv = process.argv.slice(2), out = console) {
   }
   if (has(root, CARGO_TOML)) {
     const raw = readText(root, CARGO_TOML);
-    if (!CARGO_VERSION.test(raw)) { out.error(`${CARGO_TOML}: no encuentro la clave version`); return 1; }
+    if (!CARGO_VERSION.test(raw)) { out.error(`${CARGO_TOML}: version key not found`); return 1; }
     writes.push({ rel: CARGO_TOML, text: raw.replace(CARGO_VERSION, `$1"${version}"`) });
   }
   if (has(root, CARGO_LOCK)) {
     const raw = readText(root, CARGO_LOCK);
-    if (!CARGO_LOCK_ROOT.test(raw)) { out.error(`${CARGO_LOCK}: no encuentro el paquete rog-monitor`); return 1; }
+    if (!CARGO_LOCK_ROOT.test(raw)) { out.error(`${CARGO_LOCK}: rog-monitor package not found`); return 1; }
     writes.push({ rel: CARGO_LOCK, text: raw.replace(CARGO_LOCK_ROOT, `$1"${version}"`) });
   }
   for (const c of OPTIONAL_JSON_COPIES) {
@@ -182,7 +182,7 @@ export function main(argv = process.argv.slice(2), out = console) {
     let text;
     try {
       text = c.apply(readText(root, c.rel), version);
-      if (!c.verify(JSON.parse(text), version)) throw new Error('el resultado no tiene la versión esperada');
+      if (!c.verify(JSON.parse(text), version)) throw new Error('the result does not have the expected version');
     } catch (err) { out.error(`${c.rel}: ${err.message}`); return 1; }
     writes.push({ rel: c.rel, text });
   }

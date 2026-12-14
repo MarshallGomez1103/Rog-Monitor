@@ -1,4 +1,4 @@
-"""Vista TUI de drivers y etiqueta genérica del perfil de plataforma (8 idiomas)."""
+"""Driver TUI view and generic platform-profile label (8 languages)."""
 
 import unittest
 
@@ -55,7 +55,7 @@ class DriversRows(unittest.TestCase):
         self.assertEqual(result["drv0_update"][1], "sudo pacman -Syu nvidia-utils")
         self.assertIn("firmware 89.202a2f7b.0", result["drv1"][1])
         self.assertEqual(result["drv1_update"][1], t("drivers.no_command"))
-        self.assertNotIn("drv2_update", result)  # puentes/chipset comparten la orden del kernel
+        self.assertNotIn("drv2_update", result)  # bridges/chipset share the kernel command
         self.assertIn("not checked", result["drv2"][1])
         self.assertEqual(result["drv3"][1], t("drivers.no_driver_bound"))
         self.assertTrue(result["drv3"][0].startswith("Other · unknown"))

@@ -1,27 +1,27 @@
-// Medidor de "espacio muerto" del tablero (roadmap: Smarter, space-aware layout).
-// Lo usa scripts/e2e-smoke.mjs dentro de Electron y lo prueban desktop/test/layout-gaps.test.js.
+// Dashboard "dead space" meter (roadmap: Smarter, space-aware layout).
+// scripts/e2e-smoke.mjs uses it inside Electron and desktop/test/layout-gaps.test.js tests it.
 //
-// Idea: se barre <main> con líneas verticales cada `step` px. En cada línea se juntan los
-// tramos verticales con CONTENIDO PINTADO (texto, canvas, svg, botones, barras… dentro de
-// los bloques visibles; cada tramo cubre el ancho entero de su tarjeta) y se mide el tramo vacío más largo entre el borde superior del
-// contenido y el fondo de la tarjeta más baja. Así cuenta igual un hueco entre tarjetas,
-// el interior vacío de una tarjeta estirada o la franja vacía bajo la columna más corta.
+// Idea: <main> is swept with vertical lines every `step` px. On each line the vertical
+// spans with PAINTED CONTENT (text, canvas, svg, buttons, bars… inside the visible
+// blocks; each span covers the full width of its card) are merged, and the longest empty span between the top edge of the
+// content and the bottom of the lowest card is measured. That way a gap between cards,
+// the empty inside of a stretched card or the empty strip under the shortest column all count the same.
 //
-// gapsFromRects es pura (sin DOM) para poder probarla en node:test; collectContentRects
-// se serializa con .toString() y se evalúa en la página.
+// gapsFromRects is pure (no DOM) so it can be tested with node:test; collectContentRects
+// is serialized with .toString() and evaluated in the page.
 
 /**
- * @param {{left:number,top:number,right:number,bottom:number}[]} rects contenido pintado
- * @param {{left:number,top:number,right:number,bottom:number}} area zona útil de <main>
+ * @param {{left:number,top:number,right:number,bottom:number}[]} rects painted content
+ * @param {{left:number,top:number,right:number,bottom:number}} area usable area of <main>
  * @param {{step?:number, minWidth?:number, bigGap?:number}} [opts]
- *   step: separación entre líneas de barrido (px). minWidth: un tramo vacío solo cuenta si
- *   está vacío en todo un ancho de minWidth px alrededor de la línea (así el canal de 16 px
- *   entre dos tarjetas vecinas no cuenta como hueco). bigGap: desde qué alto un tramo suma
- *   a deadArea.
+ *   step: spacing between sweep lines (px). minWidth: an empty span only counts if it is
+ *   empty across a full minWidth px around the line (so the 16 px channel between two
+ *   neighbouring cards does not count as a gap). bigGap: from what height a span adds
+ *   to deadArea.
  * @returns {{maxGap:number, at:{x:number,top:number,bottom:number}|null, deadArea:number,
  *            deadRatio:number, lines:number}}
- *   maxGap: tramo vacío vertical más largo (px); deadArea: suma de tramos >= bigGap por el
- *   paso de línea (px²); deadRatio: deadArea / área útil; lines: líneas con contenido.
+ *   maxGap: longest empty vertical span (px); deadArea: sum of spans >= bigGap times the
+ *   line step (px²); deadRatio: deadArea / usable area; lines: lines with content.
  */
 export function gapsFromRects(rects, area, opts = {}) {
   const step = opts.step || 8;
@@ -38,7 +38,7 @@ export function gapsFromRects(rects, area, opts = {}) {
       .filter((r) => r.left <= x && r.right >= x)
       .map((r) => [Math.max(r.top, area.top), Math.min(r.bottom, area.bottom)])
       .filter(([a, b]) => b > a);
-    // Líneas sin ningún contenido (márgenes, el canal entre columnas) no cuentan.
+    // Lines with no content at all (margins, the channel between columns) do not count.
     if (spans.length) lines.push({ x, spans });
   }
   out.lines = lines.length;
@@ -47,9 +47,8 @@ export function gapsFromRects(rects, area, opts = {}) {
       .filter((o) => Math.abs(o.x - line.x) <= half)
       .flatMap((o) => o.spans)
       .sort((p, q) => p[0] - q[0]);
-    // Desde el borde superior útil de <main>: así cuenta también una pista que empieza
-    // muy abajo (el padding de cabecera de una tarjeta son ~20-30 px, muy por debajo de
-    // cualquier umbral).
+    // From the usable top edge of <main>: that way a track that starts very low also
+    // counts (a card's header padding is ~20-30 px, far below any threshold).
     let cursor = area.top;
     const gaps = [];
     for (const [a, b] of spans) {
@@ -69,7 +68,7 @@ export function gapsFromRects(rects, area, opts = {}) {
   return out;
 }
 
-/* Se evalúa en la página (sin closures): devuelve {rects, area} en coordenadas de documento. */
+/* Evaluated in the page (no closures): returns {rects, area} in document coordinates. */
 export function collectContentRects() {
   const main = document.querySelector('main');
   const cs = getComputedStyle(main);
@@ -83,8 +82,8 @@ export function collectContentRects() {
     bottom: mr.bottom + sy - parseFloat(cs.paddingBottom),
   };
   const rects = [];
-  // Cada rect de contenido se ensancha a todo el ancho de SU tarjeta: lo que se mide es la
-  // banda vertical ocupada, no si una línea de texto corto llega al borde derecho.
+  // Each content rect is widened to the full width of ITS card: what is measured is the
+  // occupied vertical band, not whether a short line of text reaches the right edge.
   let band = null;
   const push = (r) => {
     if (r.width > 0 && r.height > 0) rects.push({ left: band.left + sx, right: band.right + sx, top: r.top + sy, bottom: r.bottom + sy });
@@ -96,7 +95,7 @@ export function collectContentRects() {
     if (!visible(block)) continue;
     band = block.getBoundingClientRect();
     lowest = Math.max(lowest, band.bottom + sy);
-    // Texto: un rect por línea de cada nodo de texto no vacío.
+    // Text: one rect per line of each non-empty text node.
     const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (!n.textContent.trim() || !n.parentElement || !visible(n.parentElement)) continue;
@@ -104,14 +103,14 @@ export function collectContentRects() {
       range.selectNodeContents(n);
       for (const r of range.getClientRects()) push(r);
     }
-    // Elementos que pintan algo sin texto: reemplazados y hojas con tamaño (barras, celdas de color).
+    // Elements that paint something without text: replaced elements and sized leaves (bars, color cells).
     for (const el of block.querySelectorAll('*')) {
       const tag = el.tagName.toUpperCase();
       const replaced = REPLACED.has(tag);
       if (!replaced && el.children.length) continue;
       if (!visible(el)) continue;
       if (!replaced && !el.textContent.trim()) {
-        // Hoja sin texto: solo cuenta si pinta (fondo o borde); un div espaciador vacío no.
+        // Leaf without text: only counts if it paints (background or border); an empty spacer div does not.
         const st = getComputedStyle(el);
         const bg = st.backgroundColor;
         const paints = (bg && bg !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(bg))
@@ -121,8 +120,8 @@ export function collectContentRects() {
       push(el.getBoundingClientRect());
     }
   }
-  // El fondo útil es el de la tarjeta más baja: lo que queda por debajo hasta el borde de
-  // la ventana (cuando todo cabe) no es un hueco, es que no hay nada más que enseñar.
+  // The usable bottom is that of the lowest card: what is left below it down to the window
+  // edge (when everything fits) is not a gap, there is simply nothing more to show.
   if (Number.isFinite(lowest)) area.bottom = Math.min(area.bottom, lowest);
   return { rects, area };
 }

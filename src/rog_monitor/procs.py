@@ -6,7 +6,7 @@ import signal
 import threading
 from pathlib import Path
 
-# os.sysconf no existe en Windows (allí se usa winsys.WinProcReader); 4 KiB de respaldo
+# os.sysconf does not exist on Windows (winsys.WinProcReader is used there); 4 KiB fallback
 PAGE_KB = (os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096) // 1024
 
 # ponytail: signal.alarm is the zero-dep ceiling — 1 s is plenty for /proc;
@@ -26,7 +26,7 @@ def _alarm_handler(signum, frame):  # noqa: ARG001
 def _scan_alarm():
     """Hard-cap a /proc scan at _SCAN_TIMEOUT_S. On timeout the body sees
     _Timeout (catch it to keep whatever was collected). Main-thread only;
-    sin SIGALRM (Windows) o fuera del hilo principal no pone tope."""
+    without SIGALRM (Windows) or outside the main thread there is no cap."""
     if not hasattr(signal, "SIGALRM") or threading.current_thread() is not threading.main_thread():
         yield
         return
@@ -57,8 +57,8 @@ class ProcReader:
         # más reciente. by_core() la reusa para agrupar por núcleo sin volver
         # a recorrer /proc.
         self._last_rows: list[dict] = []
-        # RSS de TODOS los procesos leído en el mismo recorrido de read(): top_memory()
-        # lo consume una vez en lugar de recorrer /proc otra vez en el mismo tick.
+        # RSS of ALL processes read in the same pass as read(): top_memory()
+        # uses it once instead of walking /proc again in the same tick.
         self._mem_rows: list[dict] | None = None
 
     def read(self, top: int = 5, include_idle: bool = False) -> list[dict]:

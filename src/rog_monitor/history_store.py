@@ -54,13 +54,13 @@ except ImportError:
     msvcrt = None
 
 log = logging.getLogger(__name__)
-log.addHandler(logging.NullHandler())  # nunca imprimir en la pantalla de la TUI
+log.addHandler(logging.NullHandler())  # never print on the TUI screen
 
 DB_NAME = "history.sqlite"
 LOCK_NAME = "history.lock"
 SCHEMA_VERSION = 1
 
-# Métricas guardadas (columnas <m>_avg y <m>_max). Unidades: °C, %, W, rpm.
+# Stored metrics (columns <m>_avg and <m>_max). Units: °C, %, W, rpm.
 METRICS = ("cpu_temp", "gpu_temp", "cpu_usage", "gpu_util", "ram_used",
            "cpu_power", "gpu_power", "fan_rpm")
 UNITS = {"cpu_temp": "°C", "gpu_temp": "°C", "cpu_usage": "%", "gpu_util": "%",
@@ -70,7 +70,7 @@ RANGES = {"24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
 MAX_POINTS = 300
 DEFAULT_RETENTION_DAYS = 30
 RETENTION_BOUNDS = (1, 365)
-MAX_ROWS = RETENTION_BOUNDS[1] * 1440 + 1440  # tope duro aunque el reloj salte
+MAX_ROWS = RETENTION_BOUNDS[1] * 1440 + 1440  # hard cap even if the clock jumps
 PRUNE_EVERY_S = 3600
 WAL_LIMIT_BYTES = 4 * 1024 * 1024
 
@@ -88,7 +88,7 @@ def clamp_retention(days) -> int:
 
 
 def tick_values(cpu: dict, gpu_active: dict, sysd: dict, fans, watts) -> tuple:
-    """Valores de un tick en el orden de METRICS (None = sin dato). Barato: sin I/O."""
+    """Values of one tick in METRICS order (None = no data). Cheap: no I/O."""
     rpm = None
     if fans:
         for fan in fans:
@@ -105,7 +105,7 @@ _CREATE = ("CREATE TABLE IF NOT EXISTS minutes (ts INTEGER PRIMARY KEY, n INTEGE
 
 
 def _merge_sql() -> str:
-    """UPSERT que fusiona un minuto ya escrito (reinicio o relevo de escritor)."""
+    """UPSERT that merges a minute already written (restart or writer handover)."""
     sets = ["n = minutes.n + excluded.n"]
     for m in METRICS:
         a, x = f"{m}_avg", f"{m}_max"
@@ -125,7 +125,7 @@ _UPSERT = _merge_sql()
 
 
 def _is_corrupt(exc: BaseException) -> bool:
-    # OperationalError (locked, read-only, can't open) hereda de DatabaseError: no es corrupción.
+    # OperationalError (locked, read-only, can't open) inherits from DatabaseError: it is not corruption.
     return isinstance(exc, sqlite3.DatabaseError) and not isinstance(exc, sqlite3.OperationalError)
 
 
@@ -139,8 +139,8 @@ class HistoryStore:
         self.retention_days = clamp_retention(retention_days)
         self._warn_cb = warn
         self._warned = False
-        self.disabled = False          # FS de solo lectura / sin permisos: no se reintenta
-        self.writer = False            # tiene el lock de escritor
+        self.disabled = False          # read-only FS / no permissions: not retried
+        self.writer = False            # holds the writer lock
         self._lock_fd = None
         self._db = None
         self._last_prune = None
@@ -157,7 +157,7 @@ class HistoryStore:
         self._max = [None] * n
 
     def add(self, values, now: float | None = None) -> None:
-        """Acumula un tick (valores en el orden de METRICS). Escribe sólo al cambiar el minuto."""
+        """Accumulates one tick (values in METRICS order). Writes only when the minute changes."""
         if self.disabled:
             return
         now = time.time() if now is None else now
@@ -180,10 +180,10 @@ class HistoryStore:
     # ---------------------------------------------------------------- once per minute
 
     def flush(self, now: float | None = None) -> bool:
-        """Escribe el minuto acumulado (una fila, una transacción). True si se escribió."""
+        """Writes the accumulated minute (one row, one transaction). True if it was written."""
         if self.disabled or self._minute is None or not self._n:
             return False
-        if now is None:  # close(): el reloj del minuto acumulado, no otro
+        if now is None:  # close(): the clock of the accumulated minute, not another one
             now = self._minute + 60
         row = [self._minute, self._n]
         for i in range(len(METRICS)):
@@ -194,7 +194,7 @@ class HistoryStore:
             return False
         for attempt in (1, 2):
             try:
-                with self._db:  # transacción: commit o rollback, nunca a medias
+                with self._db:  # transaction: commit or rollback, never half-done
                     self._db.execute(_UPSERT, row)
                 break
             except sqlite3.Error as exc:
@@ -208,7 +208,7 @@ class HistoryStore:
         return True
 
     def close(self) -> None:
-        """Escribe el minuto en curso (se fusiona si otro proceso sigue) y suelta el lock."""
+        """Writes the current minute (merged if another process continues) and releases the lock."""
         try:
             if self._n:
                 self.flush()
@@ -231,7 +231,7 @@ class HistoryStore:
         if self._warn_cb:
             try:
                 self._warn_cb(message)
-            except Exception:  # el aviso nunca rompe el tick
+            except Exception:  # the notice never breaks the tick
                 pass
 
     def _disable(self, message: str) -> None:
@@ -255,7 +255,7 @@ class HistoryStore:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             elif msvcrt is not None:  # pragma: no cover - Windows
                 msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-        except OSError:  # otro proceso escribe: este sólo lee
+        except OSError:  # another process writes: this one only reads
             os.close(fd)
             return False
         self._lock_fd = fd
@@ -266,7 +266,7 @@ class HistoryStore:
         self.writer = False
         if fd is not None:
             try:
-                os.close(fd)  # cerrar el fd suelta flock / msvcrt
+                os.close(fd)  # closing the fd releases flock / msvcrt
             except OSError:
                 pass
 
@@ -297,7 +297,7 @@ class HistoryStore:
 
     def _open(self) -> None:
         fresh = not self.path.exists()
-        if fresh:  # crear con 0600 antes de que sqlite lo abra
+        if fresh:  # create with 0600 before sqlite opens it
             os.close(os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600))
         else:
             try:
@@ -309,7 +309,7 @@ class HistoryStore:
             ok = db.execute("PRAGMA quick_check").fetchone()
             if not ok or ok[0] != "ok":
                 raise sqlite3.DatabaseError(f"quick_check: {ok[0] if ok else '?'}")
-            db.execute("PRAGMA auto_vacuum = INCREMENTAL")  # sólo efectivo en una BD nueva
+            db.execute("PRAGMA auto_vacuum = INCREMENTAL")  # only effective on a new DB
             db.execute("PRAGMA journal_mode = WAL")
             db.execute("PRAGMA synchronous = NORMAL")
             db.execute(f"PRAGMA journal_size_limit = {WAL_LIMIT_BYTES}")
@@ -322,11 +322,11 @@ class HistoryStore:
         except BaseException:
             db.close()
             raise
-        db.isolation_level = ""  # transacciones implícitas para `with db:`
+        db.isolation_level = ""  # implicit transactions for `with db:`
         self._db = db
 
     def _recover(self) -> None:
-        """Aparta la BD corrupta (y su -wal/-shm) y crea una nueva."""
+        """Moves the corrupt DB (and its -wal/-shm) aside and creates a new one."""
         if self._db is not None:
             try:
                 self._db.close()
@@ -336,7 +336,7 @@ class HistoryStore:
         stamp = time.strftime("%Y%m%d-%H%M%S")
         for old in self.path.parent.glob(self.path.name + ".corrupt-*"):
             try:
-                old.unlink()  # sólo se conserva la copia más reciente
+                old.unlink()  # only the most recent copy is kept
             except OSError:
                 pass
         try:
@@ -362,7 +362,7 @@ class HistoryStore:
 
 
 def prune(db: sqlite3.Connection, now: float, retention_days: int) -> int:
-    """Borra lo más viejo que la retención y lo que pase de MAX_ROWS. Devuelve filas borradas."""
+    """Deletes what is older than the retention and what exceeds MAX_ROWS. Returns deleted rows."""
     cutoff = int(now) - clamp_retention(retention_days) * 86400
     with db:
         removed = db.execute("DELETE FROM minutes WHERE ts < ?", (cutoff,)).rowcount
@@ -379,11 +379,11 @@ def prune(db: sqlite3.Connection, now: float, retention_days: int) -> int:
 
 
 def _connect_ro(path: Path) -> sqlite3.Connection | None:
-    """Conexión de lectura que nunca crea el archivo. None si no hay BD (o no se lee)."""
+    """Read connection that never creates the file. None if there is no DB (or it cannot be read)."""
     if not path.exists():
         return None
-    # mode=ro falla en una BD WAL cerrada (sin -shm); rw abre sin crear el archivo y nunca
-    # escribe aquí; immutable=1 cubre un directorio de solo lectura.
+    # mode=ro fails on a closed WAL DB (no -shm); rw opens without creating the file and never
+    # writes here; immutable=1 covers a read-only directory.
     for uri in (f"file:{path}?mode=ro", f"file:{path}?mode=rw", f"file:{path}?immutable=1"):
         db = None
         try:
@@ -397,15 +397,15 @@ def _connect_ro(path: Path) -> sqlite3.Connection | None:
 
 
 def bucket_seconds(range_s: int, max_points: int = MAX_POINTS) -> int:
-    """Ancho de cubo (múltiplo de 60 s) para que el rango quepa en <= max_points."""
+    """Bucket width (a multiple of 60 s) so the range fits in <= max_points."""
     return max(60, math.ceil(range_s / max_points / 60) * 60)
 
 
 def query(range_key: str = "24h", path: Path | None = None, now: float | None = None,
           max_points: int = MAX_POINTS) -> dict:
-    """Serie submuestreada y densa (huecos = None) para 24h / 7d / 30d.
+    """Downsampled, dense series (gaps = None) for 24h / 7d / 30d.
 
-    Devuelve {ok, range, bucket_s, start, t: [...], series: {<m>_avg: [...], <m>_max: [...]},
+    Returns {ok, range, bucket_s, start, t: [...], series: {<m>_avg: [...], <m>_max: [...]},
     stats: {<m>: {min, avg, max}}, rows, units}."""
     if range_key not in RANGES:
         return {"ok": False, "err": f"unknown range {range_key!r}"}
@@ -457,7 +457,7 @@ def query(range_key: str = "24h", path: Path | None = None, now: float | None = 
 
 
 def export_csv(range_key: str, out, path: Path | None = None, now: float | None = None) -> int:
-    """Escribe las filas por minuto del rango como CSV (hora ISO local). Devuelve filas."""
+    """Writes the per-minute rows of the range as CSV (local ISO time). Returns rows."""
     if range_key not in RANGES:
         raise ValueError(f"unknown range {range_key!r}")
     path = Path(path) if path else default_path()
@@ -483,7 +483,7 @@ def export_csv(range_key: str, out, path: Path | None = None, now: float | None 
 
 
 def summary(path: Path | None = None, now: float | None = None, points: int = 96) -> dict:
-    """Últimas 24 h para la TUI: stats por métrica y una serie corta (avg) para sparkline."""
+    """Last 24 h for the TUI: stats per metric and a short series (avg) for a sparkline."""
     data = query("24h", path, now, max_points=points)
     if not data.get("ok"):
         return {"ok": False, "rows": 0, "metrics": {}}

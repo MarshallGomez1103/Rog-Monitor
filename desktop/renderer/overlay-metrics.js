@@ -6,16 +6,16 @@
 (function (root) {
   'use strict';
 
-  // Fondo casi negro (85 %), valores blanco puro, unidades claras; los niveles de color son solo
-  // para umbrales (temperatura con los umbrales del dashboard, batería baja descargando).
+  // Near-black background (85 %), pure white values, light units; colour levels are only
+  // for thresholds (temperature with the dashboard thresholds, low battery while discharging).
   const PALETTE = {
     bg: '#000000', bgAlpha: 0.85, value: '#ffffff', unit: '#d0d0d0', profile: '#ffab5c',
     levels: { warn: '#f1c21b', hot: '#ff832b', crit: '#ff6b6b' },
   };
 
-  // Una fila por componente, una métrica por celda. Colores de etiqueta fijos por fila, legibles
-  // sobre negro (ver contraste en el test). Las filas añadidas después (disco, batería) no traen
-  // tono nuevo: usan el gris neutro de las unidades. El orden de las filas es elegible (`order`).
+  // One row per component, one metric per cell. Fixed label colours per row, readable
+  // on black (see contrast in the test). Rows added later (disk, battery) bring no
+  // new tone: they use the neutral grey of the units. The row order can be chosen (`order`).
   const ROWS = [
     { id: 'cpu', label: 'CPU', color: '#4fb3ff', metrics: ['cpu_usage', 'cpu_temp', 'cpu_power', 'cpu_freq'] },
     { id: 'gpu', label: 'GPU', color: '#42d77d', metrics: ['gpu_usage', 'gpu_temp', 'gpu_power', 'gpu_freq'] },
@@ -30,20 +30,20 @@
   const ROW_BY_ID = Object.fromEntries(ROWS.map((r) => [r.id, r]));
   const DEFAULT_ORDER = ROW_IDS.slice();
   const METRICS = ROWS.flatMap((r) => r.metrics);
-  // 1% low (fps_low1) no va por defecto: necesita ≥ 100 filas del log de MangoHud (≈ 50 s con el
-  // registro a 500 ms que configura la app), así que al empezar solo pintaría «—»; se activa en el editor.
+  // 1% low (fps_low1) is not on by default: it needs ≥ 100 rows of the MangoHud log (≈ 50 s with the
+  // 500 ms logging the app configures), so at the start it would only paint "—"; it is enabled in the editor.
   const DEFAULT_METRICS = ['cpu_usage', 'cpu_temp', 'cpu_power', 'gpu_usage', 'gpu_temp', 'gpu_power', 'fps', 'fan'];
   const SCALES = { S: 1, M: 1.25, L: 1.5, XL: 2 };
   const SCALE_IDS = Object.keys(SCALES);
   const DEFAULT_SCALE = 'M';
   const DEFAULT_LIMITS = { cpu: [70, 85, 92], gpu: [60, 75, 83] };
-  // Batería descargando: amarillo desde 20 %, rojo desde 10 %.
+  // Battery discharging: yellow from 20 %, red from 10 %.
   const BATTERY_LOW = { warn: 20, crit: 10 };
 
-  // Pieles: solo cambian disposición, fondo y tamaño (styles/overlay-card.css). Mismos colores de
-  // texto, esquinas cuadradas y números monoespaciados en todas. `plain` no tiene panel: cada glifo
-  // lleva un contorno negro de 1 px, así que su contraste se mide contra ese contorno (la escena de
-  // detrás es desconocida); las otras se miden contra el panel compuesto sobre una escena blanca.
+  // Skins: they only change layout, background and size (styles/overlay-card.css). Same text
+  // colours, square corners and monospaced numbers in all of them. `plain` has no panel: each glyph
+  // has a 1 px black outline, so its contrast is measured against that outline (the scene
+  // behind is unknown); the others are measured against the panel composited over a white scene.
   const SKINS = {
     mango: { bg: PALETTE.bg, bgAlpha: PALETTE.bgAlpha, outline: null, layout: 'column' },
     plain: { bg: null, bgAlpha: 0, outline: '#000000', layout: 'column' },
@@ -52,10 +52,10 @@
   const SKIN_IDS = Object.keys(SKINS);
   const DEFAULT_SKIN = 'mango';
 
-  // MangoHud: clave equivalente de cada métrica (no tiene RPM de ventiladores ASUS). 1% low: su
-  // `fps_metrics` solo existe en versiones recientes de MangoHud, así que no se emite. Disco: los
-  // io_read/io_write de MangoHud son del proceso del juego, no del disco. Batería: no se emite para
-  // no apagar (con `=0`) lo que el usuario tenga en su propio MangoHud.conf.
+  // MangoHud: equivalent key of each metric (it has no ASUS fan RPM). 1% low: its
+  // `fps_metrics` only exists in recent MangoHud versions, so it is not emitted. Disk: MangoHud's
+  // io_read/io_write belong to the game process, not the disk. Battery: not emitted so as
+  // not to switch off (with `=0`) what the user has in their own MangoHud.conf.
   const MANGO_KEYS = {
     cpu_usage: 'cpu_stats', cpu_temp: 'cpu_temp', cpu_power: 'cpu_power', cpu_freq: 'cpu_mhz',
     gpu_usage: 'gpu_stats', gpu_temp: 'gpu_temp', gpu_power: 'gpu_power', gpu_freq: 'gpu_core_clock',
@@ -90,9 +90,9 @@
     return normalizeMetrics(on ? rest.concat(m) : rest);
   }
 
-  // ---- orden de filas (editor: subir/bajar) ----
-  // Ids conocidos sin repetir en el orden guardado y, detrás, los que falten en orden de catálogo:
-  // una fila nueva (p. ej. tras actualizar) aparece al final sin perder el orden del usuario.
+  // ---- row order (editor: up/down) ----
+  // Known ids without repeats in the saved order and, after them, the missing ones in catalogue order:
+  // a new row (e.g. after an update) appears at the end without losing the user's order.
   function normalizeOrder(list) {
     const seen = [];
     if (Array.isArray(list)) {
@@ -101,7 +101,7 @@
     return seen.concat(ROW_IDS.filter((id) => !seen.includes(id)));
   }
 
-  // Mueve la fila `id` `delta` puestos (−1 sube, +1 baja); en el borde no cambia nada.
+  // Moves row `id` by `delta` places (−1 up, +1 down); at the edge nothing changes.
   function moveRow(order, id, delta) {
     const o = normalizeOrder(order);
     const i = o.indexOf(id);
@@ -112,7 +112,7 @@
     return o;
   }
 
-  // ---- pieles ----
+  // ---- skins ----
   function normalizeSkin(id) {
     return typeof id === 'string' && SKIN_IDS.includes(id) ? id : DEFAULT_SKIN;
   }
@@ -138,15 +138,15 @@
 
   const pos = (v) => (Number(v) > 0 ? v : null); // schema 1 manda 0 cuando no hay dato de RAM
 
-  // Suma de la actividad de los discos completos (sys.disk_io ya excluye particiones y virtuales).
-  // Sin lista o sin ningún valor numérico -> null ("—"), nunca 0 falso.
+  // Sum of the activity of the whole disks (sys.disk_io already excludes partitions and virtual ones).
+  // No list or no numeric value -> null ("—"), never a false 0.
   function diskSum(s, key) {
     const list = Array.isArray((s.sys || {}).disk_io) ? s.sys.disk_io : [];
     const vals = list.map((d) => (d ? d[key] : null)).filter((v) => typeof v === 'number' && Number.isFinite(v));
     return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
   }
 
-  // Batería baja solo cuenta descargando (enchufada al 15 % no es una alerta).
+  // Low battery only counts while discharging (plugged in at 15 % is not an alert).
   function batteryLevel(pct, battery) {
     const b = battery || {};
     if (pct == null || !Number.isFinite(Number(pct))) return null;
@@ -174,16 +174,16 @@
       case 'disk_write': return [diskSum(s, 'write_mbps'), 'MB/s', 1];
       case 'bat_pct': return [(s.battery || {}).capacity, '%', 0];
       case 'bat_power': return [(s.battery || {}).watts, 'W', 1];
-      case 'fps_low1': return [s.fps_low1, '', 0]; // 1% low (backend: fps.py, None sin log suficiente)
+      case 'fps_low1': return [s.fps_low1, '', 0]; // 1% low (backend: fps.py, None without enough log)
       default: return [s.fps, '', 0]; // fps
     }
   }
 
-  // Clave corta delante del valor cuando una fila tiene varias celdas del mismo tipo.
+  // Short key before the value when a row has several cells of the same type.
   const CELL_KEYS = { disk_read: 'RD', disk_write: 'WR', fps_low1: '1% LOW' };
 
-  // Filas a pintar en el orden elegido: solo las que tienen alguna métrica activa; una celda por
-  // métrica (dentro de la fila el orden es el del catálogo).
+  // Rows to paint in the chosen order: only those with some active metric; one cell per
+  // metric (inside the row the order is the catalogue's).
   function rows(stats, metrics, limits, order) {
     const s = stats || {};
     const lim = limits || DEFAULT_LIMITS;
@@ -237,9 +237,9 @@
     return '#' + f.map((c, i) => Math.round(c * alpha + u[i] * (1 - alpha)).toString(16).padStart(2, '0')).join('');
   }
 
-  // Pares texto/fondo de una piel para el test y scripts/contrast-check.mjs: valores, unidades,
-  // perfil, niveles y etiqueta de cada fila contra el peor fondo (panel al 85 % sobre escena blanca)
-  // o, sin panel, contra el contorno negro de cada glifo.
+  // Text/background pairs of a skin for the test and scripts/contrast-check.mjs: values, units,
+  // profile, levels and each row's label against the worst background (panel at 85 % over a white scene)
+  // or, without a panel, against each glyph's black outline.
   function skinContrast(id) {
     const sk = SKINS[normalizeSkin(id)];
     const under = sk.bg ? composite(sk.bg, sk.bgAlpha, '#ffffff') : sk.outline;
@@ -248,8 +248,8 @@
     return Object.entries(fgs).map(([name, fg]) => ({ name, fg, bg: under, ratio: contrast(fg, under) }));
   }
 
-  // Datos de ejemplo para la vista previa del editor cuando aún no hay muestras del backend
-  // (valores plausibles y fijos; la vista previa dice que son de ejemplo).
+  // Sample data for the editor preview when there are no backend samples yet
+  // (plausible, fixed values; the preview says they are sample data).
   const SAMPLE_STATS = {
     asus_profile: 'performance',
     cpu: { usage: 42, avg: 68, freq_ghz: 4.6 }, rapl_available: true, cpu_watts: 45,

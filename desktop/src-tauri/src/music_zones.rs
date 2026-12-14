@@ -1,10 +1,10 @@
-//! Matemática pura del modo música por zonas y del arcoíris RGB: port 1:1 de
-//! desktop/renderer/aura-zones-model.js (mismas constantes, mismos redondeos).
+//! Pure maths for the per-zone music mode and the RGB rainbow: a 1:1 port of
+//! desktop/renderer/aura-zones-model.js (same constants, same rounding).
 //!
-//! Sin hardware ni estado global; el motor (music.rs) la usa por bloque PCM:
-//!   fft_magnitudes -> band_amplitudes(log_band_edges) -> apply_agc (sensibilidad)
-//!   -> smooth_levels (ataque/caída) -> peak_hold -> zone_colours.
-//! Con 1 zona y sin arcoíris se usa single_zone_frame, idéntico al modo música de siempre.
+//! No hardware and no global state; the engine (music.rs) uses it per PCM block:
+//!   fft_magnitudes -> band_amplitudes(log_band_edges) -> apply_agc (sensitivity)
+//!   -> smooth_levels (attack/decay) -> peak_hold -> zone_colours.
+//! With 1 zone and no rainbow, single_zone_frame is used, identical to the original music mode.
 
 use serde_json::Value;
 
@@ -16,7 +16,7 @@ pub const SENSITIVITY_MIN: f64 = 0.5;
 pub const SENSITIVITY_MAX: f64 = 2.0;
 pub const MAX_ZONES: usize = 4;
 
-/// Math.round de JS (las mitades suben hacia +∞, también en negativos).
+/// JS Math.round (halves go up towards +∞, negatives too).
 pub fn js_round(x: f64) -> f64 {
     let f = x.floor();
     if x - f >= 0.5 {
@@ -33,7 +33,7 @@ pub fn clamp01(x: f64) -> f64 {
     x.clamp(0.0, 1.0)
 }
 
-/// Number(value) de JS para lo que puede llegar por IPC (JSON).
+/// JS Number(value) for what may arrive over IPC (JSON).
 pub fn js_number(v: &Value) -> f64 {
     match v {
         Value::Null => 0.0,
@@ -47,7 +47,7 @@ pub fn js_number(v: &Value) -> f64 {
             if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
                 return u64::from_str_radix(hex, 16).map(|n| n as f64).unwrap_or(f64::NAN);
             }
-            // Number() solo acepta «Infinity», no «inf»/«nan» como el parser de Rust.
+            // Number() only accepts "Infinity", not "inf"/"nan" like Rust's parser.
             let lower = t.trim_start_matches(['+', '-']).to_ascii_lowercase();
             if (lower.starts_with("inf") || lower.starts_with("nan")) && lower != "infinity" {
                 return f64::NAN;
@@ -63,7 +63,7 @@ pub fn js_number(v: &Value) -> f64 {
     }
 }
 
-/// String(value) de JS para ids de zona (números enteros sin «.0»).
+/// JS String(value) for zone ids (integers without ".0").
 fn js_string(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
@@ -77,9 +77,9 @@ fn js_string(v: &Value) -> String {
     }
 }
 
-// ---------- colores ----------
+// ---------- colours ----------
 
-/// parseInt(s, 16) || 0 sobre un trozo de 2 caracteres: lee los dígitos hex iniciales.
+/// parseInt(s, 16) || 0 on a 2-character slice: reads the leading hex digits.
 fn parse_hex_prefix(chars: &[char]) -> u32 {
     let mut out = 0u32;
     let mut any = false;
@@ -114,7 +114,7 @@ pub fn rgb_to_hex(r: f64, g: f64, b: f64) -> String {
     [r, g, b].iter().map(|n| format!("{:02x}", js_round(*n).clamp(0.0, 255.0) as u8)).collect()
 }
 
-/// Misma mezcla asimétrica que desktop/aura-color.js#brighten.
+/// Same asymmetric mix as desktop/aura-color.js#brighten.
 pub fn brighten(hex: &str, factor: f64) -> String {
     let (r, g, b) = hex_to_rgb(hex);
     rgb_to_hex(r + (255.0 - r) * factor, g + (255.0 - g) * factor * 0.55, b + (255.0 - b) * factor * 0.2)
@@ -126,7 +126,7 @@ pub fn dim(hex: &str, factor: f64) -> String {
     rgb_to_hex(r * f, g * f, b * f)
 }
 
-/// h en grados (se envuelve), s y v en 0..1.
+/// h in degrees (wraps around), s and v in 0..1.
 pub fn hsv_to_hex(h: f64, s: f64, v: f64) -> String {
     let hue = ((h % 360.0) + 360.0) % 360.0;
     let sat = clamp01(s);
@@ -134,7 +134,7 @@ pub fn hsv_to_hex(h: f64, s: f64, v: f64) -> String {
     let c = val * sat;
     let x = c * (1.0 - (((hue / 60.0) % 2.0) - 1.0).abs());
     let m = val - c;
-    // JS indexaría fuera de la tabla (y lanzaría) con sector 6; aquí se acota.
+    // JS would index outside the table (and throw) with sector 6; here it is clamped.
     let sector = ((hue / 60.0).floor() as usize).min(5);
     let (r, g, b) = [(c, x, 0.0), (x, c, 0.0), (0.0, c, x), (0.0, x, c), (x, 0.0, c), (c, 0.0, x)][sector];
     rgb_to_hex((r + m) * 255.0, (g + m) * 255.0, (b + m) * 255.0)
@@ -151,9 +151,9 @@ pub fn colour_distance(a: Option<&str>, b: Option<&str>) -> f64 {
     }
 }
 
-// ---------- espectro ----------
+// ---------- spectrum ----------
 
-/// FFT radix-2 iterativa in-place (misma recurrencia de giros que el JS, para dar los mismos números).
+/// Iterative in-place radix-2 FFT (same twiddle recurrence as the JS, to give the same numbers).
 pub fn fft(re: &mut [f64], im: &mut [f64]) {
     let n = re.len();
     assert!(n >= 2 && n.is_power_of_two() && im.len() == n, "fft: length must be a power of two");
@@ -196,7 +196,7 @@ pub fn fft(re: &mut [f64], im: &mut [f64]) {
     }
 }
 
-/// Amplitud por bin (0..size/2-1) con ventana de Hann; un seno de amplitud A da ~A en su bin.
+/// Amplitude per bin (0..size/2-1) with a Hann window; a sine of amplitude A gives ~A in its bin.
 pub fn fft_magnitudes(samples: &[f64], size: usize) -> Vec<f64> {
     let mut re = vec![0.0; size];
     let mut im = vec![0.0; size];
@@ -210,8 +210,8 @@ pub fn fft_magnitudes(samples: &[f64], size: usize) -> Vec<f64> {
     (0..size / 2).map(|i| re[i].hypot(im[i]) * 4.0 / size as f64).collect()
 }
 
-/// Bordes [lo, hi) en bins de n_bands bandas log-espaciadas entre f_min y f_max; cada banda tiene
-/// al menos 1 bin, no se solapan y el bin 0 (DC) nunca entra.
+/// Edges [lo, hi) in bins for n_bands log-spaced bands between f_min and f_max; every band has
+/// at least 1 bin, they do not overlap and bin 0 (DC) is never included.
 pub fn log_band_edges(n_bands: usize, n_bins: usize, sample_rate: f64, f_min: f64, f_max: f64) -> Vec<(usize, usize)> {
     let n = n_bands.max(1) as i64;
     let bins = (n + 1).max(n_bins as i64);
@@ -231,12 +231,12 @@ pub fn log_band_edges(n_bands: usize, n_bins: usize, sample_rate: f64, f_min: f6
     edges
 }
 
-/// Amplitud de cada banda = máximo de sus bins.
+/// Amplitude of each band = maximum of its bins.
 pub fn band_amplitudes(mags: &[f64], edges: &[(usize, usize)]) -> Vec<f64> {
     edges.iter().map(|&(lo, hi)| mags.iter().take(hi).skip(lo).fold(0.0, |p, &m| if m > p { m } else { p })).collect()
 }
 
-// ---------- dinámica ----------
+// ---------- dynamics ----------
 
 pub fn normalize_sensitivity(value: &Value) -> f64 {
     normalize_sensitivity_num(js_number(value))
@@ -248,12 +248,12 @@ pub fn normalize_sensitivity_num(value: f64) -> f64 {
         return 1.0;
     }
     if n > 10.0 {
-        n /= 100.0; // porcentaje (50..200) desde la UI
+        n /= 100.0; // percentage (50..200) from the UI
     }
     n.clamp(SENSITIVITY_MIN, SENSITIVITY_MAX)
 }
 
-/// Control automático de ganancia por banda (decay 0.995, piso 0.02).
+/// Automatic gain control per band (decay 0.995, floor 0.02).
 pub fn apply_agc(prev_max: Option<&[f64]>, amps: &[f64], sensitivity: f64) -> (Vec<f64>, Vec<f64>) {
     let (decay, floor) = (0.995, 0.02);
     let sens = normalize_sensitivity_num(sensitivity);
@@ -270,7 +270,7 @@ pub fn apply_agc(prev_max: Option<&[f64]>, amps: &[f64], sensitivity: f64) -> (V
     (max, levels)
 }
 
-/// Ataque rápido (0.7), caída lenta (0.3).
+/// Fast attack (0.7), slow decay (0.3).
 pub fn smooth_levels(prev: Option<&[f64]>, next: &[f64]) -> Vec<f64> {
     let (attack, decay) = (0.7, 0.3);
     next.iter()
@@ -289,7 +289,7 @@ pub struct HoldState {
     pub ages: Vec<u32>,
 }
 
-/// Retención de pico: 3 fotogramas y luego cae 0.08 por fotograma hasta el nivel actual.
+/// Peak hold: 3 frames and then it falls by 0.08 per frame down to the current level.
 pub fn peak_hold(state: Option<&HoldState>, levels: &[f64]) -> (HoldState, Vec<f64>) {
     let (hold_frames, fall) = (3u32, 0.08);
     let mut next = HoldState { peaks: Vec::with_capacity(levels.len()), ages: Vec::with_capacity(levels.len()) };
@@ -321,7 +321,7 @@ pub struct BeatState {
     pub last_beat: f64,
 }
 
-/// Golpe por energía de graves contra su media móvil (ratio 1.4, mínimo 0.08, refractario 250 ms).
+/// Beat from bass energy against its moving average (ratio 1.4, minimum 0.08, refractory 250 ms).
 pub fn detect_beat(state: Option<BeatState>, energy: f64, now_ms: f64) -> (bool, BeatState) {
     let (ratio, min_energy, refractory_ms, alpha) = (1.4, 0.08, 250.0, 0.1);
     let e = if energy.is_nan() { 0.0 } else { energy.max(0.0) };
@@ -331,7 +331,7 @@ pub fn detect_beat(state: Option<BeatState>, energy: f64, now_ms: f64) -> (bool,
     (beat, BeatState { avg: avg + (e - avg) * alpha, last_beat: if beat { now_ms } else { last } })
 }
 
-/// Fase del arcoíris en grados: 6 °/s + 24 ° por golpe.
+/// Rainbow phase in degrees: 6 °/s + 24 ° per beat.
 pub fn advance_phase(phase: f64, dt_ms: f64, beat: bool) -> f64 {
     let (deg_per_sec, kick_deg) = (6.0, 24.0);
     let dt = if dt_ms.is_nan() { 0.0 } else { dt_ms.clamp(0.0, 2000.0) };
@@ -352,9 +352,9 @@ pub fn quantize_hue(h: f64) -> f64 {
     (js_round(((h % 360.0) + 360.0) % 360.0 / step) * step) % 360.0
 }
 
-// ---------- fotogramas ----------
+// ---------- frames ----------
 
-/// Nunca 'off' en silencio: el teclado se vería apagado/roto.
+/// Never 'off' in silence: the keyboard would look switched off/broken.
 pub fn brightness_for_level(level: f64) -> &'static str {
     let l = clamp01(level);
     if l < 0.05 {
@@ -366,13 +366,13 @@ pub fn brightness_for_level(level: f64) -> &'static str {
     }
 }
 
-/// Modo música de siempre (1 zona, color base): (color, brillo).
+/// The original music mode (1 zone, base colour): (colour, brightness).
 pub fn single_zone_frame(level: f64, base_colour: &str) -> (String, &'static str) {
     let l = clamp01(level);
     (brighten(base_colour, (js_round(l * 5.0) / 5.0 * 1.4).min(1.0)), brightness_for_level(l))
 }
 
-/// Color de una zona con color base: atenuado en niveles bajos (nunca negro), aclarado en los altos.
+/// Colour of a zone with a base colour: dimmed at low levels (never black), lightened at high ones.
 pub fn zone_base_colour(base_colour: &str, level: f64) -> String {
     let q = quantize(level);
     if q <= 0.4 {
@@ -391,8 +391,8 @@ pub fn zone_colours(levels: &[f64], base_colour: &str, rainbow: bool, phase: f64
     list.iter().zip(hues).map(|(&l, h)| hsv_to_hex(quantize_hue(h), 1.0, 0.35 + 0.65 * quantize(l))).collect()
 }
 
-/// Siguiente zona a escribir: la que más se aleja de lo último escrito (empate: la de más a la
-/// izquierda). None si todas están al día.
+/// Next zone to write: the one furthest from what was last written (tie: the leftmost
+/// one). None if all are up to date.
 pub fn pick_zone_write(desired: &[String], written: &[Option<String>]) -> Option<usize> {
     let mut best = None;
     let mut best_dist = 0.0;
@@ -410,9 +410,9 @@ pub fn pick_zone_write(desired: &[String], written: &[Option<String>]) -> Option
     best
 }
 
-// ---------- opciones ----------
+// ---------- options ----------
 
-/// Solo zonas Key1..Key4 ("1".."4") que el backend descubrió; nada más llega a `asusctl --zone`.
+/// Only zones Key1..Key4 ("1".."4") that the backend discovered; nothing else reaches `asusctl --zone`.
 pub fn sanitize_zone_ids(ids: &Value) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for id in ids.as_array().map(Vec::as_slice).unwrap_or(&[]) {
@@ -452,7 +452,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    // Valores esperados calculados con node a partir de desktop/renderer/aura-zones-model.js.
+    // Expected values computed with node from desktop/renderer/aura-zones-model.js.
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() <= 1e-9 * (1.0 + b.abs())

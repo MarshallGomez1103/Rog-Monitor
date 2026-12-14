@@ -1,5 +1,5 @@
-"""Sub-pruebas de CPU (int/float/bulk) por grupo P/E: topología con /sys falso,
-fijado con sched_setaffinity y su fallback, límites térmicos y CLI. Sin cargas reales."""
+"""CPU sub-tests (int/float/bulk) per P/E group: topology with a fake /sys,
+pinning with sched_setaffinity and its fallback, thermal limits and CLI. No real loads."""
 
 import contextlib
 import io
@@ -46,7 +46,7 @@ class Topology(FakeSys):
         self.assertEqual([(g["name"], g["cpus"]) for g in topo["groups"]], [("P", [0, 1, 2, 3])])
         topo = bm.cpu_topology(self.root, allowed=[2, 5])
         self.assertEqual([(g["name"], g["cpus"]) for g in topo["groups"]], [("P", [2]), ("E", [5])])
-        # nada permitido en ningún grupo híbrido -> un grupo "all" con lo permitido
+        # nothing allowed in any hybrid group -> one "all" group with the allowed CPUs
         self.write("devices/cpu_atom/cpus", "4-7")
         topo = bm.cpu_topology(self.root, allowed=[9])
         self.assertEqual(topo["groups"], [{"name": "all", "cpus": [9]}])
@@ -92,7 +92,7 @@ class Limits(FakeSys):
         self.write("devices/system/cpu/cpufreq/policy12/cpuinfo_max_freq", "2600000")
         self.write("devices/system/cpu/cpufreq/policy13/cpuinfo_max_freq", "garbage")
         self.assertEqual(bm.cpu_max_ghz(self.root), 3.75)
-        self.assertIsNone(bm.cpu_max_ghz(self.root / "nada"))
+        self.assertIsNone(bm.cpu_max_ghz(self.root / "missing"))
 
     def test_tjmax_prefers_package_sensor(self):
         dev = self.root / "hwmon3"
@@ -105,7 +105,7 @@ class Limits(FakeSys):
         (dev / "temp1_crit").unlink()
         self.assertEqual(bm.cpu_tjmax({"coretemp": [dev]}), 105.0)
         self.assertIsNone(bm.cpu_tjmax({}))
-        self.assertIsNone(bm.cpu_tjmax({"k10temp": [self.root / "vacío"]}))
+        self.assertIsNone(bm.cpu_tjmax({"k10temp": [self.root / "empty"]}))
 
     def test_temp_limits_sources_and_config_fallbacks(self):
         dev = self.root / "hwmon1"
@@ -179,7 +179,7 @@ class Affinity(unittest.TestCase):
             load = bm._CpuLoad(2, pin=[0, 99])
             load.start()
         self.assertFalse(load.pinned)
-        self.assertEqual(len(self.procs), 2)   # los workers siguen ahí, solo sin fijar
+        self.assertEqual(len(self.procs), 2)   # the workers are still there, just unpinned
         load.stop()
 
     def test_pin_without_api(self):
@@ -206,7 +206,7 @@ class Kernels(unittest.TestCase):
                 self.assertIn("pwrite", code.co_names)
 
     def test_kernels_really_count(self):
-        """Cada kernel corre ~0.6 s de verdad y deja un contador > 0 (1 proceso, acotado)."""
+        """Each kernel really runs ~0.6 s and leaves a counter > 0 (1 process, bounded)."""
         tmp = Path(tempfile.mkdtemp(prefix="bench-kern-"))
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         for kind, script in bm.CPU_KERNELS.items():
@@ -235,7 +235,7 @@ class Clock:
 
 
 class SplitLoad:
-    """Carga falsa: trabajo = tasa × tiempo del reloj falso."""
+    """Fake load: work = rate × fake clock time."""
     made = []
 
     def __init__(self, clock, rates, pinned=True, error=None):

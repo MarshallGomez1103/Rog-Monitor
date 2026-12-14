@@ -28,7 +28,7 @@ const snapshot = () => ({ provenance: { ts_epoch: 1, fields: [
   null,
 ] } });
 
-test('grupos en orden, valores formateados y confianza nunca inventada', () => {
+test('groups in order, formatted values and confidence never invented', () => {
   const vm1 = M.viewModel(snapshot(), null);
   assert.equal(vm1.empty, false);
   assert.deepEqual(vm1.groups.map((g) => g.id), ['machine', 'age', 'usage', 'battery']);
@@ -40,7 +40,7 @@ test('grupos en orden, valores formateados y confianza nunca inventada', () => {
   assert.equal(rows.uptime.value, '1 d 1 h 1 min');
   assert.equal(rows.os_install_estimate.value, '2024-05-10');
   assert.equal(rows.os_install_estimate.confLabel, 'Kernel/OS estimate');
-  // un valor nulo es «no expuesto» aunque el backend diga otra cosa
+  // a null value is "not exposed" even if the backend says otherwise
   assert.equal(rows.gpu_hours.confidence, 'not_exposed');
   assert.ok(rows.cpu_hours.note.includes('lifetime-hours'));
   assert.equal(rows.disk_hoursnvme0n1.label, 'Power-on hours · nvme0n1');
@@ -56,7 +56,7 @@ test('grupos en orden, valores formateados y confianza nunca inventada', () => {
   assert.equal(rows.weird, undefined);
 });
 
-test('formatValue: minutos, valores no finitos y traducción inyectada', () => {
+test('formatValue: minutes, non-finite values and injected translation', () => {
   assert.equal(M.formatValue({ value: Infinity, kind: 'hours' }), '—');
   assert.equal(M.formatValue({ value: 'x', kind: 'text' }), 'x');
   const t = (key, vars) => (key === 'prov.duration' ? `${vars.days}d` : key === 'prov.f.sys_vendor' ? 'Fabricante' : key);
@@ -67,7 +67,7 @@ test('formatValue: minutos, valores no finitos y traducción inyectada', () => {
   assert.equal(ago.groups[0].rows[0].ago, 'read 1 min ago');
 });
 
-test('render escapa el texto del hardware y muestra fuente, nota y obsoleto', () => {
+test('render escapes the hardware text and shows source, note and stale', () => {
   const html = M.render(snapshot(), null);
   assert.ok(html.includes('ASUSTeK &lt;COMPUTER&gt;'));
   assert.ok(!html.includes('<COMPUTER>'));
@@ -79,7 +79,7 @@ test('render escapa el texto del hardware y muestra fuente, nota y obsoleto', ()
   assert.ok(M.render({ provenance: { fields: 'x' } }, null).includes('Not exposed'));
 });
 
-test('tabla de textos: 8 idiomas sin huecos', () => {
+test('text table: 8 languages with no gaps', () => {
   const src = fs.readFileSync(file, 'utf8');
   const words = JSON.parse('{' + src.split('/* WORDS:BEGIN */')[1].split('/* WORDS:END */')[0]
     .replace(/^\s*const WORDS = \{/, '').replace(/\};\s*$/, '') + '}');
@@ -119,7 +119,7 @@ function browser() {
     subscribers: () => stats.length };
 }
 
-test('modal: botón del menú abre, ticks refrescan solo abierto, cierre por botón/fondo/Escape con foco', () => {
+test('modal: the menu button opens, ticks refresh only while open, closes by button/backdrop/Escape with focus', () => {
   const b = browser();
   assert.equal(b.subscribers(), 1);
   b.push(snapshot());

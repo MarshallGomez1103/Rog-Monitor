@@ -393,16 +393,16 @@ class VanishingAndHostileEntries(unittest.TestCase):
 
 
 class SingleScanPerTick(unittest.TestCase):
-    """top_memory() reusa el recorrido de read() del mismo tick (un solo escaneo de /proc)."""
+    """top_memory() reuses the read() scan of the same tick (a single /proc scan)."""
 
     def test_top_memory_reuses_the_read_scan_once(self):
         with FakeProc() as fp:
             fp.put(1, "small", utime=0, rss=512)
             reader = procs.ProcReader()
             reader.read()
-            fp.put(2, "late", utime=0, rss=4096)   # aparece después del escaneo de read()
+            fp.put(2, "late", utime=0, rss=4096)   # appears after the read() scan
             first = reader.top_memory()
-            second = reader.top_memory()           # sin read() entre medio: escanea de nuevo
+            second = reader.top_memory()           # no read() in between: scans again
         self.assertEqual([m["pid"] for m in first], [1])
         self.assertEqual([m["pid"] for m in second], [2, 1])
 

@@ -163,10 +163,10 @@
   max-height: 3rem;
 }
 
-/* ---------- opciones del modo música (zonas / arcoíris / sensibilidad) ---------- */
-/* Cuadrado y plano: celdas de 1 px de hairline, sin radios ni brillos. Los
-   colores de las celdas son los del EFECTO (color base o arcoíris elegido por
-   el usuario), nunca del cromado. */
+/* ---------- music-mode options (zones / rainbow / sensitivity) ---------- */
+/* Square and flat: cells with a 1 px hairline, no radii or glow. The
+   cell colours are the EFFECT's (base colour or rainbow chosen by
+   the user), never the chrome's. */
 .aura-music-opts {
   margin-top: 14px;
   padding-top: 10px;
@@ -202,7 +202,7 @@
 }
 .zone-cell {
   width: 22px;
-  height: 22px; /* celda cuadrada */
+  height: 22px; /* square cell */
   border: 1px solid var(--hair);
   border-radius: 0;
 }

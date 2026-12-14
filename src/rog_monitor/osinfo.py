@@ -1,8 +1,8 @@
-"""Qué sistema operativo corre la app (una sola fuente de verdad).
+"""Which operating system the app runs on (a single source of truth).
 
-La TUI funciona en Linux (cualquier distro o marca) y, en modo solo lectura, en
-Windows. Los lectores de /proc y /sys son de Linux; en Windows se usan los de
-winsys.py. Nada aquí lanza procesos ni toca hardware.
+The TUI works on Linux (any distro or brand) and, in read-only mode, on
+Windows. The /proc and /sys readers are Linux-only; on Windows the ones in
+winsys.py are used. Nothing here starts processes or touches hardware.
 """
 
 import sys

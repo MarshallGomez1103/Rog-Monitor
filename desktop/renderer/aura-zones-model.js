@@ -1,18 +1,18 @@
-/* ROG Monitor — Matemática pura del modo música por zonas y del arcoíris RGB.
+/* ROG Monitor — Pure maths for the per-zone music mode and the RGB rainbow.
  *
- * Sin DOM, sin estado global y sin hardware: lo usan el proceso main (motor del
- * modo música, desktop/aura-music.js) y el renderer (vista previa de zonas en el
- * panel Iluminación). Script clásico: expone window.RogAuraZones y, bajo Node,
+ * No DOM, no global state and no hardware: used by the main process (music-mode
+ * engine, desktop/aura-music.js) and by the renderer (zone preview in the
+ * Lighting panel). Classic script: exposes window.RogAuraZones and, under Node,
  * module.exports.
  *
- * Tubería por fotograma (PCM mono s16 a 22050 Hz, ~93 ms por bloque):
- *   fftMagnitudes -> bandAmplitudes(logBandEdges) -> applyAgc (sensibilidad)
- *   -> smoothLevels (ataque/caída) -> peakHold -> zoneColours.
- * Con 1 zona y sin arcoíris se usa singleZoneFrame, idéntico al modo música de
- * siempre (pico -> brighten cuantizado + brillo low/med/high).
+ * Per-frame pipeline (mono s16 PCM at 22050 Hz, ~93 ms per block):
+ *   fftMagnitudes -> bandAmplitudes(logBandEdges) -> applyAgc (sensitivity)
+ *   -> smoothLevels (attack/decay) -> peakHold -> zoneColours.
+ * With 1 zone and no rainbow, singleZoneFrame is used, identical to the original
+ * music mode (peak -> quantized brighten + low/med/high brightness).
  *
- * Los colores arcoíris viven SOLO aquí (el efecto RGB que elige el usuario y su
- * vista previa), nunca en el cromado de la app.
+ * The rainbow colours live ONLY here (the RGB effect the user picks and its
+ * preview), never in the app chrome.
  */
 (function (root) {
   'use strict';
@@ -31,7 +31,7 @@
     return n < 0 ? 0 : (n > 1 ? 1 : n);
   }
 
-  /* ---------- colores ---------- */
+  /* ---------- colours ---------- */
 
   function hexToRgb(hex) {
     const clean = String(hex || 'ff5500').replace('#', '');
@@ -46,8 +46,8 @@
     return [r, g, b].map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('');
   }
 
-  // Misma mezcla asimétrica que desktop/aura-color.js#brighten (el modo música
-  // de siempre): el canal rojo sube más rápido que el verde y el azul.
+  // Same asymmetric mix as desktop/aura-color.js#brighten (the original music
+  // mode): the red channel rises faster than green and blue.
   function brighten(hex, factor) {
     const base = hexToRgb(hex);
     return rgbToHex({
@@ -63,7 +63,7 @@
     return rgbToHex({ r: base.r * f, g: base.g * f, b: base.b * f });
   }
 
-  // h en grados (cualquier valor, se envuelve), s y v en 0..1.
+  // h in degrees (any value, wraps around), s and v in 0..1.
   function hsvToHex(h, s, v) {
     const hue = ((Number(h) % 360) + 360) % 360;
     const sat = clamp01(s);
@@ -85,9 +85,9 @@
     return Math.abs(p.r - q.r) + Math.abs(p.g - q.g) + Math.abs(p.b - q.b);
   }
 
-  /* ---------- espectro ---------- */
+  /* ---------- spectrum ---------- */
 
-  // FFT radix-2 iterativa in-place (re/im de igual largo, potencia de 2).
+  // Iterative in-place radix-2 FFT (re/im of equal length, a power of 2).
   function fft(re, im) {
     const n = re.length;
     if (n < 2 || (n & (n - 1)) !== 0 || im.length !== n) {
@@ -124,8 +124,8 @@
     }
   }
 
-  // Amplitud por bin (0..size/2-1) con ventana de Hann, normalizada para que
-  // un seno de amplitud A (muestras en -1..1) dé ~A en su bin.
+  // Amplitude per bin (0..size/2-1) with a Hann window, normalized so that
+  // a sine of amplitude A (samples in -1..1) gives ~A in its bin.
   function fftMagnitudes(samples, size = FFT_SIZE) {
     const re = new Float64Array(size);
     const im = new Float64Array(size);
@@ -140,9 +140,9 @@
     return out;
   }
 
-  // Bordes [lo, hi) en bins de nBands bandas con espaciado logarítmico entre
-  // fMin y fMax. Cada banda tiene al menos 1 bin y no se solapan; el bin 0 (DC)
-  // nunca entra.
+  // Edges [lo, hi) in bins for nBands bands with logarithmic spacing between
+  // fMin and fMax. Every band has at least 1 bin and they do not overlap; bin 0 (DC)
+  // is never included.
   function logBandEdges(nBands, nBins, sampleRate = SAMPLE_RATE, fMin = BAND_MIN_HZ, fMax = BAND_MAX_HZ) {
     const n = Math.max(1, Math.floor(nBands) || 1);
     const bins = Math.max(n + 1, Math.floor(nBins) || 0);
@@ -153,7 +153,7 @@
     let prev = 1;
     for (let k = 0; k < n; k++) {
       const fHi = lo * Math.pow(hi / lo, (k + 1) / n);
-      const maxHi = bins - (n - 1 - k); // deja al menos 1 bin a cada banda restante
+      const maxHi = bins - (n - 1 - k); // leaves at least 1 bin for each remaining band
       let end = Math.round(fHi / binHz);
       end = Math.min(maxHi, Math.max(prev + 1, end));
       const start = k === 0 ? Math.max(1, Math.min(end - 1, Math.round(lo / binHz))) : prev;
@@ -163,8 +163,8 @@
     return edges;
   }
 
-  // Amplitud de cada banda = máximo de sus bins (las bandas agudas son anchas y
-  // un promedio diluiría los tonos).
+  // Amplitude of each band = maximum of its bins (the high bands are wide and
+  // an average would dilute the tones).
   function bandAmplitudes(mags, edges) {
     return edges.map(([lo, hi]) => {
       let peak = 0;
@@ -173,18 +173,18 @@
     });
   }
 
-  /* ---------- dinámica ---------- */
+  /* ---------- dynamics ---------- */
 
   function normalizeSensitivity(value) {
     let n = Number(value);
     if (!Number.isFinite(n)) return 1;
-    if (n > 10) n /= 100; // porcentaje (50..200) desde la UI
+    if (n > 10) n /= 100; // percentage (50..200) from the UI
     return Math.min(SENSITIVITY_MAX, Math.max(SENSITIVITY_MIN, n));
   }
 
-  // Control automático de ganancia por banda: cada banda se mide contra su
-  // propio máximo reciente (que cae despacio), con un piso para que el silencio
-  // o el ruido no se amplifiquen a pleno.
+  // Automatic gain control per band: each band is measured against its
+  // own recent maximum (which decays slowly), with a floor so that silence
+  // or noise is not amplified to full.
   function applyAgc(prevMax, amps, { decay = 0.995, floor = 0.02, sensitivity = 1 } = {}) {
     const sens = normalizeSensitivity(sensitivity);
     const max = amps.map((a, i) => Math.max(Number(a) || 0, (prevMax && prevMax[i] || 0) * decay, floor));
@@ -192,7 +192,7 @@
     return { max, levels };
   }
 
-  // Ataque rápido, caída lenta (evita parpadeo y escrituras inútiles).
+  // Fast attack, slow decay (avoids flicker and useless writes).
   function smoothLevels(prev, next, { attack = 0.7, decay = 0.3 } = {}) {
     return next.map((v, i) => {
       const p = prev && Number.isFinite(prev[i]) ? prev[i] : 0;
@@ -201,8 +201,8 @@
     });
   }
 
-  // Retención de pico: el máximo se mantiene holdFrames fotogramas y luego cae
-  // `fall` por fotograma hasta alcanzar el nivel actual.
+  // Peak hold: the maximum is kept for holdFrames frames and then falls by
+  // `fall` per frame until it reaches the current level.
   function peakHold(state, levels, { holdFrames = 3, fall = 0.08 } = {}) {
     const peaks = [];
     const ages = [];
@@ -233,7 +233,7 @@
     return Math.round(clamp01(level) * steps) / steps;
   }
 
-  // Detección de golpe (beat) por energía de graves contra su media móvil.
+  // Beat detection from bass energy against its moving average.
   function detectBeat(state, energy, nowMs, { ratio = 1.4, minEnergy = 0.08, refractoryMs = 250, alpha = 0.1 } = {}) {
     const e = Math.max(0, Number(energy) || 0);
     const avg = state && Number.isFinite(state.avg) ? state.avg : e;
@@ -245,7 +245,7 @@
     };
   }
 
-  // Fase del arcoíris en grados: deriva lenta con el tiempo + empujón por golpe.
+  // Rainbow phase in degrees: slow drift over time + a push on each beat.
   function advancePhase(phase, dtMs, beat, { degPerSec = 6, kickDeg = 24 } = {}) {
     const dt = Math.max(0, Math.min(2000, Number(dtMs) || 0));
     const next = (Number(phase) || 0) + degPerSec * dt / 1000 + (beat ? kickDeg : 0);
@@ -261,15 +261,15 @@
     return (Math.round((((Number(h) || 0) % 360) + 360) % 360 / step) * step) % 360;
   }
 
-  /* ---------- fotogramas ---------- */
+  /* ---------- frames ---------- */
 
-  // Nunca 'off' en silencio: el teclado se vería apagado/roto (igual que antes).
+  // Never 'off' in silence: the keyboard would look switched off/broken (same as before).
   function brightnessForLevel(level) {
     const l = clamp01(level);
     return l < 0.05 ? 'low' : (l < 0.15 ? 'med' : 'high');
   }
 
-  // Modo música de siempre (1 zona, color base).
+  // The original music mode (1 zone, base colour).
   function singleZoneFrame(level, baseColour) {
     const l = clamp01(level);
     return {
@@ -278,8 +278,8 @@
     };
   }
 
-  // Color de una zona con color base: atenuado en niveles bajos (nunca negro)
-  // y aclarado hacia blanco en los altos. 6 niveles para limitar escrituras.
+  // Colour of a zone with a base colour: dimmed at low levels (never black)
+  // and lightened towards white at high ones. 6 levels to limit writes.
   function zoneBaseColour(baseColour, level) {
     const q = quantize(level);
     if (q <= 0.4) return dim(baseColour || 'ff5500', 0.35 + q * 1.625);
@@ -293,8 +293,8 @@
     return list.map((l, i) => hsvToHex(quantizeHue(hues[i]), 1, 0.35 + 0.65 * quantize(l)));
   }
 
-  // Siguiente zona a escribir: la que más se aleja de lo último escrito
-  // (empate: la de más a la izquierda). -1 si todas están al día.
+  // Next zone to write: the one furthest from what was last written
+  // (tie: the leftmost one). -1 if all are up to date.
   function pickZoneWrite(desired, written) {
     let best = -1;
     let bestDist = 0;
@@ -309,9 +309,9 @@
     return best;
   }
 
-  /* ---------- opciones / soporte ---------- */
+  /* ---------- options / support ---------- */
 
-  // Solo zonas Key1..Key4 ("1".."4") que el backend descubrió; nada más llega
+  // Only zones Key1..Key4 ("1".."4") that the backend discovered; nothing else reaches
   // a `asusctl --zone`.
   function sanitizeZoneIds(ids) {
     if (!Array.isArray(ids)) return [];
@@ -339,7 +339,7 @@
     single_zone: 'aura.zones_reason_single',
   };
 
-  // Vista del soporte de zonas a partir de snapshot.music.zones del backend.
+  // Zone-support view from the backend's snapshot.music.zones.
   function zoneView(info) {
     const ids = sanitizeZoneIds(info?.ids);
     if (info?.supported === true && ids.length >= 2) {
@@ -353,8 +353,8 @@
     };
   }
 
-  // Celdas de la vista previa (colores a nivel pleno): N si las zonas están
-  // activas y soportadas, si no 1.
+  // Preview cells (colours at full level): N if the zones are
+  // active and supported, otherwise 1.
   function previewCells({ view, zonesOn, rainbow, baseColour, phase = 0 }) {
     const count = zonesOn && view?.supported ? view.count : 1;
     const levels = Array.from({ length: count }, () => 1);

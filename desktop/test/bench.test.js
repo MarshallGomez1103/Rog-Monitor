@@ -57,7 +57,7 @@ test('resultado antiguo sin condiciones exporta igual (schema 1, app_version nul
   assert.strictEqual(obj.app_version, null);
 });
 
-// ---- Veredicto y sub-pruebas de CPU: presentación (el cálculo es Python, aquí solo se pinta) ----
+// ---- Verdict and CPU sub-tests: presentation (the computation is Python, here it is only painted) ----
 const registered = {};
 const tSandbox = {
   window: {
@@ -78,13 +78,13 @@ const LANGS = ['es', 'en', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
 
 const verdictItem = (verdict, severity, reasons) => ({ kind: 'cpu', verdict: { verdict, severity, reasons } });
 
-test('veredicto: etiquetas y textos registrados en los 8 idiomas', () => {
+test('verdict: labels and texts registered in the 8 languages', () => {
   const keys = Object.keys(registered).filter((k) => k.startsWith('bench.v.') || k.startsWith('bench.split.'));
-  assert.ok(keys.length >= 35, `solo ${keys.length} claves`);
+  assert.ok(keys.length >= 35, `only ${keys.length} keys`);
   for (const k of keys) for (const l of LANGS) assert.ok(registered[k][l] && registered[k][l].trim(), `${k}.${l}`);
 });
 
-test('veredicto THROTTLING crítico: rojo, explicación y las razones con cifras', () => {
+test('critical THROTTLING verdict: red, explanation and the reasons with figures', () => {
   const html = BD.verdictBlock(verdictItem('throttling', 'crit', [
     { code: 'temp_at_limit', sensor: 'cpu', value: 98.25, limit: 100, margin: 1.75 },
     { code: 'throughput_drop', value: 10, limit: 8 },
@@ -96,7 +96,7 @@ test('veredicto THROTTLING crítico: rojo, explicación y las razones con cifras
   assert.match(html, /El rendimiento cayó 10 % entre el primer y el último tercio \(umbral 8 %\)\./);
 });
 
-test('THROTTLING no crítico es ámbar; ESTABLE, MARGEN y sin veredicto son neutros', () => {
+test('non-critical THROTTLING is amber; STABLE, HEADROOM and no verdict are neutral', () => {
   assert.match(BD.verdictBlock(verdictItem('throttling', 'warn', [{ code: 'throttle_time', value: 500, share: 4.56, limit: 2 }])),
     /class="benchd-verdict is-warn"[^]*4\.6 % del tiempo medido/);
   for (const [v, word] of [['stable', 'ESTABLE'], ['headroom', 'MARGEN'], [null, 'SIN VEREDICTO']]) {
@@ -107,21 +107,21 @@ test('THROTTLING no crítico es ámbar; ESTABLE, MARGEN y sin veredicto son neut
   }
 });
 
-test('reloj en GHz con 2 decimales; ventilador con su tope; sin razones no hay lista', () => {
+test('clock in GHz with 2 decimals; fan with its cap; no reasons means no list', () => {
   assert.strictEqual(BD.reasonText({ code: 'clock_low', value: 2.345, max: 4.9, ratio: 47.857, limit: 55 }),
     'Reloj CPU p50 2.35 GHz = 47.9 % del máximo de 4.9 GHz (umbral 55 %).');
   assert.match(BD.reasonText({ code: 'fan_cap_exceeded', fan: 'cpu_fan', value: 4600, limit: 4000 }), /cpu_fan llegó a 4600 RPM con un tope de 4000/);
   assert.doesNotMatch(BD.verdictBlock(verdictItem('stable', null, [])), /benchd-verdict-r/);
 });
 
-test('resultado antiguo sin veredicto ni split: no pinta nada', () => {
+test('old result without verdict or split: paints nothing', () => {
   assert.strictEqual(BD.verdictBlock({ kind: 'cpu' }), '');
   assert.strictEqual(BD.verdictBlock(null), '');
   assert.strictEqual(BD.splitBlock({ kind: 'cpu' }), '');
   assert.strictEqual(BD.splitBlock({ cpu_split: { groups: [] } }), '');
 });
 
-test('split: tabla por grupo P/E con cifras por hilo, "sin fijar" y nota AVX honesta', () => {
+test('split: table per P/E group with per-thread figures, "unpinned" and an honest AVX note', () => {
   const html = BD.splitBlock({ cpu_split: {
     kinds: ['int', 'float', 'bulk'], seconds: 3, warmup_seconds: 1, elapsed_s: 26.4,
     avx: { measured: false, reason: 'native_code_required' },
@@ -141,7 +141,7 @@ test('split: tabla por grupo P/E con cifras por hilo, "sin fijar" y nota AVX hon
   assert.match(measured, /Todos<\/th><td>-- · <\/td>/);
 });
 
-test('formato numérico igual al de la terminal (bench_view.fmt_num / fmt_rate)', () => {
+test('number format equal to the terminal one (bench_view.fmt_num / fmt_rate)', () => {
   assert.strictEqual(BD.fmtNum(12), '12');
   assert.strictEqual(BD.fmtNum(12.04), '12');
   assert.strictEqual(BD.fmtNum(12.345), '12.3');
@@ -152,7 +152,7 @@ test('formato numérico igual al de la terminal (bench_view.fmt_num / fmt_rate)'
   assert.strictEqual(BD.fmtRate(null, 'MiB/s'), '--');
 });
 
-test('el veredicto se ve en cada idioma', () => {
+test('the verdict shows in every language', () => {
   for (const l of LANGS) {
     tSandbox.__lang = l;
     const html = BD.verdictBlock(verdictItem('headroom', null, [{ code: 'throughput_steady', value: 1.2, limit: 3 }]));

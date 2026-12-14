@@ -131,7 +131,7 @@ for (const failure of ['fsyncSync', 'renameSync']) {
   });
 }
 
-test('buildEntry guarda ciclos de encendido y la última autoprueba NVMe (aditivo)', () => {
+test('buildEntry keeps power cycles and the last NVMe self-test (additive)', () => {
   const json = {
     ...NVME,
     nvme_smart_health_information_log: { ...NVME.nvme_smart_health_information_log, power_cycles: 812 },
@@ -151,7 +151,7 @@ test('buildEntry guarda ciclos de encendido y la última autoprueba NVMe (aditiv
   });
 });
 
-test('selfTest NVMe: en curso, fallo, abortada y registro vacío', () => {
+test('selfTest NVMe: in progress, failure, aborted and empty log', () => {
   const running = smart.selfTest({ nvme_self_test_log: { current_self_test_operation: { value: 1 }, current_self_test_completion_percent: 30, table: [] } });
   assert.deepStrictEqual(running, { count: 0, in_progress: true, remaining_percent: 70, last: null });
   const nv = (value) => smart.selfTest({ nvme_self_test_log: { table: [{ self_test_result: { value } }, null] } });
@@ -164,7 +164,7 @@ test('selfTest NVMe: en curso, fallo, abortada y registro vacío', () => {
   assert.strictEqual(smart.selfTest({}), null);
 });
 
-test('selfTest ATA: tabla estándar, prueba en curso y cadenas acotadas', () => {
+test('selfTest ATA: standard table, test in progress and bounded strings', () => {
   const json = {
     ...ATA,
     power_cycle_count: 321,

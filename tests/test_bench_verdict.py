@@ -1,8 +1,8 @@
-"""Veredicto por run (STABLE / THROTTLING / HEADROOM), table-driven, sin hardware.
+"""Per-run verdict (STABLE / THROTTLING / HEADROOM), table-driven, no hardware.
 
-Las series se construyen para que las magnitudes salgan exactas: tasa A en la
-primera mitad y B en la segunda (con 12 muestras, tercio inicial = A y final = B),
-temperatura constante (p95 = temp) y contador de throttling lineal.
+The series are built so the quantities come out exact: rate A in the
+first half and B in the second (with 12 samples, first third = A and last = B),
+constant temperature (p95 = temp) and a linear throttling counter.
 """
 
 import json
@@ -49,7 +49,7 @@ def mk(kind="cpu", n=12, a=1000.0, b=None, temp=70.0, limit=100.0, throttle_ms=N
 CAP_OVER = {"cpu_fan": {"cap": 4000, "max": 4600, "ok": False}, "gpu_fan": {"cap": 4000, "max": 4100, "ok": False}}
 CAP_OK = {"cpu_fan": {"cap": 4000, "max": 3900, "ok": True}}
 
-# (nombre, kwargs de mk, veredicto, severidad, códigos de razón en orden)
+# (name, mk kwargs, verdict, severity, reason codes in order)
 CASES = [
     ("headroom", {}, "headroom", None, ["temp_margin", "throughput_steady"]),
     ("headroom_fan_cap_ok", {"cap": CAP_OK}, "headroom", None, ["temp_margin", "throughput_steady"]),
@@ -147,7 +147,7 @@ class Thirds(unittest.TestCase):
 
     def test_none_cases(self):
         self.assertIsNone(bm.thirds_drop_pct([]))
-        flat = [{"t": 1.0, "rep": 1, "work": float(i)} for i in range(8)]   # sin Δt
+        flat = [{"t": 1.0, "rep": 1, "work": float(i)} for i in range(8)]   # no Δt
         self.assertIsNone(bm.thirds_drop_pct(flat))
         zero = [{"t": float(i), "rep": 1, "work": 0.0} for i in range(8)]  # tasa inicial 0
         self.assertIsNone(bm.thirds_drop_pct(zero))

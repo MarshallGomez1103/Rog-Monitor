@@ -279,7 +279,7 @@
         else _filters[axis].add(key);
         _saveFilters();
         _syncChips();
-        if (_pager) _pager = _paged.reset(_pager);   /* otro filtro: vuelve a los 10 más recientes */
+        if (_pager) _pager = _paged.reset(_pager);   /* another filter: back to the 10 most recent */
         _renderList(_lastEvents);
       });
       bar.appendChild(btn);
@@ -304,7 +304,7 @@
   }
 
   /* ------------------------------------------------------------------ list render */
-  /* De 10 en 10 (RogPagedList): sin el botón o sin el módulo se muestran todos. */
+  /* 10 at a time (RogPagedList): without the button or without the module, all are shown. */
   const _paged = (typeof window !== 'undefined' && window.RogPagedList) || null;
   let _pager = _paged ? _paged.createPager() : null;
 

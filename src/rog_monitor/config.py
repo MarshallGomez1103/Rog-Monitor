@@ -11,8 +11,8 @@ from .osinfo import IS_WINDOWS
 
 
 def _base_dir(xdg_var: str, posix_default: Path, windows_var: str) -> Path:
-    """$XDG_* si está definido; en Windows %APPDATA% / %LOCALAPPDATA%; si no, el
-    valor POSIX de siempre (~/.config, ~/.local/share)."""
+    """$XDG_* if set; on Windows %APPDATA% / %LOCALAPPDATA%; otherwise the
+    usual POSIX value (~/.config, ~/.local/share)."""
     if os.environ.get(xdg_var):
         return Path(os.environ[xdg_var])
     if IS_WINDOWS and os.environ.get(windows_var):
@@ -29,7 +29,7 @@ DEFAULTS = {
     "theme": "rog",
     "interval": 1.0,
     "history_seconds": 900,
-    # Historial persistente (SQLite, una fila por minuto; ver history_store.py)
+    # Persistent history (SQLite, one row per minute; see history_store.py)
     "history": {
         "enabled": True,
         "retention_days": 30,

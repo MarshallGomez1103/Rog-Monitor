@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const file = path.join(__dirname, '..', 'renderer', 'disk-depth.js');
 const D = require(file);
 
-test('temperaturas de todos los discos con su fuente (hwmon, drivetemp, caché SMART, sin sensor)', () => {
+test('temperatures of all disks with their source (hwmon, drivetemp, SMART cache, no sensor)', () => {
   const sys = { disk_io: [
     { dev: 'nvme0n1', temp_info: { c: 41.4, source: 'hwmon', path: '/sys/block/nvme0n1/device/hwmon1/temp1_input' } },
     { dev: 'sda', temp_info: { c: 35, source: 'drivetemp' } },
@@ -29,7 +29,7 @@ test('temperaturas de todos los discos con su fuente (hwmon, drivetemp, caché S
   assert.equal(D.temps({ disk_io: [{ dev: 'x', temp_info: { c: 30, source: 'smart_cache' } }] })[0].text, 'x 30°C SMART cache 1 min');
 });
 
-test('TRIM: temporizador activo, inactivo, nunca, texto crudo, sin systemd, no instalado y continuo', () => {
+test('TRIM: timer active, inactive, never, raw text, no systemd, not installed and continuous', () => {
   const last = new Date(2026, 11, 7, 1, 0, 0).getTime() / 1000;
   const next = new Date(2026, 11, 14, 0, 30, 0).getTime() / 1000;
   const base = { available: true, active_state: 'active', last_epoch: last, next_epoch: next };
@@ -47,7 +47,7 @@ test('TRIM: temporizador activo, inactivo, nunca, texto crudo, sin systemd, no i
   assert.equal(D.trimLine(null), '');
 });
 
-test('autoprueba: desconocida, ninguna, en curso, aprobada con horas, fallida y abortada', () => {
+test('self-test: unknown, none, in progress, passed with hours, failed and aborted', () => {
   assert.deepEqual(D.selfTest(null), { text: 'not in the saved SMART data (refresh SMART)', passed: null });
   assert.equal(D.selfTest({ count: 0, last: null }).text, 'none logged');
   assert.equal(D.selfTest({ in_progress: true, remaining_percent: 70 }).text, 'in progress (70% left)');
@@ -64,7 +64,7 @@ test('autoprueba: desconocida, ninguna, en curso, aprobada con horas, fallida y 
   assert.ok(D.selfTestHint('').endsWith('/dev/<disk>'));
 });
 
-test('traducción inyectada y registro solo de claves disk.* en el navegador', () => {
+test('injected translation and registration of disk.* keys only in the browser', () => {
   const t = (key, vars) => (key === 'disk.temps' ? 'Temperaturas' : key === 'prov.ago' ? `hace ${vars.x}` : key);
   assert.ok(D.tempLine({ disk_io: [{ dev: 'a', temp_info: { c: 1, source: 'smart_cache', age_s: 60 } }] }, t)
     .startsWith('Temperaturas: a 1°C SMART cache hace 1 min'));

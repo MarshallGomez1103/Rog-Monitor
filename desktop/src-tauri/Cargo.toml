@@ -24,7 +24,7 @@ libc = "0.2"
 url = "2"
 
 [profile.release]
-# Binario pequeño y con poca RAM residente: sin símbolos, LTO y un solo codegen unit.
+# Small binary with little resident RAM: no symbols, LTO and a single codegen unit.
 opt-level = "s"
 lto = true
 codegen-units = 1

@@ -1,5 +1,5 @@
-//! ROG Monitor — shell Tauri. Sustituye a desktop/main.js (Electron) con el mismo renderer y
-//! los mismos canales IPC; el backend Python no cambia.
+//! ROG Monitor — Tauri shell. Replaces desktop/main.js (Electron) with the same renderer and
+//! the same IPC channels; the Python backend does not change.
 
 mod app;
 mod backend;
@@ -25,13 +25,13 @@ use tauri::{Emitter, Manager, WindowEvent};
 use app::{AppState, MAIN, OVERLAY};
 use backend::{Bridge, Event};
 
-/// Canal único del renderer: window.rog.* → rog_call(canal, args).
+/// Single renderer channel: window.rog.* → rog_call(channel, args).
 #[tauri::command]
 async fn rog_call(app: tauri::AppHandle, window: tauri::Window, channel: String, args: Option<Vec<Value>>) -> Value {
     commands::dispatch(app, window.label().to_string(), channel, args.unwrap_or_default()).await
 }
 
-/// Lee la preferencia del overlay en modo X11 antes de crear GTK (GDK_BACKEND solo vale al inicio).
+/// Reads the overlay preference in X11 mode before GTK is created (GDK_BACKEND only applies at start-up).
 fn early_env() -> bool {
     let home = std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default();
     let cfg = util::read_json_object(&home.join(".config/rog-monitor/config.json"));
@@ -43,9 +43,9 @@ fn early_env() -> bool {
         std::env::set_var("GDK_BACKEND", "x11");
         forced = true;
     }
-    // Renderer DMA-BUF de WebKitGTK: con el driver propietario de NVIDIA deja la ventana en blanco
-    // en varias versiones, y sin GPU (sin /dev/dri/renderD*) cae a GL por software: medido en
-    // Xvfb, ~480 MB y ~40 % de CPU extra. Solo se desactiva si el usuario no lo fijó ya.
+    // WebKitGTK DMA-BUF renderer: with the proprietary NVIDIA driver it leaves the window blank
+    // in several versions, and without a GPU (no /dev/dri/renderD*) it falls back to software GL: measured in
+    // Xvfb, ~480 MB and ~40 % extra CPU. It is only disabled if the user has not already set it.
     let no_render_node = std::fs::read_dir("/dev/dri").map(|d| !d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD"))).unwrap_or(true);
     if (std::path::Path::new("/proc/driver/nvidia").exists() || no_render_node) && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
@@ -135,7 +135,7 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("no pude iniciar ROG Monitor")
         .run(|app, event| match event {
-            // Cerrar el overlay (o esconder la principal) no termina la app: solo una salida explícita.
+            // Closing the overlay (or hiding the main window) does not end the app: only an explicit quit does.
             tauri::RunEvent::ExitRequested { api, code, .. } => {
                 if code.is_none() && !app::state(app).quitting.load(Ordering::SeqCst) {
                     api.prevent_exit();

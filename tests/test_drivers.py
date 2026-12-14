@@ -1,4 +1,4 @@
-"""Inventario de drivers sobre árboles /sys falsos: nada toca el host ni ejecuta herramientas reales."""
+"""Driver inventory over fake /sys trees: nothing touches the host or runs real tools."""
 
 import json
 import os
@@ -110,7 +110,7 @@ class Base(unittest.TestCase):
         os.symlink(wifi, self.root / "sys/class/net/wlan0/device")
         t.mkdir("sys/class/net/lo")  # virtual: no device link
         t.pci("0000:00:1f.4", "8086", "7a24", "0c0500", "i801_smbus", "i2c_i801")
-        t.pci("0000:00:1f.5", "8086", "ffff", "0c8000")  # sin driver ni nombre en pci.ids
+        t.pci("0000:00:1f.5", "8086", "ffff", "0c8000")  # no driver and no name in pci.ids
         usb = t.mkdir("sys/devices/pci0000:00/usb1/1-14")
         t.put("sys/devices/pci0000:00/usb1/1-14/idVendor", "8087\n")
         t.put("sys/devices/pci0000:00/usb1/1-14/idProduct", "0033\n")
@@ -217,7 +217,7 @@ class Inventory(Base):
         self.assertEqual(inv["asus"]["update"], "sudo pacman -Syu asusctl")
         self.assertEqual(inv["mesa"], {"version": "1:24.3.1-1", "source": "pacman"})
         self.assertEqual(inv["pci_ids"], "/usr/share/hwdata/pci.ids")
-        # nvidia-smi no hace falta: la versión de usuario sale del nombre de la librería.
+        # nvidia-smi is not needed: the user-space version comes from the library file name.
         self.assertFalse(any("nvidia-smi" in c[0] for c in self.calls))
 
     def test_nvidia_mismatch_is_the_only_outdated_gpu_flag(self):
@@ -271,7 +271,7 @@ class Inventory(Base):
         self.clock[0] += 2
         inv.read()
         self.assertGreater(len(self.calls), n)
-        self.clock[0] -= 1000  # reloj hacia atrás: se relee
+        self.clock[0] -= 1000  # clock going backwards: re-read
         inv.read()
 
     def test_empty_root_degrades_without_tools(self):

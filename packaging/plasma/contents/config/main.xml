@@ -4,12 +4,12 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name=""/>
   <group name="General">
-    <!-- Comando que imprime el resumen JSON. `monitor` lo instala scripts/install.sh en
-         ~/.local/bin; si Plasma no tiene ese directorio en su PATH, poner la ruta absoluta. -->
+    <!-- Command that prints the JSON summary. scripts/install.sh installs `monitor` in
+         ~/.local/bin; if that directory is not in Plasma's PATH, use the absolute path. -->
     <entry name="command" type="String">
       <default>monitor --json-summary</default>
     </entry>
-    <!-- Segundos entre lecturas. Cada lectura arranca Python (~0.1 s de CPU). -->
+    <!-- Seconds between reads. Each read starts Python (~0.1 s of CPU). -->
     <entry name="intervalSec" type="Int">
       <default>5</default>
       <min>2</min>

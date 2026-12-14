@@ -1,6 +1,6 @@
-"""«Mi sistema» (procedencia): lector con árboles /sys, /proc y registros falsos, y su vista TUI.
+""""My system" (provenance): reader with fake /sys, /proc and log trees, and its TUI view.
 
-Todo con fixtures: ningún test toca /sys, /proc ni el diario reales.
+Everything with fixtures: no test touches the real /sys, /proc or journal.
 """
 
 import json
@@ -43,13 +43,13 @@ def write(base: Path, rel: str, text: str) -> Path:
 
 
 class Fake:
-    """Árbol falso + lanzador de herramientas que registra cada llamada."""
+    """Fake tree + tool runner that records every call."""
 
     def __init__(self, tmp: Path):
         self.root, self.sys, self.proc = tmp / "root", tmp / "sys", tmp / "proc"
         self.calls = []
         self.births = {}
-        self.journal = None  # salida de journalctl
+        self.journal = None  # journalctl output
         self.journal_text = None
 
     def runner(self, argv, timeout=3.0):
@@ -126,11 +126,11 @@ class Reader(unittest.TestCase):
         serial = by[("serial", None)]
         self.assertEqual((serial["value"], serial["confidence"], serial["note"]),
                          (None, "not_exposed", "needs_root"))
-        # CPU y GPU: nunca se inventan horas
+        # CPU and GPU: hours are never invented
         for fid in ("cpu_hours", "gpu_hours"):
             self.assertEqual((by[(fid, None)]["value"], by[(fid, None)]["note"]), (None, "no_interface"))
         self.assertEqual(by[("first_power_on", None)]["note"], "use_hints")
-        # discos: sólo nvme/sd (sin loop ni virtio); con y sin caché SMART
+        # disks: only nvme/sd (no loop or virtio); with and without SMART cache
         hours = by[("disk_hours", "nvme0n1")]
         self.assertEqual((hours["value"], hours["confidence"], hours["note"]), (4321, "hardware", "smart_cache"))
         self.assertAlmostEqual(hours["age_s"], 7200)
@@ -141,14 +141,14 @@ class Reader(unittest.TestCase):
         self.assertEqual((sda["value"], sda["confidence"], sda["note"]), (None, "not_exposed", "not_in_cache"))
         self.assertNotIn(("disk_hours", "vda"), by)
         self.assertNotIn(("disk_hours", "loop0"), by)
-        # batería
+        # battery
         self.assertEqual(by[("battery_cycles", None)]["value"], 123)
         self.assertEqual(by[("battery_energy_full", None)]["value"], 80.0)
         self.assertEqual(by[("battery_energy_design", None)]["kind"], "wh")
         self.assertEqual(by[("battery_health", None)]["value"], 88.9)
         self.assertEqual(by[("battery_manufacture_date", None)]["value"], "2023-11-02")
         self.assertEqual(by[("battery_model", None)]["source"], "/sys/class/power_supply/BAT0/model_name")
-        # edad: la estimación es la señal más antigua y dice de dónde sale
+        # age: the estimate is the oldest signal and says where it comes from
         est = by[("os_install_estimate", None)]
         self.assertEqual(est["value"], int(NOW - 600 * 86400))
         self.assertEqual(est["source"], "stat -c %W /etc/machine-id")
@@ -161,7 +161,7 @@ class Reader(unittest.TestCase):
         self.assertEqual(pkg["note"], "log_lower_bound")
         self.assertEqual(by[("installer_log", None)]["confidence"], "not_exposed")
         self.assertEqual(by[("uptime", None)]["value"], 90061)
-        # sin acceso al diario: se dice, no se cuenta 0
+        # no journal access: it is stated, not counted as 0
         self.assertEqual(by[("boot_count", None)]["note"], "journal_no_access")
 
     def test_dmi_is_read_once_and_ttl_caches_dynamic_fields(self):
@@ -176,13 +176,13 @@ class Reader(unittest.TestCase):
         self.assertEqual(r.read(), first)
         clock.t += 2
         again = {f["id"]: f for f in r.read()["fields"]}
-        self.assertEqual(again["uptime"]["value"], 5)                       # dinámico: releído
-        self.assertEqual(again["sys_vendor"]["value"], "ASUSTeK COMPUTER INC.")  # DMI: una vez
+        self.assertEqual(again["uptime"]["value"], 5)                       # dynamic: re-read
+        self.assertEqual(again["sys_vendor"]["value"], "ASUSTeK COMPUTER INC.")  # DMI: once
         self.assertEqual(sum(1 for c in fake.calls if c[0] == "stat"), stat_calls)  # 10 min
         clock.t += provenance.INSTALL_TTL_S
         r.read()
         self.assertGreater(sum(1 for c in fake.calls if c[0] == "stat"), stat_calls)
-        # read() devuelve copias: mutar el resultado no ensucia la caché
+        # read() returns copies: mutating the result does not dirty the cache
         out = r.read()
         out["fields"].clear()
         self.assertTrue(r.read()["fields"])
@@ -204,7 +204,7 @@ class Reader(unittest.TestCase):
         inst = fake.root / "var/log/installer"
         inst.mkdir(parents=True)
         os.utime(inst, (NOW - 900 * 86400, NOW - 900 * 86400))
-        fake.births[str(fake.root)] = 1000  # 1970: reloj sin RTC, no es un dato
+        fake.births[str(fake.root)] = 1000  # 1970: clock without RTC, not real data
         _, by = self.fields(fake)
         self.assertEqual(by[("root_birth", None)]["note"], "deployment")
         self.assertIsNone(by[("root_birth", None)]["value"])
@@ -237,7 +237,7 @@ class Reader(unittest.TestCase):
         self.assertEqual((by[("boot_count", None)]["value"], by[("boot_count", None)]["note"]),
                          (3, "journal_retained"))
         self.assertEqual(by[("first_boot_logged", None)]["value"], int(NOW - 30 * 86400))
-        # systemd viejo: JSON ignorado -> texto; o falla y se reintenta sin -o json
+        # old systemd: JSON ignored -> text; or it fails and is retried without -o json
         text = ("IDX BOOT ID                          FIRST ENTRY  LAST ENTRY\n"
                 " -1 0123456789abcdef0123456789abcdef Mon 2025-01-01 Mon\n"
                 "  0 fedcba9876543210fedcba9876543210 Tue 2025-01-02 Tue\n")
@@ -256,7 +256,7 @@ class Reader(unittest.TestCase):
         fake = asus_tree(self.base)
         r = ProvenanceReader(root=str(fake.root), sys_root=str(fake.sys), proc_root=str(fake.proc),
                              runner=fake.runner, smart_cache=dict)
-        r._journal._busy = True  # simula journalctl todavía corriendo: no se espera
+        r._journal._busy = True  # simulates journalctl still running: no waiting
         r._journal._started = True
         ids = [f["id"] for f in r.read()["fields"]]
         self.assertNotIn("boot_count", ids)
@@ -308,7 +308,7 @@ class View(unittest.TestCase):
             self.assertNotIn("prov.", text, lang)
             self.assertNotIn("None", text, lang)
             by = {}
-            for key, label, value, source in items:  # disk_* se repite por disco: el primero
+            for key, label, value, source in items:  # disk_* repeats per disk: the first one
                 by.setdefault(key, (label, value, source))
             self.assertIn(t("prov.conf.hardware"), by["sys_vendor"][1])
             self.assertIn(t("prov.note.no_interface"), by["cpu_hours"][1])
@@ -334,7 +334,7 @@ class View(unittest.TestCase):
                                             "confidence": "weird", "age_s": 200000, "stale": True,
                                             "note": "unknown_code", "device": None}]}}
         row = provenance_view.rows(stale, t)[1]
-        self.assertIn("Not exposed", row[2])  # confianza desconocida nunca sube a «hardware»
+        self.assertIn("Not exposed", row[2])  # unknown confidence never rises to "hardware"
         self.assertIn("STALE", row[2])
         self.assertIn("read 2 d ago", row[2])
         self.assertIn("· ?", row[1])
@@ -361,7 +361,7 @@ class View(unittest.TestCase):
         for key, values in provenance_view.WORDS.items():
             self.assertEqual(len(values), 8, key)
             self.assertTrue(all(v.strip() for v in values), key)
-        for lang in LANGS:  # la TUI recibe todas las claves
+        for lang in LANGS:  # the TUI receives every key
             self.assertTrue(set(provenance_view.WORDS) <= set(STRINGS[lang]))
 
 

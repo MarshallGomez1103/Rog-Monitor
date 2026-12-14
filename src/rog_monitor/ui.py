@@ -227,7 +227,7 @@ def gpu_panel(state, t, th) -> Panel:
     table = _grid()
 
     na = t("na_sensor")
-    # supergfxctl (modo híbrido/integrado) solo existe en Linux: en Windows no hay fila
+    # supergfxctl (hybrid/integrated mode) only exists on Linux: on Windows there is no row
     if state.get("os") != "windows":
         mode = Text(info.get("mode") or f"N/A ({t('gpu_mode_na')})", style=th["accent"])
         if info.get("pending"):
@@ -291,7 +291,7 @@ def profile_panel(state, t, th) -> Panel:
     na = f"N/A ({t('na_unavail')})"
     profile_label, profile_value = profile_label_of(state, t)
     vendor = ((state.get("sys") or {}).get("dmi") or {}).get("board_vendor") or ""
-    # platform_profile es ACPI genérico: «Perfil ASUS» solo en equipos ASUS
+    # platform_profile is generic ACPI: "Perfil ASUS" only on ASUS machines
     if profile_label == t("asus_profile") and vendor and "asus" not in vendor.lower():
         profile_label = t("platform_profile")
     _kv(table, profile_label, Text(profile_value or na, style=th["accent"]))
@@ -434,7 +434,7 @@ def history_panel(state, t, th, console_width: int, max_rows: int | None = None)
 
 
 def long_history_panel(state, t, th, console_width: int) -> Panel:
-    """Tecla l: últimas 24 h del historial SQLite (min/avg/max + sparkline por métrica)."""
+    """Key l: last 24 h of the SQLite history (min/avg/max + sparkline per metric)."""
     from .history_view import rows
 
     data = state.get("long_history") or {}
@@ -492,7 +492,7 @@ def smart_line(disk: dict, t) -> Text | None:
         line.append(" " + " · ".join(parts), style="grey58")
         if cached.get("stale"):
             line.append(f" · {t('smart_stale')}", style="yellow")
-        if isinstance(cached.get("self_test"), dict):  # cachés viejas no la traen: se omite
+        if isinstance(cached.get("self_test"), dict):  # old caches do not have it: skipped
             from .provenance_view import self_test_text
             last = cached["self_test"].get("last") or {}
             line.append(f" · {t('disk.selftest')}: ", style="grey58")
@@ -548,8 +548,8 @@ def system_panel(state, t, th, smart: bool = True) -> Panel:
             usage = Text(" N/A", style="grey58")
         else:
             usage = Text(f" {disk['used_gb']:.0f}/{disk['total_gb']:.0f}G ({_num(disk.get('percent'), '', '%')})")
-        # Temperatura de CADA disco cuando el lector la asocia (NVMe, SATA con
-        # drivetemp); si no, la lista antigua solo junto al disco del sistema.
+        # Temperature of EACH disk when the reader matches it (NVMe, SATA with
+        # drivetemp); otherwise the old list only next to the system disk.
         if disk.get("temp") is not None:
             usage.append(f" · {disk['temp']:.0f}°C", style="grey58")
         elif info["nvme_temps"] and (disk.get("system") or disk["mount"] in ("/", "/var/home", "/home")):
@@ -572,7 +572,7 @@ def system_panel(state, t, th, smart: bool = True) -> Panel:
             smart_rows.append(Text(f"{disk.get('label') or '?':<12}", style="grey74", no_wrap=True,
                                    overflow="ellipsis") + line)
 
-    if smart:  # temperatura de TODOS los discos y TRIM: sólo con espacio (como SMART)
+    if smart:  # temperature of ALL disks and TRIM: only when there is room (like SMART)
         from .provenance_view import temps_line, trim_line
         for text in (temps_line(info, t), trim_line(info, t)):
             if text:

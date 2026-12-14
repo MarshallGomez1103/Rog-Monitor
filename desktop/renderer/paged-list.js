@@ -1,8 +1,8 @@
 /*
- * Listas de 10 en 10 con "Mostrar 10 más" (eventos y "Todos los procesos").
- * Modelo puro: el límite sobrevive a los refrescos en vivo y solo vuelve a 10 cuando
- * cambia lo que se mira (filtro, orden, al abrir). Script clásico (window.RogPagedList)
- * con export CommonJS para probarlo sin Electron.
+ * Lists shown 10 at a time with "Show 10 more" (events and "All processes").
+ * Pure model: the limit survives live refreshes and only goes back to 10 when
+ * what is being looked at changes (filter, order, on open). Classic script (window.RogPagedList)
+ * with a CommonJS export to test it without Electron.
  */
 (function (root) {
   'use strict';
@@ -14,17 +14,17 @@
     return { step: s, limit: s };
   }
 
-  /* Filas a pintar: las primeras `limit`. */
+  /* Rows to paint: the first `limit`. */
   function visible(pager, rows) {
     return (rows || []).slice(0, pager.limit);
   }
 
-  /* Cuántas quedan ocultas. */
+  /* How many stay hidden. */
   function hidden(pager, total) {
     return Math.max(0, (total | 0) - pager.limit);
   }
 
-  /* Cuántas añade el siguiente clic (10, o las que queden si son menos). */
+  /* How many the next click adds (10, or the remaining ones if fewer). */
   function nextCount(pager, total) {
     return Math.min(pager.step, hidden(pager, total));
   }
@@ -38,8 +38,8 @@
   }
 
   /*
-   * Estado del botón: oculto si no queda nada; si queda, su texto dice cuántas añade.
-   * `t` es la función de traducción: t('list.more', { n }) y t('list.more_title', { n, total }).
+   * Button state: hidden if nothing is left; otherwise its text says how many it adds.
+   * `t` is the translation function: t('list.more', { n }) and t('list.more_title', { n, total }).
    */
   function buttonState(pager, total, t) {
     const n = nextCount(pager, total);
@@ -51,7 +51,7 @@
     };
   }
 
-  /* Aplica buttonState a un <button> (si existe). */
+  /* Applies buttonState to a <button> (if it exists). */
   function syncButton(btn, pager, total, t) {
     if (!btn) return;
     const st = buttonState(pager, total, t);

@@ -45,23 +45,23 @@ test('normalize: valores fuera de rango o de tipo incorrecto se corrigen', () =>
   assert.deepStrictEqual(P.normalize({ metrics: ['ram'], show: { cpu: true } }).metrics, ['ram']);
 });
 
-test('v3: prefs v2 (sin orden ni piel) se migran al overlay de siempre: orden de catálogo y piel clásica', () => {
+test('v3: v2 prefs (no order or skin) migrate to the original overlay: catalogue order and classic skin', () => {
   const v2 = { v: 2, enabled: true, monitor: 1, displayId: null, corner: 'bottom-left', offsetX: -40, offsetY: 25,
     metrics: ['cpu_temp', 'gpu_temp', 'fps'], scale: 'L' };
   assert.deepStrictEqual(P.parse(JSON.stringify(v2)), { ...v2, v: 3, order: OM.DEFAULT_ORDER, skin: 'mango' });
-  // v3 guardadas se conservan; basura se corrige campo a campo
+  // saved v3 prefs are kept; garbage is fixed field by field
   const v3 = P.normalize({ ...v2, v: 3, order: ['fps', 'gpu', 'cpu'], skin: 'compact' });
   assert.deepStrictEqual(v3.order, ['fps', 'gpu', 'cpu', 'ram', 'vram', 'fan', 'disk', 'bat']);
   assert.strictEqual(v3.skin, 'compact');
   const bad = P.normalize({ order: 'fps', skin: 'glow' });
   assert.deepStrictEqual(bad.order, OM.DEFAULT_ORDER);
   assert.strictEqual(bad.skin, 'mango');
-  // ida y vuelta por JSON (lo que hace localStorage) no pierde nada
+  // a JSON round trip (what localStorage does) loses nothing
   assert.deepStrictEqual(P.parse(JSON.stringify(v3)), v3);
   assert.strictEqual(P.VERSION, 3);
 });
 
-test('clampOffset: acota al rango real del monitor (o a ±2000 sin rango); texto no numérico -> 0', () => {
+test('clampOffset: bounds to the real monitor range (or to ±2000 without a range); non-numeric text -> 0', () => {
   const range = { x: [-1282, 0], y: [0, 752] };
   assert.strictEqual(P.clampOffset(-5000, range, 'x'), -1282);
   assert.strictEqual(P.clampOffset('40', range, 'x'), 0);
@@ -70,15 +70,15 @@ test('clampOffset: acota al rango real del monitor (o a ±2000 sin rango); texto
   assert.strictEqual(P.clampOffset('abc', range, 'y'), 0);
   assert.strictEqual(P.clampOffset(99999, null, 'x'), 2000);
   assert.strictEqual(P.clampOffset(-99999, {}, 'y'), -2000);
-  // rango roto (invertido, NaN, longitud mala) -> tope global, nunca un campo bloqueado
+  // broken range (inverted, NaN, bad length) -> global cap, never a blocked field
   assert.strictEqual(P.clampOffset(300, { x: [10, -10] }, 'x'), 300);
   assert.strictEqual(P.clampOffset(300, { x: [NaN, 5] }, 'x'), 300);
   assert.strictEqual(P.clampOffset(300, { x: [5] }, 'x'), 300);
-  // un rango más ancho que el tope global se recorta al tope
+  // a range wider than the global cap is cut to the cap
   assert.strictEqual(P.clampOffset(9000, { x: [-9000, 9000] }, 'x'), 2000);
 });
 
-test('offsetLimits / offsetRangeText: min/max de los campos y la frase que los explica', () => {
+test('offsetLimits / offsetRangeText: min/max of the fields and the sentence that explains them', () => {
   const range = { x: [-1282, 0], y: [0, 752] };
   assert.deepStrictEqual(P.offsetLimits(range), { x: { min: -1282, max: 0 }, y: { min: 0, max: 752 } });
   assert.deepStrictEqual(P.offsetLimits(null), { x: { min: -2000, max: 2000 }, y: { min: -2000, max: 2000 } });

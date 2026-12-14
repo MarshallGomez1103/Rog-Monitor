@@ -1,4 +1,4 @@
-"""platform_profile genérico (cualquier OEM) y RAPL en AMD, sobre sysfs falso y solo lectura."""
+"""Generic platform_profile (any OEM) and RAPL on AMD, over a fake, read-only sysfs."""
 
 import tempfile
 import unittest
@@ -70,7 +70,7 @@ class GenericProfile(unittest.TestCase):
 
 
 class AmdRapl(FakeSysfsCase):
-    """AMD Zen: intel_rapl_msr registra la zona como intel-rapl:0; amd-rapl:0 también vale."""
+    """AMD Zen: intel_rapl_msr registers the zone as intel-rapl:0; amd-rapl:0 also works."""
 
     def test_amd_package_zone_under_intel_rapl_name(self):
         self.put("sys/class/powercap/intel-rapl:0/name", "package-0\n")

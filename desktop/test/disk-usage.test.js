@@ -10,7 +10,7 @@ const M = require(file);
 const area = (r) => r.w * r.h;
 const close = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps * Math.max(1, Math.abs(b));
 
-test('squarify: llena el rectángulo, áreas proporcionales, sin solapes y en orden de entrada', () => {
+test('squarify: fills the rectangle, proportional areas, no overlaps and in input order', () => {
   const values = [6, 6, 4, 3, 2, 2, 1];
   const rect = { x: 10, y: 20, w: 600, h: 400 };
   const out = M.squarify(values, rect);
@@ -18,7 +18,7 @@ test('squarify: llena el rectángulo, áreas proporcionales, sin solapes y en or
   assert.deepEqual(out.map((r) => r.i), [0, 1, 2, 3, 4, 5, 6]);
   const total = values.reduce((a, b) => a + b, 0);
   out.forEach((r) => {
-    assert.ok(close(area(r), (values[r.i] / total) * rect.w * rect.h, 1e-9), `área ${r.i}`);
+    assert.ok(close(area(r), (values[r.i] / total) * rect.w * rect.h, 1e-9), `area ${r.i}`);
     assert.ok(r.x >= rect.x - 1e-9 && r.y >= rect.y - 1e-9);
     assert.ok(r.x + r.w <= rect.x + rect.w + 1e-9 && r.y + r.h <= rect.y + rect.h + 1e-9);
   });
@@ -29,7 +29,7 @@ test('squarify: llena el rectángulo, áreas proporcionales, sin solapes y en or
     const oy = Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y);
     assert.ok(ox <= 1e-9 || oy <= 1e-9, `solape ${a}/${b}`);
   }
-  // el ejemplo clásico del artículo da proporciones razonables (peor < 3)
+  // the paper's classic example gives reasonable ratios (worst < 3)
   const worst = Math.max(...out.map((r) => Math.max(r.w / r.h, r.h / r.w)));
   assert.ok(worst < 3, `aspect ${worst}`);
 });
@@ -41,7 +41,7 @@ test('squarify: entradas degeneradas', () => {
   assert.deepEqual(M.squarify(null, null), []);
   const one = M.squarify([0, 5], { x: 1, y: 2, w: 30, h: 10 });
   assert.deepEqual(one, [{ i: 1, x: 1, y: 2, w: 30, h: 10 }]);
-  // alto > ancho: filas arriba; valores sin orden se ordenan por tamaño pero conservan su índice
+  // height > width: rows on top; unordered values are sorted by size but keep their index
   const tall = M.squarify([1, 3], { x: 0, y: 0, w: 10, h: 40 });
   assert.equal(tall.length, 2);
   assert.ok(close(area(tall[1]), 300));
@@ -58,7 +58,7 @@ function tree() {
   ] };
 }
 
-test('layoutTreemap: anidado con cabecera, separación de 1 px y profundidad máxima', () => {
+test('layoutTreemap: nested with a header, 1 px gap and maximum depth', () => {
   const blocks = M.layoutTreemap(tree(), { x: 0, y: 0, w: 401, h: 301 }, { maxDepth: 3 });
   const byName = Object.fromEntries(blocks.map((b) => [b.node.name || 'other', b]));
   assert.deepEqual(Object.keys(byName).sort(), ['a', 'a1', 'a2.txt', 'b.iso', 'other', 'x.bin']);
@@ -66,10 +66,10 @@ test('layoutTreemap: anidado con cabecera, separación de 1 px y profundidad má
   assert.deepEqual(byName.a1.path, [0, 0]);
   assert.equal(byName['x.bin'].depth, 3);
   assert.equal(byName['b.iso'].header, false);
-  // los hijos quedan dentro del padre, bajo su cabecera
+  // the children stay inside the parent, under its header
   const a = byName.a; const a1 = byName.a1;
   assert.ok(a1.y >= a.y + 16 && a1.x >= a.x && a1.x + a1.w <= a.x + a.w + 1e-9 && a1.y + a1.h <= a.y + a.h + 1e-9);
-  // nivel 1: áreas proporcionales una vez sumado el gap de 1 px
+  // level 1: proportional areas once the 1 px gap is added
   const tot = 401 * 301;
   assert.ok(close((a.w + 1) * (a.h + 1), tot * 0.6, 1e-9));
   const shallow = M.layoutTreemap(tree(), { x: 0, y: 0, w: 401, h: 301 }, { maxDepth: 1 });
@@ -82,7 +82,7 @@ test('layoutTreemap: anidado con cabecera, separación de 1 px y profundidad má
   assert.deepEqual(M.layoutTreemap({ name: 'e', size: 0 }, { x: 0, y: 0, w: 10, h: 10 }), []);
 });
 
-test('ayudantes: bytes, conteos, rutas, nodos, top-files por carpeta y paginador', () => {
+test('helpers: bytes, counts, paths, nodes, top files per folder and pager', () => {
   assert.equal(M.fmtBytes(0), '0 B');
   assert.equal(M.fmtBytes(1536), '1.5 KiB');
   assert.equal(M.fmtBytes(5 * 1024 ** 3), '5.0 GiB');
@@ -104,7 +104,7 @@ test('ayudantes: bytes, conteos, rutas, nodos, top-files por carpeta y paginador
   assert.deepEqual(M.pageInfo(3, 10), { visible: 3, remaining: 0, next: 0 });
 });
 
-test('i18n: cada clave du.* tiene los 8 idiomas y conserva los marcadores', () => {
+test('i18n: every du.* key has the 8 languages and keeps the placeholders', () => {
   for (const [key, langs] of Object.entries(M.TEXT)) {
     assert.deepEqual(Object.keys(langs), ['es', 'en', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'], key);
     const marks = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
@@ -115,7 +115,7 @@ test('i18n: cada clave du.* tiene los 8 idiomas y conserva los marcadores', () =
   }
 });
 
-/* ------------------------------------------------------------ DOM falso mínimo */
+/* ------------------------------------------------------------ minimal fake DOM */
 function makeDom() {
   const listeners = new WeakMap();
   function matchesSimple(node, sel) {
@@ -125,7 +125,7 @@ function makeDom() {
     const attr = /\[([\w-]+)="([^"]*)"\]/.exec(s);
     if (attr) { if (node.attrs[attr[1]] !== attr[2]) return false; s = s.replace(attr[0], ''); }
     const m = /^([a-z0-9]*)((?:[#.][\w-]+)*)$/i.exec(s);
-    if (!m) throw new Error('selector no soportado: ' + sel);
+    if (!m) throw new Error('unsupported selector: ' + sel);
     if (m[1] && node.tagName !== m[1].toUpperCase()) return false;
     for (const part of m[2].match(/[#.][\w-]+/g) || []) {
       if (part[0] === '#' && node.attrs.id !== part.slice(1)) return false;
@@ -226,7 +226,7 @@ const RESULT = {
   extensions_other: { bytes: 5, count: 2, kinds: 2 },
 };
 
-test('UI: botón del panel abre el modal; escaneo con progreso, resultado, drill, migas y pager', async () => {
+test('UI: the panel button opens the modal; scan with progress, result, drill-down, breadcrumbs and pager', async () => {
   const b = browser();
   await b.document.getElementById('disk-usage-open').dispatch('click');
   const modal = b.q('#disk-usage-modal');
@@ -237,17 +237,17 @@ test('UI: botón del panel abre el modal; escaneo con progreso, resultado, drill
   assert.deepEqual(b.calls, ['pick', ['start', '/r']]);
   assert.equal(b.document.activeElement, b.q('#du-cancel'));
   assert.equal(b.q('#du-cancel').textContent, 'T:du.cancel');
-  b.subs.progress({ id: 99, entries: 5 }); // otro escaneo: ignorado
+  b.subs.progress({ id: 99, entries: 5 }); // another scan: ignored
   b.subs.progress({ id: 1, entries: 1234, bytes: 2048, elapsed_s: 1.25, current: '/r/a' });
   assert.equal(b.q('#du-status').title, '/r/a');
   b.subs.done({ id: 99, ok: true, result: RESULT }); // ignorado
   assert.ok(b.q('#du-cancel'));
   b.subs.done({ id: 1, ok: true, result: RESULT });
   assert.ok(b.q('#du-pick'));
-  // avisos: parcial, errores, montajes (ámbar solo en avisos)
+  // notices: partial, errors, mounts (amber only on notices)
   assert.equal(b.qa('.du-notes li').length, 4);
   assert.equal(b.qa('.du-warn').length, 2);
-  // mapa: bloques de nivel 1 son botones con etiqueta accesible
+  // map: level-1 blocks are buttons with an accessible label
   const level1 = b.qa('.du-map button');
   assert.equal(level1.length, 3);
   assert.match(level1[0].getAttribute('aria-label'), /^a, /);
@@ -255,16 +255,16 @@ test('UI: botón del panel abre el modal; escaneo con progreso, resultado, drill
   assert.match(b.q('.du-other').title, /du\.other/);
   assert.ok(b.qa('.du-blk').length > 3); // anidados
   assert.ok(b.qa('.du-blk').every((n) => n.style.left.endsWith('px')));
-  // lista lateral: 10 de 14 + "mostrar más" (4)
+  // side list: 10 of 14 + "show more" (4)
   assert.equal(b.qa('.du-list')[0].children.length, 10);
   await b.q('.du-more').dispatch('click');
   assert.equal(b.qa('.du-list')[0].children.length, 14);
   assert.equal(b.document.activeElement.getAttribute('tabindex'), '-1');
   assert.equal(b.qa('.du-list')[1].children.length, 3); // 2 extensiones + "otras"
-  // drill-down con clic y vuelta con Retroceso / migas
+  // drill down with a click and back with Backspace / breadcrumbs
   await level1[0].dispatch('click');
   assert.equal(b.qa('.du-crumb').length, 2);
-  assert.equal(b.qa('.du-list')[0].children.length, 10); // /r/a tiene 12 del top
+  assert.equal(b.qa('.du-list')[0].children.length, 10); // /r/a has 12 of the top files
   assert.equal(b.document.activeElement, b.q('.du-map button'));
   const nested = b.qa('.du-blk').find((n) => n.tagName === 'DIV' && n.classList.contains('du-dir'));
   if (nested) { await nested.dispatch('click'); assert.equal(b.qa('.du-crumb').length, 3); await b.q('.du-up').dispatch('click'); }
@@ -276,24 +276,24 @@ test('UI: botón del panel abre el modal; escaneo con progreso, resultado, drill
   await b.q('.du-map button').dispatch('click');
   await b.key('ArrowUp', { altKey: true });
   assert.equal(b.qa('.du-crumb').length, 1);
-  // resize: vuelve a dibujar; i18n onChange también
+  // resize: draws again; i18n onChange too
   b.ro().cb([{ contentRect: { width: 800 } }]);
   b.i18nCbs.forEach((fn) => fn());
   assert.equal(b.qa('.du-map button').length, 3);
-  // Tab atrapado en el modal
+  // Tab trapped in the modal
   b.q('#du-close').focus();
   const ev = await b.key('Tab');
   assert.ok(ev.defaultPrevented);
   assert.equal(b.document.activeElement, b.q('#du-pick'));
   const back = await b.key('Tab', { shiftKey: true });
   assert.ok(back.defaultPrevented);
-  // Escape cierra y devuelve el foco al botón del panel
+  // Escape closes and returns focus to the panel button
   await b.key('Escape');
   assert.ok(modal.classList.contains('hidden'));
   assert.equal(b.document.activeElement, b.document.getElementById('disk-usage-open'));
 });
 
-test('UI: errores de arranque, cancelar al cerrar, fallo final y API ausente', async () => {
+test('UI: start-up errors, cancel on close, final failure and missing API', async () => {
   const b = browser({ diskUsageStart: async () => ({ ok: false, reason: 'virtual_fs' }) });
   b.window.RogDiskUsage.open();
   await b.q('#du-pick').dispatch('click');
@@ -304,7 +304,7 @@ test('UI: errores de arranque, cancelar al cerrar, fallo final y API ausente', a
   await c.q('#du-pick').dispatch('click');
   c.window.RogDiskUsage.close();
   assert.ok(c.calls.includes('cancel'));
-  c.window.RogDiskUsage.close(); // ya cerrado: nada
+  c.window.RogDiskUsage.close(); // already closed: nothing
   c.window.RogDiskUsage.open();
   await c.q('#du-cancel').dispatch('click');
   c.subs.done({ id: 1, ok: false, cancelled: true, reason: 'cancelled' });
@@ -325,7 +325,7 @@ test('UI: errores de arranque, cancelar al cerrar, fallo final y API ausente', a
   await e.q('#du-pick').dispatch('click');
   assert.ok(!e.calls.some((x) => Array.isArray(x)));
 
-  // carpeta vacía o sin detalle
+  // empty folder or no detail
   const f = browser();
   f.window.RogDiskUsage.open();
   await f.q('#du-pick').dispatch('click');

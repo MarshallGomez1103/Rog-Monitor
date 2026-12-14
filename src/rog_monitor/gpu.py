@@ -71,8 +71,8 @@ def _nvidia_pci() -> list[Path]:
 
 
 def _amd_pci_dir(dev: Path) -> Path:
-    """Directorio PCI de la tarjeta para un chip hwmon amdgpu: el enlace hwmonN/device
-    (sysfs real) o, si no existe, la ruta resuelta .../<pci>/hwmon/hwmonN."""
+    """PCI directory of the card for an amdgpu hwmon chip: the hwmonN/device link
+    (real sysfs) or, if it does not exist, the resolved path .../<pci>/hwmon/hwmonN."""
     link = dev / "device"
     return link if link.exists() else Path(os.path.realpath(dev)).parent.parent
 
@@ -82,8 +82,8 @@ def _amd_vram_total(dev: Path) -> int:
 
 
 def _pick_amdgpu(devs: list[Path]) -> Path | None:
-    """Con iGPU + dGPU AMD hay dos chips `amdgpu`: se muestra la de más VRAM propia
-    (la dedicada). Con una sola, esa."""
+    """With an AMD iGPU + dGPU there are two `amdgpu` chips: the one with more dedicated
+    VRAM is shown (the discrete one). With only one, that one."""
     if not devs:
         return None
     return max(devs, key=_amd_vram_total)
@@ -325,10 +325,10 @@ class GpuReader:
         if self.amd is None:
             return None
         temps = hwmon.temps(self.amd)
-        # power1_average en kernels viejos; power1_input en los nuevos (RDNA3+)
+        # power1_average on old kernels; power1_input on new ones (RDNA3+)
         power = hwmon.read_int(self.amd / "power1_average") or hwmon.read_int(self.amd / "power1_input")
-        # Los atributos de la tarjeta viven en el dispositivo PCI (hwmonN/device), no
-        # dos niveles arriba de /sys/class/hwmon/hwmonN (eso es /sys/class).
+        # The card's attributes live in the PCI device (hwmonN/device), not
+        # two levels above /sys/class/hwmon/hwmonN (that is /sys/class).
         pci = _amd_pci_dir(self.amd)
         busy = hwmon.read_int(pci / "gpu_busy_percent")
         sclk = hwmon.read_int(self.amd / "freq1_input")

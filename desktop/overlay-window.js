@@ -65,16 +65,16 @@ function overlayPosition(bounds, size, anchor, offset, margin = MARGIN) {
   };
 }
 
-// Desplazamiento permitido desde el anclaje para que la ventana (`size`) quepa entera en `bounds`:
-// { x: [min, max], y: [min, max] } en DIP, acotado a ±OFFSET_MAX. El editor lo usa como límites de
-// los campos; overlayPosition sigue recortando por si el tamaño cambia después.
+// Offset allowed from the anchor so the window (`size`) fits entirely in `bounds`:
+// { x: [min, max], y: [min, max] } in DIP, bounded to ±OFFSET_MAX. The editor uses it as the
+// field limits; overlayPosition keeps clamping in case the size changes later.
 function offsetRange(bounds, size, anchor, margin = MARGIN) {
   const b = bounds;
   const { width: w, height: h } = size;
   const base = overlayPosition(b, size, anchor, null, margin);
   const span = (lo, hi) => {
     const r = [clamp(lo, -OFFSET_MAX, OFFSET_MAX), clamp(hi, -OFFSET_MAX, OFFSET_MAX)];
-    return r[0] > r[1] ? [0, 0] : r; // ventana más grande que el monitor: no hay margen
+    return r[0] > r[1] ? [0, 0] : r; // window larger than the monitor: no room
   };
   return {
     x: span(b.x - base.x, b.x + b.width - w - base.x),

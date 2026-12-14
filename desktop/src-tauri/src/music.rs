@@ -1,12 +1,12 @@
-//! Modo música del teclado Aura (port de startMusicMode de main.js y del motor desktop/aura-music.js):
-//! captura el monitor del sink por defecto (nunca el micrófono) y, por bloque PCM, calcula el
-//! fotograma deseado con el modelo puro de music_zones.rs (1 zona = modo de siempre; con opciones:
-//! colores por zona según bandas de frecuencia y/o arcoíris). Brillo por D-Bus (~20 ms) y color con
-//! rog_monitor.aura (asusctl, opcionalmente con --zone).
+//! Aura keyboard music mode (port of startMusicMode from main.js and of the desktop/aura-music.js engine):
+//! captures the monitor of the default sink (never the microphone) and, for each PCM block, computes the
+//! wanted frame with the pure model in music_zones.rs (1 zone = the original mode; with options:
+//! colours per zone from frequency bands and/or rainbow). Brightness over D-Bus (~20 ms) and colour with
+//! rog_monitor.aura (asusctl, optionally with --zone).
 //!
-//! Cadencia idéntica a Electron: nunca dos escrituras en vuelo, al menos MIN_GAP_MS entre tandas y
-//! como mucho un brillo + UN color por tanda (con N zonas, la zona que más se aleja de lo escrito).
-//! Si una escritura con --zone falla, las zonas se apagan para la sesión y no se reintentan.
+//! Same cadence as Electron: never two writes in flight, at least MIN_GAP_MS between batches and
+//! at most one brightness + ONE colour per batch (with N zones, the zone furthest from what was written).
+//! If a write with --zone fails, zones are switched off for the session and not retried.
 
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
@@ -23,8 +23,8 @@ use crate::util::{append_error_log, run_app, run_json_module, sv, which};
 
 pub const MIN_GAP_MS: f64 = 90.0;
 
-/// readPcm de aura-music.js: hasta `max_samples` muestras normalizadas y el pico de TODO el bloque
-/// (s16le; un byte impar al final se ignora).
+/// readPcm from aura-music.js: up to `max_samples` normalized samples and the peak of the WHOLE block
+/// (s16le; an odd byte at the end is ignored).
 pub fn read_pcm(buf: &[u8], max_samples: usize) -> (Vec<f64>, f64) {
     let mut samples = Vec::with_capacity(max_samples.min(buf.len() / 2));
     let mut peak = 0.0f64;
@@ -38,7 +38,7 @@ pub fn read_pcm(buf: &[u8], max_samples: usize) -> (Vec<f64>, f64) {
     (samples, peak)
 }
 
-/// [cmd, args] de la primera herramienta de captura, siempre del monitor del sink.
+/// [cmd, args] of the first capture tool, always from the sink monitor.
 pub fn pick_capture(has: impl Fn(&str) -> bool, sink: Option<&str>) -> Option<(String, Vec<String>)> {
     let props = ["-P", "{ stream.capture.sink = true }"];
     let fmt = ["--rate", "22050", "--channels", "1", "--format", "s16"];
@@ -66,7 +66,7 @@ pub fn pick_capture(has: impl Fn(&str) -> bool, sink: Option<&str>) -> Option<(S
     None
 }
 
-/// Fotograma deseado: brillo global + un color por zona (1 si no hay zonas).
+/// Wanted frame: global brightness + one colour per zone (1 if there are no zones).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MusicFrame {
     pub brightness: &'static str,
@@ -76,12 +76,12 @@ pub struct MusicFrame {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ColourWrite {
     pub idx: usize,
-    /// None = sin --zone (modo de siempre o zonas apagadas).
+    /// None = no --zone (original mode or zones switched off).
     pub zone: Option<String>,
     pub colour: String,
 }
 
-/// Una tanda: como mucho un brillo y UN color.
+/// One batch: at most one brightness and ONE colour.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WritePlan {
     pub brightness: &'static str,
@@ -95,8 +95,8 @@ pub struct ColourOutcome {
     pub zone_failed: bool,
 }
 
-/// Motor del modo música (createMusicEngine de aura-music.js) sin E/S: `feed` decide la tanda,
-/// el llamador la escribe y devuelve el resultado con `finish`.
+/// Music-mode engine (createMusicEngine from aura-music.js) without I/O: `feed` decides the batch,
+/// the caller writes it and returns the result with `finish`.
 pub struct Engine {
     options: MusicOptions,
     base_colour: String,
@@ -115,7 +115,7 @@ pub struct Engine {
     bass_edges: Option<Vec<(usize, usize)>>,
 }
 
-/// `base.colour || 'ff5500'` (también para un color numérico, como String() en JS).
+/// `base.colour || 'ff5500'` (also for a numeric colour, like String() in JS).
 fn base_colour_of(base: &Value) -> String {
     match base.get("colour") {
         Some(Value::String(s)) if !s.is_empty() => s.clone(),
@@ -161,14 +161,14 @@ impl Engine {
         self.zone_ids.len().max(1)
     }
 
-    /// Fotograma deseado; avanza el estado DSP (suavizado, AGC, fase) en cada bloque.
+    /// Wanted frame; advances the DSP state (smoothing, AGC, phase) on each block.
     pub fn compute_frame(&mut self, samples: &[f64], peak: f64, ts: f64) -> MusicFrame {
         let dt = self.last_frame_ts.map_or(0.0, |prev| ts - prev);
         self.last_frame_ts = Some(ts);
         let n = self.zone_count();
         let sens = self.options.sensitivity;
 
-        // Comportamiento de siempre: 1 zona, color base, nivel = pico * sensibilidad.
+        // Original behaviour: 1 zone, base colour, level = peak * sensitivity.
         if n == 1 && !self.options.rainbow {
             let (colour, brightness) = z::single_zone_frame(peak * sens, &self.base_colour);
             return MusicFrame { brightness, colours: vec![colour] };
@@ -197,12 +197,12 @@ impl Engine {
             self.beat = Some(state);
             self.phase = z::advance_phase(self.phase, dt, beat);
         }
-        // Math.max(...levels): con un NaN daría NaN (-> 'low'); los niveles ya vienen acotados.
+        // Math.max(...levels): with a NaN it would give NaN (-> 'low'); the levels are already bounded.
         let loudest = levels.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         MusicFrame { brightness: z::brightness_for_level(loudest), colours: z::zone_colours(&levels, &self.base_colour, self.options.rainbow, self.phase) }
     }
 
-    /// Tanda a escribir para este fotograma, o None (escritura en vuelo, < MIN_GAP_MS o nada nuevo).
+    /// Batch to write for this frame, or None (write in flight, < MIN_GAP_MS or nothing new).
     pub fn plan(&mut self, frame: &MusicFrame, ts: f64) -> Option<WritePlan> {
         if self.applying || ts - self.last_apply_ts < MIN_GAP_MS {
             return None;
@@ -221,14 +221,14 @@ impl Engine {
         })
     }
 
-    /// Un bloque PCM s16le mono: análisis siempre, tanda solo si la cadencia lo permite.
+    /// One mono s16le PCM block: always analysed, a batch only if the cadence allows it.
     pub fn feed(&mut self, pcm: &[u8], ts: f64) -> Option<WritePlan> {
         let (samples, peak) = read_pcm(pcm, z::FFT_SIZE);
         let frame = self.compute_frame(&samples, peak, ts);
         self.plan(&frame, ts)
     }
 
-    /// Resultado de la tanda. Devuelve true si el teclado rechazó --zone y las zonas se apagaron.
+    /// Result of the batch. Returns true if the keyboard rejected --zone and the zones were switched off.
     pub fn finish(&mut self, plan: &WritePlan, brightness_ok: bool, colour: Option<ColourOutcome>) -> bool {
         self.applying = false;
         if plan.write_brightness && brightness_ok {
@@ -243,7 +243,7 @@ impl Engine {
             self.last_brightness = Some(plan.brightness);
             false
         } else if res.zone_failed && !self.zone_ids.is_empty() {
-            // Una sola zona desde ahora, sin reintentos.
+            // A single zone from now on, no retries.
             self.zone_ids.clear();
             self.written.clear();
             self.edges = None;
@@ -287,7 +287,7 @@ fn brightness_num(b: &str) -> Option<u8> {
     }
 }
 
-/// Payload de `rog_monitor.aura apply` para un fotograma (musicWriteColour de main.js).
+/// Payload of `rog_monitor.aura apply` for a frame (musicWriteColour from main.js).
 pub fn colour_payload(base: &Value, zone: Option<&str>, colour: &str, brightness: &str) -> Value {
     let mut payload = base.as_object().cloned().unwrap_or_default();
     payload.insert("effect".into(), json!("static"));
@@ -337,17 +337,17 @@ impl Music {
         };
         let disabled = engine.lock().unwrap().finish(&plan, brightness_ok, colour);
         if disabled {
-            // El teclado rechazó --zone: el motor sigue con 1 zona; queda en el log.
+            // The keyboard rejected --zone: the engine carries on with 1 zone; it stays in the log.
             append_error_log(&ctx, "music-zones-disabled", json!({"zones": raw_zones}));
         }
     }
 
-    /// `on_stop` avisa a la ventana (music-stopped) cuando la captura termina sola.
-    /// `raw_options` = options del renderer ({zones, rainbow, sensitivity}); Null = modo de siempre.
+    /// `on_stop` notifies the window (music-stopped) when the capture ends on its own.
+    /// `raw_options` = the renderer's options ({zones, rainbow, sensitivity}); Null = original mode.
     pub async fn start(self: &Arc<Self>, ctx: Arc<Ctx>, base: Value, raw_options: Value, on_stop: Arc<dyn Fn() + Send + Sync>) -> Value {
         self.stop(&ctx, false).await;
         let base = if base.is_null() { json!({}) } else { base };
-        // Las zonas salen del backend (lecturas D-Bus + ayuda de asusctl), nunca del renderer.
+        // The zones come from the backend (D-Bus reads + asusctl help), never from the renderer.
         let mut raw_zones = json!([]);
         if raw_options.get("zones").and_then(Value::as_bool) == Some(true) {
             let info = run_json_module(&ctx, "rog_monitor.aura", &sv(&["zones"]), 8000).await;
@@ -425,7 +425,7 @@ impl Music {
         let child = self.child.lock().unwrap().take();
         if let Some(mut c) = child {
             if let Some(pid) = c.id() {
-                // SAFETY: kill(2) a nuestro propio hijo.
+                // SAFETY: kill(2) on our own child.
                 unsafe { libc::kill(pid as i32, libc::SIGTERM) };
             }
             let _ = tokio::time::timeout(std::time::Duration::from_millis(500), c.wait()).await;
@@ -448,7 +448,7 @@ impl Music {
     pub fn kill_now(&self) {
         if let Some(c) = self.child.lock().unwrap().as_ref() {
             if let Some(pid) = c.id() {
-                // SAFETY: kill(2) a nuestro propio hijo al salir.
+                // SAFETY: kill(2) on our own child on exit.
                 unsafe { libc::kill(pid as i32, libc::SIGTERM) };
             }
         }
@@ -462,7 +462,7 @@ mod tests {
 
     #[test]
     fn colours_match_aura_color_js() {
-        // valores calculados con desktop/aura-color.js
+        // values computed with desktop/aura-color.js
         assert_eq!(z::brighten("ff5500", 0.0), "ff5500");
         assert_eq!(z::brighten("ff5500", 1.0), "ffb333");
         assert_eq!(z::brighten("#000000", 0.5), "80461a");
@@ -471,14 +471,14 @@ mod tests {
 
     #[test]
     fn read_pcm_matches_aura_music_js() {
-        // pico absoluto y muestras normalizadas, ignora el byte impar
+        // absolute peak and normalized samples, ignores the odd byte
         let mut pcm: Vec<u8> = [16384i16, -32768, 0].iter().flat_map(|s| s.to_le_bytes()).collect();
         pcm.push(7);
         assert_eq!(read_pcm(&pcm, 2), (vec![0.5, -1.0], 1.0));
         assert_eq!(MIN_GAP_MS, 90.0);
     }
 
-    // ---- motor: espejo de desktop/test/aura-music.test.js, con escritores falsos ----
+    // ---- engine: mirror of desktop/test/aura-music.test.js, with fake writers ----
 
     const SIGNALS: &[(&[f64], f64)] = &[
         (&[90.0], 0.8),
@@ -494,7 +494,7 @@ mod tests {
         (&[], 0.0),
         (&[100.0], 1.0),
     ];
-    /// (nombre, opciones, ids de zona, paso en ms, fotogramas esperados, escrituras esperadas)
+    /// (name, options, zone ids, step in ms, expected frames, expected writes)
     type Case = (&'static str, Value, Value, f64, &'static [&'static str], &'static [&'static str]);
 
     fn cases() -> Vec<Case> {
@@ -728,7 +728,7 @@ mod tests {
         json!({"colour": "ff0000", "effect": "static"})
     }
 
-    /// Escribe la tanda con escritores falsos (todo OK salvo lo que diga `colour_ok`) y la anota.
+    /// Writes the batch with fake writers (all OK except what `colour_ok` says) and records it.
     fn write(e: &mut Engine, plan: &WritePlan, log: &mut Vec<String>, colour_ok: impl Fn(&ColourWrite) -> ColourOutcome) -> bool {
         if plan.write_brightness {
             log.push(format!("b:{}", plan.brightness));
@@ -753,13 +753,13 @@ mod tests {
                 let buf = pcm(freqs, *amp);
                 let (samples, peak) = read_pcm(&buf, z::FFT_SIZE);
                 let f = twin.compute_frame(&samples, peak, clock);
-                assert_eq!(format!("{}|{}", f.brightness, f.colours.join(",")), frames[i], "{name}: fotograma {i}");
+                assert_eq!(format!("{}|{}", f.brightness, f.colours.join(",")), frames[i], "{name}: frame {i}");
                 if let Some(plan) = engine.feed(&buf, clock) {
                     write(&mut engine, &plan, &mut log, |_| OK);
                 }
                 clock += step;
             }
-            assert_eq!(log, writes, "{name}: escrituras");
+            assert_eq!(log, writes, "{name}: writes");
         }
     }
 
@@ -775,7 +775,7 @@ mod tests {
             clock += 93.0;
         }
         assert_eq!(log, FALLBACK_WRITES);
-        assert_eq!(disabled, 1, "solo el intento original llevó --zone");
+        assert_eq!(disabled, 1, "only the original attempt carried --zone");
         assert!(e.zone_ids().is_empty());
     }
 
@@ -784,18 +784,18 @@ mod tests {
         let mut e = Engine::new(z::normalize_music_options(&Value::Null), &base(), &Value::Null);
         let loud = pcm(&[440.0], 0.8);
         let quiet = pcm(&[], 0.0);
-        let first = e.feed(&loud, 1000.0).expect("primera tanda");
-        assert_eq!(e.feed(&quiet, 1500.0), None, "escritura aún en vuelo");
+        let first = e.feed(&loud, 1000.0).expect("first batch");
+        assert_eq!(e.feed(&quiet, 1500.0), None, "write still in flight");
         let mut log = Vec::new();
         write(&mut e, &first, &mut log, |_| OK);
-        let second = e.feed(&quiet, 1500.0).expect("ya pasaron > 90 ms");
+        let second = e.feed(&quiet, 1500.0).expect("more than 90 ms have passed");
         write(&mut e, &second, &mut log, |_| OK);
-        assert_eq!(e.feed(&loud, 1510.0), None, "menos de 90 ms desde la última tanda");
-        let third = e.feed(&loud, 1600.0).expect("tercera tanda");
+        assert_eq!(e.feed(&loud, 1510.0), None, "less than 90 ms since the last batch");
+        let third = e.feed(&loud, 1600.0).expect("third batch");
         write(&mut e, &third, &mut log, |_| OK);
         let kinds: Vec<&str> = log.iter().map(|w| &w[..1]).collect();
         assert_eq!(kinds, ["b", "c", "b", "c", "b", "c"]);
-        // nada que escribir si el fotograma no cambió
+        // nothing to write if the frame did not change
         assert_eq!(e.feed(&loud, 2000.0), None);
     }
 
@@ -808,13 +808,13 @@ mod tests {
         assert!(Engine::new(on, &base(), &json!(["Key1", "Key2"])).zone_ids().is_empty());
         assert!(Engine::new(on, &base(), &Value::Null).zone_ids().is_empty());
 
-        // un fallo de color sin zone_failed no apaga nada ni marca la zona como escrita
+        // a colour failure without zone_failed switches nothing off and does not mark the zone as written
         let mut e = Engine::new(on, &base(), &json!(["1", "2"]));
         let plan = e.feed(&pcm(&[90.0], 0.8), 1000.0).unwrap();
         assert!(!e.finish(&plan, true, Some(ColourOutcome { ok: false, zone_failed: false })));
         assert_eq!(e.zone_ids(), ["1", "2"]);
         assert!(e.written.is_empty());
-        // un resultado nulo tampoco
+        // a null result does not either
         let mut e = Engine::new(z::normalize_music_options(&Value::Null), &base(), &Value::Null);
         let plan = e.feed(&pcm(&[90.0], 0.8), 1000.0).unwrap();
         e.finish(&plan, true, None);
@@ -826,7 +826,7 @@ mod tests {
         let mut e = Engine::new(z::normalize_music_options(&Value::Null), &base(), &Value::Null);
         let plan = e.feed(&pcm(&[440.0], 0.8), 1000.0).unwrap();
         e.finish(&plan, false, Some(OK));
-        assert_eq!(e.last_brightness, Some("high"), "el apply de color fija el brillo");
+        assert_eq!(e.last_brightness, Some("high"), "the colour apply sets the brightness");
         let mut e = Engine::new(z::normalize_music_options(&Value::Null), &base(), &Value::Null);
         let plan = e.feed(&pcm(&[440.0], 0.8), 1000.0).unwrap();
         e.finish(&plan, false, Some(ColourOutcome { ok: false, zone_failed: false }));
@@ -842,7 +842,7 @@ mod tests {
         let mut high = Engine::new(z::normalize_music_options(&json!({"sensitivity": 200})), &base(), &Value::Null);
         assert_eq!(low.compute_frame(&[0.0; 2048], 0.2, 0.0).colours[0], z::single_zone_frame(0.1, "ff0000").0);
         assert_eq!(high.compute_frame(&[0.0; 2048], 0.2, 0.0).colours[0], z::single_zone_frame(0.4, "ff0000").0);
-        // sin opciones = modo de siempre (mismos colores que el port anterior frame_for)
+        // no options = original mode (same colours as the previous port frame_for)
         let mut plain = Engine::new(z::normalize_music_options(&Value::Null), &base(), &Value::Null);
         assert_eq!(
             plain.compute_frame(&[], 0.62, 0.0),
@@ -857,7 +857,7 @@ mod tests {
         let mut e = Engine::new(z::normalize_music_options(&json!({"zones": true, "rainbow": true})), &base(), &json!(["1", "2", "3", "4"]));
         let f1 = e.compute_frame(&[0.0; 2048], 0.0, 0.0);
         assert_eq!(f1.colours.len(), 4);
-        assert_eq!(f1.colours.iter().collect::<std::collections::HashSet<_>>().len(), 4, "un tono por zona");
+        assert_eq!(f1.colours.iter().collect::<std::collections::HashSet<_>>().len(), 4, "one hue per zone");
         let f2 = e.compute_frame(&[0.0; 2048], 0.0, 10000.0);
         assert!(e.phase > 0.0);
         assert_ne!(f2.colours, f1.colours);

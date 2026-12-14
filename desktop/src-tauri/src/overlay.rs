@@ -1,6 +1,6 @@
-//! Overlay para juegos (ADR-0007): modelo de métricas, geometría, preferencias y bloques de
-//! MangoHud. Port de desktop/overlay-window.js, desktop/mangohud-block.js y de la parte pura de
-//! desktop/renderer/overlay-metrics.js que usa el proceso principal.
+//! Game overlay (ADR-0007): metrics model, geometry, preferences and MangoHud
+//! blocks. Port of desktop/overlay-window.js, desktop/mangohud-block.js and of the pure part of
+//! desktop/renderer/overlay-metrics.js that the main process uses.
 
 use std::path::Path;
 
@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use crate::util::write_atomic;
 
-// ---------- modelo de métricas (overlay-metrics.js) ----------
+// ---------- metrics model (overlay-metrics.js) ----------
 pub struct Row {
     pub id: &'static str,
     pub color: &'static str,
@@ -64,7 +64,7 @@ pub fn scale_factor(s: &str) -> f64 {
     }
 }
 
-/// Métricas conocidas, en el orden fijo de las filas (normalizeMetrics).
+/// Known metrics, in the fixed row order (normalizeMetrics).
 pub fn normalize_metrics(list: Option<&Value>) -> Vec<String> {
     match list.and_then(Value::as_array) {
         None => DEFAULT_METRICS.iter().map(|s| s.to_string()).collect(),
@@ -72,7 +72,7 @@ pub fn normalize_metrics(list: Option<&Value>) -> Vec<String> {
     }
 }
 
-// ---------- preferencias y geometría (overlay-window.js) ----------
+// ---------- preferences and geometry (overlay-window.js) ----------
 pub const ANCHORS: [&str; 7] = ["top-left", "top-center", "top-right", "center", "bottom-left", "bottom-center", "bottom-right"];
 pub const DEFAULT_ANCHOR: &str = "top-right";
 pub const MARGIN: f64 = 18.0;
@@ -117,7 +117,7 @@ fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
     }
 }
 
-/// Preferencias que llegan por IPC: se valida campo a campo; lo inválido conserva `prev`.
+/// Preferences that arrive over IPC: validated field by field; invalid values keep `prev`.
 pub fn normalize_cfg(c: &Value, prev: &OverlayCfg) -> OverlayCfg {
     let offset = |v: Option<&Value>, old: f64| -> f64 {
         match v {
@@ -165,7 +165,7 @@ pub fn truthy(v: &Value) -> bool {
     }
 }
 
-/// Monitor en coordenadas lógicas (DIP), como `display.bounds` de Electron.
+/// Monitor in logical coordinates (DIP), like Electron's `display.bounds`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Display {
     pub id: f64,
@@ -182,7 +182,7 @@ pub fn sort_displays(list: &[Display]) -> Vec<Display> {
     v
 }
 
-/// (monitor elegido, índice estable, fallback). Si el elegido no existe se cae al primario.
+/// (chosen monitor, stable index, fallback). If the chosen one does not exist, it falls back to the primary.
 pub fn pick_display(displays: &[Display], cfg: &OverlayCfg, primary_id: Option<f64>) -> Option<(Display, usize, bool)> {
     let list = sort_displays(displays);
     if list.is_empty() {
@@ -202,7 +202,7 @@ pub fn pick_display(displays: &[Display], cfg: &OverlayCfg, primary_id: Option<f
     Some((list[index].clone(), index, fallback))
 }
 
-/// Posición (DIP) del overlay en el monitor para un anclaje + offset; nunca fuera del monitor.
+/// Position (DIP) of the overlay on the monitor for an anchor + offset; never outside the monitor.
 pub fn overlay_position(b: &Display, size: (f64, f64), anchor: &str, offset: (f64, f64)) -> (f64, f64) {
     let (w, h) = size;
     let a = if ANCHORS.contains(&anchor) { anchor } else { DEFAULT_ANCHOR };
@@ -220,7 +220,7 @@ pub fn overlay_position(b: &Display, size: (f64, f64), anchor: &str, offset: (f6
     (clamp((x + offset.0).round(), b.x, b.x + b.width - w), clamp((y + offset.1).round(), b.y, b.y + b.height - h))
 }
 
-/// Tamaño medido de la tarjeta del overlay, acotado; sin dato válido, el por defecto.
+/// Measured size of the overlay card, bounded; without a valid value, the default.
 pub fn fit_size(req: Option<&Value>) -> (f64, f64) {
     let w = req.and_then(|r| r.get("width")).and_then(Value::as_f64);
     let h = req.and_then(|r| r.get("height")).and_then(Value::as_f64);
@@ -243,7 +243,7 @@ pub fn display_summary(displays: &[Display], primary_id: Option<f64>) -> Value {
     )
 }
 
-/// Sesión gráfica (para el modo compatibilidad XWayland del overlay).
+/// Graphical session (for the overlay's XWayland compatibility mode).
 pub fn session_info(x11_forced: bool) -> Value {
     let ty = std::env::var("XDG_SESSION_TYPE").unwrap_or_default().to_lowercase();
     let session = if ty == "x11" {
@@ -260,7 +260,7 @@ pub fn session_info(x11_forced: bool) -> Value {
     })
 }
 
-// ---------- bloques de MangoHud (mangohud-block.js) ----------
+// ---------- MangoHud blocks (mangohud-block.js) ----------
 pub struct Markers {
     pub start: &'static str,
     pub end: &'static str,
@@ -295,8 +295,8 @@ fn strip_block(conf: &str, m: &Markers) -> String {
     lines.join("\n")
 }
 
-/// Archivo con el bloque reemplazado por `lines` (o quitado si None/vacío). Las líneas del
-/// usuario no se reescriben y nunca se escribe `exec=` (ADR-0006).
+/// File with the block replaced by `lines` (or removed if None/empty). The user's
+/// lines are not rewritten and `exec=` is never written (ADR-0006).
 pub fn merge_block(conf: &str, m: &Markers, lines: Option<&[String]>) -> String {
     let rest = strip_block(conf, m);
     let block = match lines {
@@ -359,8 +359,8 @@ pub fn game_mode_lines(cfg: &OverlayCfg) -> Vec<String> {
     lines
 }
 
-/// Filas que el modo juego (MangoHud) no refleja: RPM de ASUS y el 1% low (su `fps_metrics`
-/// depende de la versión de MangoHud; mangohud-block.js missingRows).
+/// Rows that game mode (MangoHud) does not reflect: ASUS RPM and the 1% low (its `fps_metrics`
+/// depends on the MangoHud version; mangohud-block.js missingRows).
 pub fn missing_rows(metrics: &[String]) -> Vec<&'static str> {
     let mut out = vec![];
     if metrics.iter().any(|m| m == "fan") {
@@ -376,7 +376,7 @@ pub fn read_enabled(file: &Path, m: &Markers) -> bool {
     std::fs::read_to_string(file).map(|t| has_block(&t, m)).unwrap_or(false)
 }
 
-/// Escribe (atómico) o quita el bloque. Quitar sobre un archivo inexistente no lo crea.
+/// Writes (atomically) or removes the block. Removing on a missing file does not create it.
 pub fn write_block(file: &Path, m: &Markers, lines: Option<&[String]>) -> Value {
     let res = (|| -> std::io::Result<bool> {
         let conf = match std::fs::read_to_string(file) {
@@ -397,7 +397,7 @@ pub fn write_block(file: &Path, m: &Markers, lines: Option<&[String]>) -> Value 
     })();
     match res {
         Ok(enabled) => json!({"ok": true, "enabled": enabled}),
-        // sin ruta del host en el error (llega a la UI): solo código estable + errno
+        // no host path in the error (it reaches the UI): only a stable code + errno
         Err(e) => json!({"ok": false, "code": "mangohud_write_failed", "err": e.raw_os_error().map(|c| format!("E{c}")).unwrap_or_else(|| "io".into())}),
     }
 }
@@ -438,7 +438,7 @@ mod tests {
         assert_eq!(c.corner, "top-right");
         assert_eq!(c.offset_x, 2000.0);
         assert_eq!(c.metrics, vec!["cpu_temp", "fps"]);
-        // 1% low: métrica conocida en la fila FPS (el overlay la recibe tal cual)
+        // 1% low: known metric in the FPS row (the overlay receives it as is)
         let low = normalize_cfg(&json!({"metrics": ["fps_low1", "fps"]}), &prev);
         assert_eq!(low.metrics, vec!["fps", "fps_low1"]);
         assert_eq!(missing_rows(&low.metrics), vec!["low1"]);
@@ -465,7 +465,7 @@ mod tests {
         assert!(has_block(&merged, &FPS_MARKERS));
         let removed = merge_block(&merged, &FPS_MARKERS, None);
         assert_eq!(removed, "fps_limit=60\nlegacy_layout=0\n");
-        // bloque sin cierre: hasta el final
+        // block without an end marker: up to the end
         let broken = format!("a=1\n{}\nfps\n", FPS_MARKERS.start);
         assert_eq!(merge_block(&broken, &FPS_MARKERS, None), "a=1\n");
         assert_eq!(merge_block("", &FPS_MARKERS, None), "");

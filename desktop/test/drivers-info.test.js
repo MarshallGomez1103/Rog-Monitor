@@ -1,6 +1,6 @@
 'use strict';
-// Modal DRIVERS: inventario de solo lectura, órdenes para copiar (nunca se ejecutan) y
-// etiqueta del perfil de plataforma genérico. DOM falso mínimo, sin Electron.
+// DRIVERS modal: read-only inventory, commands to copy (never run) and the
+// label of the generic platform profile. Minimal fake DOM, no Electron.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -29,14 +29,14 @@ const inventory = (extra = {}) => ({
   ...extra,
 });
 
-test('cada texto existe en los 8 idiomas y no está vacío', () => {
+test('every text exists in the 8 languages and is not empty', () => {
   for (const [key, map] of Object.entries(M.TEXT)) {
     assert.deepEqual(Object.keys(map), LANGS, key);
     for (const lang of LANGS) assert.ok(map[lang] && map[lang].trim(), `${key}.${lang}`);
   }
 });
 
-test('viewModel: versiones, estado honesto, firmware y órdenes solo en GPU/red', () => {
+test('viewModel: versions, honest status, firmware and commands only for GPU/network', () => {
   const view = M.viewModel(inventory(), null);
   assert.equal(view.distro, 'Arch Linux · pacman');
   assert.equal(view.kernel.status, 'outdated');
@@ -64,7 +64,7 @@ test('viewModel: versiones, estado honesto, firmware y órdenes solo en GPU/red'
   }
 });
 
-test('render escapa todo, marca desactualizados y ofrece copiar o el actualizador de la distro', () => {
+test('render escapes everything, marks outdated items and offers copy or the distro updater', () => {
   const html = M.render(inventory(), null);
   assert.ok(html.includes('NVIDIA &lt;GA106M&gt;'));
   assert.ok(!html.includes('<GA106M>'));
@@ -81,7 +81,7 @@ test('render escapa todo, marca desactualizados y ofrece copiar o el actualizado
   assert.ok(es.includes('desactualizado'));
 });
 
-test('render corta en 10 filas de drivers', () => {
+test('render cuts at 10 driver rows', () => {
   const many = inventory({ drivers: Array.from({ length: 23 }, (_, i) => ({ category: 'usb', device: 'USB ' + i, driver: 'xhci_hcd', slot: 's' + i })) });
   const count = (html) => (html.match(/data-driver="drv/g) || []).length;
   assert.equal(count(M.render(many, null)), 10);
@@ -89,7 +89,7 @@ test('render corta en 10 filas de drivers', () => {
   assert.equal(count(M.render(many, null, 0)), 0);
 });
 
-test('commandFor devuelve solo órdenes que el inventario trae', () => {
+test('commandFor returns only commands the inventory provides', () => {
   const inv = inventory();
   assert.equal(M.commandFor(inv, 'kernel'), 'sudo pacman -Syu linux');
   assert.equal(M.commandFor(inv, 'asus'), 'sudo pacman -Syu asusctl');
@@ -99,7 +99,7 @@ test('commandFor devuelve solo órdenes que el inventario trae', () => {
   assert.equal(M.commandFor(null, 'kernel'), null);
 });
 
-test('profileView: genérico con opciones sin asus-wmi; ASUS en el resto', () => {
+test('profileView: generic with options without asus-wmi; ASUS otherwise', () => {
   const generic = M.profileView({ asus_profile: 'balanced', platform_profile: { asus_wmi: false, choices: ['low-power', 'balanced', '<x>', 'performance'] } }, null);
   assert.equal(generic.generic, true);
   assert.equal(generic.labelKey, 'common.platform_profile');
@@ -117,7 +117,7 @@ test('profileView: genérico con opciones sin asus-wmi; ASUS en el resto', () =>
   assert.equal(M.profileView(null, null).value, '--');
 });
 
-test('copyText usa el portapapeles y, si falla, el respaldo execCommand', async () => {
+test('copyText uses the clipboard and, if it fails, the execCommand fallback', async () => {
   const written = [];
   assert.equal(await M.copyText('sudo pacman -Syu', null, { clipboard: { writeText: async (v) => { written.push(v); } } }), true);
   assert.deepEqual(written, ['sudo pacman -Syu']);
@@ -162,7 +162,7 @@ function browser({ getDrivers } = {}) {
     async key(key) { for (const fn of listeners.keydown || []) await fn({ key }); } };
 }
 
-test('modal: abre, lee una vez (caché), copia, pagina, relee y cierra con Escape', async () => {
+test('modal: opens, reads once (cache), copies, pages, rereads and closes with Escape', async () => {
   let calls = 0;
   const many = inventory({ drivers: [...inventory().drivers, ...Array.from({ length: 12 }, (_, i) => ({ category: 'usb', device: 'U' + i, driver: 'xhci_hcd' }))] });
   const b = browser({ getDrivers: async () => { calls++; return many; } });
@@ -181,7 +181,7 @@ test('modal: abre, lee una vez (caché), copia, pagina, relee y cierra con Escap
   assert.equal(b.get('status').textContent, M.TEXT['drivers.copied'].en);
   await b.get('body').dispatch('click', { target: { closest: () => null } });
   await b.window.RogDrivers.open(trigger);
-  assert.equal(calls, 1, 'la segunda apertura usa la caché');
+  assert.equal(calls, 1, 'the second open uses the cache');
   await b.get('refresh').dispatch('click');
   assert.equal(calls, 2);
   b.changes.forEach((fn) => fn());
@@ -192,7 +192,7 @@ test('modal: abre, lee una vez (caché), copia, pagina, relee y cierra con Escap
   await b.get('modal').dispatch('click');
 });
 
-test('modal: error del backend o sin canal muestra el aviso, sin filas', async () => {
+test('modal: a backend error or no channel shows the notice, no rows', async () => {
   const b = browser({ getDrivers: async () => ({ ok: false, err: 'boom' }) });
   await b.window.RogDrivers.open();
   assert.equal(b.get('status').textContent, M.TEXT['drivers.error'].en);

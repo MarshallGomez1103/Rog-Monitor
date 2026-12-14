@@ -1,6 +1,6 @@
 'use strict';
-// Tarjeta del overlay compartida (desktop/renderer/overlay-view.js, UMD): la ventana del overlay y la
-// vista previa del editor pintan los mismos nodos; aquí se prueban con un document mínimo falso.
+// Shared overlay card (desktop/renderer/overlay-view.js, UMD): the overlay window and the
+// editor preview paint the same nodes; here they are tested with a minimal fake document.
 const test = require('node:test');
 const assert = require('node:assert');
 const V = require('../renderer/overlay-view.js');
@@ -18,7 +18,7 @@ function fakeDoc() {
 const tree = (n) => ({ cls: n.className, text: n.textContent || undefined, color: n.style.color || undefined,
   data: Object.keys(n.dataset).length ? { ...n.dataset } : undefined, kids: n.children.length ? n.children.map(tree) : undefined });
 
-test('buildRow: etiqueta con su color y una celda por métrica (clave, valor, unidad); nivel solo sobre umbral', () => {
+test('buildRow: label with its colour and one cell per metric (key, value, unit); level only above a threshold', () => {
   const doc = fakeDoc();
   const [cpu] = M.rows({ cpu: { usage: 37, avg: 95 } }, ['cpu_usage', 'cpu_temp']);
   const row = V.buildRow(doc, cpu);
@@ -33,7 +33,7 @@ test('buildRow: etiqueta con su color y una celda por métrica (clave, valor, un
   assert.deepStrictEqual(cell.children.map((c) => [c.className, c.textContent]), [['k', 'RD'], ['v', '1.0'], ['u', 'MB/s']]);
 });
 
-test('paint: reemplaza las filas del host en el orden recibido; sin host o sin filas no rompe', () => {
+test('paint: replaces the host rows in the order received; no host or no rows does not break', () => {
   const doc = fakeDoc();
   const host = doc.createElement('div');
   V.paint(host, M.rows(M.SAMPLE_STATS, ['fps', 'cpu_temp'], null, ['fps', 'cpu']), doc);
@@ -43,7 +43,7 @@ test('paint: reemplaza las filas del host en el orden recibido; sin host o sin f
   assert.doesNotThrow(() => V.paint(null, [], doc));
 });
 
-test('cardClass / profileText: clases de la tarjeta por piel; perfil en mayúsculas o "—"', () => {
+test('cardClass / profileText: card classes by skin; profile in upper case or "—"', () => {
   assert.strictEqual(V.cardClass('compact'), 'card ovc skin-compact');
   assert.strictEqual(V.cardClass(undefined), 'card ovc skin-mango');
   assert.strictEqual(V.profileText({ asus_profile: 'balanced' }), 'BALANCED');

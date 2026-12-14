@@ -1,4 +1,4 @@
-"""Profundidad de discos: temperatura de todos los discos, TRIM y autoprueba SMART (fixtures)."""
+"""Disk depth: temperature of every disk, TRIM and SMART self-test (fixtures)."""
 
 import json
 import os
@@ -36,13 +36,13 @@ class Temps(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.sys = Path(self.tmp.name)
-        # NVMe: hwmon colgado del controlador (block/nvme0n1/device -> nvme0)
+        # NVMe: hwmon hanging off the controller (block/nvme0n1/device -> nvme0)
         write(self.sys, "block/nvme0n1/device/hwmon3/name", "nvme\n")
         write(self.sys, "block/nvme0n1/device/hwmon3/temp1_input", "41850\n")
-        # SATA con drivetemp: hwmon bajo el dispositivo SCSI
+        # SATA with drivetemp: hwmon under the SCSI device
         write(self.sys, "block/sda/device/hwmon/hwmon5/name", "drivetemp\n")
         write(self.sys, "block/sda/device/hwmon/hwmon5/temp1_input", "35000\n")
-        # sensor roto (fuera de rango) y disco sin sensor
+        # broken sensor (out of range) and a disk without a sensor
         write(self.sys, "block/sdb/device/hwmon/hwmon6/name", "drivetemp\n")
         write(self.sys, "block/sdb/device/hwmon/hwmon6/temp1_input", "-100000\n")
         (self.sys / "block/sdc/device").mkdir(parents=True)
@@ -55,19 +55,19 @@ class Temps(unittest.TestCase):
         self.assertTrue(nvme["path"].endswith("block/nvme0n1/device/hwmon3/temp1_input"))
         self.assertEqual(temps.info("sda")["source"], "drivetemp")
         cache = {"temp_c": 33, "age_s": 7200}
-        broken = temps.info("sdb", smart_cached=cache)  # sensor roto -> caché SMART con edad
+        broken = temps.info("sdb", smart_cached=cache)  # broken sensor -> SMART cache with age
         self.assertEqual((broken["c"], broken["source"], broken["age_s"]), (33, "smart_cache", 7200))
         self.assertEqual(temps.info("sdc"), {"c": None, "source": None, "path": None, "age_s": None})
         self.assertEqual(temps.info("sdc", smart_cached={"temp_c": None})["source"], None)
-        # NVMe multipath sin hwmon bajo block/: temperatura del controlador ya leída
+        # NVMe multipath without hwmon under block/: controller temperature already read
         multi = temps.info("nvme1n1", {"nvme1": 50.0})
         self.assertEqual((multi["c"], multi["source"]), (50.0, "hwmon"))
-        # las rutas se cachean; tras HWMON_RESCAN_S se redescubren (hotplug)
+        # paths are cached; after HWMON_RESCAN_S they are rediscovered (hotplug)
         write(self.sys, "block/sdc/device/hwmon/hwmon9/temp1_input", "30000\n")
         self.assertIsNone(temps.info("sdc")["c"])
         clock.t += disk_depth.HWMON_RESCAN_S + 1
         found = temps.info("sdc")
-        self.assertEqual((found["c"], found["source"]), (30.0, "hwmon"))  # sin `name`: hwmon
+        self.assertEqual((found["c"], found["source"]), (30.0, "hwmon"))  # no `name`: hwmon
         write(self.sys, "block/sdc/device/hwmon/hwmon9/temp1_input", "garbage\n")
         self.assertIsNone(temps.info("sdc")["c"])
 
@@ -94,7 +94,7 @@ class Trim(unittest.TestCase):
         self.assertIn("--timestamp=unix", run.calls[0])
         self.assertEqual(run.calls[0][:3], ["systemctl", "show", "fstrim.timer"])
         self.assertIn("LastTriggerUSec", t["source"])
-        # systemd viejo: rechaza --timestamp -> reintento sin él; fechas en texto se conservan
+        # old systemd: rejects --timestamp -> retry without it; text dates are kept
         old = FakeRunner([None, "LastTriggerUSec=Mon 2025-12-01 00:00:00 -05\nNextElapseUSecRealtime=\n"
                                 "ActiveState=active\nLoadState=loaded\n"])
         t = read_trim_timer(old, has_systemd=lambda: True)
@@ -109,7 +109,7 @@ class Trim(unittest.TestCase):
         self.assertEqual(read_trim_timer(FakeRunner([None, None]), True)["reason"], "error")
         none = FakeRunner([])
         self.assertEqual(read_trim_timer(none, has_systemd=False)["reason"], "no_systemd")
-        self.assertEqual(none.calls, [])  # sin systemd no se lanza nada
+        self.assertEqual(none.calls, [])  # without systemd nothing is started
         with mock.patch.object(disk_depth, "_has_systemd", return_value=False):
             self.assertEqual(read_trim_timer(none)["reason"], "no_systemd")
 
@@ -125,7 +125,7 @@ class Trim(unittest.TestCase):
                   "tmpfs /tmp tmpfs rw,discard 0 0\n"
                   "/dev/sdc1 /mnt/c vfat rw 0 0\n"
                   "broken line\n")
-            got = continuous_trim(str(proc), "/nonexistent")  # sin sysfs: heurística por nombre
+            got = continuous_trim(str(proc), "/nonexistent")  # no sysfs: name heuristic
         self.assertEqual([(g["mount"], g["option"]) for g in got],
                          [("/", "discard=async"), ("/home", "discard=async"), ("/mnt/My Data", "discard")])
         self.assertEqual([g["device"] for g in got], ["nvme0n1", "nvme0n1", "sda"])
@@ -175,7 +175,7 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(bad, {"count": None, "in_progress": False, "remaining_percent": None,
                                "last": {"type": None, "result": None, "passed": None,
                                         "power_on_hours": None, "hours_ago": None}})
-        # horas actuales menores que las de la prueba (caché incoherente): sin «hace»
+        # current hours lower than the test's (inconsistent cache): no "ago"
         self.assertIsNone(normalize_self_test({"last": {"power_on_hours": 50}}, 10)["last"]["hours_ago"])
         self.assertEqual(len(normalize_self_test({"last": {"type": "x" * 300}})["last"]["type"]), 80)
 
@@ -214,7 +214,7 @@ def sys_state(**over):
             {"dev": "sda", "temp_info": {"c": 35, "source": "drivetemp"}},
             {"dev": "sdb", "temp_info": {"c": 33, "source": "smart_cache", "age_s": 7300}},
             {"dev": "sdc", "temp_info": {"c": None, "source": None}},
-            {"dev": "old"},  # backend viejo sin temp_info
+            {"dev": "old"},  # old backend without temp_info
         ],
         "trim": {"timer": {"available": True, "active_state": "active", "last_epoch": 1765090801,
                            "next_epoch": 1765695600},
@@ -297,7 +297,7 @@ class SysReaderIntegration(unittest.TestCase):
                 self.assertEqual(snap["disk_io"][0]["temp_info"]["source"], "smart_cache")
                 self.assertEqual(snap["disk_io"][0]["temp_info"]["c"], 31)
                 self.assertIsNone(snap["disks"][0]["temp_info"]["c"])
-                r.trim.read.side_effect = RuntimeError("boom")  # TRIM nunca tumba `sys`
+                r.trim.read.side_effect = RuntimeError("boom")  # TRIM never takes down `sys`
                 self.assertIsNone(r.read()["trim"])
         json.dumps(snap)
 

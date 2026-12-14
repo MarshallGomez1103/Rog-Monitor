@@ -1,6 +1,6 @@
-//! Cerrar un proceso del usuario con confirmación (port de desktop/process-actions.js):
-//! identidad leída de /proc dos veces (antes y después de confirmar), solo procesos propios,
-//! SIGTERM y nunca a otro proceso que haya reutilizado el PID.
+//! Ending a user process with confirmation (port of desktop/process-actions.js):
+//! identity read from /proc twice (before and after confirming), own processes only,
+//! SIGTERM and never to another process that reused the PID.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -21,7 +21,7 @@ pub fn result(code: &str, ok: bool) -> Value {
     json!({"ok": ok, "reason_code": code})
 }
 
-/// PID válido: entero > 1, como número o cadena decimal sin ceros a la izquierda.
+/// Valid PID: integer > 1, as a number or a decimal string without leading zeros.
 pub fn process_pid(v: &Value) -> Option<i32> {
     let n = match v {
         Value::String(s) => {
@@ -85,7 +85,7 @@ pub fn read_identity(pid: i32, proc_root: &Path) -> Option<Identity> {
     Some(Identity { pid, name, uids: [uids[0], uids[1], uids[2], uids[3]], starttime: start1, exe })
 }
 
-/// Textos del diálogo (mismo catálogo que renderer/process-action-view.js).
+/// Dialog texts (same catalogue as renderer/process-action-view.js).
 pub fn confirm_text(lang: &str, name: &str, pid: i32) -> (String, String, String) {
     let code = lang.to_lowercase();
     let code = code.split(['-', '_']).next().unwrap_or("en");
@@ -113,7 +113,7 @@ impl Default for Killer {
 }
 
 impl Killer {
-    /// `confirm` muestra el diálogo y devuelve si el usuario aceptó.
+    /// `confirm` shows the dialog and returns whether the user accepted.
     pub async fn terminate<F, Fut>(&self, value: &Value, uid: u32, proc_root: &Path, confirm: F) -> Value
     where
         F: FnOnce(Identity) -> Fut,
@@ -140,7 +140,7 @@ impl Killer {
             if cur.starttime != first.starttime || cur.exe != first.exe || cur.name != first.name {
                 return result("process_changed", false);
             }
-            // SAFETY: kill(2) sobre un pid verificado; no toca memoria.
+            // SAFETY: kill(2) on a verified pid; does not touch memory.
             if unsafe { libc::kill(pid, libc::SIGTERM) } == 0 {
                 return result("signal_sent", true);
             }
@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn identity_of_self_and_fake_proc() {
-        let me = read_identity(std::process::id() as i32, Path::new("/proc")).expect("propio proceso");
+        let me = read_identity(std::process::id() as i32, Path::new("/proc")).expect("own process");
         assert_eq!(me.uids[0], unsafe { libc::getuid() });
         let root = std::env::temp_dir().join(format!("rogproc-{}", std::process::id()));
         let base = root.join("4242");

@@ -41,7 +41,7 @@ DEFAULT_MAX_ENTRIES = 5_000_000
 TOP_FILES = 50
 TOP_EXTENSIONS = 30
 MAX_SAMPLES = 20
-CHECK_EVERY = 256  # entradas entre comprobaciones de reloj / cancelación
+CHECK_EVERY = 256  # entries between clock / cancel checks
 PROGRESS_INTERVAL_S = 0.25
 
 
@@ -54,7 +54,7 @@ class ScanError(Exception):
 
 
 def _entry_stat(entry: os.DirEntry) -> os.stat_result:
-    # Punto único (los tests lo sustituyen para simular otro st_dev).
+    # Single point (the tests replace it to simulate another st_dev).
     return entry.stat(follow_symlinks=False)
 
 
@@ -93,14 +93,14 @@ class _Frame:
         self.path = path
         self.name = name
         self.depth = depth
-        self.pending: list[tuple[str, int]] | None = None  # subcarpetas por visitar (None = aún sin leer)
-        self.own = own  # tamaño del propio directorio (sus bloques)
-        self.files = 0  # bytes de archivos directos
-        self.dirs = 0  # bytes de subcarpetas terminadas
-        self.heap: list[tuple[int, int, str]] = []  # top-N archivos directos (min-heap)
-        self.other_size = 0  # archivos directos que no entraron en el top-N
+        self.pending: list[tuple[str, int]] | None = None  # subfolders to visit (None = not read yet)
+        self.own = own  # size of the directory itself (its blocks)
+        self.files = 0  # bytes of direct files
+        self.dirs = 0  # bytes of finished subfolders
+        self.heap: list[tuple[int, int, str]] = []  # top-N direct files (min-heap)
+        self.other_size = 0  # direct files that did not make the top-N
         self.other_count = 0
-        self.children: list[dict] = []  # subcarpetas terminadas (ya recortadas)
+        self.children: list[dict] = []  # finished subfolders (already trimmed)
         self.total_files = 0
         self.total_dirs = 0
         self.seq = 0
@@ -126,7 +126,7 @@ class DiskScanner:
         self.progress_interval = progress_interval
         self.virtual_roots = tuple(virtual_roots)
         self.clock = clock
-        # contadores
+        # counters
         self.entries = 0
         self.bytes = 0
         self.files = 0
@@ -184,7 +184,7 @@ class DiskScanner:
             key = (st.st_dev, st.st_ino)
             if key in self._seen_inodes:
                 self.hardlinks_skipped += 1
-                return  # enlace duro ya contado (como du)
+                return  # hard link already counted (like du)
             self._seen_inodes.add(key)
         size = allocated_size(st)
         self.files += 1
@@ -250,7 +250,7 @@ class DiskScanner:
                         if len(self.skipped_virtual) < MAX_SAMPLES:
                             self.skipped_virtual.append(entry.path)
                         continue
-                    # nombre + tamaño propio de la subcarpeta (así no se repite el lstat)
+                    # name + the subfolder's own size (so the lstat is not repeated)
                     pending.append((entry.name, allocated_size(st)))
                 else:
                     self._add_file(frame, entry.name, frame.path, st)
@@ -313,7 +313,7 @@ class DiskScanner:
                 self.bytes += child.own
                 stack.append(child)
                 continue
-            # carpeta terminada (o parada): cerrar y subir el nodo al padre
+            # folder finished (or stopped): close it and move the node up to the parent
             stack.pop()
             node = self._finish(frame)
             if stack:
@@ -406,7 +406,7 @@ def main(argv=None) -> int:
 
     if args.nice > 0:
         try:
-            os.nice(args.nice)  # cede CPU al resto (el stream de telemetría incluido)
+            os.nice(args.nice)  # yields CPU to everything else (telemetry stream included)
         except OSError:
             pass
     cancelled = {'flag': False}
@@ -419,7 +419,7 @@ def main(argv=None) -> int:
     signal.signal(signal.SIGINT, on_signal)
 
     def cancel() -> bool:
-        # cancelado por señal, o el proceso padre murió (huérfano: no seguir leyendo el disco)
+        # cancelled by a signal, or the parent process died (orphan: stop reading the disk)
         return cancelled['flag'] or os.getppid() != parent
 
     try:

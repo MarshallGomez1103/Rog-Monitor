@@ -646,7 +646,7 @@ class HandleKey(AppCase):
         self.app._drain_profile_results()
         return cycle, sending
 
-    def test_p_exito_cambia_perfil_avisa_y_registra(self):
+    def test_p_success_changes_profile_notifies_and_logs(self):
         cycle, sending = self._press_p((True, "performance"))
         cycle.assert_called_once_with("balanced")
         self.assertEqual(sending, "Switching profile to performance…")
@@ -659,7 +659,7 @@ class HandleKey(AppCase):
         self.assertEqual(self.app.message, "Could not set profile: performance")
         self.app.alerts.log.assert_not_called()
 
-    def test_p_no_congela_la_ui_y_no_apila_cambios(self):
+    def test_p_does_not_freeze_the_ui_or_stack_changes(self):
         import threading
         gate = threading.Event()
         calls = []
@@ -670,8 +670,8 @@ class HandleKey(AppCase):
             return True, "performance"
 
         with mock.patch.object(app.actions, "cycle_profile", side_effect=slow):
-            self.app.handle_key("p", self.state())   # vuelve al instante
-            self.app.handle_key("p", self.state())   # ignorado: hay un cambio en curso
+            self.app.handle_key("p", self.state())   # returns at once
+            self.app.handle_key("p", self.state())   # ignored: a change is in progress
             self.assertTrue(self.app._profile_thread.is_alive())
             gate.set()
             self.app._profile_thread.join(5)

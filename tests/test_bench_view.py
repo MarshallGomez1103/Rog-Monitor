@@ -1,4 +1,4 @@
-"""Informe de terminal del benchmark (bench_view) y paridad de textos con la app."""
+"""Benchmark terminal report (bench_view) and text parity with the app."""
 
 import re
 import unittest
@@ -64,7 +64,7 @@ class Labels(unittest.TestCase):
         js = (ROOT / "desktop/renderer/bench-detail.js").read_text()
         for key, tr in bv.LABELS.items():
             if key.startswith("bench.view."):
-                continue   # solo terminal
+                continue   # terminal only
             self.assertIn(f"'{key}'", js, key)
             self.assertIn(tr["es"].replace("'", "\\'"), js, key)
 

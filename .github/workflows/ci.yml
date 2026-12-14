@@ -37,8 +37,8 @@ jobs:
       - name: Validate device_profiles.json
         run: python -c "import json; json.load(open('src/rog_monitor/device_profiles.json')); print('device_profiles.json OK')"
 
-      # packaging/ (Flatpak + plasmoide de Plasma): validación estática. No hay flatpak-builder
-      # (runtimes de cientos de MB y red); appstream y desktop-file-utils vienen del archivo de Ubuntu.
+      # packaging/ (Flatpak + Plasma plasmoid): static validation. No flatpak-builder
+      # (runtimes of hundreds of MB plus network); appstream and desktop-file-utils come from the Ubuntu archive.
       - name: Validate packaging (Flatpak manifest, .desktop, AppStream, plasmoid metadata)
         run: |
           python -m json.tool packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json > /dev/null
@@ -118,7 +118,7 @@ jobs:
           path: ${{ runner.temp }}/e2e/e2e-smoke.png
           if-no-files-found: ignore
 
-  # TUI en Windows (solo lectura): WinAPI real por ctypes, sin dependencias nuevas.
+  # TUI on Windows (read-only): real WinAPI through ctypes, no new dependencies.
   tui-windows:
     runs-on: windows-latest
     steps:
@@ -150,7 +150,7 @@ jobs:
           python -m rog_monitor --json | python -c "import json,sys; d=json.load(sys.stdin); assert d['cpu']['usage'] is not None or d['cpu']['model']; print('json OK', d['version'])"
           python -m rog_monitor --procs-all | python -c "import json,sys; d=json.load(sys.stdin); assert d['count'] > 5, d; print('procs OK', d['count'])"
 
-  # TUI en otras distros: Python más nuevo (Fedora, Arch/Omarchy) y el /sys real del runner.
+  # TUI on other distros: newer Python (Fedora, Arch/Omarchy) and the runner's real /sys.
   tui-linux-distros:
     runs-on: ubuntu-latest
     strategy:
@@ -186,8 +186,8 @@ jobs:
         run: |
           /tmp/venv/bin/python -m rog_monitor --once | grep -q "ROG MONITOR"
           /tmp/venv/bin/python -m rog_monitor --json | /tmp/venv/bin/python -c "import json,sys; print('json OK', json.load(sys.stdin)['version'])"
-  # Shell Tauri (desktop/src-tauri): formato, clippy sin avisos, pruebas Rust, build release y
-  # arranque real bajo xvfb con el backend Python, midiendo la RAM del árbol de procesos.
+  # Tauri shell (desktop/src-tauri): formatting, clippy with no warnings, Rust tests, release build
+  # and a real launch under xvfb with the Python backend, measuring the RAM of the process tree.
   tauri-shell:
     runs-on: ubuntu-24.04
     defaults:
@@ -245,7 +245,7 @@ jobs:
           desktop/src-tauri/target/release/rog-monitor > "$RUNNER_TEMP/tauri.log" 2>&1 &
           P=$!
           sleep 15
-          kill -0 "$P" || { echo "::error::el shell Tauri terminó al arrancar"; cat "$RUNNER_TEMP/tauri.log"; exit 1; }
+          kill -0 "$P" || { echo "::error::the Tauri shell exited during start-up"; cat "$RUNNER_TEMP/tauri.log"; exit 1; }
           python3 scripts/measure.py --pid "$P" --duration 20 --label tauri | tee "$RUNNER_TEMP/measure.txt"
           kill "$P"; wait "$P" 2>/dev/null
           ! grep -E "panicked|stack overflow" "$RUNNER_TEMP/tauri.log"
@@ -254,8 +254,8 @@ jobs:
           python3 - "$RUNNER_TEMP/measure.txt" <<'PY'
           import json, sys
           m = json.loads(open(sys.argv[1]).read().strip().splitlines()[-1])
-          print(f"PSS medio {m['pss_mb_mean']} MB · CPU {m['cpu_pct_mean']} % · procesos {m['procs_mean']}")
-          # Electron en la misma prueba: ~437 MB. Si Tauri no queda por debajo, algo se rompió.
-          assert m["pss_mb_mean"] < 400, "el shell Tauri usa más RAM de la esperada"
-          assert m["procs_mean"] >= 3, "falta el backend Python o el proceso web"
+          print(f"mean PSS {m['pss_mb_mean']} MB · CPU {m['cpu_pct_mean']} % · processes {m['procs_mean']}")
+          # Electron in the same test: ~437 MB. If Tauri does not stay below that, something broke.
+          assert m["pss_mb_mean"] < 400, "the Tauri shell uses more RAM than expected"
+          assert m["procs_mean"] >= 3, "the Python backend or the web process is missing"
           PY

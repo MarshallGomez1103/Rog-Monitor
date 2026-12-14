@@ -1,5 +1,5 @@
-//! Caché de SMART sin root (port de desktop/smart.js). Solo se guardan lecturas con veredicto
-//! SMART; un fallo nunca pisa datos buenos. Lo lee src/rog_monitor/sysinfo.py (smart_cached).
+//! SMART cache without root (port of desktop/smart.js). Only reads with a SMART verdict
+//! are saved; a failure never overwrites good data. Read by src/rog_monitor/sysinfo.py (smart_cached).
 
 use std::path::{Path, PathBuf};
 
@@ -24,7 +24,7 @@ fn num_json(v: Option<f64>) -> Value {
     }
 }
 
-/// JSON de `smartctl -j -a` -> entrada de caché, o None si no hay veredicto SMART.
+/// JSON from `smartctl -j -a` -> cache entry, or None if there is no SMART verdict.
 pub fn build_entry(j: &Value, now_ms: i64) -> Option<Value> {
     let passed = j.get("smart_status")?.get("passed")?.as_bool()?;
     let empty = Map::new();
@@ -53,7 +53,7 @@ pub fn build_entry(j: &Value, now_ms: i64) -> Option<Value> {
     }))
 }
 
-/// Registra una lectura buena; true si escribió. Nunca falla hacia fuera.
+/// Records a good read; true if it wrote. Never fails outwards.
 pub fn record_smart(file: &Path, device: &str, j: &Value, now_ms: i64) -> bool {
     let Some(entry) = build_entry(j, now_ms) else { return false };
     let mut cache =
@@ -71,7 +71,7 @@ pub fn record_smart(file: &Path, device: &str, j: &Value, now_ms: i64) -> bool {
     write().is_ok()
 }
 
-/// Por qué falló una lectura sin salida útil (códigos que traduce el renderer).
+/// Why a read with no useful output failed (codes the renderer translates).
 pub fn classify_failure(needs_install: bool, err: &str) -> &'static str {
     if needs_install {
         return "needs_install";
@@ -92,7 +92,7 @@ pub fn classify_failure(needs_install: bool, err: &str) -> &'static str {
     "empty"
 }
 
-/// smartctl devuelve JSON aun sin datos; None = el JSON sí trae datos.
+/// smartctl returns JSON even without data; None = the JSON does carry data.
 pub fn no_data_reason(j: &Value) -> Option<String> {
     if !j.is_object() {
         return Some("JSON vacío".into());

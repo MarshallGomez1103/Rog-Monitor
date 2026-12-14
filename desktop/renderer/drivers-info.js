@@ -1,7 +1,7 @@
-/* Inventario de drivers de solo lectura (modal) y etiqueta del perfil de plataforma genérico.
- * La app nunca instala nada: cada driver trae la orden que el usuario puede copiar y ejecutar
- * con su gestor de paquetes. Los datos vienen de `python -m rog_monitor.drivers --json`
- * bajo demanda (canal get-drivers), no del stream de 1 Hz. */
+/* Read-only driver inventory (modal) and the label of the generic platform profile.
+ * The app never installs anything: each driver comes with the command the user can copy and run
+ * with their package manager. The data comes from `python -m rog_monitor.drivers --json`
+ * on demand (get-drivers channel), not from the 1 Hz stream. */
 (function (root) {
   'use strict';
   const LANGS = ['es', 'en', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
@@ -79,7 +79,7 @@
     return { status, text: text('drivers.status_' + status, translate), reason };
   }
 
-  /** Inventario -> filas listas para pintar (sin HTML). */
+  /** Inventory -> rows ready to paint (no HTML). */
   function viewModel(inv, translate = root && root.t) {
     const data = inv && typeof inv === 'object' && !Array.isArray(inv) ? inv : {};
     const unknown = text('drivers.unknown', translate);
@@ -94,7 +94,7 @@
         key: 'drv' + i, category, label: text('drivers.cat_' + category, translate) + ' · ' + (nonempty(d.device) || unknown),
         driver, value: driver ? `${driver} ${nonempty(d.version) || unknown}` : text('drivers.no_driver_bound', translate),
         userspace: nonempty(d.userspace), firmware: nonempty(d.firmware), slot: nonempty(d.slot) || '',
-        // Sin driver el valor ya lo dice: no se repite como estado.
+        // Without a driver the value already says it: it is not repeated as a status.
         status: driver ? st.status : 'no_driver', statusText: driver ? st.text : '',
         reason: driver ? st.reason : '',
         command: driver && WITH_COMMAND.includes(category) ? (nonempty(d.update) || null) : null,
@@ -125,7 +125,7 @@
       `<button class="ghost drivers-copy" type="button" data-copy="${esc(id)}">${esc(text('drivers.copy', translate))}</button></div>`;
   }
 
-  /** HTML del cuerpo; `limit` = filas de drivers visibles (las críticas van primero). */
+  /** HTML of the body; `limit` = visible driver rows (critical ones first). */
   function render(inv, translate = root && root.t, limit = PAGE) {
     const esc = (root ? root.RogUiUtils : require('./ui-utils.js')).escapeHtml;
     const view = viewModel(inv, translate);
@@ -136,7 +136,7 @@
     const status = (label, reason) => label || reason
       ? `<small class="drivers-status">${esc([label, reason].filter(Boolean).join(' — '))}</small>` : '';
     let html = '<dl class="drivers-list">';
-    // La distribución va en el subtítulo del modal (#drivers-sub), no se repite aquí.
+    // The distribution goes in the modal subtitle (#drivers-sub), it is not repeated here.
     html += row('kernel', text('drivers.kernel', translate), view.kernel.release, { cls: flag(view.kernel.status),
       html: status(view.kernel.statusText, view.kernel.reason) + commandHtml(view.kernel.command, 'kernel', esc, translate, view.noCommand) });
     html += row('mesa', text('drivers.mesa', translate), view.mesa, {});
@@ -152,7 +152,7 @@
     return html + `</dl><p class="drivers-note">${esc(text('drivers.note', translate))}</p>`;
   }
 
-  /** Orden a copiar por id de botón (kernel, asus, drvN); null si no hay. */
+  /** Command to copy by button id (kernel, asus, drvN); null if there is none. */
   function commandFor(inv, id) {
     const view = viewModel(inv, null);
     if (id === 'kernel') return view.kernel.command;
@@ -160,7 +160,7 @@
     return view.rows.find((r) => r.key === id)?.command || null;
   }
 
-  /** Etiqueta del perfil: «Perfil ASUS» con asus-wmi (o sin dato); genérica + opciones si no. */
+  /** Profile label: "ASUS profile" with asus-wmi (or no data); generic + options otherwise. */
   function profileView(stats, translate = root && root.t) {
     const info = stats?.platform_profile;
     const current = nonempty(stats?.asus_profile);
@@ -178,7 +178,7 @@
     if (!value) return false;
     try {
       if (nav?.clipboard?.writeText) { await nav.clipboard.writeText(value); return true; }
-    } catch (_) { /* respaldo abajo */ }
+    } catch (_) { /* fallback below */ }
     if (!doc?.createElement) return false;
     const area = doc.createElement('textarea');
     area.value = value; area.setAttribute('readonly', '');

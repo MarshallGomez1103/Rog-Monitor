@@ -1,9 +1,9 @@
-"""Flatpak (packaging/flatpak): coherencia estática del manifiesto, .desktop y metainfo.
+"""Flatpak (packaging/flatpak): static consistency of the manifest, .desktop and metainfo.
 
-No construye nada (flatpak-builder no está en CI): comprueba que el manifiesto sea JSON
-válido, que el id coincida en los tres archivos, que todas las fuentes remotas lleven
-sha256 y versión fijada igual que los lockfiles del repo, y que los permisos por defecto
-sigan siendo "solo monitorizar" (docs/FLATPAK.md explica por qué).
+Builds nothing (flatpak-builder is not in CI): checks that the manifest is valid JSON,
+that the id matches in all three files, that every remote source carries a
+sha256 and a version pinned the same as the repo lockfiles, and that the default permissions
+stay "monitoring only" (docs/FLATPAK.md explains why).
 """
 
 import configparser
@@ -25,7 +25,7 @@ METAINFO = ET.parse(FLATPAK / f"{APP_ID}.metainfo.xml").getroot()
 
 def desktop_entry():
     cp = configparser.ConfigParser(interpolation=None, strict=True)
-    cp.optionxform = str  # las claves de .desktop distinguen mayúsculas
+    cp.optionxform = str  # .desktop keys are case-sensitive
     cp.read(FLATPAK / f"{APP_ID}.desktop", encoding="utf-8")
     return cp["Desktop Entry"]
 
@@ -54,7 +54,7 @@ class Identity(unittest.TestCase):
         self.assertEqual(entry["Type"], "Application")
         self.assertEqual(entry["Exec"].split()[0], MANIFEST["command"])
         self.assertIn(f"/app/bin/{MANIFEST['command']}", "\n".join(MANIFEST["modules"][-1]["build-commands"]))
-        # Igual que desktop/start.sh (--class=rog-monitor): la barra de tareas casa ventana e icono.
+        # Same as desktop/start.sh (--class=rog-monitor): the taskbar matches window and icon.
         self.assertEqual(entry["StartupWMClass"], "rog-monitor")
         self.assertIn("--class=rog-monitor", (FLATPAK / "rog-monitor-desktop.sh").read_text())
 
@@ -66,7 +66,7 @@ class Identity(unittest.TestCase):
         self.assertEqual(METAINFO.find("provides/binary").text, "rog-monitor")
         version = (ROOT / "VERSION").read_text().strip()
         self.assertEqual(METAINFO.find("releases/release").get("version"), version)
-        # La descripción no promete control: el Flatpak es solo monitorización.
+        # The description promises no control: the Flatpak is monitoring only.
         self.assertIn("monitoring only", " ".join(METAINFO.find("description").itertext()))
 
 
@@ -91,7 +91,7 @@ class Sources(unittest.TestCase):
             if name.endswith(".whl"):
                 dist, ver = name.split("-")[:2]
                 wheels[dist.lower().replace("_", "-")] = ver
-                self.assertTrue(name.endswith("-py3-none-any.whl"), f"{name}: rueda pura, sin binarios")
+                self.assertTrue(name.endswith("-py3-none-any.whl"), f"{name}: pure wheel, no binaries")
         self.assertEqual(wheels, lock)
 
     def test_electron_zip_matches_package_lock(self):
@@ -121,8 +121,8 @@ class Permissions(unittest.TestCase):
     ARGS = MANIFEST["finish-args"]
 
     def test_default_is_monitoring_only(self):
-        # Ninguno de estos va en el manifiesto: escapar del sandbox (flatpak-spawn --host),
-        # todo el home/host, todos los dispositivos, red o bus de sistema. Son opt-in del usuario.
+        # None of these goes in the manifest: escaping the sandbox (flatpak-spawn --host),
+        # the whole home/host, all devices, network or the system bus. They are user opt-ins.
         forbidden = re.compile(
             r"^--(talk-name=org\.freedesktop\.Flatpak|filesystem=(host|home|/)|device=all|"
             r"share=network|socket=system-bus|socket=session-bus|system-talk-name=|allow=devel)"
@@ -150,7 +150,7 @@ class Permissions(unittest.TestCase):
 
 
 class LauncherEnv(unittest.TestCase):
-    """flatpak-env.sh con un HOME falso: enlaza la config de Python a la del host, una vez."""
+    """flatpak-env.sh with a fake HOME: links Python's config to the host's, once."""
 
     def run_env(self, home, **extra):
         env = {"PATH": "/usr/bin:/bin", "HOME": str(home), **extra}
@@ -168,7 +168,7 @@ class LauncherEnv(unittest.TestCase):
             self.assertEqual(out, "/app/lib/rog-monitor/src:/x")
             self.assertEqual(os.readlink(sandbox_cfg / "rog-monitor"), str(home / ".config" / "rog-monitor"))
             self.assertEqual(os.readlink(sandbox_data / "rog-monitor"), str(home / ".local" / "share" / "rog-monitor"))
-            # segunda vez: no toca nada
+            # second time: touches nothing
             self.run_env(home, XDG_CONFIG_HOME=str(sandbox_cfg), XDG_DATA_HOME=str(sandbox_data))
             self.assertTrue((sandbox_cfg / "rog-monitor").is_symlink())
 
@@ -179,7 +179,7 @@ class LauncherEnv(unittest.TestCase):
             (sandbox_cfg / "rog-monitor").mkdir(parents=True)
             self.run_env(home, XDG_CONFIG_HOME=str(sandbox_cfg), XDG_DATA_HOME=str(home / ".local" / "share"))
             self.assertFalse((sandbox_cfg / "rog-monitor").is_symlink())
-            # XDG_DATA_HOME == ~/.local/share: mismo directorio, sin enlace a sí mismo
+            # XDG_DATA_HOME == ~/.local/share: same directory, no link to itself
             self.assertFalse((home / ".local" / "share" / "rog-monitor").exists())
             self.assertEqual(self.run_env(home), "/app/lib/rog-monitor/src")
 

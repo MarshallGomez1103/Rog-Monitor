@@ -44,7 +44,7 @@ REQUIRED = {
     "gpu.active.vram_total": "num|null", "gpu.active.vram_used": "num|null",
     # profiles / power / fps
     "ppd_profile": "str|null", "asus_profile": "str|null",
-    # platform_profile genérico (aditivo; app.js/ui.py: etiqueta y choices sin asus-wmi)
+    # generic platform_profile (additive; app.js/ui.py: label and choices without asus-wmi)
     "platform_profile": "dict|null", "platform_profile.asus_wmi": "bool",
     "platform_profile.choices": "list",
     "rapl_available": "bool", "cpu_watts": "num|null", "fps": "num|null",

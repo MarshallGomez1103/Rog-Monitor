@@ -1,7 +1,7 @@
-"""Informe de benchmark para la terminal (veredicto + sub-pruebas de CPU); sin hardware.
+"""Benchmark report for the terminal (verdict + CPU sub-tests); no hardware.
 
-LABELS se mezcla en i18n.STRINGS (como cpu_info_view). Las mismas claves y textos
-existen en desktop/renderer/bench-detail.js (tests/test_bench_view.py lo comprueba).
+LABELS is merged into i18n.STRINGS (like cpu_info_view). The same keys and texts
+exist in desktop/renderer/bench-detail.js (tests/test_bench_view.py checks it).
 """
 
 L8 = ("es", "en", "fr", "it", "pt", "zh", "ja", "ko")
@@ -253,7 +253,7 @@ def fmt_num(value, digits: int = 1) -> str:
 
 
 def reason_params(reason: dict) -> dict:
-    """Parámetros de una razón ya formateados para la plantilla i18n."""
+    """Parameters of a reason, already formatted for the i18n template."""
     ghz = _GHZ_PARAMS.get(reason.get("code"), ())
     out = {}
     for key, value in reason.items():
@@ -273,7 +273,7 @@ def reason_text(reason: dict, t) -> str:
     try:
         return t(key).format(**reason_params(reason))
     except (KeyError, IndexError, ValueError):
-        return key   # razón de un esquema más nuevo con otros parámetros
+        return key   # reason from a newer schema with other parameters
 
 
 def verdict_lines(verdict: dict | None, t) -> list[str]:
@@ -295,7 +295,7 @@ def fmt_rate(value, unit: str) -> str:
 
 
 def split_rows(split: dict, t) -> tuple[list[str], list[list[str]]]:
-    """(cabecera, filas) de la tabla por grupo × tipo, valores por hilo."""
+    """(header, rows) of the group × type table, per-thread values."""
     kinds = split.get("kinds") or []
     head = [t("bench.split.col_group"), t("bench.split.col_threads")] + [t(f"bench.split.kind_{k}") for k in kinds]
     rows = []
@@ -324,7 +324,7 @@ def split_lines(split: dict | None, t) -> list[str]:
 
 
 def render_text(result: dict, t) -> str:
-    """Informe de terminal: cabecera, veredicto con razones, percentiles, rendimiento y split."""
+    """Terminal report: header, verdict with reasons, percentiles, throughput and split."""
     if not result.get("ok"):
         return f"{t('bench.view.failed')}: {result.get('err', '')}".rstrip(": ")
     lines = []

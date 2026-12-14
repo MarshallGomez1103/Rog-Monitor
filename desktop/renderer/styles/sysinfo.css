@@ -1,4 +1,4 @@
-/* «Mi sistema» (procedencia) y profundidad de discos. Neutro: solo --hot para datos obsoletos. */
+/* "My system" (provenance) and disk depth. Neutral: only --hot for stale data. */
 .sysinfo-card { width: min(760px, 94vw); max-height: 86vh; overflow-y: auto; }
 .sysinfo-group {
   margin: 14px 0 2px;
@@ -25,7 +25,7 @@
 .sysinfo-source { font-family: var(--mono); font-size: 11px; }
 .sysinfo-stale { color: var(--hot); }
 
-/* Panel de discos: temperaturas de todos los discos + TRIM + autoprueba */
+/* Disks panel: temperatures of all disks + TRIM + self-test */
 .disk-depth {
   margin-top: 0.6rem;
   padding-top: 0.4rem;

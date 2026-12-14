@@ -36,7 +36,7 @@ function fakeTimers() {
   };
 }
 
-test('validateScanPath: rechaza entradas inválidas y resuelve la raíz', () => {
+test('validateScanPath: rejects invalid input and resolves the root', () => {
   const dir = tmpTree();
   const real = fs.realpathSync(dir);
   assert.deepEqual(validateScanPath(dir, fs), { ok: true, path: real });
@@ -55,7 +55,7 @@ test('validateScanPath: rechaza entradas inválidas y resuelve la raíz', () => 
   assert.equal(isVirtual('/run/user/1000'), true);
 });
 
-test('cleanProgress: solo números finitos y ruta acotada', () => {
+test('cleanProgress: only finite numbers and a bounded path', () => {
   const p = cleanProgress({ entries: 5, bytes: -1, files: NaN, dirs: '3', errors: 2, elapsed_s: 1.5, current: 'x'.repeat(2000), extra: 1 }, 7);
   assert.deepEqual(Object.keys(p).sort(), ['bytes', 'current', 'dirs', 'elapsed_s', 'entries', 'errors', 'files', 'id']);
   assert.equal(p.id, 7); assert.equal(p.entries, 5); assert.equal(p.bytes, 0); assert.equal(p.files, 0); assert.equal(p.dirs, 0);
@@ -79,7 +79,7 @@ function manager(extra = {}) {
   return { m, procs, calls, progress, done, timers };
 }
 
-test('start: argv sin shell, progreso reenviado y resultado final', () => {
+test('start: argv without a shell, progress forwarded and final result', () => {
   const dir = tmpTree();
   const { m, procs, calls, progress, done, timers } = manager();
   const r = m.start(dir);
@@ -106,17 +106,17 @@ test('start: argv sin shell, progreso reenviado y resultado final', () => {
   assert.equal(done[0].cancelled, false);
   assert.equal(done[0].result.total_bytes, 1);
   assert.equal(m.isRunning(), false);
-  assert.equal(timers.pending.size, 0); // el temporizador de seguridad se limpia
+  assert.equal(timers.pending.size, 0); // the safety timer is cleared
 });
 
-test('start: valida antes de lanzar nada', () => {
+test('start: validates before launching anything', () => {
   const { m, calls } = manager();
   assert.equal(m.start('relative').reason, 'not_absolute');
   assert.equal(m.start({ path: '/' }).reason, 'invalid_path');
   assert.equal(calls.length, 0);
 });
 
-test('error del escáner y caída sin resultado', () => {
+test('scanner error and crash without a result', () => {
   const dir = tmpTree();
   const { m, procs, done } = manager();
   m.start(dir);
@@ -137,19 +137,19 @@ test('error del escáner y caída sin resultado', () => {
   assert.equal(done[3].err, 'exit 9');
 });
 
-test('cancel: SIGTERM, resultado parcial y SIGKILL si no sale', () => {
+test('cancel: SIGTERM, partial result and SIGKILL if it does not exit', () => {
   const dir = tmpTree();
   const { m, procs, done, timers } = manager({ killGraceMs: 50 });
   assert.equal(m.cancel().reason, 'idle');
   m.start(dir);
   assert.equal(m.cancel().ok, true);
-  assert.equal(m.cancel().ok, true); // segunda vez: no repite señales
+  assert.equal(m.cancel().ok, true); // second time: does not repeat signals
   assert.deepEqual(procs[0].signals, ['SIGTERM']);
   timers.fire(50);
   assert.deepEqual(procs[0].signals, ['SIGTERM', 'SIGKILL']);
   procs[0].emit('close', null);
   assert.deepEqual([done[0].ok, done[0].cancelled, done[0].reason], [false, true, 'cancelled']);
-  // cancelado pero el escáner alcanzó a imprimir el árbol parcial
+  // cancelled, but the scanner managed to print the partial tree
   m.start(dir);
   m.cancel();
   procs[1].stdout.emit('data', Buffer.from(JSON.stringify({ type: 'result', ok: true, partial: true, stop_reason: 'cancelled', tree: {} }) + '\n'));
@@ -159,7 +159,7 @@ test('cancel: SIGTERM, resultado parcial y SIGKILL si no sale', () => {
   assert.equal(done[1].result.stop_reason, 'cancelled');
 });
 
-test('red de seguridad: el plazo duro cancela', () => {
+test('safety net: the hard deadline cancels', () => {
   const dir = tmpTree();
   const { m, procs, timers } = manager({ hardTimeoutMs: 999 });
   m.start(dir);
@@ -167,7 +167,7 @@ test('red de seguridad: el plazo duro cancela', () => {
   assert.deepEqual(procs[0].signals, ['SIGTERM']);
 });
 
-test('spawn que lanza: error sin quedar ocupado', () => {
+test('spawn that throws: error without staying busy', () => {
   const dir = tmpTree();
   const { m } = manager({ spawn: () => { throw new Error('EACCES'); } });
   const r = m.start(dir);
@@ -175,7 +175,7 @@ test('spawn que lanza: error sin quedar ocupado', () => {
   assert.equal(m.isRunning(), false);
 });
 
-test('main.js: canales IPC cableados al gestor (sin shell, carpeta por defecto = home)', async () => {
+test('main.js: IPC channels wired to the manager (no shell, default folder = home)', async () => {
   const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   const start = source.indexOf('const diskScan = createDiskScanManager(');
   const end = source.indexOf('/* ---------- settings (alert thresholds', start);

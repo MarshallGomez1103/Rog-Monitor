@@ -1,9 +1,9 @@
-//! Frontera de privilegios (port fiel de desktop/priv.js; ver SECURITY.md y ADR-0001).
+//! Privilege boundary (faithful port of desktop/priv.js; see SECURITY.md and ADR-0001).
 //!
-//! Invariante: ningún proceso root ejecuta ni importa un archivo escribible por un usuario sin
-//! privilegios. Todo lo que corre como root vive en LIBEXEC (root:root, copiado por
-//! scripts/install-system.sh). La única excepción es el propio instalador, que el usuario
-//! confirma de forma explícita.
+//! Invariant: no root process runs or imports a file that an unprivileged user can
+//! write. Everything that runs as root lives in LIBEXEC (root:root, copied by
+//! scripts/install-system.sh). The only exception is the installer itself, which the user
+//! confirms explicitly.
 
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ pub const LIBEXEC: &str = "/usr/local/libexec/rog-monitor";
 pub const PKEXEC: &str = "/usr/bin/pkexec";
 pub const SYSTEM_PATH: [&str; 6] = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"];
 
-/// Ayudantes que la app puede lanzar con pkexec (lista cerrada).
+/// Helpers the app may launch with pkexec (closed list).
 pub const HELPERS: [&str; 6] =
     ["rog-ctl.sh", "apply-power-control.sh", "apply-gpu-clocks.sh", "calibrate-fans.sh", "enable-asusd.sh", "rog-monitor-safe-mode.sh"];
 
@@ -23,7 +23,7 @@ REINSTALAR / REPARAR (Mantenimiento) o `sudo bash scripts/install-system.sh`. / 
 ROG Monitor system integration is missing or outdated: use REINSTALL / REPAIR \
 (Maintenance) or `sudo bash scripts/install-system.sh`.";
 
-/// PATH para procesos sin privilegios: el sistema primero, los directorios del usuario AL FINAL.
+/// PATH for unprivileged processes: the system first, the user's directories AT THE END.
 pub fn build_path(current: &str, user_dirs: &[String]) -> String {
     let mut out: Vec<String> = Vec::new();
     let mut add = |d: &str| {
@@ -71,7 +71,7 @@ fn root_owned(p: &Path) -> std::io::Result<bool> {
     Ok(st.uid() == 0 && (st.mode() & 0o022) == 0)
 }
 
-/// Resuelve un ayudante privilegiado o explica por qué no se puede usar.
+/// Resolves a privileged helper or explains why it cannot be used.
 pub fn resolve_helper(name: &str, app_version: &str, libexec: &Path, require_root: bool) -> Helper {
     if !HELPERS.contains(&name) {
         return Helper::Err { err: format!("ayudante no permitido: {name}"), needs_install: false };
@@ -108,16 +108,16 @@ pub fn resolve_helper(name: &str, app_version: &str, libexec: &Path, require_roo
     Helper::Ok(p)
 }
 
-/// argv real: siempre /usr/bin/pkexec + ruta absoluta del ayudante (nunca `pkexec sh -c`).
+/// Real argv: always /usr/bin/pkexec + the helper's absolute path (never `pkexec sh -c`).
 pub fn pkexec_argv(helper: &Path, args: &[String]) -> (String, Vec<String>) {
     let mut argv = vec![helper.to_string_lossy().into_owned()];
     argv.extend(args.iter().cloned());
     (PKEXEC.to_string(), argv)
 }
 
-// ---- validadores de argumentos (todo lo que cruza a root se valida aquí) ----
+// ---- argument validators (everything that crosses into root is validated here) ----
 
-/// Como `intInRange` de priv.js: número entero (o string numérica) en [lo, hi].
+/// Like `intInRange` in priv.js: an integer (or numeric string) in [lo, hi].
 pub fn int_in_range(v: &Value, lo: i64, hi: i64) -> Option<i64> {
     let n = match v {
         Value::Number(n) => {
@@ -140,7 +140,7 @@ pub fn validate_battery_limit(v: &Value) -> Option<i64> {
     int_in_range(v, 20, 100)
 }
 
-/// /dev/nvmeXnY o /dev/sdX (misma regex que DEVICE_RE).
+/// /dev/nvmeXnY or /dev/sdX (same regex as DEVICE_RE).
 pub fn validate_device(d: &Value) -> Option<String> {
     let s = d.as_str()?;
     let rest = s.strip_prefix("/dev/")?;
@@ -157,7 +157,7 @@ pub fn validate_device(d: &Value) -> Option<String> {
     ok.then(|| s.to_string())
 }
 
-/// argv de `rog-ctl.sh guardian` o None si algo no es válido.
+/// argv of `rog-ctl.sh guardian`, or None if anything is invalid.
 pub fn guardian_args(enabled: bool, mode: &str, cpu: &Value, gpu: &Value, dry: Option<&Value>) -> Option<Vec<String>> {
     let c = int_in_range(cpu, 70, 100)?;
     let g = int_in_range(gpu, 70, 87)?;
@@ -193,7 +193,7 @@ pub fn guardian_args(enabled: bool, mode: &str, cpu: &Value, gpu: &Value, dry: O
 
 pub const POWER_KEYS: [&str; 4] = ["pl1", "pl2", "dynamic_boost", "thermal_target"];
 
-/// Lista `clave=valor` para apply-power-control.sh o None si hay clave o valor inválidos.
+/// `key=value` list for apply-power-control.sh, or None if a key or value is invalid.
 pub fn power_args(changes: &Map<String, Value>) -> Option<Vec<String>> {
     let mut out = Vec::new();
     for (k, v) in changes {
@@ -206,8 +206,8 @@ pub fn power_args(changes: &Map<String, Value>) -> Option<Vec<String>> {
     (!out.is_empty()).then_some(out)
 }
 
-// ---- curvas de ventilador: misma regla que priv.js y scripts/rog-profile-sync.sh ----
-// (port literal; el control de ventiladores en sí no cambia)
+// ---- fan curves: same rule as priv.js and scripts/rog-profile-sync.sh ----
+// (literal port; fan control itself does not change)
 pub const FAN_POINTS: usize = 8;
 const FAN_TEMP_MIN: i64 = 20;
 const FAN_TEMP_MAX: i64 = 105;
@@ -307,11 +307,11 @@ mod tests {
                 assert!(needs_install);
                 assert!(err.contains("0.9.0"));
             }
-            _ => panic!("versión distinta debe pedir reinstalar"),
+            _ => panic!("a different version must ask for a reinstall"),
         }
         std::fs::write(dir.join("VERSION"), "1.0.0\n").unwrap();
         assert!(matches!(resolve_helper("rog-ctl.sh", "1.0.0", &dir, false), Helper::Ok(_)));
-        // Con chequeo de dueño: un directorio escribible por otros nunca pasa.
+        // With an owner check: a directory writable by others never passes.
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o777)).unwrap();
         assert!(matches!(resolve_helper("rog-ctl.sh", "1.0.0", &dir, true), Helper::Err { needs_install: true, .. }));
         std::fs::remove_dir_all(&dir).unwrap();

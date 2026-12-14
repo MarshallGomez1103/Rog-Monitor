@@ -27,8 +27,8 @@
   // displayId como pista y main.js lo resuelve; el selector guarda desde ahora el índice estable.
   // S11b: `show` (filas enteras) se migra a `metrics`; `layout` (fila/cuadro) se ignora: siempre
   // vertical, una métrica por fila; sin `scale` -> M.
-  // v3: `order` (orden de filas) y `skin` (aspecto); v1/v2 sin ellos -> orden de catálogo y la piel
-  // clásica, o sea, el overlay se ve exactamente como antes de actualizar.
+  // v3: `order` (row order) and `skin` (look); v1/v2 without them -> catalogue order and the classic
+  // skin, that is, the overlay looks exactly as it did before the update.
   function normalize(raw) {
     const d = defaults();
     const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -47,9 +47,9 @@
     };
   }
 
-  // ---- desplazamiento libre desde el anclaje ----
-  // range = { x: [min, max], y: [min, max] } que calcula main (overlay-window.js offsetRange) para el
-  // monitor, el anclaje y el tamaño actuales; sin range solo vale el tope global ±OFFSET_MAX.
+  // ---- free offset from the anchor ----
+  // range = { x: [min, max], y: [min, max] } computed by main (overlay-window.js offsetRange) for the
+  // current monitor, anchor and size; without range only the global cap ±OFFSET_MAX applies.
   function axis(range, k) {
     const r = range && Array.isArray(range[k]) ? range[k].map(Number) : null;
     if (!r || r.length !== 2 || !r.every(Number.isFinite) || r[0] > r[1]) return [-OFFSET_MAX, OFFSET_MAX];
@@ -62,7 +62,7 @@
     return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : 0;
   }
 
-  // Límites para los campos numéricos (min/max) y el texto que los explica.
+  // Limits for the numeric fields (min/max) and the text that explains them.
   function offsetLimits(range) {
     const [x0, x1] = axis(range, 'x');
     const [y0, y1] = axis(range, 'y');

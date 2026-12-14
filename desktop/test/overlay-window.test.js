@@ -135,14 +135,14 @@ test('normalizeCfg: valida lo que llega por IPC y conserva lo anterior si falta 
   assert.strictEqual(W.normalizeCfg({ monitor: null }, a).monitor, null, 'null explícito = primario');
 });
 
-test('offsetRange: cuánto se puede desplazar desde cada anclaje sin salir del monitor (y coincide con overlayPosition)', () => {
+test('offsetRange: how far it can move from each anchor without leaving the monitor (and it matches overlayPosition)', () => {
   const b = { x: 1600, y: 0, width: 1920, height: 1080 };
   const size = { width: 300, height: 200 };
-  // arriba-derecha: base x = 1600+1920-300-18 = 3202, y = 18
+  // top-right: base x = 1600+1920-300-18 = 3202, y = 18
   assert.deepStrictEqual(W.offsetRange(b, size, 'top-right'), { x: [-1602, 18], y: [-18, 862] });
   assert.deepStrictEqual(W.offsetRange(b, size, 'top-left'), { x: [-18, 1602], y: [-18, 862] });
   assert.deepStrictEqual(W.offsetRange(b, size, 'center'), { x: [-810, 810], y: [-440, 440] });
-  // en los extremos del rango la ventana toca justo el borde; un paso más, overlayPosition lo recorta
+  // at the ends of the range the window just touches the edge; one more step and overlayPosition cuts it
   for (const anchor of W.ANCHORS) {
     const r = W.offsetRange(b, size, anchor);
     const lo = W.overlayPosition(b, size, anchor, { x: r.x[0], y: r.y[0] });
@@ -150,11 +150,11 @@ test('offsetRange: cuánto se puede desplazar desde cada anclaje sin salir del m
     assert.deepStrictEqual([lo.x, lo.y], [b.x, b.y], anchor);
     assert.deepStrictEqual([hi.x, hi.y], [b.x + b.width - size.width, b.y + b.height - size.height], anchor);
     const past = W.overlayPosition(b, size, anchor, { x: r.x[1] + 50, y: r.y[0] - 50 });
-    assert.deepStrictEqual([past.x, past.y], [hi.x, lo.y], `${anchor}: fuera de rango se queda en el borde`);
+    assert.deepStrictEqual([past.x, past.y], [hi.x, lo.y], `${anchor}: out of range it stays at the edge`);
   }
-  // ventana más grande que el monitor: sin margen
+  // window larger than the monitor: no margin
   assert.deepStrictEqual(W.offsetRange({ x: 0, y: 0, width: 200, height: 100 }, size, 'top-left'), { x: [0, 0], y: [0, 0] });
-  // monitor enorme: el rango se acota al tope global
+  // huge monitor: the range is bounded to the global cap
   const huge = W.offsetRange({ x: 0, y: 0, width: 8000, height: 5000 }, size, 'top-left');
   assert.deepStrictEqual(huge, { x: [-18, W.OFFSET_MAX], y: [-18, W.OFFSET_MAX] });
 });
