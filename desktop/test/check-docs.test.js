@@ -106,3 +106,10 @@ test('the 22.0.0 facts (watchdog, NO DATA) are required in their own section eve
   assert.equal(check(v22ok).includes('changelog-current'), false);
   assert.equal(check(v22ok).includes('changelog-sections'), true);
 });
+
+test('el CHANGELOG solo puede nombrar el path tracing si dice que falta probarlo en GPU reales', () => {
+  const check = (cl) => ids(mod.checkDocs({ README: '', CHANGELOG: cl })).includes('changelog-path-tracing-honest');
+  assert.equal(check('## 24.0.0\n- nada\n'), false);
+  assert.equal(check('## 24.0.0\n- GPU path tracing, fully validated\n'), true);
+  assert.equal(check('## 24.0.0\n- Path tracing in Vulkan, no RT cores needed. Not yet tried on real GPUs: CI uses software Vulkan.\n'), false);
+});
