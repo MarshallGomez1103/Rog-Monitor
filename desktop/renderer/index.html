@@ -767,6 +767,13 @@
           <input type="number" id="overlay-offset-y" min="-2000" max="2000" step="1" value="0">
         </label>
       </div>
+      <div class="ov-place" id="ov-place-wrap">
+        <span class="ov-place-title" id="ov-place-title" data-i18n="overlay.place_title">Arrástralo a donde lo quieras en el monitor</span>
+        <div class="ov-place-map" id="ov-place-map">
+          <div class="ov-place-box" id="ov-place-box" tabindex="0" role="slider" aria-labelledby="ov-place-title"></div>
+        </div>
+        <p class="sub hidden" id="ov-place-none" data-i18n="overlay.place_none">El mapa aparece cuando el overlay sabe en qué monitor está.</p>
+      </div>
       <div class="ov-offset-foot">
         <p class="sub" id="overlay-offset-range"></p>
         <button id="overlay-offset-reset" class="ghost" type="button" data-i18n="overlay.offset_reset">Volver al anclaje</button>

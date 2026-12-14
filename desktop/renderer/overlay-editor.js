@@ -15,6 +15,8 @@
   const overlayPrefs = OV.parse(localStorage.getItem('overlayPrefs'));
   let overlayReturnFocus = null;
   let offsetRange = null;      // offset limits computed by main (list-displays)
+  let placeInfo = null;        // monitor + overlay size for the placement map (list-displays)
+  let placeDrag = null;        // { id, start, x, y, scale } while the box is dragged
   let previewUnsub = null;     // stats listener only while the modal is open (no extra IPC)
 
   /* ---- preview: the same card as the overlay, with the samples the window already receives ---- */
@@ -79,6 +81,63 @@
       $(id).max = String(lim[k].max);
     }
     $('overlay-offset-range').textContent = OV.offsetRangeText(offsetRange, t);
+    placeInfo = res.placement || null;
+    paintPlace();
+  }
+
+  /* ---- placement map: drag the box (or click the map, or arrow keys) to move the overlay ---- */
+  function paintPlace(offset) {
+    const o = offset || { x: overlayPrefs.offsetX, y: overlayPrefs.offsetY };
+    const v = OV.mapView(placeInfo, o, offsetRange);
+    $('ov-place-map').classList.toggle('hidden', !v);
+    $('ov-place-none').classList.toggle('hidden', !!v);
+    if (!v) return null;
+    const map = $('ov-place-map');
+    map.style.width = `${v.width}px`;
+    map.style.height = `${v.height}px`;
+    const box = $('ov-place-box');
+    Object.assign(box.style, { left: `${v.box.left}px`, top: `${v.box.top}px`, width: `${v.box.width}px`, height: `${v.box.height}px` });
+    box.setAttribute('aria-valuetext', t('overlay.place_label', { x: v.offset.x, y: v.offset.y }));
+    box.setAttribute('aria-label', t('overlay.place_title'));
+    return v;
+  }
+
+  function showOffset(o) {
+    $('overlay-offset-x').value = o.x;
+    $('overlay-offset-y').value = o.y;
+    paintPlace(o);
+  }
+
+  function placeStart(e) {
+    if (e.button !== 0) return;
+    const v = OV.mapView(placeInfo, { x: overlayPrefs.offsetX, y: overlayPrefs.offsetY }, offsetRange);
+    if (!v) return;
+    let start = v.offset;
+    if (e.target !== $('ov-place-box')) {
+      // a click on the empty map puts the box there, then the drag goes on from that point
+      const r = $('ov-place-map').getBoundingClientRect();
+      start = OV.offsetAt(placeInfo, e.clientX - r.left, e.clientY - r.top, v.scale, offsetRange);
+      showOffset(start);
+    }
+    placeDrag = { id: e.pointerId, start, x: e.clientX, y: e.clientY, scale: v.scale, last: start };
+    $('ov-place-box').classList.add('dragging');
+    $('ov-place-map').setPointerCapture(e.pointerId);
+    $('ov-place-box').focus();
+    e.preventDefault();
+  }
+
+  function placeMove(e) {
+    if (!placeDrag || e.pointerId !== placeDrag.id) return;
+    placeDrag.last = OV.dragOffset(placeDrag.start, e.clientX - placeDrag.x, e.clientY - placeDrag.y, placeDrag.scale, offsetRange);
+    showOffset(placeDrag.last);
+  }
+
+  function placeEnd(e) {
+    if (!placeDrag || e.pointerId !== placeDrag.id) return;
+    const o = placeDrag.last;
+    placeDrag = null;
+    $('ov-place-box').classList.remove('dragging');
+    patchOverlay({ offsetX: o.x, offsetY: o.y });
   }
 
   function paintSeg(host, attr, value) {
@@ -246,6 +305,17 @@
     $('overlay-offset-x').value = 0;
     $('overlay-offset-y').value = 0;
     patchOverlay({ offsetX: 0, offsetY: 0 });
+  });
+  $('ov-place-map').addEventListener('pointerdown', placeStart);
+  $('ov-place-map').addEventListener('pointermove', placeMove);
+  $('ov-place-map').addEventListener('pointerup', placeEnd);
+  $('ov-place-map').addEventListener('pointercancel', placeEnd);
+  $('ov-place-box').addEventListener('keydown', (e) => {
+    const o = OV.nudgeOffset({ x: overlayPrefs.offsetX, y: overlayPrefs.offsetY }, e.key, e.shiftKey, offsetRange);
+    if (!o) return;
+    e.preventDefault();
+    showOffset(o);
+    patchOverlay({ offsetX: o.x, offsetY: o.y });
   });
   // size and skin: applied live (the overlay window refits to its card)
   $('ov-scale').addEventListener('click', (e) => {

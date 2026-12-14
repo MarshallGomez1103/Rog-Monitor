@@ -82,6 +82,15 @@ function offsetRange(bounds, size, anchor, margin = MARGIN) {
   };
 }
 
+// What the editor's placement map needs, relative to the monitor's top-left corner (DIP):
+// the monitor size, the overlay size and where the anchor puts it with no offset.
+function placement(bounds, size, anchor, margin = MARGIN) {
+  const b = bounds;
+  const base = overlayPosition(b, size, anchor, null, margin);
+  return { width: b.width, height: b.height, size: { width: size.width, height: size.height },
+    base: { x: base.x - b.x, y: base.y - b.y } };
+}
+
 // Tamaño que pide el overlay (medido de su tarjeta), acotado; sin dato válido, el por defecto.
 function fitSize(req) {
   const w = req ? Number(req.width) : NaN;
@@ -180,6 +189,6 @@ function normalizeCfg(cfg, prev) {
 
 module.exports = {
   ANCHORS, DEFAULT_ANCHOR, MARGIN, X11_FLAG, DEFAULT_SIZE, DEFAULT_CFG, OFFSET_MAX,
-  normalizeCfg, sortDisplays, pickDisplay, overlayPosition, offsetRange, fitSize, displaySummary, windowOptions,
+  normalizeCfg, sortDisplays, pickDisplay, overlayPosition, offsetRange, placement, fitSize, displaySummary, windowOptions,
   sessionInfo, needsX11Relaunch, relaunchArgs,
 };

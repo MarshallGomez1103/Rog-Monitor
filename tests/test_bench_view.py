@@ -128,9 +128,23 @@ class Render(unittest.TestCase):
         text = bv.render_text({"ok": True, "kind": "cpu_split", "cpu_split": SPLIT}, Translator("en"))
         self.assertTrue(text.startswith("CPU by operation type"))
         self.assertIn("Total 26.4 s", text)
-        measured = dict(SPLIT, avx={"measured": True})
-        self.assertNotIn("AVX", bv.render_text({"ok": True, "kind": "cpu_split", "cpu_split": measured},
-                                               Translator("en")))
+        measured = dict(SPLIT, avx={"measured": True, "compiler": "gcc"})
+        text = bv.render_text({"ok": True, "kind": "cpu_split", "cpu_split": measured}, Translator("en"))
+        self.assertIn("AVX measured with native code", text)
+        self.assertIn("built once with gcc", text)
+        self.assertNotIn("not measured", text)
+
+    def test_native_vector_columns_and_reasons(self):
+        split = dict(SPLIT, kinds=["int", "vec_scalar", "vec_avx2"], avx={"measured": True, "compiler": "clang"},
+                     groups=[{"name": "all", "cpus": "0-3", "threads": 4, "pinned": True, "results": {
+                         "vec_scalar": {"per_thread": 9.27, "unit": "GFLOP/s"},
+                         "vec_avx2": {"per_thread": 122.6, "unit": "GFLOP/s"}}}])
+        head, rows = bv.split_rows(split, Translator("en"))
+        self.assertEqual(head[-2:], ["Scalar fp32", "AVX2 + FMA"])
+        self.assertEqual(rows[0][-2:], ["9.3 GFLOP/s", "122.6 GFLOP/s"])
+        for reason, key in (("no_compiler", "bench.split.avx_no_cc"), ("not_x86", "bench.split.avx_not_x86"),
+                            ("build_failed", "bench.split.avx_failed"), ("native_code_required", "bench.split.avx_note")):
+            self.assertEqual(bv.avx_note_key({"measured": False, "reason": reason}), key)
 
     def test_failed_without_error_text(self):
         self.assertEqual(bv.render_text({"ok": False}, Translator("en")), "The benchmark failed")

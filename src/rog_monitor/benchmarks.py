@@ -22,6 +22,7 @@ from .config import Config
 from .cpu import CpuReader, khz_to_ghz
 from .cpu_info import parse_cpu_list
 from .fans import FanReader, guardian_status, load_caps
+from . import native_bench
 from .gpu import GpuReader
 from .hwmon import read_int, read_str, scan
 from .power import BatteryReader, RaplReader, asus_profile, ppd_profile
@@ -72,7 +73,8 @@ CPU_BURN = (
 # per thread, accumulated counter written with pwrite). Python cannot emit
 # vector instructions (AVX/SSE): "bulk" runs a C routine from the standard
 # library (zlib.crc32 over 1 MiB) that may or may not use SIMD depending on
-# how zlib was compiled. It is NOT an AVX measurement (see docs/BENCHMARKS.md).
+# how zlib was compiled. It is NOT an AVX measurement; the vec_* kernels are
+# (native_bench.py builds native/vec_fma.c, see docs/BENCHMARKS.md).
 CPU_INT_BATCH = 100_000
 CPU_BULK_BATCH = 16
 CPU_BULK_BUFFER = 1 << 20
@@ -105,6 +107,10 @@ CPU_KERNELS = {
 # Counter unit of each kernel: loop iterations, or MiB processed.
 SPLIT_UNITS = {"int": "iter/s", "float": "iter/s", "bulk": "MiB/s"}
 SPLIT_KINDS = ("int", "float", "bulk")
+# Native vector kernels (native/vec_fma.c): the counter is MFLOP, shown as GFLOP/s.
+VEC_KINDS = tuple(f"vec_{m}" for m in native_bench.MODES)
+VEC_UNIT = "GFLOP/s"
+VEC_SCALE = 1000.0
 SPLIT_SECONDS = 3      # measured phase per sub-test (the app passes --split-seconds 3)
 SPLIT_WARMUP_S = 1     # interpreter start-up + settling, outside the measurement
 SPLIT_MAX_SECONDS = 30
@@ -579,9 +585,11 @@ class _CpuLoad:
     """N Python processes at 100%; each one publishes its iterations in a file.
     script = kernel (CPU_BURN by default); pin = one logical CPU per worker (optional)."""
 
-    def __init__(self, workers: int, script: str = CPU_BURN, pin: list[int] | None = None):
+    def __init__(self, workers: int, script: str = CPU_BURN, pin: list[int] | None = None,
+                 argv: list[str] | None = None):
         self.workers = workers
         self.script = script
+        self.argv = argv                  # native program + mode; the counter file goes last
         self.pin = pin
         self.pinned: bool | None = None   # None = pinning was not requested
         self.procs: list[subprocess.Popen] = []
@@ -591,7 +599,7 @@ class _CpuLoad:
         self.dir = tempfile.mkdtemp(prefix="rog-bench-")
         self.procs = [
             subprocess.Popen(
-                [sys.executable, "-c", self.script, os.path.join(self.dir, str(i))],
+                (list(self.argv) if self.argv else [sys.executable, "-c", self.script]) + [os.path.join(self.dir, str(i))],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -785,8 +793,17 @@ def run_cpu_benchmark(seconds: int = 45, workers: int | None = None, warmup: int
     return _finish("cpu", f"CPU al 100% · {workers} hilos en paralelo", seconds, warmup, reps, run, {})
 
 
+def _avx_info(native: dict | None) -> dict:
+    if not native or not native.get("program"):
+        return {"measured": False, "reason": (native or {}).get("reason") or "native_code_required",
+                "compiler": (native or {}).get("compiler")}
+    modes = list(native.get("modes") or [])
+    return {"measured": True, "modes": modes, "compiler": native.get("compiler"),
+            "avx2": "avx2" in modes, "avx512": "avx512" in modes}
+
+
 def run_cpu_split(seconds: int = SPLIT_SECONDS, warmup: int = SPLIT_WARMUP_S,
-                  kinds=SPLIT_KINDS, sys_root: Path = SYS_ROOT) -> dict:
+                  kinds=SPLIT_KINDS, sys_root: Path = SYS_ROOT, native: dict | bool | None = None) -> dict:
     """int / float / bulk sub-tests per core group (P / E on Intel hybrid,
     otherwise "all"): one worker pinned per logical CPU of the group, `warmup` s outside the
     measurement and `seconds` s measured (Δcounter / Δt). The groups run separately.
@@ -794,6 +811,12 @@ def run_cpu_split(seconds: int = SPLIT_SECONDS, warmup: int = SPLIT_WARMUP_S,
     (KeyboardInterrupt/SIGTERM): each load stops in its finally."""
     seconds = max(1, min(int(seconds), SPLIT_MAX_SECONDS))
     warmup = max(0, min(int(warmup), SPLIT_MAX_SECONDS))
+    # native vector kernels: built once (None = auto); False skips them
+    if native is None:
+        native = native_bench.prepare()
+    native = native if isinstance(native, dict) else None
+    vec = [f"vec_{m}" for m in (native or {}).get("modes") or []] if native and native.get("program") else []
+    all_kinds = list(kinds) + vec
     topo = cpu_topology(sys_root)
     started = time.monotonic()
     groups = []
@@ -801,8 +824,11 @@ def run_cpu_split(seconds: int = SPLIT_SECONDS, warmup: int = SPLIT_WARMUP_S,
         cpus = group["cpus"]
         pin = cpus if topo["affinity"] else None
         results, pinned = {}, bool(pin)
-        for kind in kinds:
-            load = _CpuLoad(len(cpus), CPU_KERNELS[kind], pin=pin)
+        for kind in all_kinds:
+            if kind in VEC_KINDS:
+                load = _CpuLoad(len(cpus), pin=pin, argv=[native["program"], kind[4:]])
+            else:
+                load = _CpuLoad(len(cpus), CPU_KERNELS[kind], pin=pin)
             load.start()
             try:
                 if warmup:
@@ -814,23 +840,25 @@ def run_cpu_split(seconds: int = SPLIT_SECONDS, warmup: int = SPLIT_WARMUP_S,
                 load.stop()
             pinned = pinned and bool(load.pinned)
             rate = (w1 - w0) / (t1 - t0) if t1 > t0 and w1 is not None and w0 is not None else None
+            if kind in VEC_KINDS and rate is not None:
+                rate /= VEC_SCALE
             results[kind] = {
                 "rate": _r(rate),
                 "per_thread": _r(rate / len(cpus)) if rate is not None else None,
-                "unit": SPLIT_UNITS[kind],
+                "unit": VEC_UNIT if kind in VEC_KINDS else SPLIT_UNITS[kind],
             }
         groups.append({"name": group["name"], "cpus": cpu_list_str(cpus), "threads": len(cpus),
                        "pinned": pinned, "results": results})
     return {
-        "kinds": list(kinds),
+        "kinds": all_kinds,
         "seconds": seconds,
         "warmup_seconds": warmup,
         "topology": topo["topology"],
         "affinity": topo["affinity"],
         "groups": groups,
         "elapsed_s": round(time.monotonic() - started, 1),
-        # Honesty: without native code there is no way to emit AVX from the stdlib.
-        "avx": {"measured": False, "reason": "native_code_required"},
+        # Honesty: AVX is only reported when the native kernel ran; otherwise it says why not.
+        "avx": _avx_info(native),
     }
 
 
