@@ -68,7 +68,8 @@ jobs:
 
       - name: flatpak-builder
         run: |
-          flatpak run org.flatpak.Builder --user --install --force-clean --repo=repo \
+          flatpak run org.flatpak.Builder --user --install --install-deps-from=flathub \
+            --force-clean --repo=repo \
             --disable-rofiles-fuse build-dir "$MANIFEST"
           flatpak info --user "$APP_ID"
 
