@@ -703,7 +703,8 @@ pub fn parse_calibration(out: &str) -> Result<Calibration, String> {
         .skip(1)
         .map(|label| {
             let short = label.strip_suffix("_fan").unwrap_or(label);
-            js::enc(if matches!(short, "cpu" | "gpu" | "mid") { short } else { label })
+            // `out` is already in the JS string encoding (`js::enc` in fan_benchmark)
+            (if matches!(short, "cpu" | "gpu" | "mid") { short } else { label }).to_string()
         })
         .collect();
     // insertion-ordered maps keyed by label, like the JS objects
@@ -1547,6 +1548,10 @@ mod tests {
         // hex PWM through +x
         let (cal, _) = parse_calibration("labels,cpu_fan\npwm,0xff,6000").unwrap();
         assert_eq!(cal["cpu"], json!([[255, 6000]]));
+        // labels are encoded once (the caller already encoded the whole output)
+        let raw = js::enc("labels,x\u{10FFFF}\npwm,255,6000");
+        let (_, max) = parse_calibration(&raw).unwrap();
+        assert_eq!(max.keys().next().unwrap(), &js::enc("x\u{10FFFF}"));
     }
 
     #[test]
