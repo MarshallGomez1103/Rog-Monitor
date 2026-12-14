@@ -20,12 +20,13 @@ install in place, a user can opt in to running them from the Flatpak too (see
 ## Build and run
 
 ```bash
-# once: runtime, SDK and the Electron base (all 25.08)
+# once: runtime, SDK, the Electron base (all 25.08) and Flathub's builder
 flatpak install --user flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 \
-    org.electronjs.Electron2.BaseApp//25.08
+    org.electronjs.Electron2.BaseApp//25.08 org.flatpak.Builder
 
-# from the repository root
-flatpak-builder --user --install --force-clean build-dir \
+# from the repository root (CI runs exactly this; an old distro flatpak-builder,
+# like Ubuntu 24.04's, can fail the AppStream step)
+flatpak run org.flatpak.Builder --user --install --force-clean build-dir \
     packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json
 
 flatpak run io.github.marshallgomez1103.RogMonitor                         # desktop app

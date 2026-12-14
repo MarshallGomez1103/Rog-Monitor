@@ -36,12 +36,11 @@ jobs:
       - name: Install flatpak and flatpak-builder
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder elfutils xvfb dbus-daemon
+          sudo apt-get install -y --no-install-recommends flatpak xvfb dbus-daemon
           # Ubuntu 24.04 blocks unprivileged user namespaces through AppArmor; bubblewrap
           # (the Flatpak sandbox) needs them.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak --version
-          flatpak-builder --version
 
       - name: Cache the Flatpak runtimes
         uses: actions/cache@v4
@@ -62,10 +61,14 @@ jobs:
           flatpak install --user -y --noninteractive flathub \
             org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 \
             org.electronjs.Electron2.BaseApp//25.08
+          # Flathub's own builder: a current flatpak-builder, appstream and the linter. The
+          # Ubuntu 24.04 package (appstream 1.0.2) fails the AppStream compose on this app.
+          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+          flatpak run org.flatpak.Builder --version
 
       - name: flatpak-builder
         run: |
-          flatpak-builder --user --install --force-clean --repo=repo \
+          flatpak run org.flatpak.Builder --user --install --force-clean --repo=repo \
             --disable-rofiles-fuse build-dir "$MANIFEST"
           flatpak info --user "$APP_ID"
 
@@ -79,6 +82,12 @@ jobs:
             --data-dir="$PWD/hints/data" --hints-dir="$PWD/hints" \
             --components="$APP_ID,$APP_ID.desktop" "$PWD/build-dir/files" || true
           cat hints/*.yaml || true
+
+      - name: Flathub linter (report only for now)
+        continue-on-error: true
+        run: |
+          flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest "$MANIFEST" || true
+          flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo || true
 
       - name: Smoke inside the sandbox (TUI, JSON, files, permissions)
         run: bash packaging/flatpak/smoke.sh "$APP_ID" "$(cat VERSION)"
