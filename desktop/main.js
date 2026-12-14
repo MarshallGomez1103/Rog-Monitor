@@ -10,6 +10,7 @@ const os = require('os');
 const priv = require('./priv');
 const smartCache = require('./smart');
 const { createMusicEngine } = require('./aura-music');
+const { createExternalRgb } = require('./external-rgb');
 const { settingsNeedBackendRestart } = require('./settings-model');
 const { cleanGpuPending, cleanGpuAction } = require('./gpu-pending');
 const { createBackendBridge } = require('./backend-bridge');
@@ -1058,6 +1059,18 @@ async function startMusicMode(baseState, rawOptions) {
   }
 
   musicProc = proc;
+  // External keyboards and mice that OpenRGB drives follow the same frames (on by
+  // default; the helper does nothing when OpenRGB is not running or drives none).
+  const external = options.external === false ? null : createExternalRgb({
+    spawn,
+    command: PYTHON,
+    args: ['-m', 'rog_monitor.openrgb_music'],
+    env: PY_ENV,
+    cwd: REPO,
+    onStatus: (status) => {
+      if (win && !win.isDestroyed()) win.webContents.send('music-external', status);
+    },
+  });
   const engine = createMusicEngine({
     baseState: baseState || {},
     options,
@@ -1070,8 +1083,9 @@ async function startMusicMode(baseState, rawOptions) {
     onStatus: (status) => {
       if (win && !win.isDestroyed()) win.webContents.send('music-status', status);
     },
+    onFrame: external ? (frame) => external.send(frame) : undefined,
   });
-  musicMode = { active: true, baseState: baseState || {}, engine };
+  musicMode = { active: true, baseState: baseState || {}, engine, external };
 
   let buffer = Buffer.alloc(0);
   proc.stdout.on('data', (chunk) => {
@@ -1088,6 +1102,7 @@ async function startMusicMode(baseState, rawOptions) {
     if (musicProc !== proc) return;
     musicProc = null;
     musicMode.active = false;
+    if (external) external.stop();
     if (win && !win.isDestroyed()) win.webContents.send('music-stopped');
   });
   return {
@@ -1101,8 +1116,11 @@ async function stopMusicMode(restore = true) {
     musicProc = null;
   }
   const previous = musicMode.baseState;
+  const external = musicMode.external;
   musicMode.active = false;
   musicMode.engine = null;
+  musicMode.external = null;
+  if (external) await external.stop();
   if (restore && previous) {
     await runJsonModule('rog_monitor.aura', ['apply', '--json', JSON.stringify(previous)], 10000);
   }

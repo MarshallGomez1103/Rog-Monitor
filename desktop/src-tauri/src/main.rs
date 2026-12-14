@@ -6,6 +6,7 @@ mod backend;
 mod commands;
 mod ctx;
 mod disk_usage;
+mod external_rgb;
 mod fans;
 mod js;
 mod music;

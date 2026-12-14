@@ -243,3 +243,27 @@ test('band "peak" (or none) keeps the original engine: no tracker, no status', a
   await engine.feed(tone(440, 0.62));
   assert.equal(statuses.length, 0);
 });
+
+test('onFrame gets every frame, even while a write is in flight, and its errors are ignored', async () => {
+  let clock = 1000;
+  const frames = [];
+  let release = null;
+  const engine = createMusicEngine({
+    baseState: { colour: 'ff0000', effect: 'static' },
+    options: { band: 'peak' },
+    now: () => clock,
+    writeBrightness: async () => true,
+    writeColour: () => new Promise((r) => { release = () => r({ ok: true }); }),
+    onFrame: (f) => { frames.push(f); if (frames.length === 2) throw new Error('boom'); },
+  });
+  const first = engine.feed(tone(440));
+  clock += 10;
+  assert.equal(engine.feed(tone(440)), null);   // keyboard busy: no write …
+  clock += 10;
+  engine.feed(silence());
+  assert.equal(frames.length, 3);                // … but every frame went out
+  assert.ok(frames.every((f) => Array.isArray(f.colours) && typeof f.brightness === 'string'));
+  await new Promise((r) => setImmediate(r));    // brightness written, colour now pending
+  release();
+  await first;
+});

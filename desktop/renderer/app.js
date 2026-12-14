@@ -1017,6 +1017,7 @@ function currentAuraFormState() {
     music_rainbow: $('aura-music-rainbow').checked,
     music_sensitivity: Number($('aura-music-sens').value) || 100,
     music_band: $('aura-music-band').value || 'auto',
+    music_external: $('aura-music-external').checked,
   };
 }
 
@@ -1047,6 +1048,24 @@ function renderMusicBeat() {
   else text = t('aura.beat_listening');
   el.textContent = text;
   el.classList.remove('hidden');
+}
+
+// Which external devices follow the music (OpenRGB), or why none does.
+let lastExternalStatus = null;
+const EXTERNAL_REASONS = {
+  openrgb_not_running: 'aura.external_no_openrgb',
+  no_devices: 'aura.external_none',
+};
+function externalText(status, on, active) {
+  if (!active || !on || !status) return '';
+  if (status.ok) return t('aura.external_on', { devices: (status.devices || []).join(', ') });
+  return t(EXTERNAL_REASONS[status.reason] || 'aura.external_failed');
+}
+function renderMusicExternal() {
+  const el = $('aura-music-external-note');
+  const text = externalText(lastExternalStatus, $('aura-music-external').checked, musicModeActive);
+  el.textContent = text;
+  el.classList.toggle('hidden', !text);
 }
 
 // Square cells of the preview + zone-support note. The colours
@@ -1103,6 +1122,7 @@ function setAuraForm(state) {
   if (state.brightness) $('aura-brightness').value = state.brightness;
   if (typeof state.music_zones === 'boolean') $('aura-music-zones').checked = state.music_zones;
   if (typeof state.music_rainbow === 'boolean') $('aura-music-rainbow').checked = state.music_rainbow;
+  if (typeof state.music_external === 'boolean') $('aura-music-external').checked = state.music_external;
   if (typeof state.music_band === 'string' && window.RogAuraZones.MUSIC_BANDS.includes(state.music_band)) {
     $('aura-music-band').value = state.music_band;
   }
@@ -2386,10 +2406,18 @@ window.rog.onMusicStatus((status) => {
   lastMusicStatus = status && typeof status === 'object' ? status : null;
   renderMusicBeat();
 });
+if (window.rog.onMusicExternal) {
+  window.rog.onMusicExternal((status) => {
+    lastExternalStatus = status && typeof status === 'object' ? status : null;
+    renderMusicExternal();
+  });
+}
 window.rog.onMusicStopped(() => {
   musicModeActive = false;
   lastMusicStatus = null;
+  lastExternalStatus = null;
   renderMusicBeat();
+  renderMusicExternal();
   $('aura-music').textContent = t('aura.music');
   renderMusicOptions();
   markAuraDirty(false);
@@ -2895,8 +2923,10 @@ $('aura-startup').addEventListener('change', async (e) => {
 });
 
 async function startMusicFromForm() {
+  lastExternalStatus = null;
   const res = await window.rog.setMusicMode({
-    enabled: true, state: currentAuraFormState(), options: currentMusicOptions(),
+    enabled: true, state: currentAuraFormState(),
+    options: { ...currentMusicOptions(), external: $('aura-music-external').checked },
   });
   if (!res.ok) { toast(t('aura.music_start_failed', { err: res.err })); return false; }
   musicModeActive = true;
@@ -2905,6 +2935,7 @@ async function startMusicFromForm() {
   markAuraDirty(false);
   renderMusicOptions();
   renderMusicBeat();
+  renderMusicExternal();
   toast(res.zones >= 2 ? t('aura.music_on_zones', { n: res.zones }) : t('toast.music_on'));
   return true;
 }
@@ -2915,7 +2946,9 @@ $('aura-music').addEventListener('click', async () => {
     if (!res.ok) { toast(t('aura.music_stop_failed', { err: res.err })); return; }
     musicModeActive = false;
     lastMusicStatus = null;
+    lastExternalStatus = null;
     renderMusicBeat();
+    renderMusicExternal();
     $('aura-music').textContent = t('aura.music');
     markAuraDirty(false);
     renderMusicOptions();
@@ -2928,7 +2961,7 @@ $('aura-music').addEventListener('click', async () => {
 
 // Changing zones/rainbow/sensitivity/band: saved in the draft and, if the
 // music is already playing, the engine restarts with the new options.
-['aura-music-zones', 'aura-music-rainbow', 'aura-music-sens', 'aura-music-band'].forEach((id) => {
+['aura-music-zones', 'aura-music-rainbow', 'aura-music-sens', 'aura-music-band', 'aura-music-external'].forEach((id) => {
   $(id).addEventListener('change', async () => {
     saveAuraDraft(currentAuraFormState());
     renderMusicOptions();

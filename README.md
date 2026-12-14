@@ -134,7 +134,8 @@ on a real Mac.
   clone: when you press **UPDATE** in the app, and once when the TUI starts, to
   offer a new version (set `ROG_MONITOR_NO_UPDATE_CHECK=1` to turn that off). The
   report button just opens GitHub in your browser. The one other socket is a loopback probe: the Aura
-  code checks whether an OpenRGB server answers on `127.0.0.1:6742`, which
+  code checks whether an OpenRGB server answers on `127.0.0.1:6742` (and, in
+  music mode, sends it colours for the external devices it controls), which
   never leaves your machine.
 - **No root required for monitoring.** Sensors are read from sysfs/hwmon as a
   normal user.
@@ -310,7 +311,11 @@ pending (see the changelog).
 - **Music Mode**: captures system audio through PipeWire and drives Aura
   brightness/color in real time. **Follow** picks what the light reacts to:
   automatic (finds the beat and its tempo), kick drum, snare, bass, vocals, the
-  whole song, or the classic volume mode.
+  whole song, or the classic volume mode. **External keyboards and mice
+  (OpenRGB)**, on by default, makes every external device that OpenRGB already
+  controls follow the same colours (zones spread left to right), through
+  OpenRGB's SDK server only; their own colours and mode come back when the music
+  stops. The laptop keyboard is left to the music mode itself.
 - Aura profiles stored in `~/.config/rog-monitor/aura.json`.
 - External RGB keyboards and mice are detected generically (USB or Bluetooth,
   vendor family and HID interfaces read from sysfs; no model list, nothing is
