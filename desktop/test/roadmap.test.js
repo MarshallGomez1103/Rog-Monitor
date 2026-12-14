@@ -1,7 +1,7 @@
 'use strict';
 // N-C-02 / N-C-03: el roadmap vive en dos sitios (docs/roadmap.md y desktop/renderer/roadmap.js).
 // Este test los obliga a coincidir en estados (hecho / parcial / futuro / pendiente), a mencionar v22,
-// a no prometer de más (overlay y benchmarks PARCIALES, Guardian 2.0 y helper único FUTURO) y a que
+// a no prometer de más (overlay y benchmarks PARCIALES, helper único PARCIAL; Guardian 2.0 fuera del roadmap) y a que
 // cada texto del roadmap de la app exista de verdad en los 8 idiomas (no solo "tiene 8 claves").
 // roadmap.js es un script clásico (sin exports): se evalúa en un vm con window/document mínimos.
 const test = require('node:test');
@@ -213,7 +213,6 @@ const TODO_MAP = [
   { id: 'overlay', state: 'partial', phase: 'P1', md: /Customizable overlay/, js: /^Customizable overlay$/ },
   { id: 'per-game', state: 'todo', phase: 'P1', md: /Per-game \/ per-application profiles/, js: /^Per-game \/ per-app profiles$/ },
   { id: 'benchmarks', state: 'partial', phase: 'P1', md: /Serious benchmarks/, js: /^Serious benchmarks/ },
-  { id: 'guardian2', state: 'future', phase: 'P1', md: /\*\*Guardian 2\.0\*\*/, js: /^Guardian 2\.0$/ },
   { id: 'helper', state: 'partial', phase: 'P1', md: /\*\*Single privileged helper\*\*/, js: /^Single privileged helper$/ },
   { id: 'amd', state: 'partial', phase: 'P2', md: /\*\*AMD\*\*/, js: /^AMD$/ },
   { id: 'flatpak', state: 'partial', phase: 'P2', md: /Packaging — Flatpak/, js: /Flatpak/ },
@@ -260,22 +259,12 @@ test('PARCIAL/FUTURO se dicen en los 8 idiomas en la primera línea de cada íte
   }
 });
 
-test('Guardian 2.0 is listed as FUTURE (owner decision) and the single helper says what was done in v21 in both documents', () => {
+test('Guardian 2.0 is off the roadmap (owner decision) and the single helper says what was done in v21 in both documents', () => {
   const helper = MD.find((x) => /\*\*Single privileged helper\*\*/.test(x.text));
   assert.ok(helper && helper.mark === '~' && /Done \(v21\)/.test(helper.text) && /polkit/.test(helper.text));
-  for (const re of [/\*\*Guardian 2\.0\*\*/]) {
-    const b = MD.find((x) => re.test(x.text));
-    assert.ok(b && b.mark === ' ' && /\*future\b/i.test(b.text), `.md: ${re}`);
-    assert.ok(!/\*partial\*/i.test(b.text), `.md ${re}: no debe decir partial`);
-    assert.match(b.text, /owner decision/i);
-    assert.match(b.text, /Done \(v21\)/);
-  }
+  assert.deepStrictEqual(MD.filter((x) => /\*\*Guardian 2\.0\*\*/.test(x.text)), []);
+  assert.strictEqual(findTodo(/Guardian/).length, 0);
   assert.match(findTodo(/^Single privileged helper$/)[0].points[0].en, /^Status: PARTIAL — done \(v21\)/);
-  for (const re of [/^Guardian 2\.0$/]) {
-    const it = findTodo(re)[0];
-    assert.match(it.points[0].en, /^Status: FUTURE/);
-    assert.match(it.points[0].en, /owner/i);
-  }
   // Lo hecho en v21 ya no se vende como «Guardián 2.0» en el historial.
   const vendido = ALL_DONE_EN.filter((t) => /Guardian 2\.0|Gardien 2\.0/.test(t));
   assert.deepStrictEqual(vendido, []);
@@ -315,11 +304,7 @@ test('overlay y benchmarks siguen PARCIALES con su lista de lo que falta; Path T
   assert.ok(!/Path Tracing/i.test(MD_SRC.split('## P1')[0]), 'Path Tracing no se menciona en lo hecho/v22 del .md');
 });
 
-test('alineaciones puntuales: telemetría local del Guardián y métricas de CPU del overlay en ambos documentos', () => {
-  const g = MD.find((b) => /\*\*Guardian 2\.0\*\*/.test(b.text)).text;
-  assert.match(g, /local telemetry/i);
-  const gjs = findTodo(/^Guardian 2\.0$/)[0].points.map((p) => p.en).join(' ');
-  assert.match(gjs, /Local telemetry/i);
+test('alineaciones puntuales: profundidad de disco y métricas de CPU del overlay en ambos documentos', () => {
   const d = MD.find((b) => /\*\*Disk depth\*\*/.test(b.text)).text;
   assert.match(d, /SMART self-tests/);
   assert.match(d, /predictive/i);
@@ -427,4 +412,14 @@ test('Flatpak and Plasma widget: PARTIAL, they say what is missing and what is d
     'packaging/plasma/metadata.json', 'packaging/plasma/contents/ui/main.qml', 'desktop/renderer/modal-focus.js']) {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), rel);
   }
+});
+
+test('P2 says it is mostly done and P3 says it is next, in both documents and in the 8 languages', () => {
+  assert.match(MD_SRC.split('## P2')[1].split('\n* ')[0], /Mostly done/);
+  assert.match(MD_SRC.split('## P3')[1].split('\n* ')[0], /Next up/);
+  const p2 = ROADMAP_TODO.find((ph) => ph.phase.en.startsWith('P2'));
+  const p3 = ROADMAP_TODO.find((ph) => ph.phase.en.startsWith('P3'));
+  assert.match(p2.note.en, /^Mostly done/);
+  assert.match(p3.note.en, /^Next up/);
+  for (const l of LANGS) assert.ok(p2.note[l] && p3.note[l], l);
 });

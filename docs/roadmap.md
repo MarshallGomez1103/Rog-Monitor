@@ -167,11 +167,6 @@ The standout features that make ROG Monitor unique.
   the terminal report. **Missing:** the GPU Path Tracing stress in Vulkan (BVH build on the
   CPU, graceful without RT cores — do **not** assume RTX) and an honest AVX measurement
   (needs native code; not faked).
-* [ ] **Guardian 2.0** — *future (owner decision, not scheduled)*. **Done (v21):** simulation
-  mode (on by default the first time), every decision logged with its reason, gradual and
-  crash-safe power restore. **Future work:** one owner per fan/power attribute (asusd also
-  writes curves), local telemetry of what the guardian limited and when, a scheduled "silent"
-  mode and configurable response curves.
 * [~] **Single privileged helper** — *partial*. **Done (v21):** one root-owned entry point
   (`rog-ctl.sh`) with validated arguments and an allowlist in the app. **Done (v23):** a polkit
   policy (`polkit/org.rogmonitor.helpers.policy`) for the exact root-owned helpers, so the
@@ -182,6 +177,8 @@ The standout features that make ROG Monitor unique.
   skipped.
 
 ## P2 — REACH (more hardware, more depth)
+
+Mostly done (owner's call, Dec 2026): what is left is listed in each item.
 
 * [~] **AMD**: CPU via ryzenadj / RAPL, CoreCtrl-style amdgpu, more ASUS SKUs, and a
   generic read-only fallback. *partial* — **Done (read-only):** CPU package power via RAPL on
@@ -250,6 +247,8 @@ The standout features that make ROG Monitor unique.
   (Sinowealth family, documented brick risk) — never send blind commands.
 
 ## P3 — ECOSYSTEM (community and long term)
+
+Next up after P2.
 
 * [~] **Persistent history** — *partial*. **Done:** one row per minute in SQLite (WAL,
   single writer with a lock file, retention 30 days by default, corrupt-file recovery),
