@@ -8,6 +8,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const priv = require('./priv');
+const helperClient = require('./helper-client');
 const smartCache = require('./smart');
 const { createMusicEngine } = require('./aura-music');
 const { createExternalRgb } = require('./external-rgb');
@@ -217,6 +218,12 @@ function privHelper(name) { return priv.resolveHelper(name, APP_VERSION); }
 async function runPriv(name, args = [], timeoutMs = 30000) {
   const h = privHelper(name);
   if (!h.ok) return { ok: false, out: '', err: h.err, needsInstall: !!h.needsInstall };
+  // Resident helper first (one polkit-checked root process, see helper-client.js);
+  // null means it is not there or never answered, so pkexec runs the same helper.
+  if (helperClient.available(name, args)) {
+    const viaDaemon = await helperClient.request(name, args, timeoutMs);
+    if (viaDaemon) return viaDaemon;
+  }
   const { cmd, args: argv } = priv.pkexecArgv(h.path, args);
   return run(cmd, argv, timeoutMs, PRIV_ENV);
 }

@@ -180,9 +180,16 @@ The standout features that make ROG Monitor unique.
   policy (`polkit/org.rogmonitor.helpers.policy`) for the exact root-owned helpers, so the
   administrator password is asked once and kept for a few minutes in the active session
   (`auth_admin_keep`; never for remote or inactive sessions; fan calibration keeps the
-  default prompt). **Missing:** a single long-running helper (D-Bus service) instead of one
-  pkexec process per action, and Fedora Atomic, where `/usr` is read-only and the policy is
-  skipped.
+  default prompt). **Done (v24):** a resident helper (`scripts/rog-helperd.py`, started by
+  `rog-monitor-helper.socket`) that runs `rog-ctl.sh`, `apply-power-control.sh` and
+  `apply-gpu-clocks.sh` as one root process instead of one pkexec process per action. It asks
+  polkit about the *calling* process (`pkcheck` with its pid, start time and uid) with the same
+  action ids and `program` detail as pkexec, so `auth_admin_keep` and the passwordless rule
+  behave as before; the app, Tauri and the TUI use it and fall back to pkexec when it is not
+  installed. Fans (`fans-restart`), fan calibration, asusd setup and safe mode stay on pkexec.
+  **Missing:** a test on a real install, and the polkit policy on Fedora Atomic (read-only
+  `/usr`): there the helper uses pkexec's generic action, so the password is asked every
+  time unless the passwordless rule is on.
 
 ## P2 — REACH (more hardware, more depth)
 

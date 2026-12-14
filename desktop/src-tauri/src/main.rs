@@ -9,6 +9,7 @@ mod disk_scan;
 mod disk_usage;
 mod external_rgb;
 mod fans;
+mod helperd;
 mod js;
 mod messages;
 mod music;
