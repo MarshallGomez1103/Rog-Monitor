@@ -41,6 +41,7 @@ echo "== Installed files"
   test -f /app/lib/rog-monitor/desktop/main.js
   test -f /app/lib/rog-monitor/desktop/renderer/index.html
   test -f /app/lib/rog-monitor/src/rog_monitor/native/vec_fma.c
+  . /app/lib/rog-monitor/flatpak-env.sh
   python3 -c "import rich, rog_monitor"
 ' || fail "a file is missing from /app"
 echo "files OK"
