@@ -238,7 +238,7 @@ pub async fn run_json_module(ctx: &Ctx, module: &str, args: &[String], timeout_m
     let text = if res.out.is_empty() { "{}" } else { res.out.as_str() };
     match serde_json::from_str::<Value>(text) {
         Ok(v) => v,
-        Err(e) => json!({"ok": false, "err": format!("respuesta inválida de {module}: {e}")}),
+        Err(e) => json!({"ok": false, "err": crate::messages::msg("backend_bad_reply", &[("module", module), ("err", &e.to_string())])}),
     }
 }
 

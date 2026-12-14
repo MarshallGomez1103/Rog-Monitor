@@ -1,0 +1,172 @@
+{
+ "installer_missing": {
+  "es": "No encontré {path}",
+  "en": "Could not find {path}",
+  "fr": "Introuvable : {path}",
+  "it": "Non trovato: {path}",
+  "pt": "Não encontrei {path}",
+  "zh": "找不到 {path}",
+  "ja": "{path} が見つかりません",
+  "ko": "{path}을(를) 찾을 수 없음"
+ },
+ "backend_bad_reply": {
+  "es": "respuesta inválida de {module}: {err}",
+  "en": "invalid reply from {module}: {err}",
+  "fr": "réponse invalide de {module} : {err}",
+  "it": "risposta non valida da {module}: {err}",
+  "pt": "resposta inválida de {module}: {err}",
+  "zh": "{module} 返回无效：{err}",
+  "ja": "{module} からの応答が無効：{err}",
+  "ko": "{module}의 잘못된 응답: {err}"
+ },
+ "charge_limit_range": {
+  "es": "El límite debe ser un entero entre 20 y 100.",
+  "en": "The limit must be a whole number from 20 to 100.",
+  "fr": "La limite doit être un entier entre 20 et 100.",
+  "it": "Il limite deve essere un intero tra 20 e 100.",
+  "pt": "O limite deve ser um inteiro entre 20 e 100.",
+  "zh": "上限必须是 20 到 100 之间的整数。",
+  "ja": "上限は 20〜100 の整数にしてください。",
+  "ko": "한도는 20에서 100 사이의 정수여야 합니다."
+ },
+ "export_title": {
+  "es": "Exportar configuración",
+  "en": "Export configuration",
+  "fr": "Exporter la configuration",
+  "it": "Esporta configurazione",
+  "pt": "Exportar configuração",
+  "zh": "导出配置",
+  "ja": "設定をエクスポート",
+  "ko": "구성 내보내기"
+ },
+ "import_title": {
+  "es": "Importar configuración",
+  "en": "Import configuration",
+  "fr": "Importer la configuration",
+  "it": "Importa configurazione",
+  "pt": "Importar configuração",
+  "zh": "导入配置",
+  "ja": "設定をインポート",
+  "ko": "구성 가져오기"
+ },
+ "json_invalid": {
+  "es": "JSON inválido: {err}",
+  "en": "Invalid JSON: {err}",
+  "fr": "JSON invalide : {err}",
+  "it": "JSON non valido: {err}",
+  "pt": "JSON inválido: {err}",
+  "zh": "无效的 JSON：{err}",
+  "ja": "無効な JSON：{err}",
+  "ko": "잘못된 JSON: {err}"
+ },
+ "config_not_rog": {
+  "es": "Ese archivo no es una configuración de ROG Monitor.",
+  "en": "That file is not a ROG Monitor configuration.",
+  "fr": "Ce fichier n’est pas une configuration de ROG Monitor.",
+  "it": "Quel file non è una configurazione di ROG Monitor.",
+  "pt": "Esse ficheiro não é uma configuração do ROG Monitor.",
+  "zh": "该文件不是 ROG Monitor 配置。",
+  "ja": "このファイルは ROG Monitor の設定ではありません。",
+  "ko": "이 파일은 ROG Monitor 구성이 아닙니다."
+ },
+ "config_empty": {
+  "es": "El archivo no traía configuraciones.",
+  "en": "The file had no settings in it.",
+  "fr": "Le fichier ne contenait aucun réglage.",
+  "it": "Il file non conteneva impostazioni.",
+  "pt": "O ficheiro não trazia configurações.",
+  "zh": "该文件不含任何设置。",
+  "ja": "ファイルに設定が含まれていません。",
+  "ko": "파일에 설정이 없습니다."
+ },
+ "smart_json_invalid": {
+  "es": "JSON inválido de smartctl: {err}",
+  "en": "Invalid JSON from smartctl: {err}",
+  "fr": "JSON invalide de smartctl : {err}",
+  "it": "JSON non valido da smartctl: {err}",
+  "pt": "JSON inválido do smartctl: {err}",
+  "zh": "smartctl 返回无效的 JSON：{err}",
+  "ja": "smartctl の JSON が無効：{err}",
+  "ko": "smartctl의 잘못된 JSON: {err}"
+ },
+ "audio_capture_missing": {
+  "es": "No encontré pw-record, pw-cat ni parec para capturar el audio del sistema.",
+  "en": "Could not find pw-record, pw-cat or parec to capture the system audio.",
+  "fr": "Introuvable : pw-record, pw-cat ou parec pour capturer l’audio du système.",
+  "it": "Non trovati pw-record, pw-cat né parec per catturare l’audio di sistema.",
+  "pt": "Não encontrei pw-record, pw-cat nem parec para capturar o áudio do sistema.",
+  "zh": "找不到用于捕获系统音频的 pw-record、pw-cat 或 parec。",
+  "ja": "システム音声を取り込む pw-record、pw-cat、parec が見つかりません。",
+  "ko": "시스템 오디오를 캡처할 pw-record, pw-cat 또는 parec을 찾을 수 없습니다."
+ },
+ "system_integration": {
+  "es": "Integración de sistema: {err}",
+  "en": "System integration: {err}",
+  "fr": "Intégration système : {err}",
+  "it": "Integrazione di sistema: {err}",
+  "pt": "Integração de sistema: {err}",
+  "zh": "系统集成：{err}",
+  "ja": "システム統合：{err}",
+  "ko": "시스템 통합: {err}"
+ },
+ "power_value_invalid": {
+  "es": "Valor inválido para {key}: se esperaba un número.",
+  "en": "Invalid value for {key}: a number was expected.",
+  "fr": "Valeur invalide pour {key} : un nombre était attendu.",
+  "it": "Valore non valido per {key}: era previsto un numero.",
+  "pt": "Valor inválido para {key}: esperava-se um número.",
+  "zh": "{key} 的值无效：应为数字。",
+  "ja": "{key} の値が無効です：数値が必要です。",
+  "ko": "{key}의 값이 잘못됨: 숫자가 필요합니다."
+ },
+ "power_no_values": {
+  "es": "No hay valores válidos para aplicar.",
+  "en": "There are no valid values to apply.",
+  "fr": "Aucune valeur valide à appliquer.",
+  "it": "Nessun valore valido da applicare.",
+  "pt": "Não há valores válidos para aplicar.",
+  "zh": "没有可应用的有效值。",
+  "ja": "適用できる有効な値がありません。",
+  "ko": "적용할 유효한 값이 없습니다."
+ },
+ "guardian_params_invalid": {
+  "es": "Parámetros del guardián inválidos.",
+  "en": "Invalid thermal guardian settings.",
+  "fr": "Paramètres du gardien thermique invalides.",
+  "it": "Parametri del guardiano termico non validi.",
+  "pt": "Parâmetros do guardião inválidos.",
+  "zh": "温控守护参数无效。",
+  "ja": "サーマルガーディアンの設定が無効です。",
+  "ko": "열 보호기 설정이 잘못되었습니다."
+ },
+ "asusd_missing": {
+  "es": "asusd todavía no está instalado/configurado en systemd.",
+  "en": "asusd is not installed or set up in systemd yet.",
+  "fr": "asusd n’est pas encore installé ni configuré dans systemd.",
+  "it": "asusd non è ancora installato o configurato in systemd.",
+  "pt": "o asusd ainda não está instalado/configurado no systemd.",
+  "zh": "asusd 尚未在 systemd 中安装或配置。",
+  "ja": "asusd はまだ systemd にインストール・設定されていません。",
+  "ko": "asusd가 아직 systemd에 설치/구성되지 않았습니다."
+ },
+ "asusd_stopped": {
+  "es": "asusd existe pero no está corriendo.",
+  "en": "asusd is there but not running.",
+  "fr": "asusd est présent mais ne tourne pas.",
+  "it": "asusd è presente ma non è in esecuzione.",
+  "pt": "o asusd existe mas não está a correr.",
+  "zh": "asusd 已存在但未运行。",
+  "ja": "asusd はありますが動作していません。",
+  "ko": "asusd가 있지만 실행 중이 아닙니다."
+ },
+ "asusd_active": {
+  "es": "asusd está activo.",
+  "en": "asusd is running.",
+  "fr": "asusd est actif.",
+  "it": "asusd è attivo.",
+  "pt": "o asusd está ativo.",
+  "zh": "asusd 正在运行。",
+  "ja": "asusd は動作中です。",
+  "ko": "asusd가 실행 중입니다."
+ }
+}

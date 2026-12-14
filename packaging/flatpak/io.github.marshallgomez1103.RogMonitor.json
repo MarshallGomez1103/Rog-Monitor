@@ -58,7 +58,7 @@
                 "install -d /app/lib/rog-monitor/desktop",
                 "cp -a src VERSION requirements.txt /app/lib/rog-monitor/",
                 "cp -a desktop/package.json desktop/renderer desktop/assets /app/lib/rog-monitor/desktop/",
-                "cp -a desktop/*.js /app/lib/rog-monitor/desktop/",
+                "cp -a desktop/*.js desktop/main-messages.json /app/lib/rog-monitor/desktop/",
                 "cp -a electron /app/lib/rog-monitor/electron",
                 "install -Dm644 packaging/flatpak/flatpak-env.sh /app/lib/rog-monitor/flatpak-env.sh",
                 "install -Dm755 packaging/flatpak/rog-monitor-desktop.sh /app/bin/rog-monitor-desktop",

@@ -446,7 +446,7 @@ impl Music {
         let sink = run_app(&ctx, "pactl", &sv(&["get-default-sink"]), 3000).await;
         let sink = (sink.ok && !sink.out.is_empty()).then_some(sink.out);
         let Some((cmd, args)) = pick_capture(|b| which(&ctx, b).is_some(), sink.as_deref()) else {
-            return json!({"ok": false, "err": "No encontré pw-record, pw-cat ni parec para capturar el audio del sistema."});
+            return json!({"ok": false, "err": crate::messages::msg("audio_capture_missing", &[])});
         };
         let mut child = match Command::new(&cmd)
             .args(&args)
