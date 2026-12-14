@@ -31,6 +31,7 @@
   // padding and the spacing (~50-60 px) the e2e sees at most ~140 px (threshold 150).
   const OK_GAP_U = 20;
   const BEAM = 64;
+  const MAX_ROUNDS = 40; // local-search rounds after the beam (each one strictly improves)
 
   /* Tracks that fit in `width` px with tracks of at least minTrack and spacing gap. */
   function trackCount(width, opts) {
@@ -96,10 +97,36 @@
   const covers = (p, t) => p.track <= t && t < p.track + p.span;
   const bottomOf = (p) => p.top + p.hU + p.extraU;
 
+  /* Empty space inside a card beyond its own padding, in px: above its first painted
+     content and below its last (a centered empty-state message, a reserved row). The e2e
+     meter (scripts/layout-gaps.mjs) sees it as part of the gap between two cards, so
+     score() adds it. card: {top, bottom}; content: [{top, bottom}] painted rects; pad:
+     {top, bottom} the card's padding. A few px of line spacing (tol) do not count.
+     With no content the whole inside is blank and counts once (as top). */
+  function blankEdges(card, content, pad, tol = 8) {
+    const out = { top: 0, bottom: 0 };
+    if (!card || !(card.bottom > card.top)) return out;
+    const pt = (pad && pad.top) || 0;
+    const pb = (pad && pad.bottom) || 0;
+    const rects = (content || []).filter((r) => r && r.bottom > r.top);
+    if (!rects.length) {
+      out.top = Math.max(0, Math.round(card.bottom - card.top - pt - pb));
+      return out;
+    }
+    const first = Math.min(...rects.map((r) => r.top));
+    const last = Math.max(...rects.map((r) => r.bottom));
+    const top = first - card.top - pt;
+    const bottom = card.bottom - last - pb;
+    out.top = top > tol ? Math.round(top) : 0;
+    out.bottom = bottom > tol ? Math.round(bottom) : 0;
+    return out;
+  }
+
   /* Worst empty stretch of a placement, in units: in each track, the padding of each
      card (extraU) plus the free gap left below it down to the next one or down to the
-     common bottom; also the gap above the first one and a whole empty track. This is what
-     the e2e measures (scripts/layout-gaps.mjs). Lower is better. */
+     common bottom; also the gap above the first one and a whole empty track. The blank
+     inside the cards on each side of a gap (blankTopU/blankBottomU, see blankEdges) is
+     added too. This is what the e2e measures (scripts/layout-gaps.mjs). Lower is better. */
   function score(res) {
     const ps = Object.values((res && res.place) || {});
     const gapU = (res && res.gapU) || 0;
@@ -110,8 +137,8 @@
       let prevExtra = 0;
       let free = 0; // where the next card could start
       for (const p of chain) {
-        worst = Math.max(worst, prevExtra + Math.max(0, p.top - free));
-        prevExtra = p.extraU;
+        worst = Math.max(worst, prevExtra + Math.max(0, p.top - free) + (p.blankTopU || 0));
+        prevExtra = p.extraU + (p.blankBottomU || 0);
         free = bottomOf(p) + gapU;
       }
       const last = chain.length ? free - gapU : 0;
@@ -126,9 +153,10 @@
   }
 
   /*
-   * items: [{ key, col: 'left'|'right', h: natural height in px, span }], in the
-   * user's order. Returns { tracks, unit, gapU, rows, score, place: { key: { key, col, track,
-   * span, top, hU, extraU } } } with top/hU/extraU in units of `unit` px. The card
+   * items: [{ key, col: 'left'|'right', h: natural height in px, span, blankTop?, blankBottom? }],
+   * in the user's order (blankTop/blankBottom: px from blankEdges, only used by score()).
+   * Returns { tracks, unit, gapU, rows, score, place: { key: { key, col, track, span, top, hU,
+   * extraU, blankTopU, blankBottomU } } } with top/hU/extraU in units of `unit` px. The card
    * takes hU + extraU units and leaves gapU of spacing below.
    * opts.fixed ({ key: track }): if it covers every card with valid tracks, nothing
    * is searched: each card stays in its track (dashboard.js uses it when a card
@@ -146,27 +174,54 @@
         col: it.col === 'left' ? 'left' : 'right',
         span: Math.max(1, Math.min(n, it.span | 0 || 1)),
         hU: Math.max(1, Math.ceil((Number(it.h) || 0) / unit)),
+        blankTopU: Math.max(0, Math.floor((Number(it.blankTop) || 0) / unit)),
+        blankBottomU: Math.max(0, Math.floor((Number(it.blankBottom) || 0) / unit)),
       }));
 
-    /* Beam search: each state = bottom of each track + gaps left + track chosen
-       for each card. Partial cost: highest bottom + gaps; on a tie, tracks further
-       left first (so the first card goes top left). */
+    /* Places each card on its track (tracksOf[i] for order[i]): its top is the lowest
+       bottom of the tracks it covers. */
+    const placeOn = (tracksOf) => {
+      const ends = new Array(n).fill(0);
+      return order.map((it, i) => {
+        const c = tracksOf[i];
+        let top = 0;
+        for (let t = c; t < c + it.span; t++) top = Math.max(top, ends[t]);
+        for (let t = c; t < c + it.span; t++) ends[t] = top + it.hU + gapU;
+        return [c, top];
+      });
+    };
+    /* A complete placement after evening out the bottoms, with its score. */
+    const finish = (picks) => {
+      const place = {};
+      const placed = order.map((it, i) => {
+        const [track, top] = picks[i];
+        const p = {
+          key: it.key, col: it.col, track, span: it.span, top, hU: it.hU, extraU: 0,
+          blankTopU: it.blankTopU, blankBottomU: it.blankBottomU,
+        };
+        place[it.key] = p;
+        return p;
+      });
+      balance(placed, n);
+      const rows = placed.reduce((m, p) => Math.max(m, bottomOf(p) + gapU), 0);
+      const res = { tracks: n, unit, gapU, rows, place };
+      res.score = score(res);
+      return res;
+    };
+    const better = (a, b) => !b || a.score < b.score || (a.score === b.score && a.rows < b.rows);
+
     const fixed = o.fixed && order.every((it) => {
       const c = o.fixed[it.key];
       return Number.isInteger(c) && c >= 0 && c + it.span <= n;
     }) ? o.fixed : null;
+    // Fixed tracks (a card grew): each one stays in its track, only the tops move down.
+    if (fixed) return finish(placeOn(order.map((it) => fixed[it.key])));
+
+    /* Beam search: each state = bottom of each track + gaps left + track chosen
+       for each card. Partial cost: highest bottom + gaps; on a tie, tracks further
+       left first (so the first card goes top left). */
     let beam = [{ ends: new Array(n).fill(0), holes: 0, picks: [] }];
     for (const it of order) {
-      if (fixed) {
-        // Fixed tracks (a card grew): each one stays in its track, only the tops move down.
-        const st = beam[0];
-        const c = fixed[it.key];
-        let top = 0;
-        for (let t = c; t < c + it.span; t++) top = Math.max(top, st.ends[t]);
-        for (let t = c; t < c + it.span; t++) st.ends[t] = top + it.hU + gapU;
-        st.picks.push([c, top]);
-        continue;
-      }
       const seen = new Map();
       for (const st of beam) {
         for (let c = 0; c + it.span <= n; c++) {
@@ -188,18 +243,38 @@
     /* Of the final states, the one that looks best after evening out the bottoms. */
     let best = null;
     for (const st of beam) {
-      const place = {};
-      const placed = order.map((it, i) => {
-        const [track, top] = st.picks[i];
-        const p = { key: it.key, col: it.col, track, span: it.span, top, hU: it.hU, extraU: 0 };
-        place[it.key] = p;
-        return p;
+      const res = finish(st.picks);
+      if (better(res, best)) best = res;
+    }
+
+    /* The partial cost only sees the highest bottom, so the beam can miss even placements
+       (a tall card, such as Processes, late in the order). Local search from the best one:
+       move one card to another track or swap the tracks of two cards, while the result
+       improves (score, then height). A few hundred placements, no DOM. */
+    let tracksOf = order.map((it) => best.place[it.key].track);
+    for (let round = 0; round < MAX_ROUNDS; round++) {
+      let next = null;
+      let nextTracks = null;
+      const tryTracks = (cand) => {
+        const res = finish(placeOn(cand));
+        if (better(res, next)) { next = res; nextTracks = cand; }
+      };
+      order.forEach((it, i) => {
+        for (let c = 0; c + it.span <= n; c++) {
+          if (c !== tracksOf[i]) tryTracks(tracksOf.map((t, k) => (k === i ? c : t)));
+        }
       });
-      balance(placed, n);
-      const rows = placed.reduce((m, p) => Math.max(m, bottomOf(p) + gapU), 0);
-      const res = { tracks: n, unit, gapU, rows, place };
-      res.score = score(res);
-      if (!best || res.score < best.score || (res.score === best.score && res.rows < best.rows)) best = res;
+      for (let i = 0; i < order.length; i++) {
+        for (let j = i + 1; j < order.length; j++) {
+          const a = tracksOf[i];
+          const b = tracksOf[j];
+          if (a === b || b + order[i].span > n || a + order[j].span > n) continue;
+          tryTracks(tracksOf.map((t, k) => (k === i ? b : k === j ? a : t)));
+        }
+      }
+      if (!next || !better(next, best)) break;
+      best = next;
+      tracksOf = nextTracks;
     }
     return best;
   }
@@ -271,7 +346,7 @@
 
   const api = {
     DEFAULTS, WIDE, OK_GAP_U, trackCount, trackWidth, spanFor, candidates, candidatesKeeping, choose, score,
-    pack, onResize, moveBlock,
+    blankEdges, pack, onResize, moveBlock,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

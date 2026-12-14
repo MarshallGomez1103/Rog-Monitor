@@ -482,6 +482,41 @@
   let lastChoice = null; // { nMax, n, wide, tracks: { key: track } } of the last relayout
   let keepPending = true; // the pending relayout only comes from cards that grow
 
+  /* Empty space inside a card beyond its padding (above its first painted content and
+     below its last), measured like scripts/layout-gaps.mjs does: text lines, replaced
+     elements and leaves that paint a background or border. layout-pack.js adds it to the
+     gaps it scores, so a card with a centered empty state is not put under a stretched one. */
+  const PAINTED_TAGS = new Set(['CANVAS', 'SVG', 'IMG', 'INPUT', 'SELECT', 'BUTTON', 'PROGRESS', 'METER', 'TEXTAREA']);
+  function cardBlank(el, pack) {
+    if (!pack.blankEdges || typeof el.checkVisibility !== 'function') return { top: 0, bottom: 0 };
+    const visibleEl = (n) => n.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    const rects = [];
+    const add = (r) => { if (r.width > 0 && r.height > 0) rects.push({ top: r.top, bottom: r.bottom }); };
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim() || !n.parentElement || !visibleEl(n.parentElement)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) add(r);
+    }
+    for (const leaf of el.querySelectorAll('*')) {
+      const replaced = PAINTED_TAGS.has(leaf.tagName.toUpperCase());
+      if (!replaced && leaf.children.length) continue;
+      if (!visibleEl(leaf)) continue;
+      if (!replaced && !leaf.textContent.trim()) {
+        const st = getComputedStyle(leaf);
+        const bg = st.backgroundColor;
+        const paints = (bg && bg !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(bg))
+          || parseFloat(st.borderTopWidth) > 0 || parseFloat(st.borderBottomWidth) > 0;
+        if (!paints) continue;
+      }
+      add(leaf.getBoundingClientRect());
+    }
+    const cs = getComputedStyle(el);
+    return pack.blankEdges(el.getBoundingClientRect(), rects,
+      { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 });
+  }
+
   /* keep: a card grew (new data): the tracks, the wide cards and each card's track from
      the last choice are kept so the dashboard's shape does not change; only the
      cards below move down. If the set of cards changed, layout-pack ignores what is fixed. */
@@ -517,9 +552,14 @@
         el.style.minHeight = '';
         return { key, col, span, el };
       });
-      // Processes shows a fixed page of rows (10, "Show 10 more"), so its measured height is
-      // its real height: no rows are added to fill space after placing.
-      items.forEach((it) => { it.h = it.el.getBoundingClientRect().height; });
+      // Processes always takes one page of rows (10, filler rows when fewer are live, plus the
+      // "Show 10 more" row), so its measured height does not depend on the live process count.
+      items.forEach((it) => {
+        it.h = it.el.getBoundingClientRect().height;
+        const blank = cardBlank(it.el, pack);
+        it.blankTop = blank.top;
+        it.blankBottom = blank.bottom;
+      });
       const fixed = keep && lastChoice && lastChoice.n === n ? lastChoice.tracks : null;
       return { n, wide, items, res: pack.pack(items, n, { gap, unit, fixed }) };
     };
