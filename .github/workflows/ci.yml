@@ -150,6 +150,39 @@ jobs:
           python -m rog_monitor --json | python -c "import json,sys; d=json.load(sys.stdin); assert d['cpu']['usage'] is not None or d['cpu']['model']; print('json OK', d['version'])"
           python -m rog_monitor --procs-all | python -c "import json,sys; d=json.load(sys.stdin); assert d['count'] > 5, d; print('procs OK', d['count'])"
 
+  # TUI on macOS (read-only): libSystem through ctypes and IOKit through ioreg, no new dependencies.
+  tui-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+
+      - name: Compile Python package
+        run: python -m py_compile src/rog_monitor/*.py
+
+      - name: macOS readers (simulated + real libSystem/IOKit), TUI and CLI tests
+        env:
+          PYTHONPATH: src
+        run: >-
+          python -m unittest -v
+          tests.test_macsys tests.test_macsys_live tests.test_cli_modes
+          tests.test_tui_render tests.test_tui_unavailable tests.test_state_nulls tests.test_winsys
+
+      - name: TUI and JSON smoke on a real macOS runner
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m rog_monitor --once > once.txt
+          grep -q "ROG MONITOR" once.txt
+          python -m rog_monitor --json | python -c "import json,sys; d=json.load(sys.stdin); assert d['cpu']['usage'] is not None, d['cpu']; assert d['sys']['ram_total_gb'], d['sys']; assert d['sys']['disks'], d['sys']; print('json OK', d['version'], d['cpu']['model'])"
+          python -m rog_monitor --procs-all | python -c "import json,sys; d=json.load(sys.stdin); assert d['count'] > 5, d; print('procs OK', d['count'])"
+
   # TUI on other distros: newer Python (Fedora, Arch/Omarchy) and the runner's real /sys.
   tui-linux-distros:
     runs-on: ubuntu-latest
@@ -178,7 +211,7 @@ jobs:
           /tmp/venv/bin/python -m unittest -v
           tests.test_tui_render tests.test_tui_unavailable tests.test_ui_events
           tests.test_metrics tests.test_generic_linux tests.test_gpu_sleep
-          tests.test_state_nulls tests.test_cli_modes tests.test_winsys
+          tests.test_state_nulls tests.test_cli_modes tests.test_winsys tests.test_macsys
 
       - name: TUI and JSON smoke
         env:
