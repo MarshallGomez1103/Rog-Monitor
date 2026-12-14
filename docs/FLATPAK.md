@@ -26,7 +26,7 @@ flatpak install --user flathub org.freedesktop.Platform//25.08 org.freedesktop.S
 
 # from the repository root (CI runs exactly this; an old distro flatpak-builder,
 # like Ubuntu 24.04's, can fail the AppStream step)
-flatpak run org.flatpak.Builder --user --install --force-clean build-dir \
+flatpak run org.flatpak.Builder --user --install --install-deps-from=flathub --force-clean build-dir \
     packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json
 
 flatpak run io.github.marshallgomez1103.RogMonitor                         # desktop app

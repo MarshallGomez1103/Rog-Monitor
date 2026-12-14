@@ -21,6 +21,9 @@ Root is only used for allowlisted hardware/system actions:
 - Installing/enabling/stopping ROG Monitor systemd services through explicit
   `pkexec` prompts.
 - Reading SMART data through `smartctl` (`rog-ctl.sh smart-json <device>`).
+- Setting an AMD GPU's power limit or performance level through
+  `rog-ctl.sh amdgpu` (`rog-amdgpu.sh`: only `cardN` devices bound to `amdgpu`, a whole
+  wattage inside the card's own `power1_cap_min..max`, or `auto`/`low`/`high`).
 
 Privileged services must not call `pkexec`; if a process already runs as root,
 it must write through the allowlisted scripts directly.
@@ -73,7 +76,7 @@ which asks first and runs the same script through `pkexec`):
   only for `rog-ctl.sh`, `apply-power-control.sh` and `apply-gpu-clocks.sh`, run by pkexec
   at their exact path in `/usr/local/libexec/rog-monitor/`, for a member of the group in the
   local active session; everything else falls back to the policy above. Note that
-  `rog-ctl.sh` covers reapplying the saved fan curves (`fans-restart`), the thermal guardian (on/off, mode and limits), the battery charge limit and SMART reads of any disk. Risk: any program
+  `rog-ctl.sh` covers reapplying the saved fan curves (`fans-restart`), the thermal guardian (on/off, mode and limits), the battery charge limit, the AMD GPU power limit and performance level, and SMART reads of any disk. Risk: any program
   running as a member of that group in the local active session can call those three root
   helpers without a password. The helpers still validate their arguments and only accept the
   allowlisted actions, values and limits, they are root-owned, and fan calibration, asusd

@@ -835,6 +835,9 @@
 
     if (!result.available) {
       showPowerError(t('power.err_unavailable'));
+      // An AMD GPU is controlled through amdgpu sysfs, not the ASUS/NVIDIA
+      // path above: still offer it, on the GPU tab.
+      renderAmdGpu(gpuPanel).then((n) => { if (n) switchTab('gpu'); });
       return;
     }
 
@@ -853,6 +856,7 @@
       const gpuContent = buildSliders(controls,
         ['dynamic_boost', 'thermal_target', 'base_clock_offset', 'mem_clock_offset']);
       gpuPanel.appendChild(gpuContent);
+      renderAmdGpu(gpuPanel);
     }
 
     // reconstruir tab GUARDIÁN
@@ -1185,6 +1189,15 @@
   function escapeHtmlLocal(s) {
     if (typeof escapeHtml === 'function') return escapeHtml(s);
     return window.RogUiUtils.escapeHtml(s, false);
+  }
+
+  // AMD GPU section (amdgpu-panel.js) appended to the GPU tab; resolves to the card count.
+  function renderAmdGpu(gpuPanel) {
+    if (!gpuPanel || !window.RogAmdGpu) return Promise.resolve(0);
+    const box = document.createElement('div');
+    box.id = 'power-amd-gpu';
+    gpuPanel.appendChild(box);
+    return window.RogAmdGpu.render(box).then((n) => { if (!n) box.remove(); return n; }).catch(() => 0);
   }
 
   function showPowerError(msg) {

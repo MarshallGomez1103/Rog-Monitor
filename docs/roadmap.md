@@ -186,17 +186,22 @@ Mostly done (owner's call, Dec 2026): what is left is listed in each item.
   generic read-only fallback. *partial* — **Done (read-only):** CPU package power via RAPL on
   AMD (the zone is `intel-rapl:N` on Zen; `amd-rapl:N` accepted too; `energy_uj` is root-only
   since kernel 5.10, so the app shows "root" otherwise), amdgpu hwmon read paths, and the generic
-  `platform_profile` shown on non-ASUS machines. **Missing:** ryzenadj limits, any amdgpu control
-  (CoreCtrl-style clocks / power cap), validation on a real AMD laptop, more ASUS SKUs.
+  `platform_profile` shown on non-ASUS machines. CoreCtrl-style amdgpu control: the power
+  limit (inside `power1_cap_min..max` from the driver) and the `auto`/`low`/`high` performance
+  level, in the Power Center GPU tab and TUI settings, through `rog-ctl.sh amdgpu`
+  (`scripts/rog-amdgpu.sh`, root, password); the kernel resets both on reboot.
+  **Missing:** ryzenadj CPU limits, amdgpu clock/voltage curves, validation on a real AMD
+  laptop, more ASUS SKUs.
 * [~] **Packaging — Flatpak** — *partial*. **Done:** the manifest (`packaging/flatpak/`,
   freedesktop 25.08 + Electron base app, pinned sources), `.desktop` and AppStream metainfo
   validated in CI, a real `flatpak-builder` build in CI (`.github/workflows/flatpak.yml`) with
   `packaging/flatpak/smoke.sh` run inside the sandbox and the desktop app started under Xvfb,
-  a downloadable `.flatpak` bundle, and an opt-in host bridge (`flatpak override
+  a downloadable `.flatpak` bundle, an opt-in host bridge (`flatpak override
   --talk-name=org.freedesktop.Flatpak`) that runs the privileged helpers, the power profile
   and the GPU mode on the host with the same root-owned helper check
-  (`docs/FLATPAK.md`). **Missing:** a test on ASUS hardware, Aura/RGB through the bridge, and
-  `flatpak-builder-lint`.
+  (`docs/FLATPAK.md`), built with Flathub's `org.flatpak.Builder` and its linter run in CI
+  (report only). **Missing:** a test on ASUS hardware, Aura/RGB through the bridge, and a
+  clean `flatpak-builder-lint` report.
 * [~] **Disk depth** — *partial*. **Done (Unreleased):** temperature of every disk (NVMe
   via hwmon, SATA via `drivetemp`, otherwise the SMART-cache value with its age), last and
   next periodic TRIM (`systemctl show fstrim.timer`, no root; cached 10 min) plus continuous

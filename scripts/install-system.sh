@@ -69,7 +69,7 @@ HELPERS=(
     apply-power-control.sh apply-gpu-clocks.sh calibrate-fans.sh
     enable-asusd.sh enable-cpu-power.sh
     rog-profile-sync.sh rog-thermal-guardian.sh rog-power-source.sh
-    rog-battery-limit.sh rog-monitor-safe-mode.sh
+    rog-battery-limit.sh rog-monitor-safe-mode.sh rog-amdgpu.sh
 )
 
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }

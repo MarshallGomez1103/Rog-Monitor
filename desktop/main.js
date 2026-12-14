@@ -397,6 +397,15 @@ ipcMain.handle('set-battery-limit', async (_e, limit) => {
   return runPriv('rog-ctl.sh', ['battery-limit', value], 30000);
 });
 
+// AMD GPU (amdgpu sysfs, CoreCtrl-style): read without root, change through rog-ctl.sh.
+ipcMain.handle('get-amdgpu', () => runJsonModule('rog_monitor.amdgpu_ctl', ['--json'], 8000));
+ipcMain.handle('set-amdgpu', async (_e, payload) => {
+  const p = payload || {};
+  const args = priv.amdgpuArgs(p.card, p.action, p.value);
+  if (!args) return { ok: false, err: M('amdgpu_bad_request') };
+  return runPriv('rog-ctl.sh', args, 30000);
+});
+
 // JSON key per hwmon fan index (mirrors fan_key() in the sync script).
 function fanKeyForIndex(i) {
   return ['cpu', 'gpu', 'mid'][i - 1] || `fan${i}`;

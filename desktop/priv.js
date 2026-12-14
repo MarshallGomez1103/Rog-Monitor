@@ -111,6 +111,21 @@ function validateBatteryLimit(v) { return intInRange(v, 20, 100); }
 
 function validateDevice(d) { return typeof d === 'string' && DEVICE_RE.test(d) ? d : null; }
 
+// `rog-ctl.sh amdgpu ...` (scripts/rog-amdgpu.sh checks it all again, plus the card's own
+// range). Same rules as rog_monitor.amdgpu_ctl.ctl_args. null if anything is off.
+const AMD_CARD_RE = /^card\d{1,3}$/;
+const AMD_PERF_LEVELS = Object.freeze(['auto', 'low', 'high']);
+function amdgpuArgs(card, action, value) {
+  if (typeof card !== 'string' || !AMD_CARD_RE.test(card)) return null;
+  if (action === 'power-cap') {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 9999) return null;
+    return ['amdgpu', 'power-cap', card, String(value)];
+  }
+  if (action === 'power-cap-reset') return ['amdgpu', 'power-cap-reset', card];
+  if (action === 'perf-level') return AMD_PERF_LEVELS.includes(value) ? ['amdgpu', 'perf-level', card, value] : null;
+  return null;
+}
+
 // Devuelve argv de `rog-ctl.sh guardian` o null si algo no es válido.
 function guardianArgs({ enabled, mode, cpu, gpu, dry }) {
   const c = intInRange(cpu, 70, 100);
@@ -195,5 +210,5 @@ module.exports = {
   FAN_POINTS, FAN_TEMP_MIN, FAN_TEMP_MAX, FAN_HOT_C, FAN_PWM_FLOOR, validateFanCurve, validateFanCurves,
   LIBEXEC, PKEXEC, SYSTEM_PATH, HELPERS, DEVICE_RE, POWER_KEYS, NEEDS_INSTALL_MSG,
   buildPath, helperPath, readInstalledVersion, resolveHelper, pkexecArgv,
-  validateBatteryLimit, validateDevice, guardianArgs, powerArgs,
+  validateBatteryLimit, validateDevice, guardianArgs, powerArgs, amdgpuArgs, AMD_PERF_LEVELS,
 };

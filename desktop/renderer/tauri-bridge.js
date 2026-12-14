@@ -71,7 +71,8 @@
     exportConfig: 'export-config', importConfig: 'import-config', getPowerControl: 'get-power-control',
     getDeviceDocs: 'get-device-docs', openExternal: 'open-external', setPowerControl: 'set-power-control',
     resetPowerControl: 'reset-power-control', getThermalGuardian: 'get-thermal-guardian',
-    setThermalGuardian: 'set-thermal-guardian', setBatteryLimit: 'set-battery-limit', readSmart: 'readSmart',
+    setThermalGuardian: 'set-thermal-guardian', setBatteryLimit: 'set-battery-limit',
+    getAmdGpu: 'get-amdgpu', setAmdGpu: 'set-amdgpu', readSmart: 'readSmart',
     getDrivers: 'get-drivers', historyQuery: 'history-query', historyExport: 'history-export',
     diskUsagePickFolder: 'disk-usage-pick-folder', diskUsageCancel: 'disk-usage-cancel',
   };
