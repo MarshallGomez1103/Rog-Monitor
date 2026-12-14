@@ -83,11 +83,6 @@ impl PrivOut {
 
 // ---- JS helpers kept for the other channels that mirror main.js arithmetic ----
 
-/// `+v` of JavaScript for the types that arrive over IPC.
-pub fn js_number(v: Option<&Value>) -> f64 {
-    js::to_number(v)
-}
-
 /// `Math.round` of JavaScript.
 pub fn js_round(x: f64) -> f64 {
     js::round(x)
@@ -113,54 +108,61 @@ pub enum Store {
     Obj(Map<String, Value>),
     Arr(Vec<Value>, Map<String, Value>),
     Prim(Value),
+    /// Valid JSON nested past `js::MAX_DEPTH`. The file is never rewritten (Electron's
+    /// JSON.stringify throws on such a store too); the map only holds what this call sets.
+    TooDeep(Map<String, Value>),
 }
 
 impl Store {
+    /// `JSON.parse(readFileSync(file, 'utf-8')) || {}`, `{}` when that throws. JSON.parse never
+    /// fails here where it succeeds in JavaScript (see js::parse_exact).
     pub fn read(file: &Path) -> Store {
-        match std::fs::read(file).ok().and_then(|b| js::parse(&b)) {
-            Some(v) if js::truthy(Some(&v)) => match v {
+        match std::fs::read(file).map(|b| js::parse_exact(&b)) {
+            Ok(Ok(v)) if js::truthy(Some(&v)) => match v {
                 Value::Object(m) => Store::Obj(m),
                 Value::Array(a) => Store::Arr(a, Map::new()),
                 other => Store::Prim(other),
             },
+            Ok(Err(js::ParseError::TooDeep)) => Store::TooDeep(Map::new()),
             _ => Store::Obj(Map::new()),
         }
     }
 
     pub fn get(&self, key: &str) -> Option<&Value> {
         match self {
-            Store::Obj(m) | Store::Arr(_, m) => m.get(key),
+            Store::Obj(m) | Store::Arr(_, m) | Store::TooDeep(m) => m.get(key),
             Store::Prim(_) => None,
         }
     }
 
     fn get_mut(&mut self, key: &str) -> Option<&mut Value> {
         match self {
-            Store::Obj(m) | Store::Arr(_, m) => m.get_mut(key),
+            Store::Obj(m) | Store::Arr(_, m) | Store::TooDeep(m) => m.get_mut(key),
             Store::Prim(_) => None,
         }
     }
 
     /// `store[key] = v` (ignored on a primitive, as in sloppy-mode JavaScript).
     pub fn set(&mut self, key: &str, v: Value) {
-        if let Store::Obj(m) | Store::Arr(_, m) = self {
+        if let Store::Obj(m) | Store::Arr(_, m) | Store::TooDeep(m) = self {
             m.insert(key.into(), v);
         }
     }
 
     /// `delete store[key]` (keeps the order of the other keys).
     pub fn delete(&mut self, key: &str) {
-        if let Store::Obj(m) | Store::Arr(_, m) = self {
+        if let Store::Obj(m) | Store::Arr(_, m) | Store::TooDeep(m) = self {
             m.shift_remove(key);
         }
     }
 
-    /// What `JSON.stringify(store)` serializes.
-    pub fn to_value(&self) -> Value {
+    /// What `JSON.stringify(store)` serializes (`None`: it would throw, see `TooDeep`).
+    pub fn to_value(&self) -> Option<Value> {
         match self {
-            Store::Obj(m) => Value::Object(m.clone()),
-            Store::Arr(a, _) => Value::Array(a.clone()),
-            Store::Prim(v) => v.clone(),
+            Store::Obj(m) => Some(Value::Object(m.clone())),
+            Store::Arr(a, _) => Some(Value::Array(a.clone())),
+            Store::Prim(v) => Some(v.clone()),
+            Store::TooDeep(_) => None,
         }
     }
 }
@@ -171,7 +173,8 @@ pub fn write_store(file: &Path, store: &Store) -> Result<(), String> {
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).map_err(|e| node_fs_error(&e, "mkdir", Some(dir), None))?;
     }
-    let mut text = js::stringify_pretty(&js::normalize(store.to_value()));
+    let value = store.to_value().ok_or(js::STACK_EXCEEDED)?;
+    let mut text = js::stringify_pretty(&js::normalize(value));
     text.push('\n');
     write_atomic_steps(file, text.as_bytes(), None).map_err(|e| e.node_message(file))
 }
@@ -237,13 +240,12 @@ fn key_count(v: &Value) -> usize {
     match v {
         Value::Object(m) => m.len(),
         Value::Array(a) => a.len(),
-        Value::String(s) => s.encode_utf16().count(),
-        _ => 0,
+        other => js::as_str(other).map_or(0, js::utf16_len),
     }
 }
 
 /// `const { <first>, … } = payload`: throws on undefined and null like V8.
-fn destructure<'a>(payload: Option<&'a Value>, first: &str) -> Result<Option<&'a Map<String, Value>>, JsError> {
+pub fn destructure<'a>(payload: Option<&'a Value>, first: &str) -> Result<Option<&'a Map<String, Value>>, JsError> {
     match payload {
         None => Err(JsError::type_error(format!("Cannot destructure property '{first}' of 'undefined' as it is undefined."))),
         Some(Value::Null) => Err(JsError::type_error(format!("Cannot destructure property '{first}' of 'object null' as it is null."))),
@@ -325,8 +327,8 @@ pub fn script_defaults_with_timeout(
                 message: format!("The argument 'args[2]' must be a string without null bytes. Received {shown}"),
             });
         }
-        // other values are coerced; the C side stops at a NUL
-        other => js::to_string(other).split('\0').next().unwrap_or_default().to_string(),
+        // other values are coerced; the C side stops at a NUL and a lone surrogate becomes U+FFFD
+        other => String::from_utf16_lossy(&js::units(&js::to_string(other))).split('\0').next().unwrap_or_default().to_string(),
     };
     let args = [sync_script.as_os_str().to_os_string(), "--defaults".into(), arg.into()];
     let Some((status, stdout)) = spawn_sync("bash", &args, env, timeout_ms) else {
@@ -335,7 +337,8 @@ pub fn script_defaults_with_timeout(
     if status != Some(0) || stdout.is_empty() {
         return Ok(None);
     }
-    let Some(curves) = js::parse(&stdout) else { return Ok(None) };
+    // past js::MAX_DEPTH JSON.parse would still succeed: kept out (treated as no defaults)
+    let Ok(curves) = js::parse_exact(&stdout) else { return Ok(None) };
     // Object.keys(curves).length ? curves : null  (Object.keys(null) throws -> null)
     Ok(match &curves {
         Value::Null => None,
@@ -433,7 +436,7 @@ fn spawn_sync(cmd: &str, args: &[std::ffi::OsString], env: &HashMap<String, Stri
 
 /// get-fan-config. Blocking (runs the `--defaults` script, up to 10 s like spawnSync).
 pub fn get_fan_config(env: &FanEnv, profile: Option<&Value>) -> Reply {
-    let profile = profile.cloned().map(js::normalize);
+    let profile = profile.cloned().map(js::from_ipc);
     let profile = profile.as_ref();
     let store = with_store(&env.store, || Store::read(&env.store));
     let key = js::to_string(profile);
@@ -456,8 +459,8 @@ pub fn get_fan_config(env: &FanEnv, profile: Option<&Value>) -> Reply {
     let profile_caps: Map<String, Value> = match profiles {
         Some(Value::Object(m)) => m.iter().map(|(name, v)| (name.clone(), cap_or_null(v))).collect(),
         Some(Value::Array(a)) => a.iter().enumerate().map(|(i, v)| (i.to_string(), cap_or_null(v))).collect(),
-        Some(Value::String(s)) => (0..s.encode_utf16().count()).map(|i| (i.to_string(), Value::Null)).collect(),
-        _ => Map::new(),
+        Some(other) => (0..js::as_str(other).map_or(0, js::utf16_len)).map(|i| (i.to_string(), Value::Null)).collect(),
+        None => Map::new(),
     };
     let or_empty = |k: &str| store.get(k).filter(|v| js::truthy(Some(v))).cloned().unwrap_or_else(|| json!({}));
     let mut r = Map::new();
@@ -472,7 +475,7 @@ pub fn get_fan_config(env: &FanEnv, profile: Option<&Value>) -> Reply {
     r.insert("max_rpm".into(), or_empty("max_rpm"));
     r.insert("calibration".into(), or_empty("calibration"));
     r.insert("source".into(), json!(if key_count(&saved) > 0 { "guardado" } else { "por defecto" }));
-    r.insert("path".into(), json!(env.store.to_string_lossy()));
+    r.insert("path".into(), json!(js::enc(&env.store.to_string_lossy())));
     Ok(js::normalize(Value::Object(r)))
 }
 
@@ -482,12 +485,13 @@ fn profile_entry(profiles: &Value, key: &str) -> Option<Value> {
         Value::Object(m) => m.get(key).cloned(),
         Value::Array(a) if key == "length" => Some(json!(a.len())),
         Value::Array(a) => js::array_index(key).and_then(|i| a.get(i as usize)).cloned(),
-        Value::String(s) if key == "length" => Some(json!(s.encode_utf16().count())),
-        Value::String(s) => js::array_index(key).and_then(|i| {
-            let units: Vec<u16> = s.encode_utf16().collect();
-            units.get(i as usize).map(|u| json!(String::from_utf16_lossy(&[*u])))
-        }),
-        _ => None,
+        other => {
+            let units = js::units(js::as_str(other)?);
+            if key == "length" {
+                return Some(json!(units.len()));
+            }
+            js::array_index(key).and_then(|i| units.get(i as usize)).map(|u| json!(js::from_units(&[*u])))
+        }
     }
 }
 
@@ -550,7 +554,7 @@ where
     F: FnOnce(&'static str, Vec<String>, u64) -> Fut,
     Fut: Future<Output = PrivOut>,
 {
-    let payload = payload.cloned().map(js::normalize);
+    let payload = payload.cloned().map(js::from_ipc);
     let p = destructure(payload.as_ref(), "profile")?;
     let (profile, curves, cap, cap_by_fan) = (field(p, "profile"), field(p, "curves"), field(p, "cap"), field(p, "capByFan"));
     if let Some(e) = crate::privb::validate_fan_curves(curves) {
@@ -590,7 +594,7 @@ where
     F: FnOnce(&'static str, Vec<String>, u64) -> Fut,
     Fut: Future<Output = PrivOut>,
 {
-    let payload = payload.cloned().map(js::normalize);
+    let payload = payload.cloned().map(js::from_ipc);
     let p = destructure(payload.as_ref(), "profiles")?;
     let list = match field(p, "profiles") {
         Some(Value::Array(l)) if !l.is_empty() => l,
@@ -628,8 +632,9 @@ pub fn get_gaming_cap(env: &FanEnv) -> Reply {
     let values: Vec<f64> = match store.get("max_rpm").filter(|v| js::truthy(Some(v))) {
         Some(Value::Object(m)) => m.values().map(|v| js::to_number(Some(v))).collect(),
         Some(Value::Array(a)) => a.iter().map(|v| js::to_number(Some(v))).collect(),
-        Some(Value::String(s)) => s.chars().map(|c| js::string_to_number(&c.to_string())).collect(),
-        _ => Vec::new(),
+        // Object.values of a string: one entry per UTF-16 unit
+        Some(other) => js::as_str(other).map_or_else(Vec::new, |s| js::units(s).iter().map(|u| js::string_to_number(&js::from_units(&[*u]))).collect()),
+        None => Vec::new(),
     };
     let max = values.into_iter().filter(|f| f.is_finite()).reduce(js_max);
     Ok(json!({"ok": true, "rpm": gaming_rpm(&store), "maxRpm": max.map(js::num).unwrap_or(Value::Null)}))
@@ -667,7 +672,7 @@ where
     if !res.ok() {
         return Ok(res.to_json());
     }
-    let raw = res.out().to_string();
+    let raw = js::enc(res.out());
     let (calibration, max) = match parse_calibration(&raw) {
         Ok(c) => c,
         Err(e) => return Ok(json!({"ok": false, "err": e, "raw": raw})),
@@ -698,11 +703,7 @@ pub fn parse_calibration(out: &str) -> Result<Calibration, String> {
         .skip(1)
         .map(|label| {
             let short = label.strip_suffix("_fan").unwrap_or(label);
-            if matches!(short, "cpu" | "gpu" | "mid") {
-                short.to_string()
-            } else {
-                label.to_string()
-            }
+            js::enc(if matches!(short, "cpu" | "gpu" | "mid") { short } else { label })
         })
         .collect();
     // insertion-ordered maps keyed by label, like the JS objects
@@ -736,6 +737,9 @@ pub fn parse_calibration(out: &str) -> Result<Calibration, String> {
                     let prev = if slot.1 == 0.0 || slot.1.is_nan() { 0.0 } else { slot.1 };
                     slot.1 = js_max(prev, rpm);
                 }
+                // `max` is a plain `{}`: an Object.prototype name reads the inherited function
+                // (or the prototype for __proto__), and Math.max of an object is NaN
+                None if OBJECT_PROTOTYPE_KEYS.contains(&key.as_str()) => max.push((key.clone(), f64::NAN)),
                 None => max.push((key.clone(), js_max(0.0, rpm))),
             }
         }
@@ -755,7 +759,8 @@ pub fn parse_calibration(out: &str) -> Result<Calibration, String> {
         clean.reverse();
         slot.1 = clean;
     }
-    // `obj.__proto__ = …` never creates an own key in JavaScript
+    // `obj.__proto__ = …` never creates an own key in JavaScript (an array becomes the
+    // prototype, a number is ignored): neither object lists it
     points.retain(|(k, _)| k != "__proto__");
     max.retain(|(k, _)| k != "__proto__");
     if !max.iter().any(|(_, v)| *v > 0.0) {
@@ -766,6 +771,22 @@ pub fn parse_calibration(out: &str) -> Result<Calibration, String> {
     let max_map: Map<String, Value> = max.into_iter().map(|(k, v)| (k, js::num(v))).collect();
     Ok((js::normalize_map(calibration), js::normalize_map(max_map)))
 }
+
+/// Own properties of `Object.prototype` (V8), which a plain `{}` inherits.
+const OBJECT_PROTOTYPE_KEYS: [&str; 12] = [
+    "constructor",
+    "__defineGetter__",
+    "__defineSetter__",
+    "hasOwnProperty",
+    "__lookupGetter__",
+    "__lookupSetter__",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "toString",
+    "valueOf",
+    "__proto__",
+    "toLocaleString",
+];
 
 /// `Math.max(a, b)` (NaN wins, +0 beats -0).
 fn js_max(a: f64, b: f64) -> f64 {
@@ -782,10 +803,11 @@ fn js_max(a: f64, b: f64) -> f64 {
     }
 }
 
-/// `Array.prototype.sort` with a numeric comparator, step by step as V8 does it for arrays of
-/// fewer than 64 elements (one run + binary insertion sort), so even a comparator that returns
-/// NaN gives V8's order. Longer arrays use a stable sort, the same order when no comparison is
-/// NaN (calibrate-fans.sh prints 7 levels).
+/// `Array.prototype.sort` with a numeric comparator, step by step as V8 does it (its TimSort,
+/// third_party/v8/builtins/array-sort.tq): runs, binary insertion sort, run merging with
+/// galloping. Every comparison is made in the same order as V8, so even a comparator that is
+/// not a total order (one that returns NaN, which counts as 0) gives V8's result, and nothing
+/// here can panic on such a comparator (the guards V8 has for it are kept).
 pub fn v8_sort<T: Copy>(v: &mut [T], cmp: impl Fn(&T, &T) -> f64) {
     let order = |a: &T, b: &T| {
         let r = cmp(a, b);
@@ -799,40 +821,464 @@ pub fn v8_sort<T: Copy>(v: &mut [T], cmp: impl Fn(&T, &T) -> f64) {
     if n < 2 {
         return;
     }
-    if n >= 64 {
-        v.sort_by(|a, b| order(a, b).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
-        return;
-    }
-    // CountAndMakeRun(0, n)
-    let mut run = 2;
-    let descending = order(&v[1], &v[0]) < 0.0;
-    let mut prev = v[1];
-    for &cur in &v[2..] {
-        let o = order(&cur, &prev);
-        if (descending && o >= 0.0) || (!descending && o < 0.0) {
-            break;
+    let mut s = TimSort { order: &order, min_gallop: MIN_GALLOP, runs: Vec::new() };
+    let min_run = min_run_length(n);
+    let (mut low, mut remaining) = (0, n);
+    while remaining != 0 {
+        let mut run = s.count_and_make_run(v, low, low + remaining);
+        if run < min_run {
+            let forced = min_run.min(remaining);
+            s.binary_insertion_sort(v, low, low + run, low + forced);
+            run = forced;
         }
-        prev = cur;
-        run += 1;
+        s.runs.push((low, run));
+        s.merge_collapse(v);
+        low += run;
+        remaining -= run;
     }
-    if descending {
-        v[..run].reverse();
+    s.merge_force_collapse(v);
+}
+
+const MIN_GALLOP: usize = 7;
+
+fn min_run_length(mut n: usize) -> usize {
+    let mut r = 0;
+    while n >= 64 {
+        r |= n & 1;
+        n >>= 1;
     }
-    // BinaryInsertionSort(0, run, n)
-    for start in run..n {
-        let pivot = v[start];
-        let (mut left, mut right) = (0, start);
-        while left < right {
-            let mid = left + ((right - left) >> 1);
-            if order(&pivot, &v[mid]) < 0.0 {
-                right = mid;
+    n + r
+}
+
+struct TimSort<'f, T> {
+    order: &'f dyn Fn(&T, &T) -> f64,
+    min_gallop: usize,
+    /// pending runs: (base, length)
+    runs: Vec<(usize, usize)>,
+}
+
+/// How a merge ends (the labels of V8's MergeLow/MergeHigh).
+enum MergeEnd {
+    Succeed,
+    CopyRest,
+}
+
+impl<T: Copy> TimSort<'_, T> {
+    fn count_and_make_run(&self, a: &mut [T], low_arg: usize, high: usize) -> usize {
+        let low = low_arg + 1;
+        if low == high {
+            return 1;
+        }
+        let mut run = 2;
+        let descending = (self.order)(&a[low], &a[low - 1]) < 0.0;
+        let mut prev = a[low];
+        for &cur in &a[low + 1..high] {
+            let o = (self.order)(&cur, &prev);
+            if (descending && o >= 0.0) || (!descending && o < 0.0) {
+                break;
+            }
+            prev = cur;
+            run += 1;
+        }
+        if descending {
+            a[low_arg..low_arg + run].reverse();
+        }
+        run
+    }
+
+    fn binary_insertion_sort(&self, a: &mut [T], low: usize, start_arg: usize, high: usize) {
+        let mut start = if low == start_arg { start_arg + 1 } else { start_arg };
+        while start < high {
+            let pivot = a[start];
+            let (mut left, mut right) = (low, start);
+            while left < right {
+                let mid = left + ((right - left) >> 1);
+                if (self.order)(&pivot, &a[mid]) < 0.0 {
+                    right = mid;
+                } else {
+                    left = mid + 1;
+                }
+            }
+            a.copy_within(left..start, left + 1);
+            a[left] = pivot;
+            start += 1;
+        }
+    }
+
+    fn run_len(&self, i: usize) -> usize {
+        self.runs[i].1
+    }
+
+    /// run_length(n - 2) > run_length(n - 1) + run_length(n)
+    fn invariant(&self, n: usize) -> bool {
+        n < 2 || self.run_len(n - 2) > self.run_len(n - 1) + self.run_len(n)
+    }
+
+    fn merge_collapse(&mut self, a: &mut [T]) {
+        while self.runs.len() > 1 {
+            let mut n = self.runs.len() - 2;
+            if !self.invariant(n + 1) || !self.invariant(n) {
+                if n > 0 && self.run_len(n - 1) < self.run_len(n + 1) {
+                    n -= 1;
+                }
+                self.merge_at(a, n);
+            } else if self.run_len(n) <= self.run_len(n + 1) {
+                self.merge_at(a, n);
             } else {
-                left = mid + 1;
+                break;
             }
         }
-        v.copy_within(left..start, left + 1);
-        v[left] = pivot;
     }
+
+    fn merge_force_collapse(&mut self, a: &mut [T]) {
+        while self.runs.len() > 1 {
+            let mut n = self.runs.len() - 2;
+            if n > 0 && self.run_len(n - 1) < self.run_len(n + 1) {
+                n -= 1;
+            }
+            self.merge_at(a, n);
+        }
+    }
+
+    fn merge_at(&mut self, a: &mut [T], i: usize) {
+        let (base_a, len_a) = self.runs[i];
+        let (base_b, len_b) = self.runs[i + 1];
+        self.runs[i].1 = len_a + len_b;
+        self.runs.remove(i + 1);
+        // where does b start in a? Elements of a before that are already in place
+        let k = gallop_right(self.order, a, a[base_b], base_a, len_a, 0);
+        let (base_a, len_a) = (base_a + k, len_a - k);
+        if len_a == 0 {
+            return;
+        }
+        // where does a end in b? Elements of b after that are already in place
+        let len_b = gallop_left(self.order, a, a[base_a + len_a - 1], base_b, len_b, len_b - 1);
+        if len_b == 0 {
+            return;
+        }
+        if len_a <= len_b {
+            self.merge_low(a, base_a, len_a, base_b, len_b);
+        } else {
+            self.merge_high(a, base_a, len_a, base_b, len_b);
+        }
+    }
+
+    fn merge_low(&mut self, a: &mut [T], base_a: usize, mut len_a: usize, base_b: usize, mut len_b: usize) {
+        let order = self.order;
+        let tmp: Vec<T> = a[base_a..base_a + len_a].to_vec();
+        let (mut dest, mut ct, mut cb) = (base_a, 0usize, base_b);
+        a[dest] = a[cb];
+        dest += 1;
+        cb += 1;
+        let end = 'merge: {
+            len_b -= 1;
+            if len_b == 0 {
+                break 'merge MergeEnd::Succeed;
+            }
+            if len_a == 1 {
+                break 'merge MergeEnd::CopyRest;
+            }
+            let mut min_gallop = self.min_gallop;
+            loop {
+                let (mut wins_a, mut wins_b) = (0usize, 0usize);
+                // straightforward merge until one run appears to win consistently
+                loop {
+                    if order(&a[cb], &tmp[ct]) < 0.0 {
+                        a[dest] = a[cb];
+                        dest += 1;
+                        cb += 1;
+                        wins_b += 1;
+                        len_b -= 1;
+                        wins_a = 0;
+                        if len_b == 0 {
+                            break 'merge MergeEnd::Succeed;
+                        }
+                        if wins_b >= min_gallop {
+                            break;
+                        }
+                    } else {
+                        a[dest] = tmp[ct];
+                        dest += 1;
+                        ct += 1;
+                        wins_a += 1;
+                        len_a -= 1;
+                        wins_b = 0;
+                        if len_a == 1 {
+                            break 'merge MergeEnd::CopyRest;
+                        }
+                        if wins_a >= min_gallop {
+                            break;
+                        }
+                    }
+                }
+                // galloping
+                min_gallop += 1;
+                let mut first = true;
+                while wins_a >= MIN_GALLOP || wins_b >= MIN_GALLOP || first {
+                    first = false;
+                    min_gallop = min_gallop.saturating_sub(1).max(1);
+                    self.min_gallop = min_gallop;
+                    wins_a = gallop_right(order, &tmp, a[cb], ct, len_a, 0);
+                    if wins_a > 0 {
+                        a[dest..dest + wins_a].copy_from_slice(&tmp[ct..ct + wins_a]);
+                        dest += wins_a;
+                        ct += wins_a;
+                        len_a -= wins_a;
+                        if len_a == 1 {
+                            break 'merge MergeEnd::CopyRest;
+                        }
+                        // impossible with a consistent comparator, but it may not be one
+                        if len_a == 0 {
+                            break 'merge MergeEnd::Succeed;
+                        }
+                    }
+                    a[dest] = a[cb];
+                    dest += 1;
+                    cb += 1;
+                    len_b -= 1;
+                    if len_b == 0 {
+                        break 'merge MergeEnd::Succeed;
+                    }
+                    wins_b = gallop_left(order, a, tmp[ct], cb, len_b, 0);
+                    if wins_b > 0 {
+                        a.copy_within(cb..cb + wins_b, dest);
+                        dest += wins_b;
+                        cb += wins_b;
+                        len_b -= wins_b;
+                        if len_b == 0 {
+                            break 'merge MergeEnd::Succeed;
+                        }
+                    }
+                    a[dest] = tmp[ct];
+                    dest += 1;
+                    ct += 1;
+                    len_a -= 1;
+                    if len_a == 1 {
+                        break 'merge MergeEnd::CopyRest;
+                    }
+                }
+                // penalize it for leaving galloping mode
+                min_gallop += 1;
+                self.min_gallop = min_gallop;
+            }
+        };
+        match end {
+            MergeEnd::Succeed => a[dest..dest + len_a].copy_from_slice(&tmp[ct..ct + len_a]),
+            // the last element of run a belongs at the end of the merge
+            MergeEnd::CopyRest => {
+                a.copy_within(cb..cb + len_b, dest);
+                a[dest + len_b] = tmp[ct];
+            }
+        }
+    }
+
+    fn merge_high(&mut self, a: &mut [T], base_a: usize, mut len_a: usize, base_b: usize, mut len_b: usize) {
+        let order = self.order;
+        let tmp: Vec<T> = a[base_b..base_b + len_b].to_vec();
+        // cursors move left and can reach -1 (one before the start)
+        let ix = |i: isize| i as usize;
+        let mut dest = (base_b + len_b) as isize - 1;
+        let mut ct = len_b as isize - 1;
+        let mut ca = (base_a + len_a) as isize - 1;
+        a[ix(dest)] = a[ix(ca)];
+        dest -= 1;
+        ca -= 1;
+        let end = 'merge: {
+            len_a -= 1;
+            if len_a == 0 {
+                break 'merge MergeEnd::Succeed;
+            }
+            if len_b == 1 {
+                break 'merge MergeEnd::CopyRest;
+            }
+            let mut min_gallop = self.min_gallop;
+            loop {
+                let (mut wins_a, mut wins_b) = (0usize, 0usize);
+                loop {
+                    if order(&tmp[ix(ct)], &a[ix(ca)]) < 0.0 {
+                        a[ix(dest)] = a[ix(ca)];
+                        dest -= 1;
+                        ca -= 1;
+                        wins_a += 1;
+                        len_a -= 1;
+                        wins_b = 0;
+                        if len_a == 0 {
+                            break 'merge MergeEnd::Succeed;
+                        }
+                        if wins_a >= min_gallop {
+                            break;
+                        }
+                    } else {
+                        a[ix(dest)] = tmp[ix(ct)];
+                        dest -= 1;
+                        ct -= 1;
+                        wins_b += 1;
+                        len_b -= 1;
+                        wins_a = 0;
+                        if len_b == 1 {
+                            break 'merge MergeEnd::CopyRest;
+                        }
+                        if wins_b >= min_gallop {
+                            break;
+                        }
+                    }
+                }
+                min_gallop += 1;
+                let mut first = true;
+                while wins_a >= MIN_GALLOP || wins_b >= MIN_GALLOP || first {
+                    first = false;
+                    min_gallop = min_gallop.saturating_sub(1).max(1);
+                    self.min_gallop = min_gallop;
+                    let k = gallop_right(order, a, tmp[ix(ct)], base_a, len_a, len_a - 1);
+                    wins_a = len_a - k;
+                    if wins_a > 0 {
+                        dest -= wins_a as isize;
+                        ca -= wins_a as isize;
+                        a.copy_within(ix(ca + 1)..ix(ca + 1) + wins_a, ix(dest + 1));
+                        len_a -= wins_a;
+                        if len_a == 0 {
+                            break 'merge MergeEnd::Succeed;
+                        }
+                    }
+                    a[ix(dest)] = tmp[ix(ct)];
+                    dest -= 1;
+                    ct -= 1;
+                    len_b -= 1;
+                    if len_b == 1 {
+                        break 'merge MergeEnd::CopyRest;
+                    }
+                    let k = gallop_left(order, &tmp, a[ix(ca)], 0, len_b, len_b - 1);
+                    wins_b = len_b - k;
+                    if wins_b > 0 {
+                        dest -= wins_b as isize;
+                        ct -= wins_b as isize;
+                        a[ix(dest + 1)..ix(dest + 1) + wins_b].copy_from_slice(&tmp[ix(ct + 1)..ix(ct + 1) + wins_b]);
+                        len_b -= wins_b;
+                        if len_b == 1 {
+                            break 'merge MergeEnd::CopyRest;
+                        }
+                        // impossible with a consistent comparator, but it may not be one
+                        if len_b == 0 {
+                            break 'merge MergeEnd::Succeed;
+                        }
+                    }
+                    a[ix(dest)] = a[ix(ca)];
+                    dest -= 1;
+                    ca -= 1;
+                    len_a -= 1;
+                    if len_a == 0 {
+                        break 'merge MergeEnd::Succeed;
+                    }
+                }
+                min_gallop += 1;
+                self.min_gallop = min_gallop;
+            }
+        };
+        match end {
+            MergeEnd::Succeed => {
+                if len_b > 0 {
+                    let to = ix(dest - (len_b as isize - 1));
+                    a[to..to + len_b].copy_from_slice(&tmp[..len_b]);
+                }
+            }
+            // the first element of run b belongs at the front of the merge
+            MergeEnd::CopyRest => {
+                dest -= len_a as isize;
+                ca -= len_a as isize;
+                a.copy_within(ix(ca + 1)..ix(ca + 1) + len_a, ix(dest + 1));
+                a[ix(dest)] = tmp[ix(ct)];
+            }
+        }
+    }
+}
+
+/// V8's GallopLeft: the leftmost position in `arr[base..base + len]` (sorted) where `key` goes.
+fn gallop_left<T: Copy>(order: &dyn Fn(&T, &T) -> f64, arr: &[T], key: T, base: usize, len: usize, hint: usize) -> usize {
+    let (mut last, mut offset): (isize, isize) = (0, 1);
+    let h = hint as isize;
+    if order(&arr[base + hint], &key) < 0.0 {
+        // arr[hint] < key: gallop right until arr[hint + last] < key <= arr[hint + offset]
+        let max = (len - hint) as isize;
+        while offset < max {
+            if order(&arr[base + hint + offset as usize], &key) >= 0.0 {
+                break;
+            }
+            last = offset;
+            offset = (offset << 1) + 1;
+        }
+        offset = offset.min(max);
+        last += h;
+        offset += h;
+    } else {
+        // key <= arr[hint]: gallop left until arr[hint - offset] < key <= arr[hint - last]
+        let max = h + 1;
+        while offset < max {
+            if order(&arr[base + (h - offset) as usize], &key) < 0.0 {
+                break;
+            }
+            last = offset;
+            offset = (offset << 1) + 1;
+        }
+        offset = offset.min(max);
+        let t = last;
+        last = h - offset;
+        offset = h - t;
+    }
+    // arr[last] < key <= arr[offset]: binary search in between
+    last += 1;
+    while last < offset {
+        let m = last + ((offset - last) >> 1);
+        if order(&arr[base + m as usize], &key) < 0.0 {
+            last = m + 1;
+        } else {
+            offset = m;
+        }
+    }
+    offset as usize
+}
+
+/// V8's GallopRight: like `gallop_left`, but after any elements equal to `key`.
+fn gallop_right<T: Copy>(order: &dyn Fn(&T, &T) -> f64, arr: &[T], key: T, base: usize, len: usize, hint: usize) -> usize {
+    let (mut last, mut offset): (isize, isize) = (0, 1);
+    let h = hint as isize;
+    if order(&key, &arr[base + hint]) < 0.0 {
+        // key < arr[hint]: gallop left until arr[hint - offset] <= key < arr[hint - last]
+        let max = h + 1;
+        while offset < max {
+            if order(&key, &arr[base + (h - offset) as usize]) >= 0.0 {
+                break;
+            }
+            last = offset;
+            offset = (offset << 1) + 1;
+        }
+        offset = offset.min(max);
+        let t = last;
+        last = h - offset;
+        offset = h - t;
+    } else {
+        // arr[hint] <= key: gallop right until arr[hint + last] <= key < arr[hint + offset]
+        let max = (len - hint) as isize;
+        while offset < max {
+            if order(&key, &arr[base + hint + offset as usize]) < 0.0 {
+                break;
+            }
+            last = offset;
+            offset = (offset << 1) + 1;
+        }
+        offset = offset.min(max);
+        last += h;
+        offset += h;
+    }
+    last += 1;
+    while last < offset {
+        let m = last + ((offset - last) >> 1);
+        if order(&key, &arr[base + m as usize]) < 0.0 {
+            offset = m;
+        } else {
+            last = m + 1;
+        }
+    }
+    offset as usize
 }
 
 #[cfg(test)]
@@ -1108,9 +1554,62 @@ mod tests {
         let mut v = vec![(f64::NAN, 1.0), (100.0, 2.0), (255.0, 3.0)];
         v8_sort(&mut v, |a, b| b.0 - a.0);
         assert_eq!(v.iter().map(|p| p.1).collect::<Vec<_>>(), [1.0, 3.0, 2.0]);
-        let mut v: Vec<(f64, f64)> = (0..100).map(|i| (f64::from(i % 7), f64::from(i))).collect();
-        v8_sort(&mut v, |a, b| b.0 - a.0);
-        assert!(v.windows(2).all(|w| w[0].0 > w[1].0 || (w[0].0 == w[1].0 && w[0].1 < w[1].1)), "stable, descending");
+    }
+
+    /// Orders recorded from V8 (tests/gen-v8-sort-cases.js): the fan-benchmark comparator over
+    /// PWMs with NaN/±Infinity, and a comparator that answers at random, replayed call by call.
+    #[test]
+    fn v8_sort_matches_v8_exactly() {
+        let cases: Value = serde_json::from_str(include_str!("../tests/v8-sort-cases.json")).unwrap();
+        let mut checked = 0;
+        for (i, c) in cases.as_array().unwrap().iter().enumerate() {
+            let want: Vec<u64> = c["order"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap()).collect();
+            let got: Vec<u64> = if c["kind"] == "pwm" {
+                let mut v: Vec<(f64, u64)> = c["pwms"].as_array().unwrap().iter().enumerate().map(|(i, p)| (js::to_number(Some(p)), i as u64)).collect();
+                v8_sort(&mut v, |a, b| b.0 - a.0);
+                v.into_iter().map(|p| p.1).collect()
+            } else {
+                let mut x = c["seed"].as_u64().unwrap() as u32;
+                let next = std::cell::RefCell::new(move || {
+                    x ^= x << 13;
+                    x ^= x >> 17;
+                    x ^= x << 5;
+                    x
+                });
+                let answers = [-1.0, 0.0, 1.0, f64::NAN];
+                let mut v: Vec<u64> = (0..c["n"].as_u64().unwrap()).collect();
+                v8_sort(&mut v, |_, _| answers[((next.borrow_mut())() % 4) as usize]);
+                v
+            };
+            assert_eq!(got, want, "case {i} ({}, {} elements)", c["kind"], want.len());
+            checked += 1;
+        }
+        assert!(checked >= 545, "{checked} cases");
+    }
+
+    #[test]
+    fn v8_sort_never_panics() {
+        // comparators that are no order at all, every length up to 600: only must not panic
+        let mut x: u32 = 0x9E37_79B9;
+        for n in 0..600u32 {
+            for k in 0..3 {
+                let next = std::cell::RefCell::new(|| {
+                    x ^= x << 13;
+                    x ^= x >> 17;
+                    x ^= x << 5;
+                    x
+                });
+                let mut v: Vec<u32> = (0..n).collect();
+                v8_sort(&mut v, |a, b| match k {
+                    0 => [-1.0, 1.0][((next.borrow_mut())() % 2) as usize],
+                    1 => f64::from(*a % 7) - f64::from(*b % 3),
+                    _ => [f64::NAN, -5.0, 0.0, 3.0][((next.borrow_mut())() % 4) as usize],
+                });
+                let mut seen = v.clone();
+                seen.sort_unstable();
+                assert_eq!(seen, (0..n).collect::<Vec<_>>(), "a permutation (n={n})");
+            }
+        }
     }
 
     #[test]

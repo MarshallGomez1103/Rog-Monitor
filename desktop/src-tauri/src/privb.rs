@@ -80,12 +80,12 @@ pub fn resolve_helper(name: &str, app_version: &str, libexec: &Path, require_roo
     if !p.exists() {
         return Helper::Err { err: NEEDS_INSTALL_MSG.into(), needs_install: true };
     }
-    let installed = std::fs::read_to_string(libexec.join("VERSION")).ok().map(|s| s.trim().to_string());
-    if installed.as_deref() != Some(app_version.trim()) {
-        return Helper::Err {
-            err: format!("{NEEDS_INSTALL_MSG} (instalado/installed: {}, app: {app_version})", installed.unwrap_or_else(|| "-".into())),
-            needs_install: true,
-        };
+    // readInstalledVersion: String(readFileSync(VERSION, 'utf-8')).trim(), null when unreadable
+    let installed = std::fs::read(libexec.join("VERSION")).ok().map(|b| crate::js::trim(&String::from_utf8_lossy(&b)).to_string());
+    if installed.as_deref() != Some(crate::js::trim(app_version)) {
+        // `${installed || '-'}`: an empty VERSION reads as '-' too
+        let shown = installed.filter(|v| !v.is_empty()).unwrap_or_else(|| "-".into());
+        return Helper::Err { err: format!("{NEEDS_INSTALL_MSG} (instalado/installed: {shown}, app: {app_version})"), needs_install: true };
     }
     if require_root {
         match (root_owned(&p), root_owned(libexec)) {
@@ -117,7 +117,8 @@ pub fn pkexec_argv(helper: &Path, args: &[String]) -> (String, Vec<String>) {
 
 // ---- argument validators (everything that crosses into root is validated here) ----
 
-/// Like `intInRange` in priv.js: an integer (or numeric string) in [lo, hi].
+/// Like `intInRange` in priv.js: an integer (or numeric string) in [lo, hi]. A string goes
+/// through `Number(v)`, so '0x50', ' 1e2 ' and '0b1010000' count like in JavaScript.
 pub fn int_in_range(v: &Value, lo: i64, hi: i64) -> Option<i64> {
     let n = match v {
         Value::Number(n) => {
@@ -127,7 +128,7 @@ pub fn int_in_range(v: &Value, lo: i64, hi: i64) -> Option<i64> {
                 n.as_f64()?
             }
         }
-        Value::String(s) if !s.trim().is_empty() => s.trim().parse::<f64>().ok()?,
+        Value::String(s) if !crate::js::trim(s).is_empty() => crate::js::string_to_number(s),
         _ => return None,
     };
     if !n.is_finite() || n.fract() != 0.0 || n < lo as f64 || n > hi as f64 {
@@ -315,6 +316,16 @@ mod tests {
             }
             _ => panic!("a different version must ask for a reinstall"),
         }
+        // an empty (or blank) VERSION reads as '-', like `${installed || '-'}` in priv.js
+        for blank in ["", " \n\t", "\u{feff}\n"] {
+            std::fs::write(dir.join("VERSION"), blank).unwrap();
+            match resolve_helper("rog-ctl.sh", "1.0.0", &dir, false) {
+                Helper::Err { err, needs_install: true } => assert!(err.ends_with("(instalado/installed: -, app: 1.0.0)"), "{err}"),
+                other => panic!("{other:?}"),
+            }
+        }
+        std::fs::write(dir.join("VERSION"), "\u{a0}1.0.0\u{feff}\n").unwrap();
+        assert!(matches!(resolve_helper("rog-ctl.sh", "1.0.0", &dir, false), Helper::Ok(_)), "JS trim");
         std::fs::write(dir.join("VERSION"), "1.0.0\n").unwrap();
         assert!(matches!(resolve_helper("rog-ctl.sh", "1.0.0", &dir, false), Helper::Ok(_)));
         // With an owner check: a directory writable by others never passes.
@@ -339,6 +350,14 @@ mod tests {
         assert_eq!(validate_battery_limit(&json!(true)), None);
         assert_eq!(validate_battery_limit(&json!(null)), None);
         assert_eq!(validate_battery_limit(&json!("")), None);
+        // Number(v) for strings, like intInRange in priv.js
+        assert_eq!(validate_battery_limit(&json!("0x50")), Some(80));
+        assert_eq!(validate_battery_limit(&json!(" 1e2 ")), Some(100));
+        assert_eq!(validate_battery_limit(&json!("0b1010000")), Some(80));
+        assert_eq!(validate_battery_limit(&json!("\u{a0}60\u{feff}")), Some(60));
+        assert_eq!(validate_battery_limit(&json!("80px")), None);
+        assert_eq!(validate_battery_limit(&json!("Infinity")), None);
+        assert_eq!(validate_battery_limit(&json!("-0x50")), None);
     }
 
     #[test]

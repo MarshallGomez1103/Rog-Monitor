@@ -37,6 +37,21 @@ pub const MODULE_MAX_BUFFER: usize = 16 * 1024 * 1024;
 /// `Error: Command failed: <cmd> <args>`, and the deadline sends SIGTERM (Node's killSignal)
 /// and keeps what was read so far.
 pub async fn run(cmd: &str, args: &[String], timeout_ms: u64, env: &HashMap<String, String>, cwd: &Path) -> RunOut {
+    run_with_kill(cmd, args, timeout_ms, env, cwd, sys_kill).await
+}
+
+/// kill(2): 0, or the errno.
+fn sys_kill(pid: i32, sig: i32) -> i32 {
+    // SAFETY: plain kill(2) on the pid of a child we spawned and have not reaped yet.
+    if unsafe { libc::kill(pid, sig) } == 0 {
+        0
+    } else {
+        std::io::Error::last_os_error().raw_os_error().unwrap_or(libc::EPERM)
+    }
+}
+
+/// [`run`] with the kill(2) used at the deadline (tests stand in a child that cannot be signalled).
+pub async fn run_with_kill(cmd: &str, args: &[String], timeout_ms: u64, env: &HashMap<String, String>, cwd: &Path, kill: fn(i32, i32) -> i32) -> RunOut {
     let mut c = Command::new(cmd);
     c.args(args).env_clear().envs(env).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     let mut child = match c.spawn() {
@@ -84,11 +99,16 @@ pub async fn run(cmd: &str, args: &[String], timeout_ms: u64, env: &HashMap<Stri
         Err(_) => {
             // execFile's kill(): stop reading, then SIGTERM. A child that ignores SIGTERM would keep
             // Node waiting forever; here it gets SIGKILL after a grace period instead.
-            if let Some(pid) = child.id() {
-                // SAFETY: plain kill(2) on the pid of a child we spawned and have not reaped yet.
-                unsafe {
-                    libc::kill(pid as libc::pid_t, libc::SIGTERM);
-                }
+            let errno = child.id().map_or(0, |pid| kill(pid as i32, libc::SIGTERM));
+            if errno != 0 && errno != libc::ESRCH {
+                // ChildProcess.kill() emits 'error' (a pkexec child that runs as root answers
+                // EPERM): execFile's errorhandler calls back at once with `Error: kill EPERM` and
+                // what was read so far; the child is left running, as Node leaves it.
+                let out = String::from_utf8_lossy(&so_buf.lock().unwrap().0).into_owned();
+                let stderr = String::from_utf8_lossy(&se_buf.lock().unwrap()).into_owned();
+                let code = errno_info(errno).map_or_else(|| format!("Unknown system error {}", -errno), |(c, _)| c.to_string());
+                let err = if stderr.is_empty() { format!("Error: kill {code}") } else { crate::js::trim(&stderr).to_string() };
+                return RunOut { ok: false, out: crate::js::trim(&out).to_string(), err };
             }
             // Node then reports whatever the exit was: a child that handles SIGTERM and exits 0
             // counts as success, as in execFile's exithandler.
@@ -439,5 +459,32 @@ mod tests {
         let _ = std::fs::remove_file(&mark);
         let r = run("/no/such/bin", &[], 200, &env, Path::new("/")).await;
         assert_eq!((r.ok, r.err.as_str()), (false, "Error: spawn /no/such/bin ENOENT"));
+    }
+
+    /// A pkexec child runs as root: kill(2) from the user answers EPERM. Node's execFile then
+    /// calls back at the deadline with `Error: kill EPERM` (or the stderr read so far) and
+    /// leaves the child running; it never waits for it.
+    #[tokio::test]
+    async fn deadline_with_a_child_that_cannot_be_signalled() {
+        fn eperm(_: i32, _: i32) -> i32 {
+            libc::EPERM
+        }
+        fn esrch(_: i32, _: i32) -> i32 {
+            libc::ESRCH
+        }
+        let env: HashMap<String, String> = std::env::vars().collect();
+        let t = std::time::Instant::now();
+        let r = run_with_kill("sh", &sv(&["-c", "echo partial; exec sleep 5"]), 300, &env, Path::new("/"), eperm).await;
+        assert!(t.elapsed() < Duration::from_millis(1500), "returns at the deadline: {:?}", t.elapsed());
+        assert_eq!((r.ok, r.out.as_str(), r.err.as_str()), (false, "partial", "Error: kill EPERM"));
+        let r = run_with_kill("sh", &sv(&["-c", "echo ' oops ' >&2; exec sleep 5"]), 300, &env, Path::new("/"), eperm).await;
+        assert_eq!((r.ok, r.err.as_str()), (false, "oops"), "stderr wins over String(err), as in run()");
+        assert!(t.elapsed() < Duration::from_millis(3000));
+        // ESRCH ("already dead") is ignored by Node: it waits for the exit as usual (stdout is
+        // already closed, so the late echo dies of SIGPIPE: a failed command)
+        let r = run_with_kill("sh", &sv(&["-c", "sleep 0.6; echo done"]), 200, &env, Path::new("/"), esrch).await;
+        assert_eq!((r.ok, r.out.as_str(), r.err.as_str()), (false, "", "Error: Command failed: sh -c sleep 0.6; echo done"));
+        let r = run_with_kill("sh", &sv(&["-c", "sleep 0.6"]), 200, &env, Path::new("/"), esrch).await;
+        assert!(r.ok, "a clean exit after the deadline is a success for execFile");
     }
 }

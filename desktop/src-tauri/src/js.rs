@@ -113,7 +113,7 @@ pub fn to_number(v: Option<&Value>) -> f64 {
         Some(Value::Null) => 0.0,
         Some(Value::Bool(b)) => f64::from(u8::from(*b)),
         Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
-        Some(Value::String(s)) => string_to_number(s),
+        Some(v @ Value::String(s)) => non_finite(v).unwrap_or_else(|| string_to_number(s)),
         // ToPrimitive of an array is its join(","); of a plain object "[object Object]".
         Some(Value::Array(a)) => string_to_number(&join(a)),
         Some(Value::Object(_)) => f64::NAN,
@@ -138,7 +138,7 @@ pub fn to_string(v: Option<&Value>) -> String {
         Some(Value::Null) => "null".into(),
         Some(Value::Bool(b)) => b.to_string(),
         Some(Value::Number(n)) => number_to_string(n.as_f64().unwrap_or(f64::NAN)),
-        Some(Value::String(s)) => s.clone(),
+        Some(v @ Value::String(s)) => non_finite(v).map(number_to_string).unwrap_or_else(|| s.clone()),
         Some(Value::Array(a)) => join(a),
         Some(Value::Object(_)) => "[object Object]".into(),
     }
@@ -248,24 +248,406 @@ pub fn normalize_map(m: Map<String, Value>) -> Map<String, Value> {
     idx.into_iter().map(|(_, k, v)| (k, v)).chain(rest).collect()
 }
 
-/// `JSON.parse` of a text that JavaScript reads as UTF-8 (invalid bytes become U+FFFD).
+// ---- what a Rust `String` / serde_json `Number` cannot hold ----
+//
+// JavaScript strings are UTF-16 and may hold lone surrogates, and JSON.parse reads a number out
+// of the f64 range as ±Infinity. Both are kept inside ordinary `Value`s with a private encoding,
+// so a file that is read and written back keeps them exactly as JSON.stringify writes them:
+// - U+10FFFF (`ESC`) starts an escape: `ESC ESC` is a literal U+10FFFF and `ESC` followed by
+//   U+10F000 + k is the lone surrogate 0xD800 + k;
+// - a string that is exactly `ESC "Infinity"` / `ESC "-Infinity"` is the number ±Infinity
+//   (JSON.stringify writes it as null).
+// Strings that come from elsewhere (IPC payloads, script output) go through [`enc`] first.
+
+const ESC: char = '\u{10FFFF}';
+const SURROGATE_BASE: u32 = 0x10_F000;
+const POS_INF: &str = "\u{10FFFF}Infinity";
+const NEG_INF: &str = "\u{10FFFF}-Infinity";
+
+/// The ±Infinity that JSON.parse gave for an out-of-range number, if `v` is one.
+pub fn non_finite(v: &Value) -> Option<f64> {
+    match v {
+        Value::String(s) if s == POS_INF => Some(f64::INFINITY),
+        Value::String(s) if s == NEG_INF => Some(f64::NEG_INFINITY),
+        _ => None,
+    }
+}
+
+/// `typeof v === 'string'` (a ±Infinity read from a file is a number, not a string).
+pub fn as_str(v: &Value) -> Option<&str> {
+    match v {
+        Value::String(s) if non_finite(v).is_none() => Some(s),
+        _ => None,
+    }
+}
+
+fn push_char(c: char, out: &mut Vec<u16>) {
+    let mut b = [0u16; 2];
+    out.extend_from_slice(c.encode_utf16(&mut b));
+}
+
+/// The UTF-16 code units JavaScript sees for an encoded string.
+pub fn units(s: &str) -> Vec<u16> {
+    let mut out = Vec::with_capacity(s.len());
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        if c != ESC {
+            push_char(c, &mut out);
+            continue;
+        }
+        match it.peek().copied() {
+            Some(ESC) => {
+                it.next();
+                push_char(ESC, &mut out);
+            }
+            Some(n) if (SURROGATE_BASE..SURROGATE_BASE + 0x800).contains(&(n as u32)) => {
+                it.next();
+                out.push((0xD800 + (n as u32 - SURROGATE_BASE)) as u16);
+            }
+            // not an escape (never produced by `enc`/`from_units`): a bare U+10FFFF
+            _ => push_char(ESC, &mut out),
+        }
+    }
+    out
+}
+
+/// An encoded string from UTF-16 code units (lone surrogates included).
+pub fn from_units(u: &[u16]) -> String {
+    let mut s = String::with_capacity(u.len());
+    for r in char::decode_utf16(u.iter().copied()) {
+        match r {
+            Ok(ESC) => {
+                s.push(ESC);
+                s.push(ESC);
+            }
+            Ok(c) => s.push(c),
+            Err(e) => {
+                s.push(ESC);
+                s.push(char::from_u32(SURROGATE_BASE + u32::from(e.unpaired_surrogate()) - 0xD800).unwrap_or('\u{FFFD}'));
+            }
+        }
+    }
+    s
+}
+
+/// `s.length` of a JavaScript string.
+pub fn utf16_len(s: &str) -> usize {
+    units(s).len()
+}
+
+/// A Rust string as an encoded JavaScript string.
+pub fn enc(s: &str) -> String {
+    if s.contains(ESC) {
+        s.replace(ESC, "\u{10FFFF}\u{10FFFF}")
+    } else {
+        s.to_string()
+    }
+}
+
+/// A value that arrived over IPC (or any other place that is not [`parse_exact`]) as JavaScript
+/// sees it: strings encoded, keys in JS order.
+pub fn from_ipc(v: Value) -> Value {
+    fn encode(v: Value) -> Value {
+        match v {
+            Value::String(s) => Value::String(enc(&s)),
+            Value::Array(a) => Value::Array(a.into_iter().map(encode).collect()),
+            Value::Object(m) => Value::Object(m.into_iter().map(|(k, v)| (enc(&k), encode(v))).collect()),
+            other => other,
+        }
+    }
+    normalize(encode(v))
+}
+
+/// Why [`parse_exact`] gave no value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParseError {
+    /// JSON.parse throws a SyntaxError.
+    Syntax,
+    /// Valid JSON nested deeper than [`MAX_DEPTH`]. JSON.parse reads it; JSON.stringify throws
+    /// RangeError a few thousand levels down. The Rust side keeps its recursion bounded instead.
+    TooDeep,
+}
+
+/// Deepest nesting [`parse_exact`] builds. Every recursive walk of a value (normalize, clone,
+/// drop, printing) then stays well inside a 2 MiB thread stack, also in debug builds (measured:
+/// release handles ~4000 levels, debug ~750). V8 itself stops at JSON.stringify, ~3000-5000 deep.
+pub const MAX_DEPTH: usize = 512;
+
+/// What `JSON.stringify` reports when it runs out of stack (for stores past [`MAX_DEPTH`]).
+pub const STACK_EXCEEDED: &str = "Maximum call stack size exceeded";
+
+struct Reader<'a> {
+    b: &'a [u8],
+    i: usize,
+}
+
+impl Reader<'_> {
+    fn ws(&mut self) {
+        while let Some(b' ' | b'\t' | b'\n' | b'\r') = self.b.get(self.i) {
+            self.i += 1;
+        }
+    }
+
+    fn peek(&self) -> Option<u8> {
+        self.b.get(self.i).copied()
+    }
+
+    fn eat(&mut self, c: u8) -> bool {
+        let hit = self.peek() == Some(c);
+        if hit {
+            self.i += 1;
+        }
+        hit
+    }
+
+    fn word(&mut self, w: &[u8]) -> Result<(), ParseError> {
+        if self.b.get(self.i..).is_some_and(|rest| rest.starts_with(w)) {
+            self.i += w.len();
+            Ok(())
+        } else {
+            Err(ParseError::Syntax)
+        }
+    }
+
+    fn digits(&mut self) -> usize {
+        let start = self.i;
+        while self.peek().is_some_and(|c| c.is_ascii_digit()) {
+            self.i += 1;
+        }
+        self.i - start
+    }
+
+    /// JSON number → the f64 JavaScript gets (correctly rounded, ±Infinity past the range).
+    fn number(&mut self) -> Result<Value, ParseError> {
+        let start = self.i;
+        self.eat(b'-');
+        match self.peek() {
+            Some(b'0') => self.i += 1,
+            Some(b'1'..=b'9') => {
+                self.digits();
+            }
+            _ => return Err(ParseError::Syntax),
+        }
+        if self.eat(b'.') && self.digits() == 0 {
+            return Err(ParseError::Syntax);
+        }
+        if matches!(self.peek(), Some(b'e' | b'E')) {
+            self.i += 1;
+            if !self.eat(b'+') {
+                self.eat(b'-');
+            }
+            if self.digits() == 0 {
+                return Err(ParseError::Syntax);
+            }
+        }
+        let text = std::str::from_utf8(&self.b[start..self.i]).map_err(|_| ParseError::Syntax)?;
+        let x: f64 = text.parse().map_err(|_| ParseError::Syntax)?;
+        Ok(if x.is_infinite() {
+            Value::String(if x > 0.0 { POS_INF } else { NEG_INF }.into())
+        } else if x == 0.0 && x.is_sign_negative() {
+            Number::from_f64(x).map(Value::Number).unwrap_or(Value::Null)
+        } else {
+            num(x)
+        })
+    }
+
+    fn string(&mut self) -> Result<String, ParseError> {
+        if !self.eat(b'"') {
+            return Err(ParseError::Syntax);
+        }
+        let mut u: Vec<u16> = Vec::new();
+        loop {
+            let start = self.i;
+            while let Some(&c) = self.b.get(self.i) {
+                if c == b'"' || c == b'\\' || c < 0x20 {
+                    break;
+                }
+                self.i += 1;
+            }
+            // the run stops at an ASCII byte (or the end), so it is whole UTF-8
+            let run = std::str::from_utf8(&self.b[start..self.i]).map_err(|_| ParseError::Syntax)?;
+            u.extend(run.encode_utf16());
+            match self.peek() {
+                Some(b'"') => {
+                    self.i += 1;
+                    return Ok(from_units(&u));
+                }
+                Some(b'\\') => {
+                    self.i += 1;
+                    let e = self.peek().ok_or(ParseError::Syntax)?;
+                    self.i += 1;
+                    u.push(match e {
+                        b'"' => 0x22,
+                        b'\\' => 0x5C,
+                        b'/' => 0x2F,
+                        b'b' => 0x08,
+                        b'f' => 0x0C,
+                        b'n' => 0x0A,
+                        b'r' => 0x0D,
+                        b't' => 0x09,
+                        b'u' => {
+                            let hex = self.b.get(self.i..self.i + 4).ok_or(ParseError::Syntax)?;
+                            if !hex.iter().all(u8::is_ascii_hexdigit) {
+                                return Err(ParseError::Syntax);
+                            }
+                            self.i += 4;
+                            hex.iter().fold(0u16, |acc, h| (acc << 4) | (char::from(*h).to_digit(16).unwrap_or(0) as u16))
+                        }
+                        _ => return Err(ParseError::Syntax),
+                    });
+                }
+                // a raw control character or the end of the text
+                _ => return Err(ParseError::Syntax),
+            }
+        }
+    }
+
+    /// `"key" :` inside an object.
+    fn key(&mut self) -> Result<String, ParseError> {
+        self.ws();
+        let k = self.string()?;
+        self.ws();
+        if self.eat(b':') {
+            Ok(k)
+        } else {
+            Err(ParseError::Syntax)
+        }
+    }
+}
+
+enum Frame {
+    Arr(Vec<Value>),
+    Obj(Map<String, Value>, String),
+}
+
+/// `JSON.parse` of a text that JavaScript reads as UTF-8 (invalid bytes become U+FFFD), for
+/// anything JSON.parse accepts: any depth (no recursion here), numbers rounded like V8 and
+/// ±Infinity past the f64 range, lone surrogates (see the encoding notes above). Keys come out
+/// in JavaScript order.
+pub fn parse_exact(bytes: &[u8]) -> Result<Value, ParseError> {
+    let text = String::from_utf8_lossy(bytes);
+    let mut r = Reader { b: text.as_bytes(), i: 0 };
+    // built containers (at most MAX_DEPTH) and, past them, containers that are only checked
+    let mut stack: Vec<Frame> = Vec::new();
+    let mut skipped: Vec<bool> = Vec::new(); // true = array
+    let mut too_deep = false;
+    'value: loop {
+        r.ws();
+        let mut v = match r.peek().ok_or(ParseError::Syntax)? {
+            open @ (b'[' | b'{') => {
+                r.i += 1;
+                let is_arr = open == b'[';
+                let deep = stack.len() >= MAX_DEPTH;
+                too_deep |= deep;
+                r.ws();
+                if r.eat(if is_arr { b']' } else { b'}' }) {
+                    if is_arr {
+                        Value::Array(Vec::new())
+                    } else {
+                        Value::Object(Map::new())
+                    }
+                } else {
+                    let key = if is_arr { None } else { Some(r.key()?) };
+                    if deep {
+                        skipped.push(is_arr);
+                    } else {
+                        stack.push(match key {
+                            None => Frame::Arr(Vec::new()),
+                            Some(k) => Frame::Obj(Map::new(), k),
+                        });
+                    }
+                    continue 'value;
+                }
+            }
+            b'"' => Value::String(r.string()?),
+            b't' => r.word(b"true").map(|_| Value::Bool(true))?,
+            b'f' => r.word(b"false").map(|_| Value::Bool(false))?,
+            b'n' => r.word(b"null").map(|_| Value::Null)?,
+            b'-' | b'0'..=b'9' => r.number()?,
+            _ => return Err(ParseError::Syntax),
+        };
+        loop {
+            // put the finished value into its container
+            let is_arr = match (skipped.last(), stack.last_mut()) {
+                (Some(&a), _) => a,
+                (None, None) => {
+                    r.ws();
+                    return match (r.i == r.b.len(), too_deep) {
+                        (false, _) => Err(ParseError::Syntax),
+                        (true, true) => Err(ParseError::TooDeep),
+                        (true, false) => Ok(normalize(v)),
+                    };
+                }
+                (None, Some(Frame::Arr(a))) => {
+                    a.push(v);
+                    true
+                }
+                (None, Some(Frame::Obj(m, k))) => {
+                    m.insert(std::mem::take(k), v);
+                    false
+                }
+            };
+            r.ws();
+            match r.peek() {
+                Some(b',') => {
+                    r.i += 1;
+                    if !is_arr {
+                        let k = r.key()?;
+                        if let (true, Some(Frame::Obj(_, slot))) = (skipped.is_empty(), stack.last_mut()) {
+                            *slot = k;
+                        }
+                    }
+                    continue 'value;
+                }
+                Some(b']') if is_arr => {}
+                Some(b'}') if !is_arr => {}
+                _ => return Err(ParseError::Syntax),
+            }
+            r.i += 1;
+            v = if skipped.pop().is_some() {
+                Value::Null
+            } else {
+                match stack.pop() {
+                    Some(Frame::Arr(a)) => Value::Array(a),
+                    Some(Frame::Obj(m, _)) => Value::Object(m),
+                    None => Value::Null,
+                }
+            };
+        }
+    }
+}
+
+/// `JSON.parse` for the files that are not kept byte-exact (settings and the like): the same
+/// reader, with ±Infinity as null and a lone surrogate as U+FFFD. `None` where JSON.parse
+/// throws (and past [`MAX_DEPTH`]).
 pub fn parse(bytes: &[u8]) -> Option<Value> {
-    serde_json::from_str::<Value>(&String::from_utf8_lossy(bytes)).ok().map(normalize)
+    fn plain(v: Value) -> Value {
+        match v {
+            Value::String(_) if non_finite(&v).is_some() => Value::Null,
+            Value::String(s) => Value::String(String::from_utf16_lossy(&units(&s))),
+            Value::Array(a) => Value::Array(a.into_iter().map(plain).collect()),
+            Value::Object(m) => Value::Object(m.into_iter().map(|(k, v)| (String::from_utf16_lossy(&units(&k)), plain(v))).collect()),
+            other => other,
+        }
+    }
+    parse_exact(bytes).ok().map(plain)
 }
 
 fn quote(s: &str, out: &mut String) {
     out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{08}' => out.push_str("\\b"),
-            '\u{0C}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
+    for r in char::decode_utf16(units(s)) {
+        match r {
+            Ok('"') => out.push_str("\\\""),
+            Ok('\\') => out.push_str("\\\\"),
+            Ok('\u{08}') => out.push_str("\\b"),
+            Ok('\u{0C}') => out.push_str("\\f"),
+            Ok('\n') => out.push_str("\\n"),
+            Ok('\r') => out.push_str("\\r"),
+            Ok('\t') => out.push_str("\\t"),
+            Ok(c) if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            Ok(c) => out.push(c),
+            // well-formed JSON.stringify: a lone surrogate is written as an escape
+            Err(e) => out.push_str(&format!("\\u{:04x}", e.unpaired_surrogate())),
         }
     }
     out.push('"');
@@ -279,6 +661,7 @@ fn write_value(v: &Value, indent: &str, level: usize, out: &mut String) {
             let f = n.as_f64().unwrap_or(f64::NAN);
             out.push_str(&if f.is_finite() { number_to_string(f) } else { "null".into() });
         }
+        Value::String(_) if non_finite(v).is_some() => out.push_str("null"),
         Value::String(s) => quote(s, out),
         Value::Array(a) if a.is_empty() => out.push_str("[]"),
         Value::Object(m) if m.is_empty() => out.push_str("{}"),
@@ -476,6 +859,74 @@ mod tests {
         assert_eq!(array_index("-1"), None);
         assert_eq!(num(6100.0), json!(6100));
         assert_eq!(num(f64::NAN), Value::Null);
+    }
+
+    fn hex(s: &str) -> Vec<u8> {
+        (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+    }
+
+    /// Inputs and V8's results recorded by tests/gen-json-cases.js.
+    #[test]
+    fn parse_exact_reads_what_json_parse_reads() {
+        let cases: Value = serde_json::from_str(include_str!("../tests/json-parse-cases.json")).unwrap();
+        let (mut ok, mut thrown, mut deep) = (0, 0, 0);
+        for (i, c) in cases.as_array().unwrap().iter().enumerate() {
+            let input = hex(c["hex"].as_str().unwrap());
+            let got = parse_exact(&input);
+            if c.get("throws").is_some() {
+                assert_eq!(got, Err(ParseError::Syntax), "case {i}: JSON.parse throws");
+                thrown += 1;
+            } else if c["depth"].as_u64().unwrap() as usize > MAX_DEPTH {
+                assert_eq!(got, Err(ParseError::TooDeep), "case {i}");
+                deep += 1;
+            } else {
+                let v = got.unwrap_or_else(|e| panic!("case {i}: {e:?}"));
+                assert_eq!(stringify(&v), c["compact"].as_str().unwrap(), "case {i}");
+                if let Some(p) = c.get("pretty") {
+                    assert_eq!(stringify_pretty(&v), p.as_str().unwrap(), "case {i}");
+                }
+                ok += 1;
+            }
+        }
+        assert!(ok > 40 && thrown > 40 && deep >= 5, "{ok} {thrown} {deep}");
+    }
+
+    #[test]
+    fn non_finite_and_lone_surrogates_behave_like_js_values() {
+        let v = parse_exact(br#"{"a":1e400,"b":-1e999,"s":"\ud800","t":"\udbff\udfff"}"#).unwrap();
+        assert_eq!(non_finite(&v["a"]), Some(f64::INFINITY));
+        assert_eq!(to_number(Some(&v["b"])), f64::NEG_INFINITY);
+        assert_eq!(to_string(Some(&v["a"])), "Infinity");
+        assert!(truthy(Some(&v["a"])));
+        assert_eq!(as_str(&v["a"]), None, "typeof Infinity is number");
+        assert_eq!(units(as_str(&v["s"]).unwrap()), [0xD800]);
+        assert_eq!(utf16_len(as_str(&v["t"]).unwrap()), 2);
+        assert!(to_number(Some(&v["s"])).is_nan());
+        assert_eq!(stringify(&v), r#"{"a":null,"b":null,"s":"\ud800","t":"\u{10FFFF}"}"#.replace("\\u{10FFFF}", "\u{10FFFF}"));
+        // strings from elsewhere keep a literal U+10FFFF
+        let ipc = from_ipc(json!({"\u{10FFFF}k": "x\u{10FFFF}\u{10F000}"}));
+        assert_eq!(stringify(&ipc), "{\"\u{10FFFF}k\":\"x\u{10FFFF}\u{10F000}\"}");
+        // the lossy reader for settings files: null and U+FFFD
+        assert_eq!(parse(br#"[1e400,"\ud800"]"#), Some(json!([null, "\u{FFFD}"])));
+        assert_eq!(parse(b"[1,]"), None);
+    }
+
+    #[test]
+    fn deep_values_stay_within_a_small_stack() {
+        // a thread with the stack of a tokio worker: build, normalize, clone, print, drop
+        let text = format!("{}1{}", "[{\"a\":".repeat(MAX_DEPTH / 2), "}]".repeat(MAX_DEPTH / 2));
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || {
+                let v = parse_exact(text.as_bytes()).unwrap();
+                let copy = normalize(v.clone());
+                assert_eq!(stringify(&copy).len(), text.len());
+                assert!(stringify_pretty(&from_ipc(copy)).len() > text.len());
+                assert_eq!(parse(text.as_bytes()).map(|p| p == v), Some(true));
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 
     #[test]
