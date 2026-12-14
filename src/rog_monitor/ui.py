@@ -106,7 +106,7 @@ def _grid() -> Table:
 
 
 # Labels are dropped in this order (key letter kept) when the bar is wider than the terminal.
-KEYS_DROP_ORDER = ("d", "s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q")  # h keeps its label
+KEYS_DROP_ORDER = ("d", "s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q", "c")  # h keeps its label
 
 
 def keys_bar(t, th, message: str = "", width: int | None = None) -> Text:
@@ -215,12 +215,24 @@ def cpu_panel(state, t, th, width: int | None = None) -> Panel:
             _kv(table, t(label_key), Text(value, style=th["dim"]))
 
     title = Text(f" {t('cpu')} ", style=th["title"])
-    model = cpu["model"] or "N/A"
-    subtitle = Text(_clip(model, 40 if width is None else max(8, width - 8)), style=th["dim"])
-    return Panel(table, title=title, subtitle=subtitle, border_style=th["border"])
+    return Panel(table, title=title, subtitle=_border_name(cpu["model"], th, width),
+                 border_style=th["border"])
 
 
-def gpu_panel(state, t, th) -> Panel:
+def _border_name(name, th, width: int | None) -> Text:
+    """Device name for a panel's bottom border (CPU and GPU share the rule): "N/A" when
+    unknown, cut with an ellipsis to the panel width minus the border corners."""
+    return Text(_clip(name or "N/A", 40 if width is None else max(8, width - 8)),
+                style=th["dim"])
+
+
+def gpu_name(state) -> str | None:
+    """Name of the active GPU; the reader's last known name while the dGPU sleeps."""
+    gpu = state["gpu"]
+    return (gpu.get("active") or {}).get("name") or gpu.get("name")
+
+
+def gpu_panel(state, t, th, width: int | None = None) -> Panel:
     """GPU details. Temperature, usage and VRAM headline values live in hero_strip()."""
     info = state["gpu"]
     active = info.get("active")
@@ -238,9 +250,6 @@ def gpu_panel(state, t, th) -> Panel:
         _kv(table, t("gpu_modes_avail"), Text(" · ".join(info["supported"]), style="grey58"))
 
     if active:
-        name = active.get("name")
-        _kv(table, t("model"), Text(name, no_wrap=True, overflow="ellipsis") if name
-            else _fmt(None, na=na))
         _kv(table, t("power"), _fmt(active.get("power"), " W", na=na))
         clock, vclock = active.get("clock_mhz"), active.get("vram_clock_mhz")
         if clock is not None:
@@ -254,7 +263,10 @@ def gpu_panel(state, t, th) -> Panel:
     else:
         # dGPU sin lectura: apagada (Integrated) o suspendida (Hybrid, ahorro de energía)
         _kv(table, t("state"), Text(_gpu_off_reason(info, t), style="grey58"))
-    return Panel(table, title=Text(f" {t('gpu')} ", style=th["title"]), border_style=th["border"])
+    name = gpu_name(state)
+    subtitle = _border_name(name, th, width) if active or name else None
+    return Panel(table, title=Text(f" {t('gpu')} ", style=th["title"]), subtitle=subtitle,
+                 border_style=th["border"])
 
 
 def fans_panel(state, t, th, width: int | None = None) -> Panel:
@@ -312,7 +324,9 @@ def profile_panel(state, t, th) -> Panel:
             text.append(f"🔋 {t('on_battery')}  ", style="bold yellow")
         # on_ac None (sin adaptador legible, N-DEF-02): no se afirma la fuente
         text.append(f"{battery['capacity']}% ", style="bold")
-        text.append(f"({battery.get('status') or '?'}", style="grey58")
+        status = battery.get("status")
+        key = BATTERY_STATUS.get(status or "")
+        text.append(f"({t(key) if key else status or '?'}", style="grey58")
         if battery.get("charge_limit"):
             text.append(f", {t('charge_limit')} {battery['charge_limit']}%", style="grey58")
         text.append(")", style="grey58")
@@ -332,15 +346,13 @@ def profile_panel(state, t, th) -> Panel:
 
 
 # (i18n title key, series key, theme style, scale lo, scale hi)
-# hi None = watts: scale 0..max(window max, WATTS_FLOOR)
+# hi None = watts: scale 0..max(window max, WATTS_FLOOR) (kept for _graph_block callers)
+# The History panel draws exactly these four: CPU and GPU temperature and usage.
 GRAPHS = (
     ("cpu_temp_graph", "cpu_temp", "graph_cpu", 30, 100),
-    ("gpu_temp_graph", "gpu_temp", "graph_gpu", 30, 100),
     ("cpu_usage_graph", "cpu_usage", "graph_cpu", 0, 100),
+    ("gpu_temp_graph", "gpu_temp", "graph_gpu", 30, 100),
     ("gpu_util_graph", "gpu_util", "graph_gpu", 0, 100),
-    ("cpu_power_graph", "cpu_power", "graph_power", 0, None),
-    ("gpu_power_graph", "gpu_power", "graph_gpu", 0, None),
-    ("ram_usage_graph", "ram_used", "graph_power", 0, 100),
 )
 WATTS_FLOOR = 60
 Y_LABEL = 5  # width of the y-axis label column ("100 ")
@@ -365,6 +377,8 @@ def _graph_block(t, spec, serie, width: int, th, now: float) -> Group:
     parts = [(t(label), th["dim"])]
     if last is not None:
         parts.append((f"{last:.{digits}f}", "bold"))
+    elif not nums:  # empty slot (dGPU asleep, reader down): the frame stays, no fake line
+        parts.append(("N/A", "grey58"))
     if len(nums) >= 2:
         for key, v in (("graph_min", min(nums)), ("graph_avg", sum(nums) / len(nums)),
                        ("graph_max", max(nums))):
@@ -397,15 +411,14 @@ def _graph_block(t, spec, serie, width: int, th, now: float) -> Group:
 
 def _history_layout(state, console_width: int, max_rows: int | None = None):
     """Graphs drawn and columns used. `max_rows` = rows of graphs allowed (None: default cap)."""
-    series = state["series"]
-    # cpu_temp is always drawn; the rest only when the series has data (dGPU asleep, no RAPL...).
-    specs = [g for g in GRAPHS
-             if g[1] == "cpu_temp" or (series.get(g[1]) and series[g[1]].has_data())]
-    cols = next((n for n, w in ((4, 140), (3, 100), (2, 60)) if console_width >= w), 1)
-    # Height budget: default cap is 2 rows of graphs (<= 14 rows) and only the first 2 graphs
-    # below 100 columns; otherwise SYSTEM falls off a 40-row terminal. build() passes max_rows
-    # from the rows it really has.
-    limit = 2 if max_rows is None and console_width < 100 else cols * (max_rows or 2)
+    # The four slots are always drawn, in a fixed place: a series without data (dGPU
+    # asleep, reader down) shows an empty frame titled N/A instead of moving the others.
+    specs = list(GRAPHS)
+    # Four graphs: one row of four from 100 columns, a 2x2 grid (CPU row, GPU row) below.
+    cols = next((n for n, w in ((4, 100), (2, 60)) if console_width >= w), 1)
+    # Height budget: below 100 columns only the CPU row by default, otherwise SYSTEM
+    # falls off a 40-row terminal. build() passes max_rows from the rows it really has.
+    limit = cols * (max_rows or (1 if console_width < 100 else 2))
     specs = specs[:limit]
     return specs, min(cols, len(specs))
 
@@ -426,7 +439,9 @@ def history_panel(state, t, th, console_width: int, max_rows: int | None = None)
     table = Table.grid(padding=(0, gap))
     for _ in range(cols):
         table.add_column()
-    blocks = [_graph_block(t, g, series[g[1]], width, th, now) for g in specs]
+    from .history import Series
+
+    blocks = [_graph_block(t, g, series.get(g[1]) or Series(900), width, th, now) for g in specs]
     for i in range(0, len(blocks), cols):
         row = blocks[i:i + cols]
         table.add_row(*row, *[""] * (cols - len(row)))
@@ -507,78 +522,117 @@ def smart_line(disk: dict, t) -> Text | None:
     return line
 
 
-def system_panel(state, t, th, smart: bool = True) -> Panel:
-    info = state["sys"]
-    table = Table.grid(padding=(0, 2))
-    for _ in range(3):
-        table.add_column()
+SYS_BAR_W = 18  # RAM and disk bars share this width (one bar column)
 
-    ram = Text()
+
+def _pad(text: Text, width: int, right: bool = False) -> Text:
+    """`text` padded with spaces to `width` cells (right-aligned when `right`)."""
+    gap = max(0, width - cell_len(text.plain))
+    if not gap:
+        return text
+    out = Text(" " * gap) + text if right else text + Text(" " * gap)
+    return out
+
+
+def _disk_temp(disk: dict) -> Text:
+    temp = disk.get("temp")
+    if temp is None:
+        return Text("—", style="grey42")
+    return Text(f"{temp:.0f}°C", style="grey58")
+
+
+def _disk_io(disk: dict, widths: tuple[int, int] = (0, 0)) -> Text:
+    """Read/write rate of EVERY disk, idle ones included ("↓0.0 ↑0.0 MB/s"): the column
+    never disappears. `widths` right-aligns the two numbers so every row's arrows and
+    unit line up."""
+    r, w = disk.get("read_mbps"), disk.get("write_mbps")
+    busy = (r or 0) > 0.05 or (w or 0) > 0.05
+    rw, ww = widths
+    return Text(f"↓{_num(r, '.1f'):>{rw}} ↑{_num(w, '.1f'):>{ww}} MB/s",
+                style="grey74" if busy else "grey42")
+
+
+def system_panel(state, t, th, smart: bool = True) -> Panel:
+    """One grid for the whole panel: label | bar | used/total | % | I/O | temp | SMART.
+    RAM uses the same label, bar and number columns as the disks; every disk gets one row
+    with the same fields. Network, load and uptime close the panel on their own row.
+    `smart` adds the per-disk temperature and TRIM depth lines (only with room)."""
+    info = state["sys"]
+    disks = info["disks"]
+    labels = [t("ram"), t("net")] + [d.get("label") or "?" for d in disks]
+    label_w = min(12, max(6, *(cell_len(x) for x in labels)))
+
+    def label(text: str) -> Text:
+        return _pad(Text(_clip(text, label_w), style="grey74"), label_w)
+
+    rows = []  # (label, bar, size, pct, io, temp, smart)
     if info["ram_total_gb"] is None or info["ram_used_gb"] is None:
-        ram.append("N/A", style="grey58")
+        rows.append((t("ram"), bar(None, SYS_BAR_W, "grey30"), Text("N/A", style="grey58"),
+                     Text(""), None, None, None))
     else:
-        ram.append_text(bar(info["ram_percent"], 12, th["bar"]))
-        ram.append(f" {info['ram_used_gb']:.1f}/{info['ram_total_gb']:.0f}G")
+        rows.append((t("ram"), bar(info["ram_percent"], SYS_BAR_W, th["bar"]),
+                     Text(f"{info['ram_used_gb']:.1f}/{info['ram_total_gb']:.0f}G"),
+                     Text(_num(info["ram_percent"], "", "%")), None, None, None))
+    io_cols = (max([0] + [len(_num(d.get("read_mbps"), ".1f")) for d in disks]),
+               max([0] + [len(_num(d.get("write_mbps"), ".1f")) for d in disks]))
+    for disk in disks:
+        if disk.get("used_gb") is None or disk.get("total_gb") is None:
+            size = Text("N/A", style="grey58")
+        else:
+            size = Text(f"{disk['used_gb']:.0f}/{disk['total_gb']:.0f}G")
+        rows.append((disk.get("label") or "?", bar(disk.get("percent"), SYS_BAR_W, th["bar"]),
+                     size, Text(_num(disk.get("percent"), "", "%")), _disk_io(disk, io_cols),
+                     _disk_temp(disk), smart_line(disk, t)))
+
+    size_w = max(cell_len(r[2].plain) for r in rows)
+    pct_w = max(4, *(cell_len(r[3].plain) for r in rows))
+    io_w = max([15] + [cell_len(r[4].plain) for r in rows if r[4] is not None])
+    temp_w = max([4] + [cell_len(r[5].plain) for r in rows if r[5] is not None])
+    lines = []
+    for name, bar_text, size, pct, io, temp, smart_text in rows:
+        line = Text(no_wrap=True, overflow="ellipsis")
+        line.append_text(label(name))
+        line.append(" ")
+        line.append_text(bar_text)
+        line.append("  ")
+        line.append_text(_pad(size, size_w, right=True))
+        line.append(" ")
+        line.append_text(_pad(pct, pct_w, right=True))
+        if io is not None:
+            line.append("   ")
+            line.append_text(_pad(io, io_w))
+            line.append("  ")
+            line.append_text(_pad(temp, temp_w, right=True))
+            if smart_text is not None:
+                line.append("   ")
+                line.append_text(smart_text)
+        lines.append(line)
 
     if info["rx_mbps"] is None or info["tx_mbps"] is None:
         net = Text("N/A", style="grey58")
     else:
         net = Text(f"↓{info['rx_mbps']:.1f} ↑{info['tx_mbps']:.1f} Mb/s")
     avg = info["load"]
+    misc = Text(no_wrap=True, overflow="ellipsis")
+    misc.append_text(label(t("net")))
+    misc.append(" ")
+    misc.append_text(net)
+    misc.append(f"  ·  {t('load')} ", style="grey74")
     if avg and len(avg) >= 3:
-        load = Text(f"{avg[0]:.2f} {avg[1]:.2f} {avg[2]:.2f}")
+        misc.append(f"{avg[0]:.2f} {avg[1]:.2f} {avg[2]:.2f}")
     else:
-        load = Text("N/A", style="grey58")
-    load.append(f"  ·  {t('uptime')} ", style="grey58")
-    load.append(_num(info["uptime_h"], ".1f", "h"), style="grey58")
+        misc.append("N/A", style="grey58")
+    misc.append(f"  ·  {t('uptime')} ", style="grey58")
+    misc.append(_num(info["uptime_h"], ".1f", "h"), style="grey58")
+    lines.append(misc)
 
-    table.add_row(
-        Text(f"{t('ram')} ", style="grey74") + ram,
-        Text(f"{t('net')} ", style="grey74") + net,
-        Text(f"{t('load')} ", style="grey74") + load,
-    )
-
-    disks = Table.grid(padding=(0, 1))
-    disks.add_column(min_width=11)
-    disks.add_column()
-    disks.add_column()
-    smart_rows = []
-    for disk in info["disks"]:
-        if disk.get("used_gb") is None or disk.get("total_gb") is None:
-            usage = Text(" N/A", style="grey58")
-        else:
-            usage = Text(f" {disk['used_gb']:.0f}/{disk['total_gb']:.0f}G ({_num(disk.get('percent'), '', '%')})")
-        # Temperature of EACH disk when the reader matches it (NVMe, SATA with
-        # drivetemp); otherwise the old list only next to the system disk.
-        if disk.get("temp") is not None:
-            usage.append(f" · {disk['temp']:.0f}°C", style="grey58")
-        elif info["nvme_temps"] and (disk.get("system") or disk["mount"] in ("/", "/var/home", "/home")):
-            usage.append(f" · NVMe {max(info['nvme_temps']):.0f}°C", style="grey58")
-        # I/O rate (new in v18)
-        r_mbps = disk.get("read_mbps") or 0.0
-        w_mbps = disk.get("write_mbps") or 0.0
-        if r_mbps > 0.05 or w_mbps > 0.05:
-            usage.append(
-                f" ↓{r_mbps:.1f}↑{w_mbps:.1f}",
-                style="grey42",
-            )
-        disks.add_row(
-            Text(disk.get("label") or "?", style="grey74"),
-            bar(disk.get("percent"), 18, th["bar"]),
-            usage,
-        )
-        line = smart_line(disk, t) if smart else None
-        if line is not None:  # fuera de la rejilla: el texto largo no desplaza las columnas
-            smart_rows.append(Text(f"{disk.get('label') or '?':<12}", style="grey74", no_wrap=True,
-                                   overflow="ellipsis") + line)
-
-    if smart:  # temperature of ALL disks and TRIM: only when there is room (like SMART)
+    if smart:  # temperature of ALL disks and TRIM: only when there is room
         from .provenance_view import temps_line, trim_line
         for text in (temps_line(info, t), trim_line(info, t)):
             if text:
-                smart_rows.append(Text(text, style="grey58", no_wrap=True, overflow="ellipsis"))
+                lines.append(Text(text, style="grey58", no_wrap=True, overflow="ellipsis"))
 
-    return Panel(Group(table, disks, *smart_rows), title=Text(f" {t('system')} ", style=th["title"]),
+    return Panel(Group(*lines), title=Text(f" {t('system')} ", style=th["title"]),
                  border_style=th["border"])
 
 
@@ -680,6 +734,30 @@ def alert_badge(state, t, th, width: int | None = None, now: float | None = None
 
 
 PCT_LIMITS = [50, 75, 90]  # colour breakpoints for usage percentages (temp_style scale)
+# sysfs power_supply/status (Windows reports the same words) -> i18n key
+BATTERY_STATUS = {"Charging": "bat.charging", "Discharging": "bat.discharging",
+                  "Full": "bat.full", "Not charging": "bat.not_charging"}
+
+
+def battery_status(state, t, width: int | None = None) -> str:
+    """Battery for the top strip: "⚡ 80% · not charging". The longest form that fits
+    `width` cells: with icon and separator, then without them, then cut. "N/A" without a
+    battery; an unknown status shows only the percentage."""
+    battery = state.get("battery") or {}
+    cap = battery.get("capacity")
+    if cap is None:
+        return f"N/A · {t('battery_none')}" if width is None or width >= 16 else "N/A"
+    icon = {True: "⚡ ", False: "🔋 "}.get(battery.get("on_ac"), "")
+    key = BATTERY_STATUS.get(battery.get("status") or "")
+    word = t(key) if key else ""
+    forms = [f"{icon}{cap}% · {word}", f"{icon}{cap}% {word}", f"{cap}% {word}"] if word \
+        else [f"{icon}{cap}%", f"{cap}%"]
+    if width is None:
+        return forms[0]
+    for form in forms:
+        if cell_len(form) <= width:
+            return form
+    return _clip(forms[-1], width)
 PROFILE_ABBR = {"performance": "perf", "balanced": "bal", "power-saver": "saver"}
 
 
@@ -713,12 +791,7 @@ def _hero_readings(state, t, th) -> list[tuple]:
         vram = (f"{used / 1024:.1f}/{total / 1024:.0f} GB", used / total * 100,
                 temp_style(used / total * 100, PCT_LIMITS))
 
-    battery = state["battery"] or {}
-    cap = battery.get("capacity")
-    extra = "N/A"
-    if cap is not None:
-        icon = {True: "⚡ ", False: "🔋 "}.get(battery.get("on_ac"), "")
-        extra = f"{icon}{cap}%"
+    extra = battery_status(state, t)
     profile = state["asus_profile"]
     return [
         reading(t("cpu_temp_graph"), cpu_temp, extra=None if pkg is None else f"pkg {pkg:.0f}°C"),
@@ -742,8 +815,9 @@ def hero_strip(state, t, th, console_width: int):
         cells = []
         for label, text, _, style, extra, off in readings:
             if label == t("profile"):
-                short = PROFILE_ABBR.get(text, (text or "")[:6])
-                cell = Text(f"{short} {extra}" if text else "N/A", style=style)
+                short = PROFILE_ABBR.get(text, (text or "")[:6]) if text else "N/A"
+                cell = Text(f"{short} {battery_status(state, t, console_width // 3 - 6)}",
+                            style=style if text else "grey58")
             elif off:
                 cell = Text(f"{label.split()[0]} {off if label == t('gpu_temp_graph') else '—'}",
                             style="grey58")
@@ -769,13 +843,14 @@ def hero_strip(state, t, th, console_width: int):
             big = Text("N/A" if text is None else text, style="grey58" if text is None
                        else f"bold {style}", no_wrap=True, overflow="ellipsis")
             second = Text("")
+            if label == t("profile"):  # battery state under the profile, with or without it
+                second = Text(battery_status(state, t, inner), style="grey74",
+                              no_wrap=True, overflow="ellipsis")
             if text is None:
                 border = th["border"]
             else:
                 border = style
-                if percent is None:  # profile: AC/battery under the name
-                    second = Text(extra, style="grey74")
-                else:
+                if percent is not None:
                     if extra and cell_len(big.plain) + 1 + cell_len(extra) <= inner:
                         big.append(f" {extra}", style="grey58")
                     second = bar(percent, max(4, inner), style)
@@ -871,6 +946,13 @@ def build(state, t, console_width: int, console_height: int | None = None):
                   border_style=th["border"]),
         )
 
+    if state.get("settings_view"):
+        from .tui_settings import settings_panel
+        used = 1 + _height(bar_line, console_width)
+        return Group(header, bar_line, settings_panel(
+            state, state["settings_view"], t, th, console_width,
+            None if console_height is None else console_height - used))
+
     if state.get("detail_view") in ("cpu", "gpu", "provenance", "drivers"):
         if state["detail_view"] == "cpu":
             from .cpu_info_view import rows
@@ -901,7 +983,7 @@ def build(state, t, console_width: int, console_height: int | None = None):
     n_cols = 3 if console_width >= 140 else (2 if console_width >= 100 else 1)
     col_w = console_width // n_cols  # floor: the narrowest a column can be
     cpu = cpu_panel(state, t, th, col_w)
-    gpu = gpu_panel(state, t, th)
+    gpu = gpu_panel(state, t, th, col_w)
     fans = fans_panel(state, t, th, col_w)
     profile = profile_panel(state, t, th)
     groups = {3: [[cpu], [gpu], [fans, profile]], 2: [[cpu, fans], [gpu, profile]],

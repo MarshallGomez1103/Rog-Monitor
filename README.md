@@ -453,6 +453,7 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 | `s` | My system (provenance: source and confidence of every value; `[` / `]` page) |
 | `h` | Help |
 | `d` | Driver inventory (read-only; shows the update command to copy, never runs it) |
+| `c` | Settings: power profile, GPU mode, fan caps, Gaming cap, charge limit, theme, language and refresh. System changes are confirmed first and show the exact command; Windows and macOS are read-only |
 
 ## CLI
 

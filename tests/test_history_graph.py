@@ -14,6 +14,10 @@ from rog_monitor.i18n import STRINGS, Translator
 
 NOW = 10_000.0
 SPEC = {s[1]: s for s in ui.GRAPHS}
+# Not drawn in the History panel any more (only CPU/GPU temperature and usage), but
+# _graph_block keeps the watts scale (hi None) and a plain 0-100 % scale: still checked here.
+SPEC.update(cpu_power=("cpu_power_graph", "cpu_power", "graph_power", 0, None),
+            ram_used=("ram_usage_graph", "ram_used", "graph_power", 0, 100))
 PREFIX = 5  # y-axis label column
 
 
@@ -187,53 +191,58 @@ def panel_lines(state, width, lang="en"):
 
 
 class Layout(unittest.TestCase):
-    TITLES = ["CPU °C", "GPU °C", "CPU %", "GPU %", "CPU W", "GPU W", "RAM %"]
+    TITLES = ["CPU °C", "CPU %", "GPU °C", "GPU %"]
 
     def graphs_on_title_lines(self, lines):
         return [sum(ln.count(t) for t in self.TITLES) for ln in lines]
 
     def test_columns_per_width(self):
-        for width, cols in ((60, 2), (99, 2), (100, 3), (139, 3), (140, 4), (200, 4)):
+        for width, cols in ((60, 2), (99, 2), (100, 4), (139, 4), (140, 4), (200, 4)):
             with self.subTest(width=width):
                 lines = panel_lines(full_state(), width)
                 self.assertEqual(max(self.graphs_on_title_lines(lines)), cols)
                 self.assertTrue(all(cell_len(ln) <= width for ln in lines))
 
     def test_panel_height_in_rows(self):
-        for width, rows in ((60, 8), (80, 8), (100, 14), (120, 14), (140, 14), (200, 14)):
+        for width in (60, 80, 100, 120, 140, 200):
             with self.subTest(width=width):
-                self.assertEqual(len(panel_lines(full_state(), width)), rows)
+                self.assertEqual(len(panel_lines(full_state(), width)), 8)
 
-    def test_all_seven_graphs_appear_in_order_when_they_fit(self):
+    def test_only_the_four_graphs_in_order(self):
         text = "\n".join(panel_lines(full_state(), 200))
         self.assertEqual(self.graphs_on_title_lines(text.splitlines()).count(4), 1)
         first_row = next(ln for ln in text.splitlines() if "CPU °C" in ln)
-        for before, after in zip(self.TITLES[:3], self.TITLES[1:4]):
+        for before, after in zip(self.TITLES, self.TITLES[1:]):
             self.assertLess(first_row.index(before), first_row.index(after))
+        for gone in ("CPU W", "GPU W", "RAM %"):
+            self.assertNotIn(gone, text)
 
-    def test_mid_widths_cap_at_two_rows_of_graphs(self):
-        text = "\n".join(panel_lines(full_state(), 120))
-        self.assertIn("CPU W", text)
-        self.assertNotIn("RAM %", text)  # 7th graph does not fit in 2 rows of 3
-
-    def test_narrow_terminals_show_only_the_first_two_graphs(self):
+    def test_narrow_terminals_show_the_cpu_row_then_the_gpu_row(self):
         text = "\n".join(panel_lines(full_state(), 80))
         self.assertIn("CPU °C", text)
-        self.assertIn("GPU °C", text)
-        self.assertNotIn("CPU W", text)
+        self.assertIn("CPU %", text)
+        self.assertNotIn("GPU °C", text)
+        console = Console(width=80, file=io.StringIO(), color_system=None)
+        with mock.patch("rog_monitor.ui.time.monotonic", return_value=NOW):
+            console.print(ui.history_panel(full_state(), Translator("en"), ui.THEMES["rog"], 80, 2))
+        grid = console.file.getvalue()
+        self.assertEqual(len(grid.splitlines()), 14)  # 2x2: CPU row, GPU row
+        self.assertLess(grid.index("CPU %"), grid.index("GPU °C"))
 
-    def test_series_without_data_are_skipped(self):
+    def test_series_without_data_keep_their_slot(self):
         state = full_state()
         state["series"]["gpu_temp"] = timed([None, None])
         state["series"]["gpu_util"] = timed([None])
-        text = "\n".join(panel_lines(state, 200))
-        self.assertNotIn("GPU °C", text)
-        self.assertNotIn("GPU %", text)
-        self.assertIn("RAM %", text)
+        lines = panel_lines(state, 200)
+        title = next(ln for ln in lines if "CPU °C" in ln)
+        self.assertIn("GPU °C  N/A", title)
+        self.assertIn("GPU %  N/A", title)
 
     def test_missing_optional_series_do_not_raise(self):
         state = {"series": {"cpu_temp": timed([50]), "gpu_temp": Series(900)}}
-        self.assertIn("CPU °C", "\n".join(panel_lines(state, 120)))
+        text = "\n".join(panel_lines(state, 120))
+        self.assertIn("CPU °C", text)
+        self.assertIn("GPU %  N/A", text)
 
 
 if __name__ == "__main__":

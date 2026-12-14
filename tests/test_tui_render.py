@@ -328,15 +328,17 @@ class LayoutTiers(unittest.TestCase):
         for width in (100, 120, 140, 200):
             self.assertIn(Translator("es")("system"), render(fixture_state(), width, 40))
 
-    def test_history_gets_the_7th_graph_when_rows_remain(self):
-        state = fixture_state()
-        series = Series(900)
-        for i in range(30):
-            series.push(20.0 + i)
-        state["series"]["gpu_util"] = series
+    def test_history_draws_only_cpu_and_gpu_temperature_and_usage(self):
         t = Translator("es")
-        self.assertNotIn(t("ram_usage_graph"), render(state, 120, 40))
-        self.assertIn(t("ram_usage_graph"), render(state, 120, 80))
+        for width, height in ((80, 70), (120, 40), (160, 50), (200, 60)):
+            with self.subTest(size=(width, height)):
+                out = render(fixture_state(), width, height)
+                for key in ("cpu_power_graph", "gpu_power_graph", "ram_usage_graph"):
+                    self.assertNotIn(t(key), out)
+        wide = render(fixture_state(), 160, 50)
+        row = next(ln for ln in wide.splitlines() if "CPU °C  " in ln and "CPU %" in ln)
+        for key in ("cpu_temp_graph", "cpu_usage_graph", "gpu_temp_graph", "gpu_util_graph"):
+            self.assertIn(t(key), row)
 
     def test_keys_bar_is_one_line_when_it_fits(self):
         for width in (120, 160):
