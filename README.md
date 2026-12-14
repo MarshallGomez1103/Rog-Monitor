@@ -178,7 +178,8 @@ monitor --fleet
 Keys only: Rog-Monitor never asks for or stores a password. On the first connection
 press `a` to see the server's SHA256 fingerprint and accept it only if it matches the
 one your provider shows; if it ever changes, that server stops with a red warning. The
-server needs Python 3.10+ (Ubuntu 22.04 and newer have it). Each server has its own
+server is best with Python 3.10+ (Ubuntu 22.04 and newer have it); without it a basic
+mode still shows CPU, RAM, load, disks and the top processes from `/proc`, copying nothing. Each server has its own
 alarms (CPU, RAM, disk, temperature, load, down for N minutes), for example
 `monitor --fleet-alarm "AWS db" disk 80`; `m` silences one for 1 h, 8 h or until
 tomorrow. A "Servers" tab in the desktop app is next. Details: [spec](docs/fleet/spec.md),

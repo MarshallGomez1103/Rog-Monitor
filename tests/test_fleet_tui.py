@@ -52,6 +52,12 @@ class Cards(unittest.TestCase):
         self.assertIn("69°C", out)
         self.assertIn("1 servers · 1 online", out)
 
+    def test_f5_basic_mode_is_named_on_the_card(self):
+        r = dict(row(), mode="basic")
+        out = text_of(self.view.render([r], self.t, 120, 40, now=0))
+        self.assertIn("basic mode (no Python)", out)
+        self.assertNotIn("basic mode", text_of(self.view.render([row()], self.t, 120, 40, now=0)))
+
     def test_f2_changed_key_is_loud(self):
         out = text_of(self.view.render([row(state="host_key_changed", card=False)], self.t, 120, 40, now=0))
         self.assertIn("IDENTITY CHANGED", out)

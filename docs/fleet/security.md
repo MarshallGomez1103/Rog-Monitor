@@ -13,7 +13,7 @@ story id.
 | Agent or X11 forwarding abused by a hostile server | `ForwardAgent=no`, `ForwardX11=no`, `ClearAllForwardings=yes`. |
 | A compromised server sending huge or hostile data | 1 MiB per line, finite JSON only, schema check, numbers type-checked, text cleaned of control characters and cut, so it cannot crash the app or write escape codes to the terminal. |
 | The fleet file read by other users | `fleet.json` and `fleet_known_hosts` are written atomically with mode 0600. |
-| Too much power for the monitoring key | Version 1 is read-only and never asks for `sudo`. A dedicated user is recommended, and the key can be locked to the collector in the server's `~/.ssh/authorized_keys`: `restrict,command="python3 .cache/rog-monitor/rog-monitor.pyz --json-stream --interval 2 --no-gpu" ssh-ed25519 AAAA… rog-monitor`. |
+| Too much power for the monitoring key | Version 1 is read-only and never asks for `sudo`. A dedicated user is recommended, and the key can be locked to the collector in the server's `~/.ssh/authorized_keys`: `restrict,command="python3 .cache/rog-monitor/rog-monitor.pyz --json-stream --interval 2 --no-gpu" ssh-ed25519 AAAA… rog-monitor`. The basic mode (no Python) runs a fixed read-only `sh` script from `fleet_basic.py` that only reads `/proc`, `df` and `ps`, writes nothing and takes the interval as its only argument; its lines go through the same checks. |
 
 ## Making a key (once)
 
