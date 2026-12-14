@@ -38,10 +38,10 @@ function subsection(text, title) {
   return next ? rest.slice(0, next.index) : rest;
 }
 
-// Hechos propios de la release 22.0.0 (criterio del vigilante de ventiladores, aviso NO DATA):
-// se comprueban en SU sección, no en la de cada versión posterior, que no tiene por qué
-// repetirlos. Las reglas de estructura (secciones, límites conocidos, parcial/futuro) siguen
-// aplicándose a la versión actual de VERSION.
+// Facts that belong to the 22.0.0 release (fan watchdog criterion, NO DATA warning):
+// they are checked in ITS section, not in that of every later version, which does not have
+// to repeat them. The structure rules (sections, known limits, partial/future) still
+// apply to the current version in VERSION.
 const V22 = '22.0.0';
 
 export const RULES = [

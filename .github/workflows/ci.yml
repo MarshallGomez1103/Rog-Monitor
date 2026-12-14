@@ -293,9 +293,9 @@ jobs:
           assert m["procs_mean"] >= 3, "the Python backend or the web process is missing"
           PY
 
-  # Shell Tauri en macOS: solo compila (clippy sin avisos + build release). El código Rust es
-  # POSIX (libc::kill, getuid); lo que lee /proc o usa pkexec degrada en tiempo de ejecución.
-  # Sin cargo test aquí: varias pruebas leen /proc del propio proceso (solo Linux).
+  # Tauri shell on macOS: build only (clippy with no warnings + release build). The Rust code is
+  # POSIX (libc::kill, getuid); whatever reads /proc or uses pkexec degrades at runtime.
+  # No cargo test here: several tests read the process's own /proc (Linux only).
   tauri-macos:
     runs-on: macos-latest
     defaults:

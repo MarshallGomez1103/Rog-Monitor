@@ -52,8 +52,8 @@ def _next_deadline(prev: float, interval: float, now: float) -> float:
 
 
 def _os_name() -> str:
-    """"linux", "windows" o "macos". Se evalúa en cada llamada (los tests simulan el SO
-    parcheando IS_WINDOWS / IS_MAC de este módulo)."""
+    """"linux", "windows" or "macos". Evaluated on every call (the tests simulate the OS
+    by patching IS_WINDOWS / IS_MAC in this module)."""
     return "windows" if IS_WINDOWS else "macos" if IS_MAC else "linux"
 
 
@@ -194,10 +194,10 @@ class App:
         self.power = winsys.NoPowerControl()
 
     def _init_mac_readers(self, args) -> None:
-        """macOS: solo lectura. CPU/RAM/swap/red/discos/procesos por libSystem (ctypes),
-        batería y uso de GPU del registro de IOKit (ioreg, cacheado). Temperaturas,
-        ventiladores y vatios de CPU necesitan root (powermetrics) o el SMC: no se
-        leen. Sin perfiles, Aura ni control de potencia (interfaces de Linux)."""
+        """macOS: read-only. CPU/RAM/swap/network/disks/processes through libSystem (ctypes),
+        battery and GPU usage from the IOKit registry (ioreg, cached). Temperatures,
+        fans and CPU watts need root (powermetrics) or the SMC: they are not read.
+        No profiles, Aura or power control (those are Linux interfaces)."""
         from . import macsys, winsys
 
         api = macsys.MacApi()
@@ -307,7 +307,7 @@ class App:
         gpu = safe("gpu", self.gpu.read, _gpu_unavailable)
         gpu["info"] = safe("gpu_info", self.gpu_info.read, dict)
         os_name = _os_name()
-        linux = os_name == "linux"  # perfiles, FPS y procedencia leen interfaces de Linux
+        linux = os_name == "linux"  # profiles, FPS and provenance read Linux interfaces
         active_profile = safe("asus_profile", asus_profile, None) if linux else None
         fans = safe("fans", lambda: self.fans.read(active_profile), list)
         watts = safe("rapl", self.rapl.read_watts, None)
