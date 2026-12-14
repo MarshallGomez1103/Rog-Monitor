@@ -44,6 +44,31 @@ def main(args, out=sys.stdout, err=sys.stderr, path=fleet.FLEET_FILE, known_host
             fleet.forget_host_key(gone, known_hosts)
         print(f"{gone.alias} removed.", file=out)
         return 0
+    if getattr(args, "fleet_alarm", None):
+        alias, metric, value = args.fleet_alarm
+        target = next((s for s in servers if s.alias.casefold() == alias.strip().casefold()), None)
+        if target is None:
+            print(f"rog-monitor: no server called {alias!r}", file=err)
+            return 2
+        try:
+            overrides = dict(target.alarm_overrides)
+            if value == "default":
+                overrides.pop(metric, None)
+                if metric not in fleet.ALARM_DEFAULTS:
+                    raise ValueError(f"unknown alarm {metric!r}")
+            else:
+                overrides[metric] = None if value == "off" else float(value)
+                if overrides[metric] is not None and overrides[metric].is_integer():
+                    overrides[metric] = int(overrides[metric])
+            entry = dict(target.to_dict(), alarms=overrides)
+            new = fleet.Server.from_dict(entry)
+        except ValueError as exc:
+            print(f"rog-monitor: {exc}", file=err)
+            return 2
+        fleet.save([new if s is target else s for s in servers], path)
+        print(f"{new.alias}: {metric} = {new.alarms[metric] if new.alarms[metric] is not None else 'off'}",
+              file=out)
+        return 0
     if args.fleet_list:
         for s in servers:
             tags = f"  [{', '.join(s.tags)}]" if s.tags else ""

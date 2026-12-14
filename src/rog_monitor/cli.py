@@ -46,6 +46,9 @@ def parse_args(argv=None):
                        help="with --fleet-add: the private key to use (default: ssh-agent / ~/.ssh)")
     fleet.add_argument("--fleet-remove", metavar="ALIAS", help="remove a server and its host key")
     fleet.add_argument("--fleet-list", action="store_true", help="list the servers of the fleet")
+    fleet.add_argument("--fleet-alarm", nargs=3, metavar=("ALIAS", "METRIC", "VALUE"),
+                       help="set one alarm of a server: cpu, ram, disk (%%), temp (°C), load, "
+                            "down_min (minutes); VALUE is a number, off or default")
     parser.add_argument("--version", action="version",
                         version=f"%(prog)s {__version__}")
     return parser.parse_args(argv)
@@ -81,7 +84,7 @@ def main(argv=None) -> int:
         print(json.dumps({"procs": rows, "count": len(rows)}))
         return 0
 
-    if args.fleet or args.fleet_add or args.fleet_remove or args.fleet_list:
+    if args.fleet or args.fleet_add or args.fleet_remove or args.fleet_list or args.fleet_alarm:
         from .fleet_cli import main as fleet_main
         return fleet_main(args)
 

@@ -161,7 +161,7 @@ class Cli(unittest.TestCase):
 
     def run_cli(self, **kw):
         ns = argparse.Namespace(fleet=False, fleet_add=None, fleet_key=None, fleet_remove=None,
-                                fleet_list=False, lang="en", interval=None)
+                                fleet_list=False, fleet_alarm=None, lang="en", interval=None)
         for k, v in kw.items():
             setattr(ns, k, v)
         out, err = io.StringIO(), io.StringIO()

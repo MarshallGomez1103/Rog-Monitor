@@ -97,6 +97,28 @@ def _check_identity(path):
     return path
 
 
+# Per-server alarm thresholds (story F-13). None turns one off for that server.
+ALARM_DEFAULTS = {"cpu": 95, "ram": 90, "disk": 90, "temp": 90, "load": None, "down_min": 5}
+_ALARM_RANGE = {"cpu": (1, 100), "ram": (1, 100), "disk": (1, 100), "temp": (1, 130),
+                "load": (0.1, 1000), "down_min": (1, 1440)}
+
+
+def _check_alarms(alarms):
+    if alarms is None:
+        return ()
+    if not isinstance(alarms, dict):
+        raise ValueError("alarms must be an object")
+    out = []
+    for key, value in alarms.items():
+        if key not in _ALARM_RANGE:
+            raise ValueError(f"unknown alarm {key!r}")
+        lo, hi = _ALARM_RANGE[key]
+        if value is not None and (type(value) not in (int, float) or not lo <= value <= hi):
+            raise ValueError(f"invalid alarm {key}")
+        out.append((key, value))
+    return tuple(sorted(out))
+
+
 def _check_tags(tags):
     if tags is None:
         return ()
@@ -114,6 +136,12 @@ class Server:
     port: int = 22
     identity: str = None
     tags: tuple = field(default_factory=tuple)
+    alarm_overrides: tuple = field(default_factory=tuple)
+
+    @property
+    def alarms(self):
+        """Thresholds for this server: the fleet defaults with its own changes."""
+        return dict(ALARM_DEFAULTS, **dict(self.alarm_overrides))
 
     @classmethod
     def from_dict(cls, data):
@@ -124,7 +152,8 @@ class Server:
                    user=_check_user(data.get("user")),
                    port=_check_port(data.get("port", 22)),
                    identity=_check_identity(data.get("identity")),
-                   tags=_check_tags(data.get("tags")))
+                   tags=_check_tags(data.get("tags")),
+                   alarm_overrides=_check_alarms(data.get("alarms")))
 
     def to_dict(self):
         out = {"alias": self.alias, "host": self.host, "user": self.user, "port": self.port}
@@ -132,6 +161,8 @@ class Server:
             out["identity"] = self.identity
         if self.tags:
             out["tags"] = list(self.tags)
+        if self.alarm_overrides:
+            out["alarms"] = dict(self.alarm_overrides)
         return out
 
 

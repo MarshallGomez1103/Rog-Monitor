@@ -2,8 +2,9 @@
 
 Status: sprint F1 (the safe core, `src/rog_monitor/fleet.py`) and sprint F2 (connections,
 `fleet_runner.py`; the collector, `fleet_collector.py`; the TUI view, `fleet_tui.py`;
-the commands, `fleet_cli.py`) are done. Alarms (F3), the basic mode without Python and
-the 50-server benchmark (F4) and the desktop app tab (F5) come next.
+the commands, `fleet_cli.py`) and sprint F3 (alarms, `fleet_alarms.py`) are done. The
+basic mode without Python and the 50-server benchmark (F4) and the desktop app tab (F5)
+come next.
 
 ## Using it
 
@@ -13,11 +14,40 @@ monitor --fleet-add "AWS db" ubuntu@ec2-1-2-3-4.compute.amazonaws.com --fleet-ke
 monitor --fleet                                                 # the view
 monitor --fleet-list
 monitor --fleet-remove "AWS db"                                 # also forgets its host key
+monitor --fleet-alarm "AWS db" disk 80                          # this server's disk alarm at 80 %
+monitor --fleet-alarm "AWS db" temp off                         # no temperature alarm for it
+monitor --fleet-alarm "AWS db" disk default                     # back to the fleet default
 ```
 
 In the view: arrows (or h j k l) move, Enter opens a server (CPU, RAM, disks, top
 processes), `a` on a new server shows its fingerprint (y accepts, n cancels), `r` tries
-again, Esc, space or a right click go back, `q` quits.
+again, `m` silences a server (1 h, 8 h, until 9:00 tomorrow, off), Esc, space or a
+right click go back, `q` quits.
+
+## Alarms
+
+Each server can change any of these in its `alarms` object; `null` turns one off.
+
+| Alarm | Default | Range |
+|---|---|---|
+| `cpu` (%) | 95 | 1 to 100 |
+| `ram` (%) | 90 | 1 to 100 |
+| `disk` (fullest disk, %) | 90 | 1 to 100 |
+| `temp` (hottest sensor, °C) | 90 | 1 to 130 |
+| `load` (1 min) | off | 0.1 to 1000 |
+| `down_min` (minutes unreachable) | 5 | 1 to 1440 |
+
+- A value must stay at or over its threshold for **2 minutes** before it fires, so a
+  short spike says nothing.
+- It fires **once per episode**: one desktop notification (`notify-send` where there is
+  one) and a red `⚠` line on the card. The episode ends when the value drops 5 points
+  (°C or %) below the threshold, or 10 % for load, so a value at the edge does not fire
+  again and again.
+- A server that stays unreachable (or refuses the key, or has no Python) fires after its
+  `down_min`; a changed host key fires at once.
+- `m` silences a server: no notifications until the time is up, but its card keeps the
+  `⚠` line. Silences last while the view is open.
+- Only values from an online server count; a missing value never fires.
 
 ## The collector
 

@@ -41,14 +41,14 @@ LABELS = {
                      "还没有服务器。添加一台：monitor --fleet-add Home ubuntu@10.0.0.5",
                      "サーバーがありません。追加: monitor --fleet-add Home ubuntu@10.0.0.5",
                      "서버가 없습니다. 추가: monitor --fleet-add Home ubuntu@10.0.0.5"),
-    "fl.keys": _row("flechas: mover · Enter: abrir · a: aceptar huella · r: reintentar · q: salir",
-                    "arrows: move · Enter: open · a: accept fingerprint · r: retry · q: quit",
-                    "flèches : déplacer · Entrée : ouvrir · a : accepter l’empreinte · r : réessayer · q : quitter",
-                    "frecce: sposta · Invio: apri · a: accetta impronta · r: riprova · q: esci",
-                    "setas: mover · Enter: abrir · a: aceitar impressão · r: tentar de novo · q: sair",
-                    "方向键：移动 · Enter：打开 · a：接受指纹 · r：重试 · q：退出",
-                    "矢印: 移動 · Enter: 開く · a: 指紋を承認 · r: 再試行 · q: 終了",
-                    "화살표: 이동 · Enter: 열기 · a: 지문 승인 · r: 다시 시도 · q: 종료"),
+    "fl.keys": _row("flechas: mover · Enter: abrir · a: aceptar huella · r: reintentar · m: silenciar · q: salir",
+                    "arrows: move · Enter: open · a: accept fingerprint · r: retry · m: silence · q: quit",
+                    "flèches : déplacer · Entrée : ouvrir · a : accepter l’empreinte · r : réessayer · m : sourdine · q : quitter",
+                    "frecce: sposta · Invio: apri · a: accetta impronta · r: riprova · m: silenzia · q: esci",
+                    "setas: mover · Enter: abrir · a: aceitar impressão · r: tentar de novo · m: silenciar · q: sair",
+                    "方向键：移动 · Enter：打开 · a：接受指纹 · r：重试 · m：静音 · q：退出",
+                    "矢印: 移動 · Enter: 開く · a: 指紋を承認 · r: 再試行 · m: ミュート · q: 終了",
+                    "화살표: 이동 · Enter: 열기 · a: 지문 승인 · r: 다시 시도 · m: 알림 끄기 · q: 종료"),
     "fl.back": _row("Esc · espacio · clic derecho: volver", "Esc · space · right click: back",
                     "Échap · espace · clic droit : retour", "Esc · spazio · clic destro: indietro",
                     "Esc · espaço · clique direito: voltar", "Esc · 空格 · 右键：返回",
@@ -120,6 +120,23 @@ LABELS = {
                         "服务器没有返回密钥。请检查地址和端口。",
                         "サーバーが鍵を返しませんでした。アドレスとポートを確認してください。",
                         "서버가 키로 응답하지 않았습니다. 주소와 포트를 확인하세요."),
+    "fl.temp": _row("temp", "temp", "temp", "temp", "temp", "温度", "温度", "온도"),
+    "fl.down": _row("caído", "down", "hors ligne", "giù", "fora do ar", "离线", "ダウン", "다운"),
+    "fl.keychg": _row("huella cambiada", "host key changed", "empreinte changée", "impronta cambiata",
+                      "impressão mudou", "指纹已改变", "指紋が変更", "지문 변경됨"),
+    "fl.quiet": _row("silenciado {t}", "silenced {t}", "en sourdine {t}", "silenziato {t}",
+                     "silenciado {t}", "已静音 {t}", "ミュート {t}", "알림 끔 {t}"),
+    "fl.alarms": _row("ALARMAS", "ALARMS", "ALARMES", "ALLARMI", "ALARMES", "警报", "アラーム", "알람"),
+    "fl.alarm_keys": _row("m: silenciar 1 h · 8 h · hasta mañana · quitar",
+                          "m: silence 1 h · 8 h · until tomorrow · off",
+                          "m : sourdine 1 h · 8 h · jusqu’à demain · désactiver",
+                          "m: silenzia 1 h · 8 h · fino a domani · togli",
+                          "m: silenciar 1 h · 8 h · até amanhã · tirar",
+                          "m：静音 1 小时 · 8 小时 · 到明天 · 取消",
+                          "m: ミュート 1 時間 · 8 時間 · 明日まで · 解除",
+                          "m: 알림 끄기 1시간 · 8시간 · 내일까지 · 해제"),
+    "fl.limits": _row("umbrales", "thresholds", "seuils", "soglie", "limites", "阈值", "しきい値", "임계값"),
+    "fl.off": _row("apagado", "off", "désactivé", "spento", "desligado", "关闭", "オフ", "끔"),
 }
 
 STATE_STYLE = {
@@ -128,7 +145,7 @@ STATE_STYLE = {
     "auth_failed": "red", "no_python": "red", "error": "red",
 }
 CARD_W = 38
-CARD_H = 8
+CARD_H = 9
 
 
 def ago(seconds):
@@ -158,10 +175,11 @@ def _meter(label, pct, width=16):
     return line.append(f" {pct:5.1f}%", style="bold white")
 
 
-def card_panel(row, t, selected=False, now=None):
+def card_panel(row, t, selected=False, now=None, alarms=((), None)):
     now = time.time() if now is None else now
     card = row.get("card") or {}
     state = row["state"]
+    active, quiet_until = alarms
     lines = [Text(t(f"fl.s.{state}"), style=STATE_STYLE.get(state, "white"))]
     if state != "online" and row.get("since"):
         lines[0].append("  " + t("fl.since", t=ago(now - row["since"])), style="grey58")
@@ -179,26 +197,45 @@ def card_panel(row, t, selected=False, now=None):
         lines.append(extra)
     elif state == "online":
         lines.append(Text(t("fl.waiting"), style="grey58"))
+    if active:
+        warn = Text("⚠ " + " · ".join(active), style="bold red", overflow="ellipsis", no_wrap=True)
+        lines.insert(1, warn)
+    if quiet_until:
+        lines.append(Text(t("fl.quiet", t=ago(quiet_until - now)), style="grey58"))
     title = Text(row["alias"], style="bold white")
     sub = Text(row["host"], style="grey62")
     border = "bold bright_white" if selected else STATE_STYLE.get(state, "grey50").replace("bold ", "")
+    if active and not selected:
+        border = "red"
     return Panel(Group(*lines), title=title, subtitle=sub, title_align="left",
                  subtitle_align="right", border_style=border, width=CARD_W, height=CARD_H)
 
 
-def grid(rows, t, selected, width, now=None):
+def grid(rows, t, selected, width, now=None, alarms_of=None):
     cols = max(1, width // CARD_W)
     table = Table.grid(padding=(0, 0))
     for _ in range(cols):
         table.add_column(width=CARD_W)
-    cells = [card_panel(r, t, i == selected, now) for i, r in enumerate(rows)]
+    no_alarms = ((), None)
+    cells = [card_panel(r, t, i == selected, now, alarms_of(r["alias"]) if alarms_of else no_alarms)
+             for i, r in enumerate(rows)]
     for i in range(0, len(cells), cols):
         chunk = cells[i:i + cols]
         table.add_row(*chunk, *([""] * (cols - len(chunk))))
     return table, cols
 
 
-def detail(row, snap, t, width, height):
+def _limits_line(limits, t):
+    if not limits:
+        return None
+    names = {"cpu": "CPU", "ram": "RAM", "disk": t("fl.disk"), "temp": t("fl.temp"),
+             "load": t("fl.load"), "down_min": t("fl.down")}
+    units = {"cpu": "%", "ram": "%", "disk": "%", "temp": "°C", "load": "", "down_min": " min"}
+    parts = [f"{names[k]} {t('fl.off') if v is None else f'{v:g}{units[k]}'}" for k, v in limits.items()]
+    return Text(t("fl.limits") + ": " + " · ".join(parts), style="grey62")
+
+
+def detail(row, snap, t, width, height, alarms=((), None), limits=None):
     card = row.get("card") or {}
     head = Text()
     head.append(row["alias"], style="bold white")
@@ -208,6 +245,15 @@ def detail(row, snap, t, width, height):
     if card.get("model"):
         parts.append(Text(card["model"], style="grey70"))
     parts += [_meter("CPU", card.get("cpu"), 30), _meter("RAM", card.get("ram"), 30)]
+    active, quiet_until = alarms
+    if active:
+        parts.append(Text(t("fl.alarms") + ": " + " · ".join(active), style="bold red"))
+    if quiet_until:
+        parts.append(Text(t("fl.quiet", t=ago(quiet_until - time.time())), style="grey58"))
+    line = _limits_line(limits, t)
+    if line is not None:
+        parts.append(line)
+    parts.append(Text(t("fl.alarm_keys"), style="grey50"))
     if not snap:
         parts.append(Text(t("fl.waiting"), style="grey58"))
         return Panel(Group(*parts), title=t("fl.title"), subtitle=t("fl.back"), height=height)
@@ -283,6 +329,8 @@ class FleetView:
                 self.open = None
             elif key == "r":
                 return ("retry", self.open)
+            elif key == "m":
+                return ("silence", self.open)
             return None
         if key in ("q", "Q", ESC):
             return ("quit",)
@@ -301,9 +349,12 @@ class FleetView:
             return ("scan", row["alias"])
         elif key == "r":
             return ("retry", row["alias"])
+        elif key == "m":
+            return ("silence", row["alias"])
         return None
 
-    def render(self, rows, t, width, height, snapshot_of=None, now=None):
+    def render(self, rows, t, width, height, snapshot_of=None, now=None, alarms_of=None,
+               limits_of=None):
         if self.keys is not None:
             alias, keys = self.keys
             row = next((r for r in rows if r["alias"] == alias), None)
@@ -313,15 +364,39 @@ class FleetView:
             row = next((r for r in rows if r["alias"] == self.open), None)
             if row is not None:
                 snap = snapshot_of(self.open) if snapshot_of else None
-                return detail(row, snap, t, width, height)
+                return detail(row, snap, t, width, height,
+                              alarms_of(self.open) if alarms_of else ((), None),
+                              limits_of(self.open) if limits_of else None)
             self.open = None
         on = sum(r["state"] == "online" for r in rows)
         head = Text.assemble(("Rog-Monitor · ", "bold red"), (t("fl.title"), "bold white"),
                              ("  " + t("fl.count", n=len(rows), on=on), "grey70"))
         if not rows:
             return Group(head, Text(""), Text(t("fl.empty"), style="yellow"))
-        table, self.cols = grid(rows, t, self.selected, width, now)
+        table, self.cols = grid(rows, t, self.selected, width, now, alarms_of)
         return Group(head, table, Text(t("fl.keys"), style="grey62"))
+
+
+def until_tomorrow(now=None, hour=9):
+    """Seconds from `now` to `hour` o'clock tomorrow, local time."""
+    now = time.time() if now is None else now
+    lt = time.localtime(now)
+    target = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, hour, 0, 0, 0, 0, -1))
+    return max(60, target - now)
+
+
+def cycle_silence(watcher, alias):
+    """m: off -> 1 h -> 8 h -> until tomorrow 9:00 -> off."""
+    now = watcher.clock()
+    left = watcher._quiet.get(alias, 0) - now
+    if left <= 0:
+        watcher.silence(alias, 3600)
+    elif left <= 3600:
+        watcher.silence(alias, 8 * 3600)
+    elif left <= 8 * 3600:
+        watcher.silence(alias, until_tomorrow(now))
+    else:
+        watcher.unsilence(alias)
 
 
 def run(t, servers=None, interval=2.0):
@@ -332,6 +407,7 @@ def run(t, servers=None, interval=2.0):
     from rich.live import Live
 
     from . import fleet_collector, fleet_runner
+    from .fleet_alarms import Watcher
     from .keys import KeyReader
 
     console = Console()
@@ -340,13 +416,26 @@ def run(t, servers=None, interval=2.0):
     fl = fleet_runner.Fleet(servers, collector=collector, interval=interval)
     view = FleetView()
     scans = {}
+    names = {"cpu": "CPU", "ram": "RAM", "disk": t("fl.disk"), "temp": t("fl.temp"),
+             "load": t("fl.load"), "down": t("fl.down"), "host key changed": t("fl.keychg")}
+    watcher = Watcher(label=lambda n: names.get(n, n))
+    by_alias = {s.alias: s for s in servers}
+
+    def alarms_of(alias):
+        until = watcher._quiet.get(alias) if watcher.silenced(alias) else None
+        return watcher.active(alias), until
+
+    def limits_of(alias):
+        server = by_alias.get(alias)
+        return server.alarms if server else None
 
     def snapshot_of(alias):
         link = fl.link(alias)
         return link.snapshot if link else None
 
     def frame():
-        return view.render(fl.rows(), t, console.width, console.height, snapshot_of)
+        return view.render(fl.rows(), t, console.width, console.height, snapshot_of,
+                           alarms_of=alarms_of, limits_of=limits_of)
 
     fl.start()
     try:
@@ -361,6 +450,8 @@ def run(t, servers=None, interval=2.0):
                         break
                     if action and action[0] == "retry":
                         fl.restart(action[1])
+                    elif action and action[0] == "silence":
+                        cycle_silence(watcher, action[1])
                     elif action and action[0] == "scan":
                         alias = action[1]
 
@@ -375,6 +466,7 @@ def run(t, servers=None, interval=2.0):
                     view.keys = (alias, scans.pop(alias))
                 if key is not None or time.monotonic() - last >= 1.0:
                     last = time.monotonic()
+                    watcher.check(servers, fl.rows())
                     live.update(frame(), refresh=True)
     except KeyboardInterrupt:
         pass
