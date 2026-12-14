@@ -1136,9 +1136,11 @@ ipcMain.handle('set-music-mode', async (_e, { enabled, state, options }) => {
 // opts opcional {warmup, reps}: enteros acotados (el CLI Python aplica los mismos defaults).
 // Plazo = reps × (warm-up + medido + enfriamiento 10 s) + margen de arranque.
 // CPU: after the measured phase the int/float/bulk sub-tests run per core group
-// (≤ 2 P/E groups × 3 types × (1 s start-up + BENCH_SPLIT_SECONDS + ~1 s of spawn/stop)).
+// (≤ 2 P/E groups × 6 types (int, float, bulk + scalar / AVX2 / AVX-512 native kernels)
+// × (1 s start-up + BENCH_SPLIT_SECONDS + ~1 s of spawn/stop)) + building the native kernel once.
 const BENCH_SPLIT_SECONDS = 3;
-const BENCH_SPLIT_BUDGET_S = 2 * 3 * (1 + BENCH_SPLIT_SECONDS + 1) + 5;
+const BENCH_SPLIT_BUILD_S = 30;
+const BENCH_SPLIT_BUDGET_S = 2 * 6 * (1 + BENCH_SPLIT_SECONDS + 1) + 5 + BENCH_SPLIT_BUILD_S;
 function runBenchmarkModule(kind, seconds, opts) {
   const clamp = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
   const sec = clamp(seconds, 5, 600, 45);
@@ -1405,9 +1407,11 @@ ipcMain.handle('list-displays', () => {
   const all = screen.getAllDisplays();
   const pick = overlayWin.pickDisplay(all, overlayCfg, primaryId);
   // offset limits for the editor (measured card size, or the default one)
-  const offsetRange = pick ? overlayWin.offsetRange(pick.display.bounds, overlayWin.fitSize(overlayFitSize), overlayCfg.corner) : null;
+  const size = overlayWin.fitSize(overlayFitSize);
+  const offsetRange = pick ? overlayWin.offsetRange(pick.display.bounds, size, overlayCfg.corner) : null;
+  const placement = pick ? overlayWin.placement(pick.display.bounds, size, overlayCfg.corner) : null;
   return { ok: true, displays: overlayWin.displaySummary(all, primaryId), current: overlayCfg,
-    active: pick && pick.index, fallback: !!(pick && pick.fallback), mode: overlayMode(), offsetRange };
+    active: pick && pick.index, fallback: !!(pick && pick.fallback), mode: overlayMode(), offsetRange, placement };
 });
 
 ipcMain.handle('set-overlay', (_e, cfg) => {

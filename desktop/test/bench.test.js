@@ -136,9 +136,25 @@ test('split: table per P/E group with per-thread figures, "unpinned" and an hone
   assert.match(html, /Núcleos E \(sin fijar\)<\/th><td>8 · 12-19<\/td><td>--<\/td><td>--<\/td><td>--<\/td>/);
   assert.match(html, /Total 26\.4 s/);
   assert.match(html, /AVX: no medido/);
-  const measured = BD.splitBlock({ cpu_split: { kinds: ['int'], avx: { measured: true }, groups: [{ name: 'all', pinned: true, results: {} }] } });
-  assert.doesNotMatch(measured, /AVX/);
+  const measured = BD.splitBlock({ cpu_split: { kinds: ['int'], avx: { measured: true, compiler: 'gcc' }, groups: [{ name: 'all', pinned: true, results: {} }] } });
+  assert.match(measured, /AVX medido con código nativo[^<]*gcc/);
+  assert.doesNotMatch(measured, /no medido/);
   assert.match(measured, /Todos<\/th><td>-- · <\/td>/);
+});
+
+test('split: native vector columns in GFLOP/s and a note for each reason AVX was not measured', () => {
+  const html = BD.splitBlock({ cpu_split: {
+    kinds: ['int', 'vec_scalar', 'vec_avx2', 'vec_avx512'], seconds: 3, warmup_seconds: 1, elapsed_s: 40,
+    avx: { measured: true, modes: ['scalar', 'avx2', 'avx512'], compiler: 'clang' },
+    groups: [{ name: 'all', cpus: '0-3', threads: 4, pinned: true, results: {
+      vec_scalar: { per_thread: 9.27, unit: 'GFLOP/s' }, vec_avx2: { per_thread: 122.6, unit: 'GFLOP/s' }, vec_avx512: { per_thread: 210.3, unit: 'GFLOP/s' } } }] } });
+  assert.match(html, /<th>Escalar fp32<\/th><th>AVX2 \+ FMA<\/th><th>AVX-512<\/th>/);
+  assert.match(html, /<td>9\.3 GFLOP\/s<\/td><td>122\.6 GFLOP\/s<\/td><td>210\.3 GFLOP\/s<\/td>/);
+  const note = (reason) => BD.splitBlock({ cpu_split: { kinds: ['int'], avx: { measured: false, reason }, groups: [{ name: 'all', pinned: true, results: {} }] } });
+  assert.match(note('no_compiler'), /gcc o clang/);
+  assert.match(note('not_x86'), /no es x86/);
+  assert.match(note('build_failed'), /no se pudo preparar/);
+  assert.match(note('native_code_required'), /Python no puede emitir/);
 });
 
 test('number format equal to the terminal one (bench_view.fmt_num / fmt_rate)', () => {

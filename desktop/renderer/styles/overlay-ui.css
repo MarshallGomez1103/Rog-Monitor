@@ -153,6 +153,26 @@
 .ov-offset-foot p.sub { margin: 0; }
 .ov-offset-foot .ghost { flex: none; white-space: nowrap; }
 
+/* ---- placement map: the monitor drawn small, the overlay as a box to drag ---- */
+.ov-place { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.ov-place-title { font-size: 12px; color: var(--dim); }
+.ov-place-map {
+  position: relative;
+  border: 1px solid var(--hair);
+  background: var(--chip);
+  touch-action: none;
+  cursor: crosshair;
+}
+.ov-place-box {
+  position: absolute;
+  background: var(--accent);
+  opacity: 0.85;
+  cursor: grab;
+  touch-action: none;
+}
+.ov-place-box:active, .ov-place-box.dragging { cursor: grabbing; opacity: 1; }
+.ov-place-box:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
 /* ---- row order: up/down at the end of each row (square, no round icons) ---- */
 .ov-mrow { flex-wrap: nowrap; align-items: flex-start; }
 .ov-mchecks { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px 16px; }

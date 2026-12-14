@@ -200,6 +200,13 @@ LABELS = {
                                  "Ponto flutuante", "浮点", "浮動小数点", "부동소수점"),
     "bench.split.kind_bulk": _l("Bulk (C nativo)", "Bulk (native C)", "Bulk (C natif)", "Bulk (C nativo)",
                                 "Bulk (C nativo)", "批量（原生 C）", "バルク（ネイティブ C）", "벌크(네이티브 C)"),
+    "bench.split.kind_vec_scalar": _l("Escalar fp32", "Scalar fp32", "Scalaire fp32", "Scalare fp32", "Escalar fp32", "标量 fp32", "スカラー fp32", "스칼라 fp32"),
+    "bench.split.kind_vec_avx2": _l("AVX2 + FMA", "AVX2 + FMA", "AVX2 + FMA", "AVX2 + FMA", "AVX2 + FMA", "AVX2 + FMA", "AVX2 + FMA", "AVX2 + FMA"),
+    "bench.split.kind_vec_avx512": _l("AVX-512", "AVX-512", "AVX-512", "AVX-512", "AVX-512", "AVX-512", "AVX-512", "AVX-512"),
+    "bench.split.avx_measured": _l("AVX medido con código nativo (cadenas FMA en fp32, GFLOP/s por hilo), compilado una vez con {compiler}. Frente a la columna escalar muestra cuánto rinden las unidades vectoriales; si rinden mucho menos de lo esperado, suele ser el reloj bajando por calor o potencia.", "AVX measured with native code (fp32 FMA chains, GFLOP/s per thread), built once with {compiler}. Next to the scalar column it shows what the vector units give; if they give much less than expected, the clock is usually dropping for heat or power.", "AVX mesuré avec du code natif (chaînes FMA en fp32, GFLOP/s par thread), compilé une fois avec {compiler}. À côté de la colonne scalaire, il montre ce que donnent les unités vectorielles ; si elles donnent bien moins que prévu, c'est souvent la fréquence qui baisse à cause de la chaleur ou de la puissance.", "AVX misurato con codice nativo (catene FMA in fp32, GFLOP/s per thread), compilato una volta con {compiler}. Accanto alla colonna scalare mostra quanto rendono le unità vettoriali; se rendono molto meno del previsto, di solito è la frequenza che scende per calore o potenza.", "AVX medido com código nativo (cadeias FMA em fp32, GFLOP/s por thread), compilado uma vez com {compiler}. Ao lado da coluna escalar mostra quanto rendem as unidades vetoriais; se rendem muito menos do que o esperado, costuma ser a frequência a baixar por calor ou potência.", "AVX 由原生代码测量（fp32 FMA 链，每线程 GFLOP/s），用 {compiler} 编译一次。与标量列对比可看出向量单元的实际收益；若远低于预期，通常是因温度或功耗导致频率下降。", "AVX はネイティブコードで測定（fp32 の FMA チェーン、スレッドあたり GFLOP/s）。{compiler} で一度だけビルドします。スカラー列と比べるとベクトルユニットの効果がわかります。期待よりかなり低い場合は、熱や電力でクロックが下がっていることが多いです。", "AVX는 네이티브 코드로 측정했습니다(fp32 FMA 체인, 스레드당 GFLOP/s). {compiler}(으)로 한 번 빌드합니다. 스칼라 열과 비교하면 벡터 유닛의 효과가 보입니다. 기대보다 훨씬 낮다면 보통 열이나 전력 때문에 클럭이 내려간 것입니다."),
+    "bench.split.avx_no_cc": _l("AVX: no medido. Hace falta un compilador de C (gcc o clang) para preparar una vez la prueba nativa; con uno instalado, el próximo benchmark de CPU la incluye.", "AVX: not measured. A C compiler (gcc or clang) is needed to build the native test once; with one installed, the next CPU benchmark includes it.", "AVX : non mesuré. Un compilateur C (gcc ou clang) est nécessaire pour préparer une fois le test natif ; une fois installé, le prochain benchmark CPU l'inclut.", "AVX: non misurato. Serve un compilatore C (gcc o clang) per preparare una volta il test nativo; una volta installato, il prossimo benchmark CPU lo include.", "AVX: não medido. É preciso um compilador de C (gcc ou clang) para preparar uma vez o teste nativo; com um instalado, o próximo benchmark de CPU inclui-o.", "AVX：未测量。需要 C 编译器（gcc 或 clang）来一次性构建原生测试；安装后，下一次 CPU 基准测试会包含它。", "AVX：未測定。ネイティブテストを一度ビルドするには C コンパイラ（gcc または clang）が必要です。インストールすると次の CPU ベンチマークから含まれます。", "AVX: 측정 안 함. 네이티브 테스트를 한 번 빌드하려면 C 컴파일러(gcc 또는 clang)가 필요합니다. 설치하면 다음 CPU 벤치마크부터 포함됩니다."),
+    "bench.split.avx_not_x86": _l("AVX: no aplica, esta CPU no es x86.", "AVX: does not apply, this CPU is not x86.", "AVX : sans objet, ce processeur n'est pas x86.", "AVX: non applicabile, questa CPU non è x86.", "AVX: não se aplica, esta CPU não é x86.", "AVX：不适用，此 CPU 不是 x86。", "AVX：対象外です。この CPU は x86 ではありません。", "AVX: 해당 없음. 이 CPU는 x86이 아닙니다."),
+    "bench.split.avx_failed": _l("AVX: no medido. La prueba nativa no se pudo preparar con el compilador de C de este equipo.", "AVX: not measured. The native test could not be built with this computer's C compiler.", "AVX : non mesuré. Le test natif n'a pas pu être compilé avec le compilateur C de cet ordinateur.", "AVX: non misurato. Il test nativo non è stato compilato con il compilatore C di questo computer.", "AVX: não medido. Não foi possível compilar o teste nativo com o compilador de C deste computador.", "AVX：未测量。无法用本机的 C 编译器构建原生测试。", "AVX：未測定。このコンピューターの C コンパイラでネイティブテストをビルドできませんでした。", "AVX: 측정 안 함. 이 컴퓨터의 C 컴파일러로 네이티브 테스트를 빌드하지 못했습니다."),
     "bench.split.group_P": _l("Núcleos P", "P-cores", "Cœurs P", "Core P", "Núcleos P", "P 核", "P コア", "P 코어"),
     "bench.split.group_E": _l("Núcleos E", "E-cores", "Cœurs E", "Core E", "Núcleos E", "E 核", "E コア", "E 코어"),
     "bench.split.group_all": _l("Todos", "All cores", "Tous les cœurs", "Tutti i core", "Todos", "全部核心",
@@ -291,7 +298,21 @@ def fmt_rate(value, unit: str) -> str:
         return "--"
     if unit == "iter/s" and value >= 1e6:
         return f"{fmt_num(value / 1e6, 1)} M {unit}"
+    if unit == "GFLOP/s":
+        return f"{fmt_num(value, 1)} {unit}"
     return f"{fmt_num(value, 0)} {unit}"
+
+
+AVX_REASON_KEYS = {"no_compiler": "bench.split.avx_no_cc", "not_x86": "bench.split.avx_not_x86",
+                   "build_failed": "bench.split.avx_failed", "probe_failed": "bench.split.avx_failed",
+                   "source_missing": "bench.split.avx_failed"}
+
+
+def avx_note_key(avx: dict) -> str:
+    """Which note explains the AVX columns, or why there are none (older results: avx_note)."""
+    if avx.get("measured"):
+        return "bench.split.avx_measured"
+    return AVX_REASON_KEYS.get(avx.get("reason"), "bench.split.avx_note")
 
 
 def split_rows(split: dict, t) -> tuple[list[str], list[list[str]]]:
@@ -318,8 +339,8 @@ def split_lines(split: dict | None, t) -> list[str]:
     lines = [t("bench.split.title"), fmt_row(head)] + [fmt_row(r) for r in rows]
     lines.append("  " + t("bench.split.note", seconds=split.get("seconds", "--"),
                           warmup=split.get("warmup_seconds", "--"), elapsed=fmt_num(split.get("elapsed_s"))))
-    if not (split.get("avx") or {}).get("measured"):
-        lines.append("  " + t("bench.split.avx_note"))
+    avx = split.get("avx") or {}
+    lines.append("  " + t(avx_note_key(avx), compiler=avx.get("compiler") or "cc"))
     return lines
 
 

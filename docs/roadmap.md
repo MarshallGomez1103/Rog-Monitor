@@ -152,21 +152,23 @@ The standout features that make ROG Monitor unique.
   and each reading on its own: CPU/GPU usage, temperature, watts and clock, RAM, VRAM, FPS and
   its 1% low (via the MangoHud log; the 1% low is off by default), fans, disk read/write and
   battery % / W. No extra timer or IPC per tick.
-  **Missing:** mouse-drag placement (only offset fields), game mode does not mirror the row
+  **Done (unreleased):** placement by dragging the overlay on a small map of the monitor in
+  the editor (or clicking where it should go, or the arrow keys; Shift moves in big steps),
+  in Electron and Tauri. **Missing:** game mode does not mirror the row
   order, disk, battery or the 1% low (MangoHud has no equivalent we can drive safely), and a real test on
   KDE Wayland over a fullscreen game (not verified yet — native Wayland ignores positioning;
   the XWayland compatibility mode honours it, see ADR-0007). Must stay lightweight.
-* [ ] **Per-game / per-application profiles**: on game launch, auto-apply power +
-  fan curve + RGB + overlay. Detect via process / GameMode / MangoHud — nobody
-  bundles all four. (`game_session.py` is the base.)
 * [~] **Serious benchmarks** — *partial*. **Done (v21):** reproducible CPU and local-GPU
   load tests with recorded conditions, warm-up, repetitions, p50 / p95 / p99, throughput,
   throttle events, fan-cap verdict and export. **Done (unreleased):** a clear per-run verdict
   (stable / throttling / headroom) with the reasons and numbers that decided it, and the
   CPU int / float / bulk split reported per P-core / E-core (pinned workers), in the app and
-  the terminal report. **Missing:** the GPU Path Tracing stress in Vulkan (BVH build on the
-  CPU, graceful without RT cores — do **not** assume RTX) and an honest AVX measurement
-  (needs native code; not faked).
+  the terminal report. **Done (unreleased):** an honest AVX measurement with native code: a
+  small C kernel (`native/vec_fma.c`, fp32 FMA chains) built once with the system C compiler
+  runs scalar, AVX2 + FMA and AVX-512 (when the CPU has them) per core group, in GFLOP/s per
+  thread; without a compiler or on a non-x86 CPU it says why instead of guessing. The Tauri
+  app now runs the per-type split too. **Missing:** the GPU Path Tracing stress in Vulkan
+  (BVH build on the CPU, graceful without RT cores — do **not** assume RTX).
 * [~] **Single privileged helper** — *partial*. **Done (v21):** one root-owned entry point
   (`rog-ctl.sh`) with validated arguments and an allowlist in the app. **Done (v23):** a polkit
   policy (`polkit/org.rogmonitor.helpers.policy`) for the exact root-owned helpers, so the

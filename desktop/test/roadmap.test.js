@@ -211,7 +211,6 @@ const ALL_DONE_EN = [
 // Ítems de POR HACER (las dos fuentes deben coincidir en estado y en fase P1/P2/P3).
 const TODO_MAP = [
   { id: 'overlay', state: 'partial', phase: 'P1', md: /Customizable overlay/, js: /^Customizable overlay$/ },
-  { id: 'per-game', state: 'todo', phase: 'P1', md: /Per-game \/ per-application profiles/, js: /^Per-game \/ per-app profiles$/ },
   { id: 'benchmarks', state: 'partial', phase: 'P1', md: /Serious benchmarks/, js: /^Serious benchmarks/ },
   { id: 'helper', state: 'partial', phase: 'P1', md: /\*\*Single privileged helper\*\*/, js: /^Single privileged helper$/ },
   { id: 'amd', state: 'partial', phase: 'P2', md: /\*\*AMD\*\*/, js: /^AMD$/ },
@@ -227,6 +226,11 @@ const TODO_MAP = [
   { id: 'windows', state: 'todo', phase: 'P3', md: /\*\*Windows app\*\*/, js: /^Windows app$/ },
   { id: 'macos', state: 'partial', phase: 'P3', md: /\*\*macOS\*\*/, js: /^macOS support$/ },
 ];
+
+test('los perfiles por juego / app ya no están en el roadmap', () => {
+  assert.strictEqual(findTodo(/Per-game/).length, 0);
+  assert.strictEqual(MD.filter((b) => /Per-game/.test(b.text)).length, 0);
+});
 
 for (const it of TODO_MAP) {
   test(`pendiente «${it.id}»: ${it.state} y en ${it.phase} en el .md y en la app`, () => {
@@ -280,18 +284,20 @@ test('overlay y benchmarks siguen PARCIALES con su lista de lo que falta; Path T
   assert.strictEqual(bm.mark, '~');
   assert.match(ov.text, /\*partial\*/);
   assert.match(bm.text, /\*partial\*/);
-  // done: skins, order, preview, offset and the new metrics; missing: dragging and KDE Wayland
+  // done: skins, order, preview, offset, the new metrics and dragging; missing: KDE Wayland
   assert.match(ov.text, /Done:[^]*3 skins[^]*row order[^]*live preview[^]*Missing:/);
   assert.match(ov.text, /Done:[^]*disk read\/write and battery[^]*Missing:/);
   assert.ok(!/Missing:[^]*CPU-usage/.test(ov.text), 'CPU usage already exists: it cannot stay under "Missing"');
-  assert.match(ov.text, /Missing:[^]*mouse-drag/);
+  assert.match(ov.text, /Done \(unreleased\):[^]*dragging[^]*Missing:/);
+  assert.ok(!/Missing:[^]*drag/.test(ov.text), 'dragging is done: it cannot stay under "Missing"');
   assert.match(ov.text, /Missing:[^]*KDE Wayland/);
   assert.match(bm.text, /Missing:[^]*Path Tracing/);
   assert.ok(bm.text.indexOf('Path Tracing') > bm.text.indexOf('Missing'), 'Path Tracing solo bajo «Missing»');
   const jsOv = findTodo(/^Customizable overlay$/)[0].points[0];
   assert.match(jsOv.en, /done:[^]*3 skins[^]*row order[^]*live preview[^]*Missing:/);
   assert.ok(!/Missing:[^]*CPU usage/i.test(jsOv.en), 'app: CPU usage already exists');
-  assert.match(jsOv.en, /Missing:[^]*mouse-drag/);
+  assert.match(jsOv.en, /dragging[^]*Missing:/);
+  assert.ok(!/Missing:[^]*drag/.test(jsOv.en), 'app: dragging is done');
   assert.match(jsOv.en, /Missing:[^]*KDE Wayland/);
   for (const l of LANGS) assert.ok(/KDE Wayland/.test(jsOv[l]), `overlay.${l}: KDE Wayland`);
   const jsBm = findTodo(/^Serious benchmarks/)[0];
