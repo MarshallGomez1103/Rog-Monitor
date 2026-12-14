@@ -128,6 +128,29 @@ history use the same paths as on Linux, `~/.config/rog-monitor` and
 mocked tests and by the `tui-macos` CI job on GitHub's macOS runners; not yet tried
 on a real Mac.
 
+## Portable terminal UI (one file)
+
+The terminal UI also comes as a single file, `rog-monitor.pyz`, with `rich` and
+its dependencies inside. It needs only Python 3 (CI tests 3.12): no clone, no venv,
+no `pip install`, and it writes nothing besides the usual config and history
+folders. It is the same read-only monitor on Windows and macOS, and on Linux it
+reads everything the TUI reads without root; system changes still need the full
+install.
+
+```bash
+python3 rog-monitor.pyz            # Windows: py rog-monitor.pyz
+python3 rog-monitor.pyz --once     # or --json
+```
+
+Every CI run on GitHub builds it and keeps it as the `rog-monitor-portable`
+artifact of that run. To build it yourself from a clone:
+
+```bash
+python3 scripts/build-portable.py          # writes dist/rog-monitor.pyz
+```
+
+The portable file never updates itself; download a newer one instead.
+
 ## Security at a glance
 
 - **No telemetry.** The only intended internet use is `git fetch` on your own

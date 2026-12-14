@@ -179,7 +179,15 @@ def _load_db() -> dict:
         with open(_PROFILES_JSON) as fh:
             return json.load(fh)
     except (OSError, json.JSONDecodeError):
-        return {"devices": []}
+        pass
+    from . import PORTABLE
+    if PORTABLE:  # portable build: the file is inside the .pyz zip
+        try:
+            from importlib.resources import files
+            return json.loads(files(__package__).joinpath("device_profiles.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    return {"devices": []}
 
 
 def _find_device_profile(product: str, db: dict) -> dict | None:

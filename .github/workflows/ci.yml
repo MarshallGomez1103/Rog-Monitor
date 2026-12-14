@@ -63,6 +63,23 @@ jobs:
           print("snapshot OK — version", data["version"])
           PY
 
+      - name: Portable TUI (.pyz) build and smoke in a Python with nothing installed
+        run: |
+          python scripts/build-portable.py --out "$RUNNER_TEMP/rog-monitor.pyz"
+          python -m venv "$RUNNER_TEMP/bare"
+          cd "$RUNNER_TEMP"
+          bare/bin/python -c "import importlib.util as u; assert u.find_spec('rich') is None"
+          bare/bin/python rog-monitor.pyz --once > once.txt
+          grep -q "ROG MONITOR v$(cat "$GITHUB_WORKSPACE/VERSION")" once.txt
+          bare/bin/python rog-monitor.pyz --json | python -c "import json,sys; d=json.load(sys.stdin); print('pyz json OK', d['version'])"
+
+      - name: Upload portable TUI
+        uses: actions/upload-artifact@v7
+        with:
+          name: rog-monitor-portable
+          path: ${{ runner.temp }}/rog-monitor.pyz
+          if-no-files-found: error
+
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -149,6 +166,17 @@ jobs:
           grep -q "ROG MONITOR" once.txt
           python -m rog_monitor --json | python -c "import json,sys; d=json.load(sys.stdin); assert d['cpu']['usage'] is not None or d['cpu']['model']; print('json OK', d['version'])"
           python -m rog_monitor --procs-all | python -c "import json,sys; d=json.load(sys.stdin); assert d['count'] > 5, d; print('procs OK', d['count'])"
+
+      - name: Portable TUI (.pyz) on Windows, in a Python with nothing installed
+        shell: bash
+        run: |
+          python scripts/build-portable.py --out "$RUNNER_TEMP/rog-monitor.pyz"
+          python -m venv "$RUNNER_TEMP/bare"
+          cd "$RUNNER_TEMP"
+          bare/Scripts/python.exe -c "import importlib.util as u; assert u.find_spec('rich') is None"
+          bare/Scripts/python.exe rog-monitor.pyz --once > once.txt
+          grep -q "ROG MONITOR" once.txt
+          bare/Scripts/python.exe rog-monitor.pyz --json | python -c "import json,sys; d=json.load(sys.stdin); print('pyz json OK', d['version'])"
 
   # TUI on macOS (read-only): libSystem through ctypes and IOKit through ioreg, no new dependencies.
   tui-macos:
