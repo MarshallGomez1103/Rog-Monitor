@@ -4,7 +4,8 @@
 //! stream never waits. Here: folder validation (no shell), one scan at a time,
 //! NDJSON progress forwarded to the renderer ('disk-usage-progress') and the result at the end
 //! ('disk-usage-done'). Cancel = SIGTERM (the scanner still prints the partial tree) and SIGKILL
-//! if it does not exit in time. Never deletes anything.
+//! if it does not exit in time. Items are only ever moved to the trash, one at a time,
+//! after the user confirms (`rog_monitor.disk_trash`, which re-checks every rule).
 
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
@@ -134,6 +135,19 @@ pub type Emit = Arc<dyn Fn(&str, Value) + Send + Sync>;
 pub struct DiskScan {
     current: Mutex<Option<Job>>,
     next_id: Mutex<u64>,
+    /// Folder of the last finished scan: the only place items can be trashed from.
+    last_root: Mutex<Option<String>>,
+}
+
+/// Arguments for `rog_monitor.disk_trash`, or the reason to refuse before spawning it.
+pub fn trash_args(input: &Value, root: Option<&str>) -> Result<Vec<String>, &'static str> {
+    let target = if input.is_object() { &input["path"] } else { input };
+    let Some(p) = target.as_str().filter(|s| !s.is_empty()) else { return Err("invalid_path") };
+    if p.len() > MAX_PATH_LENGTH || p.contains('\0') {
+        return Err("invalid_path");
+    }
+    let Some(root) = root else { return Err("no_scan") };
+    Ok(vec!["--root".into(), root.to_string(), "--path".into(), p.to_string()])
 }
 
 fn signal(pid: Option<u32>, sig: i32) {
@@ -206,7 +220,12 @@ impl DiskScan {
                     }
                     match classify(&String::from_utf8_lossy(&line)) {
                         Line::Progress(m) => emit("disk-usage-progress", clean_progress(&m, id)),
-                        Line::Result(m) => result = Some(m),
+                        Line::Result(m) => {
+                            if let Some(r) = m["root"].as_str() {
+                                *me.last_root.lock().unwrap() = Some(r.to_string());
+                            }
+                            result = Some(m)
+                        }
                         Line::Error(m) => error = Some(m),
                         Line::Other => {}
                     }
@@ -263,6 +282,10 @@ impl DiskScan {
         json!({"ok": true, "id": id})
     }
 
+    pub fn last_root(&self) -> Option<String> {
+        self.last_root.lock().unwrap().clone()
+    }
+
     /// On app exit: no orphaned scanners.
     pub fn kill_now(&self) {
         if let Some(j) = self.current.lock().unwrap().as_ref() {
@@ -274,6 +297,16 @@ impl DiskScan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trash_needs_a_path_and_a_finished_scan() {
+        assert_eq!(trash_args(&json!({"path": ""}), Some("/home/u")), Err("invalid_path"));
+        assert_eq!(trash_args(&json!({"path": 3}), Some("/home/u")), Err("invalid_path"));
+        assert_eq!(trash_args(&json!({"path": "/home/u/a\0b"}), Some("/home/u")), Err("invalid_path"));
+        assert_eq!(trash_args(&json!({"path": "/home/u/a"}), None), Err("no_scan"));
+        assert_eq!(trash_args(&json!({"path": "/home/u/a"}), Some("/home/u")).unwrap(), vec!["--root", "/home/u", "--path", "/home/u/a"]);
+        assert!(trash_args(&json!("/home/u/a"), Some("/home/u")).is_ok());
+    }
 
     #[test]
     fn virtual_roots() {

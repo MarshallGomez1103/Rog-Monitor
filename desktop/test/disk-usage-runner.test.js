@@ -185,6 +185,7 @@ test('main.js: IPC channels wired to the manager (no shell, default folder = hom
   let dialogOpts = null;
   let dialogAnswer = { canceled: true, filePaths: [] };
   const procs = [];
+  const modules = [];
   vm.runInNewContext(source.slice(start, end), {
     createDiskScanManager, fs, PYTHON: '/venv/python', PY_ENV: {}, REPO: '/repo', win: null,
     os: { homedir: () => '/home/tester' },
@@ -192,8 +193,15 @@ test('main.js: IPC channels wired to the manager (no shell, default folder = hom
     sendToWin: (ch, payload) => sent.push([ch, payload]),
     dialog: { showOpenDialog: async (_w, o) => { dialogOpts = o; return dialogAnswer; } },
     ipcMain: { handle: (key, fn) => { handlers[key] = fn; } },
+    runJsonModule: async (module, args, ms) => { modules.push([module, args, ms]); return { ok: true, path: args[3] }; },
   });
-  assert.deepEqual(Object.keys(handlers).sort(), ['disk-usage-cancel', 'disk-usage-pick-folder', 'disk-usage-start']);
+  assert.deepEqual(Object.keys(handlers).sort(), ['disk-usage-cancel', 'disk-usage-pick-folder', 'disk-usage-start', 'disk-usage-trash']);
+  // nothing can go to the trash before a scan has finished, nor a bad path
+  assert.equal((await handlers['disk-usage-trash']({}, { path: '/home/tester/x' })).reason, 'no_scan');
+  assert.equal((await handlers['disk-usage-trash']({}, { path: '' })).reason, 'invalid_path');
+  assert.equal((await handlers['disk-usage-trash']({}, { path: 'a\0b' })).reason, 'invalid_path');
+  assert.equal((await handlers['disk-usage-trash']({}, 7)).reason, 'invalid_path');
+  assert.equal(modules.length, 0);
   assert.deepEqual({ ...(await handlers['disk-usage-pick-folder']({})) }, { ok: false, cancelled: true });
   assert.equal(dialogOpts.defaultPath, '/home/tester');
   assert.ok(dialogOpts.properties.includes('openDirectory'));
@@ -210,4 +218,13 @@ test('main.js: IPC channels wired to the manager (no shell, default folder = hom
   procs[0].emit('close', null);
   assert.equal(sent[1][0], 'disk-usage-done');
   assert.equal(sent[1][1].reason, 'cancelled');
+  assert.equal((await handlers['disk-usage-trash']({}, { path: dir + '/x' })).reason, 'no_scan');
+  // a finished scan: its root (from main, never from the renderer) goes to disk_trash
+  assert.equal(handlers['disk-usage-start']({}, { path: dir }).ok, true);
+  procs[1].stdout.emit('data', Buffer.from(JSON.stringify({ type: 'result', ok: true, root: dir, tree: { name: dir, size: 0 } }) + '\n'));
+  procs[1].emit('close', 0);
+  assert.equal(sent[sent.length - 1][1].ok, true);
+  const out = await handlers['disk-usage-trash']({}, { path: dir + '/x', root: '/' });
+  assert.equal(out.ok, true);
+  assert.equal(JSON.stringify(modules), JSON.stringify([['rog_monitor.disk_trash', ['--root', dir, '--path', dir + '/x'], 30000]]));
 });

@@ -4,7 +4,9 @@
  * so the telemetry stream does not wait. "Squarified" map (rectangles, square corners,
  * 1 px gaps, neutral fills by depth), click/Enter to go in, breadcrumbs to
  * go up, a list of the largest files in the current folder and totals by extension,
- * both 10 at a time. This view NEVER deletes files.
+ * both 10 at a time. Each block says whether it is the user's or the system's; a second view
+ * groups the space by file type. A file or folder of the user's can be moved to the trash after
+ * a confirmation (never a permanent delete; rog_monitor.disk_trash checks every rule again).
  * Pure functions (squarify, layoutTreemap, fmtBytes, …) exported for node:test. */
 (function (root) {
   'use strict';
@@ -12,7 +14,7 @@
   const WORDS = {
     open: ['USO DE ESPACIO', 'SPACE USAGE', 'ESPACE UTILISÉ', 'USO SPAZIO', 'USO DE ESPAÇO', '空间占用', '容量の内訳', '공간 사용량'],
     title: ['Uso de espacio en disco', 'Disk space usage', 'Utilisation de l’espace disque', 'Utilizzo dello spazio su disco', 'Uso do espaço em disco', '磁盘空间占用', 'ディスク容量の内訳', '디스크 공간 사용량'],
-    intro: ['Analiza una carpeta y muestra qué ocupa más espacio. Solo lectura: esta vista nunca borra archivos.', 'Scans a folder and shows what takes the most space. Read-only: this view never deletes files.', 'Analyse un dossier et montre ce qui occupe le plus d’espace. Lecture seule : cette vue ne supprime jamais de fichiers.', 'Analizza una cartella e mostra cosa occupa più spazio. Sola lettura: questa vista non elimina mai file.', 'Analisa uma pasta e mostra o que ocupa mais espaço. Só leitura: esta vista nunca apaga ficheiros.', '扫描一个文件夹并显示占用空间最多的内容。只读：此视图从不删除文件。', 'フォルダーをスキャンし、容量を多く使っているものを表示します。読み取り専用：この画面がファイルを削除することはありません。', '폴더를 분석해 공간을 가장 많이 차지하는 항목을 보여 줍니다. 읽기 전용: 이 화면은 파일을 절대 삭제하지 않습니다.'],
+    intro: ['Analiza una carpeta y muestra qué ocupa más espacio. Solo mueve a la papelera lo que tú confirmes; nunca borra para siempre.', 'Scans a folder and shows what takes the most space. It only moves to the trash what you confirm; it never deletes for good.', 'Analyse un dossier et montre ce qui occupe le plus d’espace. Ne met à la corbeille que ce que vous confirmez ; ne supprime jamais définitivement.', 'Analizza una cartella e mostra cosa occupa più spazio. Sposta nel cestino solo ciò che confermi; non elimina mai per sempre.', 'Analisa uma pasta e mostra o que ocupa mais espaço. Só move para o lixo o que confirmar; nunca apaga para sempre.', '扫描一个文件夹并显示占用空间最多的内容。只会把你确认的内容移到回收站，从不永久删除。', 'フォルダーをスキャンし、容量を多く使っているものを表示します。確認したものだけをゴミ箱へ移し、完全に削除することはありません。', '폴더를 분석해 공간을 가장 많이 차지하는 항목을 보여 줍니다. 확인한 항목만 휴지통으로 옮기며 영구 삭제하지 않습니다.'],
     scope: ['Se queda en el mismo sistema de archivos, no sigue enlaces simbólicos y omite /proc, /sys, /dev y /run.', 'Stays on the same filesystem, does not follow symlinks and skips /proc, /sys, /dev and /run.', 'Reste sur le même système de fichiers, ne suit pas les liens symboliques et ignore /proc, /sys, /dev et /run.', 'Resta sullo stesso file system, non segue i collegamenti simbolici e salta /proc, /sys, /dev e /run.', 'Fica no mesmo sistema de ficheiros, não segue ligações simbólicas e ignora /proc, /sys, /dev e /run.', '仅限同一文件系统，不跟随符号链接，并跳过 /proc、/sys、/dev 和 /run。', '同じファイルシステム内だけを調べ、シンボリックリンクはたどらず、/proc・/sys・/dev・/run は除外します。', '같은 파일 시스템 안에서만 분석하고, 심볼릭 링크를 따라가지 않으며 /proc, /sys, /dev, /run은 건너뜁니다.'],
     pick: ['Elegir carpeta y analizar…', 'Choose folder and scan…', 'Choisir un dossier et analyser…', 'Scegli cartella e analizza…', 'Escolher pasta e analisar…', '选择文件夹并扫描…', 'フォルダーを選んでスキャン…', '폴더 선택 후 분석…'],
     again: ['Analizar otra carpeta…', 'Scan another folder…', 'Analyser un autre dossier…', 'Analizza un’altra cartella…', 'Analisar outra pasta…', '扫描其他文件夹…', '別のフォルダーをスキャン…', '다른 폴더 분석…'],
@@ -48,6 +50,41 @@
     err_not_directory: ['La ruta elegida no es una carpeta.', 'The chosen path is not a folder.', 'Le chemin choisi n’est pas un dossier.', 'Il percorso scelto non è una cartella.', 'O caminho escolhido não é uma pasta.', '所选路径不是文件夹。', '選んだパスはフォルダーではありません。', '선택한 경로가 폴더가 아닙니다.'],
     err_virtual_fs: ['/proc, /sys, /dev y /run son sistemas de archivos virtuales: no se analizan.', '/proc, /sys, /dev and /run are virtual filesystems and are not scanned.', '/proc, /sys, /dev et /run sont des systèmes de fichiers virtuels : non analysés.', '/proc, /sys, /dev e /run sono file system virtuali: non vengono analizzati.', '/proc, /sys, /dev e /run são sistemas de ficheiros virtuais: não são analisados.', '/proc、/sys、/dev 和 /run 是虚拟文件系统，不会扫描。', '/proc・/sys・/dev・/run は仮想ファイルシステムのため、スキャンしません。', '/proc, /sys, /dev, /run은 가상 파일 시스템이라 분석하지 않습니다.'],
     err_unavailable: ['Esta función no está disponible en esta versión de la app.', 'This feature is not available in this version of the app.', 'Cette fonction n’est pas disponible dans cette version de l’app.', 'Questa funzione non è disponibile in questa versione dell’app.', 'Esta função não está disponível nesta versão da app.', '此版本的应用不提供该功能。', 'このバージョンのアプリではこの機能を利用できません。', '이 버전의 앱에서는 이 기능을 사용할 수 없습니다.'],
+    owner_summary: ['Tuyo: {mine} · Sistema y otros usuarios: {sys}', 'Yours: {mine} · System and other users: {sys}', 'À vous : {mine} · Système et autres utilisateurs : {sys}', 'Tuoi: {mine} · Sistema e altri utenti: {sys}', 'Seus: {mine} · Sistema e outros utilizadores: {sys}', '你的：{mine} · 系统和其他用户：{sys}', 'あなたのもの：{mine} · システムと他のユーザー：{sys}', '내 파일: {mine} · 시스템 및 다른 사용자: {sys}'],
+    legend_mine: ['Tuyo', 'Yours', 'À vous', 'Tuo', 'Seu', '你的', 'あなたのもの', '내 파일'],
+    legend_sys: ['Sistema u otro usuario', 'System or another user', 'Système ou autre utilisateur', 'Sistema o altro utente', 'Sistema ou outro utilizador', '系统或其他用户', 'システムまたは他のユーザー', '시스템 또는 다른 사용자'],
+    owner_mine: ['tuyo', 'yours', 'à vous', 'tuo', 'seu', '你的', 'あなたのもの', '내 파일'],
+    owner_sys: ['del sistema u otro usuario', 'system or another user', 'système ou autre utilisateur', 'del sistema o di un altro utente', 'do sistema ou de outro utilizador', '系统或其他用户', 'システムまたは他のユーザー', '시스템 또는 다른 사용자'],
+    owner_mixed: ['mezcla de tuyo y del sistema', 'a mix of yours and system', 'mélange de vos fichiers et du système', 'misto tuoi e di sistema', 'mistura de seus e do sistema', '你的和系统的混合', 'あなたのものとシステムの混在', '내 파일과 시스템 파일 혼합'],
+    view_folders: ['Carpetas', 'Folders', 'Dossiers', 'Cartelle', 'Pastas', '文件夹', 'フォルダー', '폴더'],
+    view_types: ['Tipos de archivo', 'File types', 'Types de fichiers', 'Tipi di file', 'Tipos de ficheiro', '文件类型', 'ファイルの種類', '파일 형식'],
+    view_label: ['Ver por', 'View by', 'Afficher par', 'Vista per', 'Ver por', '查看方式', '表示', '보기 기준'],
+    types_hint: ['Cada bloque es un tipo de archivo y, dentro, sus extensiones. Cuenta todo lo analizado.', 'Each block is a file type with its extensions inside. It counts everything scanned.', 'Chaque bloc est un type de fichier avec ses extensions. Tout ce qui a été analysé est compté.', 'Ogni blocco è un tipo di file con le sue estensioni. Conta tutto ciò che è stato analizzato.', 'Cada bloco é um tipo de ficheiro com as suas extensões. Conta tudo o que foi analisado.', '每个方块是一种文件类型，里面是它的扩展名。统计所有已扫描内容。', '各ブロックはファイルの種類で、中に拡張子が入っています。スキャンしたすべてを数えます。', '각 블록은 파일 형식이며 안에 확장자가 있습니다. 분석한 모든 항목을 셉니다.'],
+    by_type: ['Por tipo', 'By type', 'Par type', 'Per tipo', 'Por tipo', '按类型', '種類別', '형식별'],
+    cat_video: ['Vídeo', 'Video', 'Vidéo', 'Video', 'Vídeo', '视频', '動画', '동영상'],
+    cat_image: ['Imágenes', 'Images', 'Images', 'Immagini', 'Imagens', '图片', '画像', '이미지'],
+    cat_audio: ['Audio', 'Audio', 'Audio', 'Audio', 'Áudio', '音频', 'オーディオ', '오디오'],
+    cat_document: ['Documentos', 'Documents', 'Documents', 'Documenti', 'Documentos', '文档', '文書', '문서'],
+    cat_archive: ['Comprimidos', 'Archives', 'Archives', 'Archivi', 'Arquivos compactados', '压缩包', '圧縮ファイル', '압축 파일'],
+    cat_disk: ['Imágenes de disco y VM', 'Disk images and VMs', 'Images disque et VM', 'Immagini disco e VM', 'Imagens de disco e VM', '磁盘映像和虚拟机', 'ディスクイメージと VM', '디스크 이미지 및 VM'],
+    cat_code: ['Código y datos', 'Code and data', 'Code et données', 'Codice e dati', 'Código e dados', '代码和数据', 'コードとデータ', '코드 및 데이터'],
+    cat_program: ['Programas y librerías', 'Programs and libraries', 'Programmes et bibliothèques', 'Programmi e librerie', 'Programas e bibliotecas', '程序和库', 'プログラムとライブラリ', '프로그램 및 라이브러리'],
+    cat_other: ['Otros', 'Other', 'Autres', 'Altro', 'Outros', '其他', 'その他', '기타'],
+    info_hint: ['Pasa el cursor o el foco por un bloque para ver su ruta y tamaño. Clic en un archivo para elegirlo.', 'Hover or focus a block to see its path and size. Click a file to select it.', 'Survolez ou ciblez un bloc pour voir son chemin et sa taille. Cliquez sur un fichier pour le choisir.', 'Passa sopra o metti a fuoco un blocco per vederne percorso e dimensione. Clic su un file per sceglierlo.', 'Passe o cursor ou o foco por um bloco para ver o caminho e o tamanho. Clique num ficheiro para o escolher.', '将鼠标悬停或聚焦到方块上可查看路径和大小。点击文件可选中它。', 'ブロックにカーソルやフォーカスを合わせるとパスとサイズが表示されます。ファイルをクリックすると選択できます。', '블록에 커서나 포커스를 두면 경로와 크기가 보입니다. 파일을 클릭하면 선택됩니다.'],
+    info_line: ['{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}'],
+    trash_file: ['Mover a la papelera…', 'Move to trash…', 'Mettre à la corbeille…', 'Sposta nel cestino…', 'Mover para o lixo…', '移到回收站…', 'ゴミ箱へ移動…', '휴지통으로 이동…'],
+    trash_folder: ['Mover esta carpeta a la papelera…', 'Move this folder to trash…', 'Mettre ce dossier à la corbeille…', 'Sposta questa cartella nel cestino…', 'Mover esta pasta para o lixo…', '将此文件夹移到回收站…', 'このフォルダーをゴミ箱へ移動…', '이 폴더를 휴지통으로 이동…'],
+    trash_not_mine: ['Es del sistema o de otro usuario: no se mueve desde aquí.', 'It belongs to the system or another user, so it is not moved from here.', 'Il appartient au système ou à un autre utilisateur : il n’est pas déplacé d’ici.', 'Appartiene al sistema o a un altro utente: non si sposta da qui.', 'Pertence ao sistema ou a outro utilizador: não é movido daqui.', '它属于系统或其他用户，不能从这里移动。', 'システムまたは他のユーザーのものなので、ここからは移動しません。', '시스템 또는 다른 사용자의 항목이라 여기서 옮기지 않습니다.'],
+    confirm_title: ['¿Mover a la papelera?', 'Move to trash?', 'Mettre à la corbeille ?', 'Spostare nel cestino?', 'Mover para o lixo?', '移到回收站？', 'ゴミ箱へ移動しますか？', '휴지통으로 이동할까요?'],
+    confirm_body: ['Podrás recuperarlo desde la papelera de tu sistema. No se borra para siempre.', 'You can restore it from your system’s trash. Nothing is deleted for good.', 'Vous pourrez le restaurer depuis la corbeille du système. Rien n’est supprimé définitivement.', 'Potrai recuperarlo dal cestino del sistema. Niente viene eliminato per sempre.', 'Pode recuperá-lo a partir do lixo do sistema. Nada é apagado para sempre.', '你可以从系统回收站中恢复它。不会被永久删除。', 'システムのゴミ箱から元に戻せます。完全には削除されません。', '시스템 휴지통에서 되돌릴 수 있습니다. 영구 삭제되지 않습니다.'],
+    confirm_yes: ['Mover a la papelera', 'Move to trash', 'Mettre à la corbeille', 'Sposta nel cestino', 'Mover para o lixo', '移到回收站', 'ゴミ箱へ移動', '휴지통으로 이동'],
+    trashing: ['Moviendo a la papelera…', 'Moving to trash…', 'Déplacement vers la corbeille…', 'Spostamento nel cestino…', 'A mover para o lixo…', '正在移到回收站…', 'ゴミ箱へ移動中…', '휴지통으로 이동 중…'],
+    trashed: ['«{name}» está en la papelera ({size} liberados al vaciarla).', '“{name}” is in the trash ({size} freed when you empty it).', '« {name} » est dans la corbeille ({size} libérés en la vidant).', '«{name}» è nel cestino ({size} liberati svuotandolo).', '«{name}» está no lixo ({size} libertados ao esvaziá-lo).', '“{name}”已在回收站（清空后释放 {size}）。', '「{name}」をゴミ箱へ移動しました（空にすると {size} 空きます）。', '“{name}”을(를) 휴지통으로 옮겼습니다(비우면 {size} 확보).'],
+    err_trash_not_mine: ['No se movió: es del sistema o de otro usuario.', 'Not moved: it belongs to the system or another user.', 'Non déplacé : il appartient au système ou à un autre utilisateur.', 'Non spostato: appartiene al sistema o a un altro utente.', 'Não movido: pertence ao sistema ou a outro utilizador.', '未移动：它属于系统或其他用户。', '移動しませんでした：システムまたは他のユーザーのものです。', '옮기지 않았습니다: 시스템 또는 다른 사용자의 항목입니다.'],
+    err_trash_protected: ['No se movió: es una carpeta del sistema o tu carpeta personal.', 'Not moved: it is a system folder or your home folder.', 'Non déplacé : c’est un dossier système ou votre dossier personnel.', 'Non spostato: è una cartella di sistema o la tua cartella home.', 'Não movido: é uma pasta do sistema ou a sua pasta pessoal.', '未移动：这是系统文件夹或你的主文件夹。', '移動しませんでした：システムフォルダーまたはホームフォルダーです。', '옮기지 않았습니다: 시스템 폴더 또는 홈 폴더입니다.'],
+    err_trash_no_trash: ['No se movió: ese disco no tiene papelera, y desde aquí nunca se borra para siempre.', 'Not moved: that drive has no trash, and nothing is ever deleted for good from here.', 'Non déplacé : ce disque n’a pas de corbeille, et rien n’est jamais supprimé définitivement d’ici.', 'Non spostato: quel disco non ha un cestino e da qui non si elimina mai nulla per sempre.', 'Não movido: esse disco não tem lixo e daqui nunca se apaga nada para sempre.', '未移动：该磁盘没有回收站，这里从不永久删除。', '移動しませんでした：そのドライブにゴミ箱がなく、ここから完全に削除することはありません。', '옮기지 않았습니다: 그 드라이브에는 휴지통이 없으며 여기서는 영구 삭제하지 않습니다.'],
+    err_trash_missing: ['No se movió: ya no está ahí. Vuelve a analizar la carpeta.', 'Not moved: it is no longer there. Scan the folder again.', 'Non déplacé : il n’est plus là. Analysez à nouveau le dossier.', 'Non spostato: non c’è più. Analizza di nuovo la cartella.', 'Não movido: já não está lá. Analise a pasta de novo.', '未移动：它已不在那里。请重新扫描文件夹。', '移動しませんでした：もうそこにありません。フォルダーを再スキャンしてください。', '옮기지 않았습니다: 더 이상 그 자리에 없습니다. 폴더를 다시 분석하세요.'],
+    err_trash_failed: ['No se pudo mover a la papelera.', 'It could not be moved to the trash.', 'Impossible de le mettre à la corbeille.', 'Impossibile spostarlo nel cestino.', 'Não foi possível mover para o lixo.', '无法移到回收站。', 'ゴミ箱へ移動できませんでした。', '휴지통으로 옮기지 못했습니다.'],
   };
   const TEXT = Object.fromEntries(Object.entries(WORDS).map(([key, values]) =>
     ['du.' + key, Object.fromEntries(LANGS.map((lang, i) => [lang, values[i]]))]));
@@ -205,10 +242,108 @@
     return { visible, remaining: total - visible, next: Math.min(step, total - visible) };
   }
 
+  // File type of an extension (lower case, no dot). Unknown extensions are 'other'.
+  const CATEGORY_EXTS = {
+    video: 'mp4 mkv avi mov webm m4v wmv flv mpg mpeg m2ts mts vob 3gp ogv',
+    image: 'jpg jpeg png gif webp bmp tif tiff heic heif avif cr2 cr3 nef arw dng orf rw2 raf svg psd xcf kra ico exr hdr',
+    audio: 'mp3 flac wav ogg oga opus m4a aac wma aiff aif alac mid midi ape',
+    document: 'pdf doc docx odt rtf txt md xls xlsx ods csv ppt pptx odp epub mobi djvu tex',
+    archive: 'zip rar 7z tar gz tgz bz2 xz zst lz4 lzma cab deb rpm pkg apk appimage flatpak snap whl jar',
+    disk: 'iso img qcow2 vdi vmdk vhd vhdx dmg wim',
+    code: 'py js mjs cjs ts tsx jsx rs c h cpp hpp cc java kt go rb php cs swift sh json yaml yml toml xml html css scss sql db sqlite sqlite3 ipynb lock log pyc class npy npz parquet h5 gguf safetensors ckpt pt pth onnx',
+    program: 'so dll exe msi dylib sys ko o a lib node wasm pak',
+  };
+  const CATEGORIES = Object.keys(CATEGORY_EXTS).concat('other');
+  const EXT_CATEGORY = {};
+  for (const [cat, list] of Object.entries(CATEGORY_EXTS)) for (const ext of list.split(' ')) EXT_CATEGORY[ext] = cat;
+  function categoryOf(ext) {
+    return EXT_CATEGORY[String(ext || '').toLowerCase()] || 'other';
+  }
+
+  // Tree for the "file types" view: one folder per type, its extensions inside.
+  function typeTree(res, label = (cat) => cat) {
+    const groups = new Map();
+    const add = (cat, child) => {
+      if (!groups.has(cat)) groups.set(cat, { name: label(cat), kind: 'dir', cat, size: 0, count: 0, children: [] });
+      const g = groups.get(cat);
+      g.size += child.size; g.count += child.count || 0; g.children.push(child);
+    };
+    for (const row of (res && res.extensions) || []) {
+      const bytes = Number(row && row.bytes) || 0;
+      if (bytes <= 0) continue;
+      add(row.ext ? categoryOf(row.ext) : 'other',
+        { name: row.ext ? '.' + row.ext : '', ext: row.ext || '', kind: 'file', size: bytes, count: row.count || 0 });
+    }
+    const rest = res && res.extensions_other;
+    if (rest && rest.bytes > 0) add('other', { name: '', kind: 'other', size: rest.bytes, count: rest.kinds || 0, files: rest.count || 0 });
+    const children = [...groups.values()].sort((a, b) => b.size - a.size);
+    for (const g of children) g.children.sort((a, b) => b.size - a.size);
+    return { name: '', kind: 'dir', size: children.reduce((s, g) => s + g.size, 0), children };
+  }
+
+  // Whose bytes a node holds: 'mine', 'sys', 'mixed', or null when the scan did not say.
+  function ownerOf(node) {
+    if (!node || typeof node.mine !== 'number' || !(node.size > 0)) return null;
+    const share = node.mine / node.size;
+    if (share >= 0.9) return 'mine';
+    if (share <= 0.1) return 'sys';
+    return 'mixed';
+  }
+
+  // After a successful move to the trash: takes the item out of the result and lowers the
+  // sizes and counts above it, so the map is right without scanning again. `item` is
+  // { path, size, mine, kind, files, dirs }. Returns false when the path is not in this scan.
+  function removeFromResult(res, item) {
+    if (!res || !res.tree || !item || typeof item.path !== 'string') return false;
+    const base = res.root === '/' ? '/' : res.root + '/';
+    if (!item.path.startsWith(base) || item.path.length <= base.length) return false;
+    const names = item.path.slice(base.length).split('/');
+    const size = Math.max(0, Number(item.size) || 0);
+    const mine = Math.max(0, Number(item.mine) || 0);
+    const isDir = item.kind === 'dir';
+    const files = isDir ? Number(item.files) || 0 : 1;
+    const dirs = isDir ? (Number(item.dirs) || 0) + 1 : 0;
+    const chain = [res.tree];
+    let node = res.tree; let found = null; let other = null;
+    for (let k = 0; k < names.length; k++) {
+      const kids = Array.isArray(node.children) ? node.children : [];
+      const idx = kids.findIndex((c) => c && c.kind !== 'other' && c.name === names[k]);
+      if (idx < 0) { other = kids.find((c) => c && c.kind === 'other') || null; break; }
+      if (k === names.length - 1) { found = { parent: node, idx }; break; }
+      node = kids[idx]; chain.push(node);
+    }
+    for (const n of chain) {
+      n.size = Math.max(0, n.size - size);
+      if (typeof n.mine === 'number') n.mine = Math.max(0, n.mine - mine);
+      if (typeof n.files === 'number') n.files = Math.max(0, n.files - files);
+      if (typeof n.dirs === 'number') n.dirs = Math.max(0, n.dirs - dirs);
+    }
+    if (other) {
+      other.size = Math.max(0, other.size - size);
+      if (typeof other.mine === 'number') other.mine = Math.max(0, other.mine - mine);
+      other.count = Math.max(0, (other.count || 0) - 1);
+    }
+    if (found) found.parent.children.splice(found.idx, 1);
+    res.total_bytes = res.tree.size;
+    if (typeof res.mine_bytes === 'number') res.mine_bytes = Math.max(0, res.mine_bytes - mine);
+    if (typeof res.files === 'number') res.files = Math.max(0, res.files - files);
+    if (typeof res.dirs === 'number') res.dirs = Math.max(0, res.dirs - dirs);
+    res.top_files = (res.top_files || []).filter((f) => f && f.path !== item.path && !f.path.startsWith(item.path + '/'));
+    if (!isDir) {
+      const name = names[names.length - 1];
+      const dot = name.lastIndexOf('.');
+      const ext = dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : '';
+      const row = (res.extensions || []).find((r) => r && r.ext === ext);
+      if (row) { row.bytes = Math.max(0, row.bytes - size); row.count = Math.max(0, row.count - 1); }
+    }
+    return true;
+  }
+
   /* ------------------------------------------------------------ UI */
   let modal = null; let returnFocus = null; let initialized = false;
-  let state = { phase: 'idle', result: null, view: [], scanId: null, progress: null, message: '', path: '' };
-  let pages = { files: 10, ext: 10 };
+  let state = { phase: 'idle', result: null, view: [], scanId: null, progress: null, message: '', path: '',
+    mode: 'folders', selected: null, confirm: null, busy: false, folderItem: null };
+  let pages = { files: 10, ext: 10, types: 10 };
   let unsubscribe = [];
   let resizeObserver = null;
 
@@ -255,7 +390,14 @@
   }
 
   function onKey(e) {
+    if (e.key === 'Escape' && state.confirm) { e.preventDefault(); closeConfirm(true); return; }
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (state.confirm && e.key === 'Tab') { // focus stays on the two answers
+      const no = $('#du-confirm-no'); const yes = $('#du-confirm-yes');
+      e.preventDefault();
+      (document.activeElement === no ? yes : no).focus();
+      return;
+    }
     const inField = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     if ((e.key === 'Backspace' && !inField) || (e.key === 'ArrowUp' && e.altKey)) {
       if (state.phase === 'done' && state.view.length) { e.preventDefault(); goTo(state.view.length - 1); }
@@ -308,12 +450,31 @@
     const add = (msg, cls) => notes.appendChild(el('li', cls ? { class: cls } : null, msg));
     add(text('summary', { size: fmtBytes(res.total_bytes), files: fmtCount(res.files), dirs: fmtCount(res.dirs),
       secs: Number(res.elapsed_s || 0).toFixed(1) }));
+    if (typeof res.mine_bytes === 'number') {
+      add(text('owner_summary', { mine: fmtBytes(res.mine_bytes), sys: fmtBytes(Math.max(0, res.total_bytes - res.mine_bytes)) }));
+    }
     if (res.partial) add(text('partial_' + (['time', 'entries', 'cancelled'].includes(res.stop_reason) ? res.stop_reason : 'cancelled')), 'du-warn');
     const errs = ((res.errors && res.errors.permission) || 0) + ((res.errors && res.errors.other) || 0);
     if (errs) add(text('errors', { n: fmtCount(errs) }), 'du-warn');
     const mounts = res.skipped && res.skipped.mount_count;
     if (mounts) add(text('mounts', { n: fmtCount(mounts) }));
     body.appendChild(notes);
+
+    // folders / file types
+    const switcher = el('div', { class: 'du-views', role: 'group', 'aria-label': text('view_label') });
+    for (const mode of ['folders', 'types']) {
+      const b = el('button', { type: 'button', class: 'du-view', 'aria-pressed': state.mode === mode ? 'true' : 'false' },
+        text(mode === 'folders' ? 'view_folders' : 'view_types'));
+      b.addEventListener('click', () => {
+        if (state.mode === mode) return;
+        state.mode = mode; state.selected = null; render();
+        const again = modal.querySelector('.du-view[aria-pressed="true"]');
+        if (again) again.focus();
+      });
+      switcher.appendChild(b);
+    }
+    body.appendChild(switcher);
+    if (state.mode === 'types') { renderTypes(body, res); return; }
 
     // breadcrumbs
     const names = [];
@@ -342,11 +503,27 @@
     const layout = el('div', { class: 'du-layout' });
     const mapWrap = el('div', { class: 'du-map-wrap' });
     const map = el('div', { class: 'du-map', role: 'group', 'aria-label': text('map_label', { path: currentPath }) });
-    mapWrap.append(map, el('p', { class: 'du-hint' }, text('hint')));
+    const info = el('div', { class: 'du-info', id: 'du-info', 'aria-live': 'polite' });
+    const legend = el('p', { class: 'du-legend' });
+    if (typeof res.mine_bytes === 'number') {
+      legend.append(el('span', { class: 'du-sw du-sw-mine', 'aria-hidden': 'true' }), el('span', null, text('legend_mine')),
+        el('span', { class: 'du-sw du-sw-sys', 'aria-hidden': 'true' }), el('span', null, text('legend_sys')));
+    }
+    mapWrap.append(map, info, legend, el('p', { class: 'du-hint' }, text('hint') + ' ' + text('info_hint')));
     const side = el('div', { class: 'du-side' });
     layout.append(mapWrap, side);
     body.appendChild(layout);
+    const folderItem = {
+      path: currentPath, name: names.length ? names[names.length - 1] : res.root, size: current.size,
+      mine: current.mine, kind: 'dir', files: current.files, dirs: current.dirs,
+      pct: 100, owner: ownerOf(current), trashable: names.length > 0,
+    };
+    state.folderItem = folderItem;
+    if (state.selected && !state.selected.path.startsWith(currentPath === '/' ? '/' : currentPath + '/')) state.selected = null;
     drawMap(map, current, names);
+    map.addEventListener('mouseleave', () => showInfo(state.selected || state.folderItem));
+    map.addEventListener('focusout', (e) => { if (!map.contains(e.relatedTarget)) showInfo(state.selected || state.folderItem); });
+    showInfo(state.selected || folderItem);
     if (resizeObserver) { resizeObserver.disconnect(); resizeObserver.observe(map); }
     renderSide(side, res, currentPath);
   }
@@ -354,6 +531,42 @@
   function blockLabel(node) {
     if (node.kind === 'other') return text('other', { n: fmtCount(node.count || 0) });
     return node.name;
+  }
+
+  function ownerText(owner) {
+    if (owner === 'mine') return text('owner_mine');
+    if (owner === 'sys') return text('owner_sys');
+    if (owner === 'mixed') return text('owner_mixed');
+    return '';
+  }
+
+  // The bar under the map: path, size, share and owner of the block under the pointer (or of
+  // the selected file, or of the folder on screen), with the button to move it to the trash.
+  function showInfo(item) {
+    const box = modal && modal.querySelector('#du-info');
+    if (!box) return;
+    box.textContent = '';
+    if (!item) return;
+    const meta = [fmtBytes(item.size)];
+    if (item.pct != null) meta.push(item.pct + ' %');
+    if (item.count != null) meta.push(text('count', { n: fmtCount(item.count) }));
+    const owner = ownerText(item.owner);
+    if (owner) meta.push(owner);
+    const shown = item.shown || item.path || item.name || '';
+    box.append(el('div', { class: 'du-info-path', title: shown }, shown),
+      el('div', { class: 'du-info-meta' }, meta.join(' · ')));
+    if (!item.trashable || state.busy || state.mode !== 'folders') return;
+    if (item.owner === 'sys') { box.appendChild(el('div', { class: 'du-info-note' }, text('trash_not_mine'))); return; }
+    const b = el('button', { type: 'button', class: 'ghost danger du-trash' },
+      text(item.kind === 'dir' ? 'trash_folder' : 'trash_file'));
+    b.addEventListener('click', () => askTrash(item));
+    box.appendChild(b);
+  }
+
+  function select(item) {
+    state.selected = item;
+    for (const node of modal.querySelectorAll('.du-selected')) node.classList.remove('du-selected');
+    showInfo(item);
   }
 
   function drawMap(map, current, names) {
@@ -373,17 +586,27 @@
       const nodeNames = names.concat(b.path.map((_, k) => nodeAt(current, b.path.slice(0, k + 1)).name));
       const fullPath = node.kind === 'other' ? joinPath(res.root, names) : joinPath(res.root, nodeNames);
       const pct = ((node.size / total) * 100).toFixed(1);
+      const owner = ownerOf(node);
       const tip = `${node.kind === 'other' ? blockLabel(node) + ' — ' + fullPath : fullPath}\n${fmtBytes(node.size)} · ${pct} %`
+        + (owner ? ' · ' + ownerText(owner) : '')
         + (node.truncated || node.collapsed ? '\n' + text('not_detailed') : '');
       const drillable = node.kind === 'dir' && Array.isArray(node.children) && node.children.length > 0;
+      const selectable = node.kind === 'file';
       // level 1: buttons (Tab + Enter); inner levels: mouse only (the keyboard goes in through the parent)
       const tag = b.depth === 1 ? 'button' : 'div';
+      const item = {
+        path: fullPath, name: blockLabel(node), size: node.size, mine: node.mine, kind: node.kind,
+        files: node.files, dirs: node.dirs, pct, owner, trashable: selectable,
+        shown: node.kind === 'other' ? `${fullPath} · ${blockLabel(node)}` : fullPath,
+      };
+      const selected = selectable && state.selected && state.selected.path === fullPath;
       const blk = el(tag, {
-        class: `du-blk du-${node.kind} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''}`,
+        class: `du-blk du-${node.kind} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''}`
+          + (owner === 'sys' ? ' du-own-sys' : owner === 'mixed' ? ' du-own-mixed' : '') + (selected ? ' du-selected' : ''),
         type: tag === 'button' ? 'button' : null,
         title: tip,
-        'aria-label': tag === 'button' ? `${blockLabel(node)}, ${fmtBytes(node.size)}, ${pct} %` : null,
-        'aria-disabled': tag === 'button' && !drillable ? 'true' : null,
+        'aria-label': tag === 'button' ? `${blockLabel(node)}, ${fmtBytes(node.size)}, ${pct} %${owner ? ', ' + ownerText(owner) : ''}` : null,
+        'aria-disabled': tag === 'button' && !drillable && !selectable ? 'true' : null,
       });
       blk.style.left = b.x + 'px'; blk.style.top = b.y + 'px';
       blk.style.width = b.w + 'px'; blk.style.height = b.h + 'px';
@@ -393,12 +616,75 @@
         else if (b.header && b.w > 120) lab.appendChild(el('small', null, ' ' + fmtBytes(node.size)));
         blk.appendChild(lab);
       }
+      const hover = (e) => { e.stopPropagation(); showInfo(item); };
+      blk.addEventListener('mouseover', hover);
+      blk.addEventListener('focus', hover);
       if (drillable) {
         const path = state.view.concat(b.path);
         blk.addEventListener('click', (e) => { e.stopPropagation(); drill(path); });
+      } else if (selectable) {
+        blk.addEventListener('click', (e) => { e.stopPropagation(); select(item); blk.classList.add('du-selected'); });
       }
       map.appendChild(blk);
     }
+  }
+
+  function renderTypes(body, res) {
+    const tree = typeTree(res, (cat) => text('cat_' + cat));
+    const layout = el('div', { class: 'du-layout' });
+    const mapWrap = el('div', { class: 'du-map-wrap' });
+    const map = el('div', { class: 'du-map du-types', role: 'group', 'aria-label': text('view_types') });
+    const info = el('div', { class: 'du-info', id: 'du-info', 'aria-live': 'polite' });
+    mapWrap.append(map, info, el('p', { class: 'du-hint' }, text('types_hint')));
+    const side = el('div', { class: 'du-side' });
+    layout.append(mapWrap, side);
+    body.appendChild(layout);
+    const width = Math.max(200, Math.floor(map.clientWidth || 640));
+    const height = Math.max(200, Math.floor(map.clientHeight || 420));
+    map.dataset.w = String(width);
+    const total = tree.size || 1;
+    const whole = { path: '', name: text('view_types'), size: tree.size, pct: 100, count: null };
+    if (!tree.children.length) map.appendChild(el('p', { class: 'du-empty' }, text('empty')));
+    for (const b of layoutTreemap(tree, { x: 0, y: 0, w: width + 1, h: height + 1 }, { maxDepth: 2 })) {
+      const node = b.node;
+      const group = b.depth === 1 ? node : nodeAt(tree, b.path.slice(0, 1));
+      const name = node.kind === 'other' ? text('ext_other', { n: node.count || 0 })
+        : b.depth === 1 ? node.name : node.name || text('no_ext');
+      const label = b.depth === 1 ? name : `${group.name} · ${name}`;
+      const pct = ((node.size / total) * 100).toFixed(1);
+      const count = node.kind === 'other' ? node.files : node.count;
+      const tag = b.depth === 1 ? 'button' : 'div';
+      const blk = el(tag, {
+        class: `du-blk du-${b.depth === 1 ? 'dir' : 'file'} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''}`,
+        type: tag === 'button' ? 'button' : null,
+        title: `${label}\n${fmtBytes(node.size)} · ${pct} %` + (count ? ' · ' + text('count', { n: fmtCount(count) }) : ''),
+        'aria-label': tag === 'button' ? `${label}, ${fmtBytes(node.size)}, ${pct} %` : null,
+        'aria-disabled': tag === 'button' ? 'true' : null,
+      });
+      blk.style.left = b.x + 'px'; blk.style.top = b.y + 'px';
+      blk.style.width = b.w + 'px'; blk.style.height = b.h + 'px';
+      if (b.header || (b.w > 56 && b.h > 30)) {
+        const lab = el('span', { class: 'du-lab' }, name);
+        if (!b.header && b.h > 30) lab.appendChild(el('small', null, fmtBytes(node.size)));
+        else if (b.header && b.w > 120) lab.appendChild(el('small', null, ' ' + fmtBytes(node.size)));
+        blk.appendChild(lab);
+      }
+      const item = { path: '', name: label, size: node.size, pct, count: count || null };
+      const hover = (e) => { e.stopPropagation(); showInfo(item); };
+      blk.addEventListener('mouseover', hover);
+      blk.addEventListener('focus', hover);
+      map.appendChild(blk);
+    }
+    map.addEventListener('mouseleave', () => showInfo(whole));
+    showInfo(whole);
+    if (resizeObserver) { resizeObserver.disconnect(); resizeObserver.observe(map); }
+    side.appendChild(el('h4', null, text('by_type')));
+    side.appendChild(pagedList(tree.children, 'types', (g) => {
+      const li = el('li');
+      li.append(el('span', { class: 'du-name', title: text('count', { n: fmtCount(g.count) }) }, g.name),
+        el('span', { class: 'du-num' }, fmtBytes(g.size)));
+      return li;
+    }));
   }
 
   function renderSide(side, res, currentPath) {
@@ -406,13 +692,25 @@
     side.appendChild(el('h4', null, text('files_here')));
     if (!files.length) side.appendChild(el('p', { class: 'du-empty' }, text('none_here')));
     else side.appendChild(pagedList(files, 'files', (f) => {
-      const li = el('li');
       const rel = f.path.slice(currentPath === '/' ? 1 : currentPath.length + 1);
+      const owner = typeof f.mine === 'boolean' ? (f.mine ? 'mine' : 'sys') : null;
+      const item = { path: f.path, name: f.path.slice(f.path.lastIndexOf('/') + 1), size: f.size,
+        mine: f.mine ? f.size : 0, kind: 'file', owner, trashable: true,
+        pct: currentPath && state.folderItem && state.folderItem.size ? ((f.size / state.folderItem.size) * 100).toFixed(1) : null };
+      const selected = state.selected && state.selected.path === f.path;
+      const li = el('li', { class: 'du-pick' + (selected ? ' du-selected' : ''), tabindex: '0', role: 'button', 'aria-pressed': selected ? 'true' : 'false' });
       li.append(el('span', { class: 'du-name', title: f.path }, rel), el('span', { class: 'du-num' }, fmtBytes(f.size)));
+      const pick = () => {
+        select(item);
+        for (const row of modal.querySelectorAll('.du-pick')) row.setAttribute('aria-pressed', 'false');
+        li.classList.add('du-selected'); li.setAttribute('aria-pressed', 'true');
+      };
+      li.addEventListener('click', pick);
+      li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
       return li;
     }));
     side.appendChild(el('h4', null, text('by_ext')));
-    const rows = (res.extensions || []).slice();
+    const rows = (res.extensions || []).filter((r) => r && r.bytes > 0);
     const otherExt = res.extensions_other;
     if (otherExt && otherExt.kinds) rows.push({ ext: null, bytes: otherExt.bytes, count: otherExt.count, kinds: otherExt.kinds });
     side.appendChild(pagedList(rows, 'ext', (r) => {
@@ -422,6 +720,66 @@
         el('span', { class: 'du-num' }, fmtBytes(r.bytes)));
       return li;
     }));
+  }
+
+  /* ---------------------------------------------------- move to the trash */
+  function trashErrorText(reason) {
+    if (reason === 'not_mine') return text('err_trash_not_mine');
+    if (reason === 'protected' || reason === 'in_trash' || reason === 'mount_point') return text('err_trash_protected');
+    if (reason === 'no_trash') return text('err_trash_no_trash');
+    if (reason === 'missing') return text('err_trash_missing');
+    if (reason === 'unavailable') return text('err_unavailable');
+    return text('err_trash_failed');
+  }
+
+  function askTrash(item) {
+    closeConfirm(false);
+    state.confirm = item;
+    const box = el('div', { class: 'du-confirm', role: 'alertdialog', 'aria-modal': 'true',
+      'aria-labelledby': 'du-confirm-title', 'aria-describedby': 'du-confirm-body' });
+    box.append(
+      el('h4', { id: 'du-confirm-title' }, text('confirm_title')),
+      el('p', { class: 'du-confirm-name' }, `${item.name} · ${fmtBytes(item.size)}`),
+      el('p', { class: 'du-confirm-path' }, item.path),
+      el('p', { id: 'du-confirm-body', class: 'sub' }, text('confirm_body')),
+    );
+    const row = el('div', { class: 'du-actions' });
+    const no = el('button', { type: 'button', class: 'ghost', id: 'du-confirm-no' }, text('cancel'));
+    const yes = el('button', { type: 'button', class: 'ghost danger', id: 'du-confirm-yes' }, text('confirm_yes'));
+    no.addEventListener('click', () => closeConfirm(true));
+    yes.addEventListener('click', () => doTrash(item));
+    row.append(no, yes);
+    box.appendChild(row);
+    modal.appendChild(box); // over the card, outside its clip-path
+    no.focus();
+  }
+
+  function closeConfirm(refocus) {
+    const box = modal && modal.querySelector('.du-confirm');
+    if (box) box.remove();
+    state.confirm = null;
+    if (refocus) { const b = modal.querySelector('.du-trash'); if (b) b.focus(); }
+  }
+
+  async function doTrash(item) {
+    const rog = api();
+    closeConfirm(false);
+    if (typeof rog.diskUsageTrash !== 'function') { state.message = trashErrorText('unavailable'); render(); return; }
+    state.busy = true; state.message = text('trashing'); render();
+    let res = null;
+    try { res = await rog.diskUsageTrash(item.path); } catch (_) { res = null; }
+    state.busy = false;
+    if (res && res.ok) {
+      removeFromResult(state.result, item);
+      state.selected = null;
+      if (state.folderItem && item.path === state.folderItem.path) state.view = state.view.slice(0, -1);
+      state.message = text('trashed', { name: item.name, size: fmtBytes(item.size) });
+    } else {
+      state.message = trashErrorText(res && res.reason);
+    }
+    render();
+    const f = modal.querySelector('.du-map button') || $('#du-pick');
+    if (f) f.focus();
   }
 
   function pagedList(items, key, row) {
@@ -438,7 +796,7 @@
         render();
         // focus stays on the first new row or on the new button
         const lists = modal.querySelectorAll('.du-list');
-        const target = lists[key === 'files' ? 0 : lists.length - 1];
+        const target = lists[key === 'ext' ? lists.length - 1 : 0];
         const next = target && target.children[focusIndex] && target.children[focusIndex].querySelector('.du-name');
         if (next) { next.setAttribute('tabindex', '-1'); next.focus(); }
       });
@@ -449,6 +807,7 @@
 
   function drill(path) {
     state.view = path;
+    state.selected = null;
     pages.files = 10;
     render();
     const first = modal.querySelector('.du-map button');
@@ -457,6 +816,7 @@
 
   function goTo(level) {
     state.view = state.view.slice(0, level);
+    state.selected = null;
     pages.files = 10;
     render();
     const first = modal.querySelector('.du-map button') || modal.querySelector('#du-pick');
@@ -498,8 +858,8 @@
     if (!d || d.id !== state.scanId) return;
     const hadFocus = modal && modal.contains(document.activeElement);
     if (d.ok && d.result) {
-      state = { ...state, phase: 'done', result: d.result, view: [], message: '' };
-      pages = { files: 10, ext: 10 };
+      state = { ...state, phase: 'done', result: d.result, view: [], message: '', selected: null, busy: false };
+      pages = { files: 10, ext: 10, types: 10 };
     } else {
       state = { ...state, phase: state.result ? 'done' : 'idle', message: errorText(d.reason) };
     }
@@ -537,6 +897,7 @@
   // Closing does not leave a scan running in the background: it is cancelled.
   function close() {
     if (!modal || modal.classList.contains('hidden')) return;
+    closeConfirm(false);
     if (state.phase === 'scanning') cancelScan();
     modal.classList.add('hidden');
     if (resizeObserver) resizeObserver.disconnect();
@@ -544,7 +905,8 @@
   }
 
   if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
-  const exported = { squarify, layoutTreemap, fmtBytes, fmtCount, nodeAt, joinPath, filesUnder, pageInfo, TEXT, init, open, close };
+  const exported = { squarify, layoutTreemap, fmtBytes, fmtCount, nodeAt, joinPath, filesUnder, pageInfo,
+    categoryOf, typeTree, ownerOf, removeFromResult, CATEGORIES, TEXT, init, open, close };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (root) root.RogDiskUsage = exported;
   if (root && typeof document !== 'undefined') {

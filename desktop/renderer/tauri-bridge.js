@@ -37,6 +37,7 @@
     onDiskUsageProgress: subscribe('disk-usage-progress'),
     onDiskUsageDone: subscribe('disk-usage-done'),
     diskUsageStart: (p) => call('disk-usage-start', { path: p }),
+    diskUsageTrash: (p) => call('disk-usage-trash', { path: p }),
     overlayFit: (size) => { call('overlay-fit', size).catch(() => {}); },
     gameSessionCompare: (a, b) => call('game-session-compare', { a, b }),
     gameSessionNote: (id, text) => call('game-session-note', { id, text }),
