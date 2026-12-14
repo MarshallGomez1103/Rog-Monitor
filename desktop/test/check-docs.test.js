@@ -22,7 +22,7 @@ test('los README y CHANGELOG reales pasan el comprobador', () => {
 test('textos vacíos fallan casi todas las reglas y devuelven id + motivo', () => {
   const fails = mod.checkDocs({ README: '', CHANGELOG: '' });
   assert.ok(fails.length >= mod.RULES.length - 10);
-  assert.ok(ids(fails).includes('readme-electron44'));
+  assert.ok(ids(fails).includes('readme-electron45'));
   assert.ok(ids(fails).includes('changelog-current'));
   assert.ok(fails.every((f) => f.id && f.why));
 });
@@ -34,7 +34,7 @@ test('Electron 42 como versión actual, "Four widget states" y "1200 RPM" se rec
   }, { version: '22.0.0' });
   assert.ok(ids(fails).includes('readme-no-electron42'));
   assert.ok(ids(fails).includes('readme-no-four-states'));
-  assert.ok(ids(fails).includes('changelog-electron44'));
+  assert.ok(ids(fails).includes('changelog-electron45'));
   assert.ok(ids(fails).includes('changelog-watchdog-criterion'));
 });
 
@@ -48,7 +48,7 @@ test('Electron 42 en la historia (21.0.0) no cuenta contra la versión actual', 
 });
 
 test('el encabezado del CHANGELOG debe coincidir con VERSION (no con "Unreleased (v22)")', () => {
-  const body = '\n\nElectron 44\n\n## 21.0.0\n';
+  const body = '\n\nElectron 45\n\n## 21.0.0\n';
   const base = (h) => mod.checkDocs({ README: '', CHANGELOG: `${h}${body}` }, { version: '22.0.0' });
   assert.equal(ids(base('## 22.0.0 — 2026-10-14')).includes('changelog-current'), false);
   assert.equal(ids(base('## Unreleased (v22)')).includes('changelog-current'), true);

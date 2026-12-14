@@ -28,7 +28,7 @@ background internet calls, and no root access for the main monitoring path.
 | 🛡️ **Safe by design** | No telemetry. Monitoring needs no root. Privileged actions go through an allowlist and root only runs root-owned copies. Every change can be undone ([RECOVERY.md](docs/RECOVERY.md)). |
 | 🔔 **Useful alerts** | CPU/GPU heat, throttling, stopped fans, power spikes, RAM / swap pressure and nearly-full disks — with cooldown and hysteresis, no spam. |
 | 📈 **Honest data** | Every panel has one of six states, and a `NO DATA` notice appears if the backend stops sending samples, so stale numbers are never shown as live ([details](#widget-states-and-no-data)). |
-| 🖥️ **Desktop + terminal** | Electron 44 app with 13 themes in 8 languages, and a lightweight TUI (3 color themes) for SSH or a TTY. |
+| 🖥️ **Desktop + terminal** | Electron 45 app with 13 themes in 8 languages, and a lightweight TUI (3 color themes) for SSH or a TTY. |
 
 What changed recently: [CHANGELOG.md](CHANGELOG.md) · what is next: [roadmap](docs/roadmap.md).
 
@@ -69,7 +69,7 @@ benchmark cards and the `NO DATA` notice) look different in the current app.
   `requirements.txt`). CI runs Python 3.12; the installer does not enforce a
   minimum version. `install.sh` creates the virtual environment for you.
 - **Desktop app (optional):** Node.js 22 and npm to install and run it from a
-  clone (CI uses Node 22). The app uses Electron 44. The terminal UI does not
+  clone (CI uses Node 22). The app uses Electron 45. The terminal UI does not
   need Node.
 - **Optional extras**, each degrading quietly when missing: `asusctl` / `asusd`
   and `asus-armoury` sysfs (power limits, Aura), `supergfxctl` (GPU mode),
@@ -187,11 +187,11 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
   and Processes.
 - **Power Center**: CPU/GPU power limit control with firmware clamps (ASUS
   hardware; see below).
-- **13 palettes** x light/dark mode: Thomas (default: cool graphite with one accent,
+- **13 palettes** x light/dark mode: New UI (default: cool graphite with one accent,
   square indicators, no glow), Magma, Nebula, Ocean, Glacier, Reactor, Graphite, Neon,
   Sunset, Neon Nights, Cyberpunk, Aurora, and Dawn. Every palette stays selectable in
-  Settings; the Thomas design system is documented in
-  [docs/design/thomas](docs/design/thomas/README.md).
+  Settings; the New UI design system is documented in
+  [docs/design/newui](docs/design/newui/README.md).
 - **Interactive history charts**: temperature/power or usage mode (CPU % and GPU % on
   0–100, RAM and swap in GiB on 0..total); hover shows the exact value and how many
   seconds ago it was recorded.
@@ -486,6 +486,7 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 | `s` | My system (provenance: source and confidence of every value; `[` / `]` page) |
 | `h` | Help |
 | `d` | Driver inventory (read-only; shows the update command to copy, never runs it) |
+| `c` | Settings: power profile, GPU mode, fan caps, Gaming cap, charge limit, theme, language and refresh. System changes are confirmed first and show the exact command; Windows and macOS are read-only |
 
 ## CLI
 

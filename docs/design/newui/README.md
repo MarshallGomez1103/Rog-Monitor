@@ -1,29 +1,29 @@
-# Thomas Design System
+# New UI design system
 
-The Thomas Design System is the visual language of the `thomas` theme in the ROG Monitor
+The New UI design system is the visual language of the `newui` theme in the ROG Monitor
 desktop app. It is one of 13 selectable themes. It is the default when no theme has been
 saved yet, and it does not replace or change any other theme (Neon Nights, Glacier, Magma
 and the rest keep their own palettes and effects).
 
 This page describes what the code does today. Values come from
 [`desktop/renderer/style.css`](../../../desktop/renderer/style.css),
-[`desktop/renderer/styles/thomas.css`](../../../desktop/renderer/styles/thomas.css),
+[`desktop/renderer/styles/newui.css`](../../../desktop/renderer/styles/newui.css),
 [`desktop/renderer/styles/tokens.css`](../../../desktop/renderer/styles/tokens.css) and
 [`desktop/renderer/app.js`](../../../desktop/renderer/app.js). Where the shared component
-layer still breaks a Thomas rule, the item is listed under [Known gaps](#known-gaps) instead
+layer still breaks a New UI rule, the item is listed under [Known gaps](#known-gaps) instead
 of being described as done.
 
 | File | Contents |
 |---|---|
 | `README.md` | This document |
-| [`tokens.css`](tokens.css) | The Thomas token values as a reference file. The app does not import it. |
+| [`tokens.css`](tokens.css) | The New UI token values as a reference file. The app does not import it. |
 | `img/` | Screenshots of the theme in the app |
 
-![Thomas theme, dark mode, dashboard on a machine without ASUS sensors](img/thomas-dark-dashboard.png)
+![New UI theme, dark mode, dashboard on a machine without ASUS sensors](img/newui-dark-dashboard.png)
 
 ## Principles
 
-Every Thomas screen follows these rules. Where the code does not yet, see
+Every New UI screen follows these rules. Where the code does not yet, see
 [Known gaps](#known-gaps).
 
 1. **Instrument, not poster.** Dense, calm and readable at a glance. Hairline borders,
@@ -41,11 +41,11 @@ Every Thomas screen follows these rules. Where the code does not yet, see
 
 ## What makes it not look AI-made
 
-| Avoided | What the Thomas theme does |
+| Avoided | What the New UI theme does |
 |---|---|
-| Neon glow around text and borders | Thomas defines no `--neon-*` tokens and sets `--glow: transparent`; `styles/thomas.css` removes every `text-shadow` (except the game overlay's outline) and every colored `box-shadow` glow and `drop-shadow`. Selection and focus keep solid 1–2px rings. |
+| Neon glow around text and borders | New UI defines no `--neon-*` tokens and sets `--glow: transparent`; `styles/newui.css` removes every `text-shadow` (except the game overlay's outline) and every colored `box-shadow` glow and `drop-shadow`. Selection and focus keep solid 1–2px rings. |
 | Radial accent glow and textures in the background | The body background is the flat `--bg`: no radial accent glow, no diagonal texture. |
-| Breathing or pulsing card overlays | Other themes animate a `.block::after` overlay; Thomas gives it no background, so cards do not animate. Critical values are solid red; they do not pulse. |
+| Breathing or pulsing card overlays | Other themes animate a `.block::after` overlay; New UI gives it no background, so cards do not animate. Critical values are solid red; they do not pulse. |
 | Gradients | None: the top bar ends in a 1px `--hair` line, the card title hairline is solid, the cut corner is edged with a solid `--hair` line and the active segmented option has no light sweep. |
 | Round status dots | `.lamp`, `.dot`, `.periph-dot`, benchmark event dots, roadmap markers and the other small markers are squares (1px radius). |
 | Circle icons and emoji | Every "no data" icon is a dashed square (U+2B1A) instead of a dotted circle or an emoji. The language button shows the language code (`EN`, `ES`...) and the warning toast and "backend down" badge show `!`. |
@@ -56,7 +56,7 @@ Every Thomas screen follows these rules. Where the code does not yet, see
 ## Color tokens
 
 Only these eight palette variables change between themes. Hex values are copied from the
-`html[data-mode][data-theme="thomas"]` blocks in `style.css`.
+`html[data-mode][data-theme="newui"]` blocks in `style.css`.
 
 | Token | Dark | Light | Used for |
 |---|---|---|---|
@@ -73,7 +73,7 @@ Only these eight palette variables change between themes. Hex values are copied 
 
 Alert and state colors. The other themes share `--crit` `#e23b3b`, `--hot` `#e8833a`,
 `--cold`, `--okstate` (`:root` in `style.css`), the yellow `--state-warn` `#ffcc33`
-(`styles/tokens.css`) and the `--lvl-*` big-number colors. Thomas overrides all of them in its
+(`styles/tokens.css`) and the `--lvl-*` big-number colors. New UI overrides all of them in its
 own palette blocks, so it has exactly one red, one amber and nothing else:
 
 | Token | Dark | Light | Meaning |
@@ -106,7 +106,7 @@ takes no green or blue tint, and P/E core bars are ink and `--dim`.
 `--mono` is JetBrains Mono, Fira Code, Cascadia Mono, monospace. `b` and `.num` also set
 `font-variant-numeric: tabular-nums`, so numbers in a proportional font keep fixed-width
 digits. The semantic type scale in `styles/tokens.css` is 11 / 12 / 13 / 15 / 18px
-(`--font-size-xs` to `--font-size-lg`). In Thomas, `styles/thomas.css` raises the text the
+(`--font-size-xs` to `--font-size-lg`). In New UI, `styles/newui.css` raises the text the
 shared layer draws below 11px (table headers, event key badges, core tiles, benchmark and
 power labels...) to 11px; the exceptions are under [Known gaps](#known-gaps).
 
@@ -124,9 +124,9 @@ power labels...) to 11px; the exceptions are under [Known gaps](#known-gaps).
 
 ## Components
 
-All components are shared by every theme; Thomas changes their colors through the tokens
-above, and `styles/thomas.css` (loaded last, every selector starting with
-`html[data-theme="thomas"]`) removes glow, gradients, pulsing and round shapes from them.
+All components are shared by every theme; New UI changes their colors through the tokens
+above, and `styles/newui.css` (loaded last, every selector starting with
+`html[data-theme="newui"]`) removes glow, gradients, pulsing and round shapes from them.
 
 **Cards** (`.block`). `--panel` background, 1px `--hair` border, `--radius`, top-right
 corner cut at 45° (17px) and edged with a 1px `--hair` line. Title row: number plate,
@@ -165,7 +165,7 @@ turns `--accent`; there is no glow.
 with a `--hair` border, `--radius` and the cut corner; `aria-modal`, focus is kept inside
 by `modal-focus.js`.
 
-![Thomas theme, dark mode, a modal over the dashboard](img/thomas-dark-modal.png)
+![New UI theme, dark mode, a modal over the dashboard](img/newui-dark-modal.png)
 
 **Theme picker** (`.theme-card`). Two-column grid of cards with a color swatch, name and
 description; the active card has an `--accent` border.
@@ -182,12 +182,12 @@ white values, `#d0d0d0` units, square corners and monospace numbers, in three sk
   [`scripts/contrast-check.mjs`](../../../scripts/contrast-check.mjs), which parses the
   palettes straight from `style.css` (and the default warning tone from `styles/tokens.css`).
   Result on this tree: **416/416 pairs pass** across 13 themes × 2 modes, **42/42** overlay
-  text pairs pass, and **12/12** Thomas alert checks pass. The alert text colors (`--hot`,
+  text pairs pass, and **12/12** New UI alert checks pass. The alert text colors (`--hot`,
   `--crit`, `--state-warn`) on `--panel` are checked for every theme and mode but only fail
-  the script for Thomas; for the other themes they are printed as information (their colors
+  the script for New UI; for the other themes they are printed as information (their colors
   are unchanged, and many are below 4.5:1).
-- Thomas results (text pairs need 4.5:1; focus ring and dashed edges 3:1; large numbers 3:1):
-- Thomas results (text pairs need 4.5:1; focus ring 3:1; large numbers 3:1):
+- New UI results (text pairs need 4.5:1; focus ring and dashed edges 3:1; large numbers 3:1):
+- New UI results (text pairs need 4.5:1; focus ring 3:1; large numbers 3:1):
 
   | Pair | Dark | Light |
   |---|---|---|
@@ -202,7 +202,7 @@ white values, `#d0d0d0` units, square corners and monospace numbers, in three sk
   | `--hair-strong` (dashed edge) on `--panel` | 3.21 | 3.60 |
   | `--hair-strong` (dashed edge) on `--bg` | 3.40 | 3.18 |
 
-  Light Thomas is the worst case of all themes for "bg on accent" (5.23).
+  Light New UI is the worst case of all themes for "bg on accent" (5.23).
 - Keyboard focus: `styles/a11y.css` draws a 2px `--focus-ring` outline inside every
   `:focus-visible` element.
 - `prefers-reduced-motion: reduce` shortens all animations and transitions to 0.01ms.
@@ -211,7 +211,7 @@ white values, `#d0d0d0` units, square corners and monospace numbers, in three sk
 
 Open **Configuration** in the top bar. Under **Appearance**, choose the mode (Light, Dark,
 System) and click a theme card. The choice applies at once, is stored in `localStorage`
-(`theme`, `mode`) and in the app settings. With nothing stored the app starts in Thomas,
+(`theme`, `mode`) and in the app settings. With nothing stored the app starts in New UI,
 dark mode. Every other theme stays available in the same grid.
 
 ## Adding a theme
@@ -228,14 +228,14 @@ dark mode. Every other theme stays available in the same grid.
    the `window.i18n.register({...})` block in `app.js`, in all 8 languages: es, en, fr, it,
    pt, zh, ja, ko.
 4. **Optional effects** – per-theme glow tokens and card animation live in
-   `desktop/renderer/styles/neon.css`. Leave them out for a flat theme, as Thomas does.
+   `desktop/renderer/styles/neon.css`. Leave them out for a flat theme, as New UI does.
 5. **Check** – run `node scripts/contrast-check.mjs` (exit code 1 if any text pair is below
    4.5:1) and `node scripts/validate-i18n.mjs`.
 
 ## Known gaps
 
-`styles/thomas.css` and the Thomas palette blocks close the glow, gradient, round-shape,
-status-color, alert-contrast and list gaps of the shared component layer. What the Thomas
+`styles/newui.css` and the New UI palette blocks close the glow, gradient, round-shape,
+status-color, alert-contrast and list gaps of the shared component layer. What the New UI
 theme still shows, checked against the CSS and in Electron (computed styles and
 screenshots, dark and light):
 
@@ -251,12 +251,12 @@ screenshots, dark and light):
 - The display test in Diagnostics draws a color gradient on purpose (it is a screen test).
 
 **Colors**
-- History chart lines take their color from state tokens (`charts-catalog.js`): in Thomas
+- History chart lines take their color from state tokens (`charts-catalog.js`): in New UI
   the CPU and GPU temperature and CPU usage lines are now ink, but the GPU power and GPU usage
   lines are amber (`--hot`) and the CPU power and RAM lines use `--accent`. Game-session
   metric lines do the same (`game-session.js`: GPU temperature and GPU fan amber, watts and
   the compare run in `--accent`/`--accent2`). Series colors are picked in JavaScript, so a
-  neutral chart palette for Thomas needs a code change.
+  neutral chart palette for New UI needs a code change.
 
 **Round shapes**
 - The roadmap's feature list uses round list bullets, and the stale-card badge is the clock
@@ -271,13 +271,13 @@ screenshots, dark and light):
   languages for every theme: the Light/Dark/System buttons (☀ 🌙 🖥), the 🌡 in the event
   help and the alert settings labels (🌡 ⚡ 🌀), and the ⚙ and ⚠ in the fan help.
 - The Configuration subtitle still says to change the language "with the 🌐 button", while
-  the Thomas language button now shows the language code.
+  the New UI language button now shows the language code.
 
 ## Relation to the original proposal
 
 An earlier written proposal (v0.1) described a separate `--tds-*` token namespace,
 `.tds-*` components, a 12-column dashboard layout, sparkline rules and a green "ok" state.
 None of that was adopted as written: the implementation reuses the app's existing variables
-and components and only adds the `thomas` palette and a theme-scoped override sheet
-(`styles/thomas.css`). The proposal's component CSS and preview pages are therefore not
+and components and only adds the `newui` palette and a theme-scoped override sheet
+(`styles/newui.css`). The proposal's component CSS and preview pages are therefore not
 included here; `tokens.css` in this folder follows the implementation.

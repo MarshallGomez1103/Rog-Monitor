@@ -100,6 +100,10 @@ function staleTree(what) {
   if (what === 'renderer') {
     fs.mkdirSync(path.join(t.desk, 'renderer'));
     fs.writeFileSync(path.join(t.desk, 'renderer', 'app.js'), '// newer than the build\n');
+  } else if (what.startsWith('src-tauri/')) {
+    const file = path.join(t.desk, what);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '// newer than the build\n');
   } else {
     fs.writeFileSync(path.join(t.root, 'VERSION'), '24.0.0\n');
   }
@@ -138,4 +142,46 @@ test('a Tauri build newer than the checkout is used', () => {
   fs.utimesSync(path.join(t.desk, 'renderer'), old, old);
   const r = run(t);
   assert.match(r.stdout, /^TAURI --minimized$/m);
+});
+
+for (const file of ['src-tauri/src/fans.rs', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json']) {
+  test(`a Tauri build older than ${file} falls back to Electron with a rebuild hint`, () => {
+    const r = run(staleTree(file));
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^ELECTRON /m);
+    assert.doesNotMatch(r.stdout, /TAURI/);
+    assert.match(r.stderr, /older than this checkout/);
+    assert.match(r.stderr, /cargo build --release/);
+  });
+}
+
+test('ROG_SHELL=tauri still runs a build older than src-tauri/', () => {
+  const r = run(staleTree('src-tauri/src/main.rs'), { ROG_SHELL: 'tauri' });
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^TAURI --minimized$/m);
+  assert.strictEqual(r.stderr, '');
+});
+
+test('build outputs in src-tauri/target/ and src-tauri/gen/ do not make the build stale', () => {
+  const t = tree();
+  const tauri = path.join(t.desk, 'src-tauri');
+  const old = new Date(Date.now() - 3600 * 1000);
+  for (const f of ['src/main.rs', 'Cargo.toml', 'Cargo.lock']) {
+    fs.mkdirSync(path.dirname(path.join(tauri, f)), { recursive: true });
+    fs.writeFileSync(path.join(tauri, f), '//\n');
+    fs.utimesSync(path.join(tauri, f), old, old);
+  }
+  fs.utimesSync(path.join(tauri, 'src'), old, old);
+  const bin = path.join(tauri, 'target', 'release', 'rog-monitor');
+  const mid = new Date(Date.now() - 1800 * 1000);
+  fs.utimesSync(bin, mid, mid);
+  // Written by later builds (incremental caches, debug builds, generated capability schemas).
+  fs.mkdirSync(path.join(tauri, 'target', 'debug'), { recursive: true });
+  fs.writeFileSync(path.join(tauri, 'target', 'debug', 'rog-monitor'), 'x');
+  fs.mkdirSync(path.join(tauri, 'gen', 'schemas'), { recursive: true });
+  fs.writeFileSync(path.join(tauri, 'gen', 'schemas', 'acl-manifests.json'), '{}');
+  const r = run(t);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^TAURI --minimized$/m);
+  assert.strictEqual(r.stderr, '');
 });

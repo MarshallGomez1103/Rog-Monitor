@@ -191,6 +191,14 @@ if (window.i18n && window.i18n.register) {
     'aura.openrgb_ready': { es: 'OpenRGB detectado con SDK local activo.', en: 'OpenRGB detected with the local SDK active.', fr: 'OpenRGB détecté avec le SDK local actif.', it: 'OpenRGB rilevato con SDK locale attivo.', pt: 'OpenRGB detectado com o SDK local ativo.', zh: '检测到 OpenRGB，本地 SDK 已启用。', ja: 'OpenRGB を検出し、ローカル SDK が有効です。', ko: 'OpenRGB가 감지되었고 로컬 SDK가 활성화되었습니다.' },
     'aura.openrgb_no_sdk': { es: 'OpenRGB detectado, pero su SDK local no responde aún.', en: 'OpenRGB detected, but its local SDK is not responding yet.', fr: 'OpenRGB détecté, mais son SDK local ne répond pas encore.', it: 'OpenRGB rilevato, ma il suo SDK locale non risponde ancora.', pt: 'OpenRGB detectado, mas o SDK local ainda não responde.', zh: '检测到 OpenRGB，但其本地 SDK 尚未响应。', ja: 'OpenRGB を検出しましたが、ローカル SDK はまだ応答していません。', ko: 'OpenRGB가 감지되었지만 로컬 SDK가 아직 응답하지 않습니다.' },
     'aura.music_stop_failed': { es: 'No se pudo apagar música: {err}', en: 'Could not turn Music Mode off: {err}', fr: 'Impossible de désactiver le mode musique : {err}', it: 'Impossibile disattivare la modalità musica: {err}', pt: 'Não foi possível desligar o modo música: {err}', zh: '无法关闭音乐模式：{err}', ja: 'ミュージックモードをオフにできませんでした: {err}', ko: '뮤직 모드를 끌 수 없습니다: {err}' },
+    'aura.profile_startup_tip': { es: 'Se aplica al abrir la app', en: 'Applied when the app opens', fr: 'Appliqué à l\'ouverture de l\'app', it: 'Applicato all\'apertura dell\'app', pt: 'Aplicado ao abrir a app', zh: '打开应用时应用', ja: 'アプリ起動時に適用', ko: '앱을 열 때 적용' },
+    'aura.profile_apply_tip': { es: 'Cargar y aplicar ya', en: 'Load and apply now', fr: 'Charger et appliquer', it: 'Carica e applica ora', pt: 'Carregar e aplicar já', zh: '立即加载并应用', ja: '読み込んで今すぐ適用', ko: '불러와서 바로 적용' },
+    'aura.profile_delete_tip': { es: 'Borrar este perfil', en: 'Delete this profile', fr: 'Supprimer ce profil', it: 'Elimina questo profilo', pt: 'Apagar este perfil', zh: '删除此配置', ja: 'このプロファイルを削除', ko: '이 프로필 삭제' },
+    'gpu.already_in': { es: 'Ya estás en modo {mode}', en: 'Already in {mode} mode', fr: 'Déjà en mode {mode}', it: 'Già in modalità {mode}', pt: 'Já está no modo {mode}', zh: '已处于 {mode} 模式', ja: 'すでに {mode} モードです', ko: '이미 {mode} 모드입니다' },
+    'gpu.requesting': { es: 'Solicitando modo {mode}… (puede tardar)', en: 'Requesting {mode} mode… (may take a while)', fr: 'Demande du mode {mode}… (peut prendre du temps)', it: 'Richiesta modalità {mode}… (può richiedere tempo)', pt: 'A pedir o modo {mode}… (pode demorar)', zh: '正在请求 {mode} 模式…（可能需要一些时间）', ja: '{mode} モードを要求中…（時間がかかる場合があります）', ko: '{mode} 모드 요청 중… (시간이 걸릴 수 있음)' },
+    'gpu.request_failed': { es: 'No se pudo: {err}', en: 'Could not do it: {err}', fr: 'Échec : {err}', it: 'Non riuscito: {err}', pt: 'Não foi possível: {err}', zh: '无法完成：{err}', ja: '実行できませんでした：{err}', ko: '실패: {err}' },
+    'report.opening': { es: 'Abriendo GitHub… registro completo guardado en: {path}', en: 'Opening GitHub… full log saved to: {path}', fr: 'Ouverture de GitHub… journal complet enregistré dans : {path}', it: 'Apertura di GitHub… log completo salvato in: {path}', pt: 'A abrir o GitHub… registo completo guardado em: {path}', zh: '正在打开 GitHub… 完整日志已保存到：{path}', ja: 'GitHub を開いています… 完全なログの保存先：{path}', ko: 'GitHub 여는 중… 전체 로그 저장 위치: {path}' },
+    'report.failed': { es: 'No se pudo abrir: {err}', en: 'Could not open: {err}', fr: 'Impossible d\'ouvrir : {err}', it: 'Impossibile aprire: {err}', pt: 'Não foi possível abrir: {err}', zh: '无法打开：{err}', ja: '開けませんでした：{err}', ko: '열 수 없음: {err}' },
     'aura.profile_save_failed': { es: 'No se guardó: {err}', en: 'Could not save: {err}', fr: 'Impossible d\'enregistrer : {err}', it: 'Impossibile salvare: {err}', pt: 'Não foi possível guardar: {err}', zh: '无法保存：{err}', ja: '保存できませんでした: {err}', ko: '저장할 수 없습니다: {err}' },
     'aura.profile_saved': { es: 'Perfil "{name}" guardado ✓', en: 'Profile "{name}" saved ✓', fr: 'Profil « {name} » enregistré ✓', it: 'Profilo "{name}" salvato ✓', pt: 'Perfil "{name}" guardado ✓', zh: '配置“{name}”已保存 ✓', ja: 'プロファイル「{name}」を保存しました ✓', ko: '프로파일 "{name}" 저장됨 ✓' },
     'aura.profile_delete_failed': { es: 'No se borró: {err}', en: 'Could not delete: {err}', fr: 'Impossible de supprimer : {err}', it: 'Impossibile eliminare: {err}', pt: 'Não foi possível apagar: {err}', zh: '无法删除：{err}', ja: '削除できませんでした: {err}', ko: '삭제할 수 없습니다: {err}' },
@@ -216,6 +224,10 @@ if (window.i18n && window.i18n.register) {
     'bench.summary_gpu_max': { es: 'GPU máx: {temp}°C · {watts} W · uso {util}%', en: 'GPU max: {temp}°C · {watts} W · usage {util}%', fr: 'GPU max : {temp}°C · {watts} W · utilisation {util}%', it: 'GPU max: {temp}°C · {watts} W · utilizzo {util}%', pt: 'GPU máx: {temp}°C · {watts} W · uso {util}%', zh: 'GPU 最高：{temp}°C · {watts} W · 使用率 {util}%', ja: 'GPU 最大：{temp}°C · {watts} W · 使用率 {util}%', ko: 'GPU 최대: {temp}°C · {watts} W · 사용률 {util}%' },
     'bench.summary_throttle': { es: 'Throttling: {events} eventos · {ms} ms', en: 'Throttling: {events} events · {ms} ms', fr: 'Throttling : {events} événements · {ms} ms', it: 'Throttling: {events} eventi · {ms} ms', pt: 'Throttling: {events} eventos · {ms} ms', zh: '降频：{events} 次事件 · {ms} ms', ja: 'スロットリング：{events} 回 · {ms} ms', ko: '스로틀링: {events}회 · {ms} ms' },
     'bench.summary_fans': { es: 'Ventiladores: {fans}', en: 'Fans: {fans}', fr: 'Ventilateurs : {fans}', it: 'Ventole: {fans}', pt: 'Ventoinhas: {fans}', zh: '风扇：{fans}', ja: 'ファン：{fans}', ko: '팬: {fans}' },
+    'bench.card.max': { es: 'máx', en: 'max', fr: 'max', it: 'max', pt: 'máx', zh: '最高', ja: '最大', ko: '최대' },
+    'bench.card.util': { es: '% uso', en: '% use', fr: '% util.', it: '% uso', pt: '% uso', zh: '% 占用', ja: '% 使用率', ko: '% 사용률' },
+    'bench.card.no_curve': { es: 'sin curva registrada', en: 'no curve recorded', fr: 'aucune courbe enregistrée', it: 'nessuna curva registrata', pt: 'sem curva registada', zh: '未记录曲线', ja: '曲線の記録なし', ko: '기록된 곡선 없음' },
+    'bench.card.cap': { es: 'Tope: {caps}', en: 'Cap: {caps}', fr: 'Limite : {caps}', it: 'Limite: {caps}', pt: 'Limite: {caps}', zh: '上限：{caps}', ja: '上限：{caps}', ko: '상한: {caps}' },
     'bench.summary_cap': { es: 'Tope RPM: {caps} → {result}', en: 'RPM cap: {caps} → {result}', fr: 'Limite RPM : {caps} → {result}', it: 'Limite RPM: {caps} → {result}', pt: 'Cap RPM: {caps} → {result}', zh: 'RPM 上限：{caps} → {result}', ja: 'RPM 上限：{caps} → {result}', ko: 'RPM 상한: {caps} → {result}' },
     'bench.cap_respected': { es: 'respetado ✓', en: 'respected ✓', fr: 'respecté ✓', it: 'rispettato ✓', pt: 'respeitado ✓', zh: '已遵守 ✓', ja: '遵守 ✓', ko: '준수됨 ✓' },
     'bench.cap_exceeded': { es: 'EXCEDIDO ✗', en: 'EXCEEDED ✗', fr: 'DÉPASSÉ ✗', it: 'SUPERATO ✗', pt: 'EXCEDIDO ✗', zh: '已超出 ✗', ja: '超過 ✗', ko: '초과됨 ✗' },
@@ -283,8 +295,8 @@ if (window.i18n && window.i18n.register) {
     'maint.status_error': { es: 'Error: {err}', en: 'Error: {err}', fr: 'Erreur : {err}', it: 'Errore: {err}', pt: 'Erro: {err}', zh: '错误：{err}', ja: 'エラー: {err}', ko: '오류: {err}' },
 
     /* ---- theme picker ---- */
-    'theme.thomas.name': { es: 'Thomas', en: 'Thomas', fr: 'Thomas', it: 'Thomas', pt: 'Thomas', zh: 'Thomas', ja: 'Thomas', ko: 'Thomas' },
-    'theme.thomas.desc': { es: 'Grafito frío y un solo acento', en: 'Cool graphite, one signal accent', fr: 'Graphite froid, un seul accent', it: 'Grafite fredda, un solo accento', pt: 'Grafite frio, um só destaque', zh: '冷灰石墨，单一强调色', ja: '冷たいグラファイトと一つのアクセント', ko: '차가운 그래파이트, 하나의 강조색' },
+    'theme.newui.name': { es: 'New UI', en: 'New UI', fr: 'New UI', it: 'New UI', pt: 'New UI', zh: 'New UI', ja: 'New UI', ko: 'New UI' },
+    'theme.newui.desc': { es: 'Grafito frío y un solo acento', en: 'Cool graphite, one signal accent', fr: 'Graphite froid, un seul accent', it: 'Grafite fredda, un solo accento', pt: 'Grafite frio, um só destaque', zh: '冷灰石墨，单一强调色', ja: '冷たいグラファイトと一つのアクセント', ko: '차가운 그래파이트, 하나의 강조색' },
     'theme.magma.name': { es: 'Magma', en: 'Magma', fr: 'Magma', it: 'Magma', pt: 'Magma', zh: '岩浆', ja: 'マグマ', ko: '마그마' },
     'theme.magma.desc': { es: 'Rojo volcánico — firma ROG', en: 'Volcanic red — ROG signature', fr: 'Rouge volcanique — signature ROG', it: 'Rosso vulcanico — firma ROG', pt: 'Vermelho vulcânico — assinatura ROG', zh: '火山红 — ROG 标志色', ja: '火山の赤 — ROG の象徴', ko: '화산 레드 — ROG 시그니처' },
     'theme.nebula.name': { es: 'Nébula', en: 'Nebula', fr: 'Nébuleuse', it: 'Nebulosa', pt: 'Nébula', zh: '星云', ja: 'ネビュラ', ko: '성운' },
@@ -390,7 +402,7 @@ const AURA_PRIMARY_EFFECTS = ['static', 'breathe', 'rainbow-cycle', 'rainbow-wav
 
 const THEMES = [
   // id, name, description, [dark bg, dark accent], [light bg, light accent]
-  ['thomas',     'Thomas',      'Cool graphite, one signal accent', ['#0e1011', '#4fb8c6'], ['#eff1f2', '#136e7b']],
+  ['newui',     'New UI',      'Cool graphite, one signal accent', ['#0e1011', '#4fb8c6'], ['#eff1f2', '#136e7b']],
   ['magma',      'Magma',       'Volcanic red — ROG signature',     ['#140d0b', '#f25c3d'], ['#f5e0d6', '#c2401f']],
   ['nebula',     'Nebula',      'Space violet with magenta',        ['#120c1c', '#b07af5'], ['#e8ddf7', '#6f2fd0']],
   ['oceano',     'Ocean',       'Deep, calm teal',                  ['#0a1416', '#2fbfb0'], ['#cde8e4', '#0c7f72']],
@@ -409,7 +421,7 @@ const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
 
 function appearance() {
   return {
-    theme: localStorage.getItem('theme') || 'thomas',
+    theme: localStorage.getItem('theme') || 'newui',
     mode: localStorage.getItem('mode') || 'dark',
   };
 }
@@ -687,11 +699,8 @@ function drawChart(canvas, values, color, opts = {}) {
   const y = (v) => (h - 12) - pad - ((v - lo) / (hi - lo)) * ((h - 12) - pad * 2);
   chartState.set(canvas.id, { data, color, opts, w, h, lo, hi });
 
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, color + '55');
-  grad.addColorStop(1, color + '00');
   const runs = chartRuns(data);
-  ctx.fillStyle = grad;
+  ctx.fillStyle = window.RogUiUtils.areaFill(ctx, 0, h, color, '55');
   for (const [a, b] of runs) {
     if (b === a) continue;
     ctx.beginPath();
@@ -708,7 +717,7 @@ function drawChart(canvas, values, color, opts = {}) {
     if (b === a) {                      // muestra aislada entre huecos: punto
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(x(a), y(data[a]), 1.6, 0, Math.PI * 2);
+      window.RogUiUtils.dot(ctx, x(a), y(data[a]), 1.6);
       ctx.fill();
       continue;
     }
@@ -764,7 +773,7 @@ function drawChartCrosshair(canvas) {
   if (!hasVal) { ctx.restore(); return; }
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+  window.RogUiUtils.dot(ctx, cx, cy, 3.5);
   ctx.fill();
   ctx.strokeStyle = cssVar('--bg');
   ctx.lineWidth = 1.5;
@@ -1242,10 +1251,10 @@ function renderAuraProfileList(profiles, selected, startupProfile) {
       <li class="profile-item${active ? ' active' : ''}" data-name="${escapeHtml(p.name)}">
         <span class="pswatch" style="background:${colour}"></span>
         <span class="pname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
-        ${isStartup ? '<span class="pstar" title="Se aplica al abrir la app">★</span>' : ''}
+        ${isStartup ? `<span class="pstar" title="${escapeHtml(t('aura.profile_startup_tip'))}">★</span>` : ''}
         <span class="ptag">${escapeHtml(effectLabel(p.state?.effect))}</span>
-        <button class="pbtn papply" data-act="apply" title="Cargar y aplicar ya">APLICAR</button>
-        <button class="pbtn pdelete" data-act="delete" title="Borrar este perfil">🗑</button>
+        <button class="pbtn papply" data-act="apply" title="${escapeHtml(t('aura.profile_apply_tip'))}">${escapeHtml(t('aura.apply'))}</button>
+        <button class="pbtn pdelete" data-act="delete" title="${escapeHtml(t('aura.profile_delete_tip'))}" aria-label="${escapeHtml(t('aura.profile_delete_tip'))}">&#10005;</button>
       </li>`;
   }).join('');
 }
@@ -1380,10 +1389,7 @@ function _drawSparkline(canvas, samples, key, color) {
   ctx.lineTo(padL + (vals.length - 1) * xStep, padT + gh);
   ctx.lineTo(padL, padT + gh);
   ctx.closePath();
-  const grad = ctx.createLinearGradient(0, padT, 0, padT + gh);
-  grad.addColorStop(0, col + '44');
-  grad.addColorStop(1, col + '00');
-  ctx.fillStyle = grad;
+  ctx.fillStyle = window.RogUiUtils.areaFill(ctx, padT, padT + gh, col, '44');
   ctx.fill();
 }
 
@@ -1404,10 +1410,10 @@ function _benchStatLine(item, s, isCpu, label) {
   const parts = [];
   const tMax = isCpu ? s.cpu_temp_max : s.gpu_temp_max;
   if (tMax != null) {
-    parts.push(`<b class="bench-stat-main ${_tempLvl(tMax)}">${fmt(tMax, 1)}°C</b><span class="bench-stat-unit">máx</span>`);
+    parts.push(`<b class="bench-stat-main ${_tempLvl(tMax)}">${fmt(tMax, 1)}°C</b><span class="bench-stat-unit">${escapeHtml(t('bench.card.max'))}</span>`);
   }
   if (isCpu && s.cpu_package_max != null) parts.push(val(fmt(s.cpu_package_max, 1), '°C pkg'));
-  if (!isCpu && s.gpu_util_max != null) parts.push(val(fmt(s.gpu_util_max, 0), '% uso'));
+  if (!isCpu && s.gpu_util_max != null) parts.push(val(fmt(s.gpu_util_max, 0), t('bench.card.util')));
   const w = isCpu ? s.cpu_watts_max : s.gpu_watts_max;
   if (w != null) parts.push(val(fmt(w, 1), 'W'));
   const thr = s.throttle_events;
@@ -1436,14 +1442,14 @@ function _benchCardHtml(item) {
   let detailGrid = '';
   if (item.summary) {
     const cells = [
-      { l: 'CPU máx', v: s.cpu_temp_max != null ? `${fmt(s.cpu_temp_max, 1)} °C` : '--', accent: s.cpu_temp_max >= 90 },
-      { l: 'CPU pkg', v: s.cpu_package_max != null ? `${fmt(s.cpu_package_max, 1)} °C` : '--' },
-      { l: 'CPU W máx', v: s.cpu_watts_max != null ? `${fmt(s.cpu_watts_max, 1)} W` : '--' },
-      { l: 'GPU máx', v: s.gpu_temp_max != null ? `${fmt(s.gpu_temp_max, 1)} °C` : '--', accent: s.gpu_temp_max >= 85 },
-      { l: 'GPU W máx', v: s.gpu_watts_max != null ? `${fmt(s.gpu_watts_max, 1)} W` : '--' },
-      { l: 'GPU uso', v: s.gpu_util_max != null ? `${fmt(s.gpu_util_max, 0)} %` : '--' },
-      { l: 'Throttle', v: `${s.throttle_events ?? 0} ev · ${s.throttle_ms ?? 0} ms`, accent: (s.throttle_events ?? 0) > 10 },
-      { l: 'Duración', v: item.seconds != null ? `${item.seconds} s` : '--' },
+      { l: dialogText('bench.detail.stat_cpu_temp_max', 'CPU max'), v: s.cpu_temp_max != null ? `${fmt(s.cpu_temp_max, 1)} °C` : '--', accent: s.cpu_temp_max >= 90 },
+      { l: dialogText('bench.detail.stat_cpu_package', 'CPU package'), v: s.cpu_package_max != null ? `${fmt(s.cpu_package_max, 1)} °C` : '--' },
+      { l: dialogText('bench.detail.stat_cpu_watts_max', 'CPU W max'), v: s.cpu_watts_max != null ? `${fmt(s.cpu_watts_max, 1)} W` : '--' },
+      { l: dialogText('bench.detail.stat_gpu_temp_max', 'GPU max'), v: s.gpu_temp_max != null ? `${fmt(s.gpu_temp_max, 1)} °C` : '--', accent: s.gpu_temp_max >= 85 },
+      { l: dialogText('bench.detail.stat_gpu_watts_max', 'GPU W max'), v: s.gpu_watts_max != null ? `${fmt(s.gpu_watts_max, 1)} W` : '--' },
+      { l: dialogText('bench.detail.stat_gpu_util_max', 'GPU usage max'), v: s.gpu_util_max != null ? `${fmt(s.gpu_util_max, 0)} %` : '--' },
+      { l: dialogText('bench.detail.stat_throttle', 'Throttle'), v: `${s.throttle_events ?? 0} ev · ${s.throttle_ms ?? 0} ms`, accent: (s.throttle_events ?? 0) > 10 },
+      { l: dialogText('bench.detail.stat_duration', 'Duration'), v: item.seconds != null ? `${item.seconds} s` : '--' },
     ];
     detailGrid = `<div class="bench-detail-grid">${cells.map((c) =>
       `<div class="bench-detail-cell">
@@ -1454,15 +1460,16 @@ function _benchCardHtml(item) {
     // fan rpms
     const fanEntries = Object.entries(s.fan_rpm_max || {});
     if (fanEntries.length) {
-      detailGrid += `<div class="bench-detail-fans">Ventiladores: ${
-        fanEntries.map(([k, v]) => `<b>${escapeHtml(k)}: ${v} RPM</b>`).join(' · ')
-      }</div>`;
+      // translated frame around the fan list; both parts are escaped, the list carries <b>
+      const [pre, post = ''] = t('bench.summary_fans', { fans: '\u0001' }).split('\u0001');
+      const fanList = fanEntries.map(([k, v]) => `<b>${escapeHtml(k)}: ${v} RPM</b>`).join(' · ');
+      detailGrid += `<div class="bench-detail-fans">${escapeHtml(pre)}${fanList}${escapeHtml(post)}</div>`;
     }
     // cap verdict
     if (s.fan_cap) {
       const capText = Object.entries(s.fan_cap).map(([k, c]) =>
         `${k.replace('_fan', '').toUpperCase()} ${c.max ?? '--'}/${c.cap}`).join(' · ');
-      detailGrid += `<div class="bench-detail-fans">Tope: ${escapeHtml(capText)}</div>`;
+      detailGrid += `<div class="bench-detail-fans">${escapeHtml(t('bench.card.cap', { caps: capText }))}</div>`;
     }
   } else if (item._legacyText) {
     detailGrid = `<div class="bench-detail-fans">${escapeHtml(item._legacyText)}</div>`;
@@ -1481,7 +1488,7 @@ function _benchCardHtml(item) {
   const miniSparkId = `mspark-${item.id}`;
   const miniBody = hasSparkline
     ? `<canvas class="bench-mini-spark" id="${miniSparkId}" height="56"></canvas>`
-    : `<div class="bench-mini-empty">${escapeHtml(item._legacyText || 'sin curva registrada')}</div>`;
+    : `<div class="bench-mini-empty">${escapeHtml(item._legacyText || t('bench.card.no_curve'))}</div>`;
 
   // tool info
   const toolHtml = item.tool
@@ -1536,10 +1543,7 @@ function _drawMiniSparkline(canvas, samples, key, color) {
   ctx.lineTo(padX + (vals.length - 1) * xStep, padT + gh);
   ctx.lineTo(padX, padT + gh);
   ctx.closePath();
-  const grad = ctx.createLinearGradient(0, padT, 0, padT + gh);
-  grad.addColorStop(0, col + '55');
-  grad.addColorStop(1, col + '00');
-  ctx.fillStyle = grad;
+  ctx.fillStyle = window.RogUiUtils.areaFill(ctx, padT, padT + gh, col, '55');
   ctx.fill();
   // línea neón con glow
   ctx.beginPath();
@@ -1548,13 +1552,13 @@ function _drawMiniSparkline(canvas, samples, key, color) {
   ctx.lineWidth = 1.8;
   ctx.lineJoin = 'round';
   ctx.shadowColor = col;
-  ctx.shadowBlur = 6;
+  ctx.shadowBlur = window.RogUiUtils.lineGlow(6);
   ctx.stroke();
   ctx.shadowBlur = 0;
   // punto final
   const [ex, ey] = pt(vals.length - 1, vals[vals.length - 1]);
   ctx.beginPath();
-  ctx.arc(ex, ey, 2.6, 0, Math.PI * 2);
+  window.RogUiUtils.dot(ctx, ex, ey, 2.6);
   ctx.fillStyle = col;
   ctx.fill();
 }
@@ -1921,7 +1925,8 @@ function update(stats) {
   $('cpu-hot').textContent = cpu.hot90 ?? '--';
   $('cpu-freq').textContent = fmt(cpu.freq_ghz, 2);
   const cpuWatts = $('cpu-watts');
-  cpuWatts.textContent = stats.rapl_available ? fmt(stats.cpu_watts, 1) : 'root';
+  // without RAPL access the value is unknown like any other: '--' (the note under the grid says why)
+  cpuWatts.textContent = stats.rapl_available ? fmt(stats.cpu_watts, 1) : '--';
   // only flag power that is actually abnormal, not just "is a number"
   cpuWatts.className = (stats.cpu_watts ?? 0) >= 140 ? 'accent' : '';
   $('cpu-throttle').textContent = cpu.throttle_count ?? '--';
@@ -2219,15 +2224,15 @@ document.querySelectorAll('#gpu-seg button').forEach((btn) => {
     if (gpuBusy) return;
     const mode = btn.dataset.gpu;
     if (lastStats?.gpu?.mode === mode && !lastStats?.gpu?.pending) {
-      toast(`Ya estás en modo ${mode}`);
+      toast(t('gpu.already_in', { mode }));
       return;
     }
     if (!(await rogConfirm(gpuSwitchWarning(mode), { title: t('topbar.gpu_seg') }))) return;
     gpuBusy = true;
-    toast(`Solicitando modo ${mode}… (puede tardar)`);
+    toast(t('gpu.requesting', { mode }));
     const res = await window.rog.setGpuMode(mode);
     gpuBusy = false;
-    toast(res.ok ? gpuRequestToast(mode, res) : `No se pudo: ${res.err || res.out}`);
+    toast(res.ok ? gpuRequestToast(mode, res) : t('gpu.request_failed', { err: res.err || res.out }));
   });
 });
 
@@ -2357,6 +2362,7 @@ window.addEventListener('resize', () => lastStats && update(lastStats));
 /* ---------- zoom (ctrl+wheel, ctrl +/-/0) ---------- */
 let zoomSaveTimer = null;
 function persistCurrentZoom() {
+  if (typeof syncSizeSeg === 'function') syncSizeSeg();
   clearTimeout(zoomSaveTimer);
   zoomSaveTimer = setTimeout(() => {
     const level = parseFloat(lsGet('zoomLevel') || '0');
@@ -2592,7 +2598,7 @@ $('alerts-save').addEventListener('click', async () => {
       'topbar.quit':          { es:'SALIR', en:'QUIT', fr:'QUITTER', it:'ESCI', pt:'SAIR', zh:'退出', ja:'終了', ko:'종료' },
       'topbar.quit_title':    { es:'Cerrar ROG Monitor por completo (sale de la bandeja y detiene el monitor)', en:'Quit ROG Monitor completely (leaves the tray and stops the monitor)', fr:'Quitter complètement ROG Monitor (quitte la zone de notification et arrête le moniteur)', it:'Chiudi completamente ROG Monitor (esce dalla tray e ferma il monitor)', pt:'Fechar o ROG Monitor por completo (sai da bandeja e para o monitor)', zh:'完全退出 ROG Monitor（离开托盘并停止监控）', ja:'ROG Monitor を完全に終了（トレイから抜けてモニターを停止）', ko:'ROG Monitor 완전히 종료 (트레이에서 나가고 모니터 중지)' },
       'config.title':         { es:'Configuración', en:'Configuration', fr:'Configuration', it:'Configurazione', pt:'Configuração', zh:'配置', ja:'設定', ko:'구성' },
-      'config.sub':           { es:'Apariencia, autoarranque y notificaciones. Todo se guarda automáticamente. Cambia el idioma con el botón 🌐 de la barra.', en:'Appearance, autostart and notifications. Everything is saved automatically. Change language with the 🌐 button in the toolbar.', fr:'Apparence, démarrage automatique et notifications. Tout est enregistré automatiquement. Changez la langue avec le bouton 🌐 de la barre.', it:'Aspetto, avvio automatico e notifiche. Tutto viene salvato automaticamente. Cambia lingua con il pulsante 🌐 nella barra.', pt:'Aparência, início automático e notificações. Tudo é salvo automaticamente. Muda o idioma com o botão 🌐 na barra.', zh:'外观、开机启动和通知。所有内容都会自动保存。通过工具栏的 🌐 按钮更改语言。', ja:'外観、自動起動、通知。すべて自動的に保存されます。ツールバーの 🌐 ボタンで言語を変更。', ko:'모양, 자동 시작 및 알림. 모든 것이 자동으로 저장됩니다. 도구 모음의 🌐 버튼으로 언어를 변경하세요.' },
+      'config.sub':           { es:'Apariencia, autoarranque y notificaciones. Todo se guarda automáticamente. Cambia el idioma con el botón de idioma de la barra.', en:'Appearance, autostart and notifications. Everything is saved automatically. Change the language with the language button in the toolbar.', fr:'Apparence, démarrage automatique et notifications. Tout est enregistré automatiquement. Changez la langue avec le bouton de langue de la barre.', it:'Aspetto, avvio automatico e notifiche. Tutto viene salvato automaticamente. Cambia lingua con il pulsante della lingua nella barra.', pt:'Aparência, início automático e notificações. Tudo é salvo automaticamente. Muda o idioma com o botão de idioma na barra.', zh:'外观、开机启动和通知。所有内容都会自动保存。通过工具栏的语言按钮更改语言。', ja:'外観、自動起動、通知。すべて自動的に保存されます。ツールバーの言語ボタンで言語を変更。', ko:'모양, 자동 시작 및 알림. 모든 것이 자동으로 저장됩니다. 도구 모음의 언어 버튼으로 언어를 변경하세요.' },
       'config.lang_title':    { es:'Idioma', en:'Language', fr:'Langue', it:'Lingua', pt:'Idioma', zh:'语言', ja:'言語', ko:'언어' },
       'config.system_title':  { es:'Sistema', en:'System', fr:'Système', it:'Sistema', pt:'Sistema', zh:'系统', ja:'システム', ko:'시스템' },
       'config.fan_eco':       { es:'Animación de ventiladores en modo ahorro (menos CPU)', en:'Fan animation in saver mode (less CPU)', fr:'Animation des ventilateurs en mode économie (moins de CPU)', it:'Animazione ventole in modalità risparmio (meno CPU)', pt:'Animação das ventoinhas no modo economia (menos CPU)', zh:'风扇动画节能模式（更少 CPU）', ja:'ファンのアニメーションを省電力モードに（CPU 削減）', ko:'팬 애니메이션 절약 모드(CPU 절감)' },
@@ -3522,8 +3528,8 @@ $('report-btn').addEventListener('click', async () => {
   ].join('\n');
   const res = await window.rog.reportIssue(body);
   toast(res.ok
-    ? `Opening GitHub… full log saved to: ${res.logPath || '(generated)'}`
-    : `Could not open: ${res.err}`);
+    ? t('report.opening', { path: res.logPath || '—' })
+    : t('report.failed', { err: res.err }));
 });
 
 /* ---------- RAM detail ---------- */
@@ -3695,16 +3701,24 @@ $('bench-export').addEventListener('click', async () => {
 
 const savedZoom = parseFloat(localStorage.getItem('zoomLevel') || '0');
 if (savedZoom) window.rog.zoomTo(savedZoom);
+// The size segment marks the current zoom (none when Ctrl+wheel left it between two steps).
+function syncSizeSeg() {
+  const level = parseFloat(lsGet('zoomLevel') || '0') || 0;
+  document.querySelectorAll('#size-seg button').forEach((b) =>
+    setSegActive(b, Math.abs(parseFloat(b.dataset.zoom) - level) < 0.01));
+}
 document.querySelectorAll('#size-seg button').forEach((btn) => {
   btn.addEventListener('click', () => {
     const level = parseFloat(btn.dataset.zoom);
     window.rog.zoomTo(level);
+    syncSizeSeg();
     saveUiSettings({
       appearance: currentAppearanceForSettings({ zoom_level: Number.isFinite(level) ? level : 0 }),
     }).catch(() => {});
     toast(t('toast.size_applied'));
   });
 });
+syncSizeSeg();
 
 /* ---------- sesión de juego integrada en bench-block (Task 4) ---------- */
 // game-session.js añade su botón a la topbar (#game-session-btn). Ocultamos ese

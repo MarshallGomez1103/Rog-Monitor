@@ -1152,7 +1152,8 @@ from .gpu_info_view import LABELS as GPU_INFO_LABELS
 from .history_view import LABELS as HISTORY_LABELS
 from .provenance_view import LABELS as PROVENANCE_LABELS
 from .drivers_view import LABELS as DRIVERS_LABELS
-for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS | PROVENANCE_LABELS | DRIVERS_LABELS | BENCH_LABELS).items():
+from .tui_i18n import LABELS as TUI_LABELS
+for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS | PROVENANCE_LABELS | DRIVERS_LABELS | BENCH_LABELS | TUI_LABELS).items():
     for _lang, _value in _translations.items():
         STRINGS[_lang][_key] = _value
 for _lang, _strings in STRINGS.items():
@@ -1169,6 +1170,9 @@ for _lang, _strings in STRINGS.items():
 
     _strings['keys_pairs'].append(['d', _strings['drivers.title']])
     _strings['help_body'] += '\nd  ' + _strings['drivers.title']
+
+    _strings['keys_pairs'].append(['c', _strings['set.key']])
+    _strings['help_body'] += '\nc  ' + _strings['set.help']
 
 
 def _windows_locale() -> str:

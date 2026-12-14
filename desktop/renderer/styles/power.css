@@ -243,6 +243,8 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+/* "Cancel" comes from the shared dialog string (sentence case): same case as its siblings */
+#power-actions button { text-transform: uppercase; }
 
 /* ---------- estado "sin datos" ---------- */
 

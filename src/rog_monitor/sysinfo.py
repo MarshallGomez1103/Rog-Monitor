@@ -84,7 +84,36 @@ def _diskstats(proc: str = "/proc") -> dict[str, tuple]:
                                      int(fields[7]), int(fields[9]), ticks)
     except (OSError, ValueError, IndexError):
         pass
-    return result
+    return _fold_multipath(result)
+
+
+# Hidden per-path disk of native NVMe multipath: nvme<subsys>c<ctrl>n<ns>. Its namespace
+# head is nvme<subsys>n<ns>, the device that is partitioned and mounted.
+_NVME_PATH_RE = re.compile(r"(nvme\d+)c\d+(n\d+)$")
+
+
+def _fold_multipath(stats: dict[str, tuple]) -> dict[str, tuple]:
+    """Native NVMe multipath (Fedora and Fedora-based images turn it on) accounts I/O on
+    the hidden path disks (nvme0c0n1); the head (nvme0n1) can stay at zero when the
+    kernel keeps iostats off on it. Then the head gets the sum of its paths, so the
+    mounted disk shows its real rates. A head with its own counters is left as is (no
+    double count). The path entries are dropped: they are not separate disks."""
+    paths: dict[str, list[tuple]] = {}
+    for name, values in stats.items():
+        m = _NVME_PATH_RE.match(name)
+        if m:
+            paths.setdefault(m.group(1) + m.group(2), []).append(values)
+    if not paths:
+        return stats
+    out = {name: v for name, v in stats.items() if not _NVME_PATH_RE.match(name)}
+    for head, rows in paths.items():
+        own = out.get(head)
+        if own is not None and any(own[:4]):
+            continue
+        ticks = [r[4] for r in rows if r[4] is not None]
+        out[head] = (*(sum(r[i] for r in rows) for i in range(4)),
+                     max(ticks) if ticks else None)
+    return out
 
 
 def _io_rates(prev: tuple | None, cur: tuple | None, dt: float | None) -> dict:
@@ -119,7 +148,7 @@ def _whole_disks(sys_root: str = "/sys") -> list[str]:
     loop/ram/zram/dm/md/ópticos."""
     try:
         return [n for n in sorted(os.listdir(f"{sys_root}/block"))
-                if not n.startswith(_VIRTUAL_PREFIXES)]
+                if not n.startswith(_VIRTUAL_PREFIXES) and not _NVME_PATH_RE.match(n)]
     except OSError:
         return []
 
@@ -270,6 +299,42 @@ def smart_info(block_dev: str, cache: dict, now: float | None = None) -> dict:
     }
 
 
+def _live_temp_fallback(disk: dict) -> None:
+    """`temp` is the live sensor of THIS disk. When the controller map has none, the
+    per-disk hwmon found under /sys/block/<dev>/device (DiskTemps) is used; a SMART-cache
+    value is not live, so it stays only in temp_info."""
+    info = disk.get("temp_info") or {}
+    if disk.get("temp") is None and info.get("source") in ("hwmon", "drivetemp"):
+        disk["temp"] = info.get("c")
+
+
+def _ctrl_temps_for(block_dev: str, temp, temps: dict) -> dict:
+    """Controller temperatures as DiskTemps.info() reads them (by the namespace's name:
+    nvme0n1 -> nvme0) with this disk's own matched sensor in that slot. With native
+    multipath nvme0n1 can hang off controller nvme1, so the name alone would give the
+    other disk's temperature."""
+    m = re.match(r"(nvme\d+)n\d+$", block_dev)
+    if not m or temp is None:
+        return temps
+    return {**temps, m.group(1): temp}
+
+
+def _nvme_hwmon_controllers(dev) -> list[str]:
+    """Controller names (nvme0) an NVMe hwmon chip belongs to, matched by device and
+    never by position. Current kernels hang the chip off the controller (device ->
+    .../nvme/nvme0); older ones hang it off the PCI function (device -> 0000:03:00.0),
+    whose nvme/ directory lists the controller."""
+    target = os.path.realpath(os.path.join(dev, "device"))
+    name = os.path.basename(target)
+    if re.match(r"nvme\d+$", name):
+        return [name]
+    try:
+        return sorted(n for n in os.listdir(os.path.join(target, "nvme"))
+                      if re.match(r"nvme\d+$", n))
+    except OSError:
+        return [name]
+
+
 class SysReader:
     def __init__(self, chips: dict, proc_root: str = "/proc", sys_root: str = "/sys"):
         # proc_root/sys_root se inyectan en los tests (tests/fixtures/proc/...)
@@ -315,7 +380,8 @@ class SysReader:
         for dev in self.nvme_devs:
             temp = hwmon.temps(dev).get("Composite")
             if temp is not None:
-                out[os.path.basename(os.path.realpath(dev / "device"))] = temp
+                for ctrl in _nvme_hwmon_controllers(dev):
+                    out[ctrl] = temp
         for dev in self.drivetemp_devs:
             temp = next(iter(hwmon.temps(dev).values()), None)
             if temp is None:
@@ -531,10 +597,14 @@ class SysReader:
         smart_cache = _read_smart_file(smart_cache_path())
         for d in disks:
             d.update(smart_info(d["block_dev"], smart_cache))
-            d["temp_info"] = self.disk_temps.info(d["block_dev"], temps, d["smart_cached"])
+            ctrl_temps = _ctrl_temps_for(d["block_dev"], d.get("temp"), temps)
+            d["temp_info"] = self.disk_temps.info(d["block_dev"], ctrl_temps, d["smart_cached"])
+            _live_temp_fallback(d)
         for d in disk_io:
             d.update(smart_info(d["dev"], smart_cache))
-            d["temp_info"] = self.disk_temps.info(d["dev"], temps, d["smart_cached"])
+            ctrl_temps = _ctrl_temps_for(d["dev"], d.get("temp"), temps)
+            d["temp_info"] = self.disk_temps.info(d["dev"], ctrl_temps, d["smart_cached"])
+            _live_temp_fallback(d)
         try:
             trim = self.trim.read()
         except Exception:  # noqa: BLE001 - TRIM is informational: it never takes down `sys`
@@ -542,7 +612,8 @@ class SysReader:
 
         nvme_temps = []  # old list (NVMe only); the read above is reused
         for dev in self.nvme_devs:
-            temp = temps.get(os.path.basename(os.path.realpath(dev / "device")))
+            ctrls = _nvme_hwmon_controllers(dev)
+            temp = temps.get(ctrls[0]) if ctrls else None
             if temp is not None:
                 nvme_temps.append(temp)
 

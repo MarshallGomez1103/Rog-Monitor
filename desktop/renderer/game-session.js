@@ -826,6 +826,11 @@
     return cv(METRIC_COLOR[metric] || '--accent', '#f25c3d');
   }
   /* Aplica alfa a un color #rrggbb / #rgb. Si no es hex, devuelve color-mix. */
+  // Flat charts (no gradient, glow or round markers) when the theme sets --chart-style: flat
+  function flatChart() {
+    return !!(window.RogUiUtils && window.RogUiUtils.chartFlat && window.RogUiUtils.chartFlat());
+  }
+
   function withAlpha(color, alpha) {
     const hex = color && color[0] === '#' ? color : null;
     if (hex) {
@@ -1281,10 +1286,14 @@
         ctx.lineTo(pts[pts.length - 1][0], padT + plotH);
         ctx.lineTo(pts[0][0], padT + plotH);
         ctx.closePath();
-        const g = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-        g.addColorStop(0, withAlpha(se.color, 0.32));
-        g.addColorStop(1, withAlpha(se.color, 0));
-        ctx.fillStyle = g;
+        if (flatChart()) {
+          ctx.fillStyle = withAlpha(se.color, 0.12);   // New UI: one faint tint, no gradient
+        } else {
+          const g = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+          g.addColorStop(0, withAlpha(se.color, 0.32));
+          g.addColorStop(1, withAlpha(se.color, 0));
+          ctx.fillStyle = g;
+        }
         ctx.fill();
       }
       // línea
@@ -1293,7 +1302,7 @@
       ctx.lineWidth = big ? 2.2 : 1.8;
       ctx.lineJoin = 'round';
       ctx.shadowColor = withAlpha(se.color, 0.5);
-      ctx.shadowBlur = big ? 8 : 4;
+      ctx.shadowBlur = flatChart() ? 0 : (big ? 8 : 4);
       pts.forEach((p, i) => { if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); });
       ctx.stroke();
       ctx.shadowBlur = 0;
@@ -1334,7 +1343,8 @@
       });
       if (bv == null) return;
       const cy = chart.toY(bv);
-      ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      ctx.beginPath();
+      if (flatChart()) ctx.rect(cx - 3.5, cy - 3.5, 7, 7); else ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
       ctx.fillStyle = se.color || color; ctx.fill();
       ctx.lineWidth = 1.5; ctx.strokeStyle = cv('--bg', '#0b0d10'); ctx.stroke();
     });

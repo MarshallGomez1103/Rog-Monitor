@@ -805,7 +805,7 @@
             <span id="dash-edit-label" data-i18n="dash.edit_off">${t('dash.edit_off', 'MODO EDICIÓN')}</span>
           </label>
           <div id="dash-config-body"></div>
-          <div class="mode-row" style="margin-top:1rem">
+          <div class="confirm-actions">
             <button class="ghost" id="dash-reset-btn" data-i18n="dash.reset_btn">${t('dash.reset_btn', 'Restablecer tablero')}</button>
             <button class="ghost modal-close" id="dash-config-close" data-i18n="dash.close">${t('dash.close', 'Cerrar')}</button>
           </div>

@@ -66,6 +66,10 @@ English-first public docs and an 8-language UI, with a guardian nobody else ship
   retired from the pending list, and Flatpak moved to the longer-horizon packaging track. *(v20)*
 * [x] **i18n long-tail polish**: history-chart hover text, fan-curve generated labels,
   and Power Center Guardian labels now follow the active UI language. *(v20)*
+* [x] **Visual audit pass** of every view and dialog in the New UI theme (dark and light,
+  1600×1000 and 1280×800): flat canvas charts, no leftover emoji, radius, gradients or glow
+  in New UI; aligned dialog buttons, one-row top bar at 1280 px and the last untranslated
+  benchmark / toast strings fixed for every theme. *(Unreleased)*
 
 * [x] **v21 — hardening release** (full audit, 90 checkpoints): root only runs root-owned
   copies (`/usr/local/libexec/rog-monitor`, ADR-0001), validated power/fan inputs, hardened
@@ -95,7 +99,7 @@ items marked *partial* below say what is still missing.
 * [x] TUI on other Linux machines: NVMe/SATA temperatures, CPU temperature fallbacks, AMD
   GPU fixes and more filesystems; Fedora and Arch CI containers.
 * [x] Tauri 2 desktop shell as an opt-in preview with the same renderer and backend.
-* [x] Default **Thomas** theme and a polkit policy for the root-owned helpers.
+* [x] Default **New UI** theme and a polkit policy for the root-owned helpers.
 
 ## Done — v22.0.0
 

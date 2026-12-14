@@ -18,6 +18,10 @@ except ImportError:
 
 ESC = "\x1b"  # tecla Esc (ESC solitario) tal como la entrega KeyReader.get()
 _ESC_BYTE = 0x1B
+# Named keys the settings mode uses. Arrows come as CSI (ESC [ A) or, in application
+# cursor mode, SS3 (ESC O A); any other sequence (mouse, F-keys, modifiers) is dropped.
+ENTER, UP, DOWN, RIGHT, LEFT = "ENTER", "UP", "DOWN", "RIGHT", "LEFT"
+_ARROWS = {ord("A"): UP, ord("B"): DOWN, ord("C"): RIGHT, ord("D"): LEFT}
 
 
 def _parse(buf: bytes) -> tuple[list[str], bytes]:
@@ -31,6 +35,8 @@ def _parse(buf: bytes) -> tuple[list[str], bytes]:
         if b != _ESC_BYTE:
             if 0x20 <= b < 0x7F:  # sólo ASCII imprimible; el resto se ignora
                 keys.append(chr(b))
+            elif b in (0x0A, 0x0D):  # Enter (cbreak turns CR into LF; msvcrt gives CR)
+                keys.append(ENTER)
             i += 1
             continue
         if i + 1 >= n:
@@ -49,10 +55,14 @@ def _parse(buf: bytes) -> tuple[list[str], bytes]:
                 j += 1
             if j >= n:
                 return keys, buf[i:]
+            if j == i + 2 and buf[j] in _ARROWS:  # bare arrow: ESC [ A..D, no parameters
+                keys.append(_ARROWS[buf[j]])
             i = j + 1 if 0x40 <= buf[j] <= 0x7E else j  # malformada: tirar sólo el prefijo
         elif nxt == ord("O"):  # SS3: ESC O x
             if i + 3 > n:
                 return keys, buf[i:]
+            if buf[i + 2] in _ARROWS:
+                keys.append(_ARROWS[buf[i + 2]])
             i += 3
         elif nxt == _ESC_BYTE:
             i += 1  # ESC suelto seguido de otra secuencia
@@ -72,7 +82,7 @@ def _win_bytes(chars: str) -> bytes:
     i = 0
     while i < len(chars):
         ch = chars[i]
-        if ch in _WIN_SPECIAL:
+        if ch in _WIN_SPECIAL:  # the settings mode also takes j/k and -/+ for these
             i += 2
             continue
         if ch == "\x03":

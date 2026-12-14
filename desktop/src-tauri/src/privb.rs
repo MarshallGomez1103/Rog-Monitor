@@ -80,12 +80,12 @@ pub fn resolve_helper(name: &str, app_version: &str, libexec: &Path, require_roo
     if !p.exists() {
         return Helper::Err { err: NEEDS_INSTALL_MSG.into(), needs_install: true };
     }
-    let installed = std::fs::read_to_string(libexec.join("VERSION")).ok().map(|s| s.trim().to_string());
-    if installed.as_deref() != Some(app_version.trim()) {
-        return Helper::Err {
-            err: format!("{NEEDS_INSTALL_MSG} (instalado/installed: {}, app: {app_version})", installed.unwrap_or_else(|| "-".into())),
-            needs_install: true,
-        };
+    // readInstalledVersion: String(readFileSync(VERSION, 'utf-8')).trim(), null when unreadable
+    let installed = std::fs::read(libexec.join("VERSION")).ok().map(|b| crate::js::trim(&String::from_utf8_lossy(&b)).to_string());
+    if installed.as_deref() != Some(crate::js::trim(app_version)) {
+        // `${installed || '-'}`: an empty VERSION reads as '-' too
+        let shown = installed.filter(|v| !v.is_empty()).unwrap_or_else(|| "-".into());
+        return Helper::Err { err: format!("{NEEDS_INSTALL_MSG} (instalado/installed: {shown}, app: {app_version})"), needs_install: true };
     }
     if require_root {
         match (root_owned(&p), root_owned(libexec)) {
@@ -117,7 +117,8 @@ pub fn pkexec_argv(helper: &Path, args: &[String]) -> (String, Vec<String>) {
 
 // ---- argument validators (everything that crosses into root is validated here) ----
 
-/// Like `intInRange` in priv.js: an integer (or numeric string) in [lo, hi].
+/// Like `intInRange` in priv.js: an integer (or numeric string) in [lo, hi]. A string goes
+/// through `Number(v)`, so '0x50', ' 1e2 ' and '0b1010000' count like in JavaScript.
 pub fn int_in_range(v: &Value, lo: i64, hi: i64) -> Option<i64> {
     let n = match v {
         Value::Number(n) => {
@@ -127,7 +128,7 @@ pub fn int_in_range(v: &Value, lo: i64, hi: i64) -> Option<i64> {
                 n.as_f64()?
             }
         }
-        Value::String(s) if !s.trim().is_empty() => s.trim().parse::<f64>().ok()?,
+        Value::String(s) if !crate::js::trim(s).is_empty() => crate::js::string_to_number(s),
         _ => return None,
     };
     if !n.is_finite() || n.fract() != 0.0 || n < lo as f64 || n > hi as f64 {
@@ -219,51 +220,57 @@ fn fan_key_ok(k: &str) -> bool {
     matches!(k, "cpu" | "gpu" | "mid") || (k.len() == 4 && k.starts_with("fan") && matches!(k.as_bytes()[3], b'1'..=b'6'))
 }
 
-fn strict_int(v: &Value) -> Option<i64> {
+/// `typeof v === 'number' && Number.isInteger(v)`, as a JS number.
+fn strict_int(v: &Value) -> Option<f64> {
     match v {
-        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64)),
+        Value::Number(n) => n.as_f64().filter(|f| f.is_finite() && f.fract() == 0.0),
         _ => None,
     }
 }
 
+/// validateFanCurve of priv.js (numbers compared and printed as JavaScript does).
 pub fn validate_fan_curve(c: &Value, name: &str) -> Option<String> {
     let bad = |m: String| Some(format!("curva de {name} inválida / invalid fan curve: {m}"));
     let (temps, pwms) = match (c.get("temps").and_then(Value::as_array), c.get("pwms").and_then(Value::as_array)) {
-        (Some(t), Some(p)) => (t, p),
+        (Some(t), Some(p)) if c.is_object() => (t, p),
         _ => return bad("faltan temps/pwms".into()),
     };
     if temps.len() != FAN_POINTS || pwms.len() != FAN_POINTS {
         return bad(format!("deben ser {FAN_POINTS} puntos / need {FAN_POINTS} points"));
     }
-    let t: Option<Vec<i64>> = temps.iter().map(strict_int).collect();
-    let p: Option<Vec<i64>> = pwms.iter().map(strict_int).collect();
+    let t: Option<Vec<f64>> = temps.iter().map(strict_int).collect();
+    let p: Option<Vec<f64>> = pwms.iter().map(strict_int).collect();
     let (t, p) = match (t, p) {
         (Some(t), Some(p)) => (t, p),
         _ => return bad("solo enteros / integers only".into()),
     };
+    let js = crate::js::number_to_string;
+    let (tmin, tmax, pmax, hot, floor) = (FAN_TEMP_MIN as f64, FAN_TEMP_MAX as f64, FAN_PWM_MAX as f64, FAN_HOT_C as f64, FAN_PWM_FLOOR as f64);
     for i in 0..FAN_POINTS {
-        if t[i] < FAN_TEMP_MIN || t[i] > FAN_TEMP_MAX {
-            return bad(format!("temperatura {} fuera de {FAN_TEMP_MIN}..{FAN_TEMP_MAX} °C", t[i]));
+        if t[i] < tmin || t[i] > tmax {
+            return bad(format!("temperatura {} fuera de {FAN_TEMP_MIN}..{FAN_TEMP_MAX} °C", js(t[i])));
         }
         if i > 0 && t[i] <= t[i - 1] {
             return bad("las temperaturas deben ser estrictamente crecientes".into());
         }
-        if p[i] < 0 || p[i] > FAN_PWM_MAX {
-            return bad(format!("PWM {} fuera de 0..{FAN_PWM_MAX}", p[i]));
+        if p[i] < 0.0 || p[i] > pmax {
+            return bad(format!("PWM {} fuera de 0..{FAN_PWM_MAX}", js(p[i])));
         }
-        if (i == FAN_POINTS - 1 || t[i] >= FAN_HOT_C) && p[i] < FAN_PWM_FLOOR {
+        if (i == FAN_POINTS - 1 || t[i] >= hot) && p[i] < floor {
             return bad(format!(
                 "a {} °C el PWM mínimo es {FAN_PWM_FLOOR} (no dejar los ventiladores apagados con calor) / min PWM at {} C is {FAN_PWM_FLOOR}",
-                t[i], t[i]
+                js(t[i]),
+                js(t[i])
             ));
         }
     }
     None
 }
 
-pub fn validate_fan_curves(curves: &Value) -> Option<String> {
-    let obj = match curves.as_object() {
-        Some(o) if !o.is_empty() => o,
+/// validateFanCurves of priv.js: the first bad fan in the object's key order (JS order).
+pub fn validate_fan_curves(curves: Option<&Value>) -> Option<String> {
+    let obj = match curves {
+        Some(Value::Object(o)) if !o.is_empty() => o,
         _ => return Some("curvas inválidas / invalid curves".into()),
     };
     for (fan, c) in obj {
@@ -309,6 +316,16 @@ mod tests {
             }
             _ => panic!("a different version must ask for a reinstall"),
         }
+        // an empty (or blank) VERSION reads as '-', like `${installed || '-'}` in priv.js
+        for blank in ["", " \n\t", "\u{feff}\n"] {
+            std::fs::write(dir.join("VERSION"), blank).unwrap();
+            match resolve_helper("rog-ctl.sh", "1.0.0", &dir, false) {
+                Helper::Err { err, needs_install: true } => assert!(err.ends_with("(instalado/installed: -, app: 1.0.0)"), "{err}"),
+                other => panic!("{other:?}"),
+            }
+        }
+        std::fs::write(dir.join("VERSION"), "\u{a0}1.0.0\u{feff}\n").unwrap();
+        assert!(matches!(resolve_helper("rog-ctl.sh", "1.0.0", &dir, false), Helper::Ok(_)), "JS trim");
         std::fs::write(dir.join("VERSION"), "1.0.0\n").unwrap();
         assert!(matches!(resolve_helper("rog-ctl.sh", "1.0.0", &dir, false), Helper::Ok(_)));
         // With an owner check: a directory writable by others never passes.
@@ -333,6 +350,14 @@ mod tests {
         assert_eq!(validate_battery_limit(&json!(true)), None);
         assert_eq!(validate_battery_limit(&json!(null)), None);
         assert_eq!(validate_battery_limit(&json!("")), None);
+        // Number(v) for strings, like intInRange in priv.js
+        assert_eq!(validate_battery_limit(&json!("0x50")), Some(80));
+        assert_eq!(validate_battery_limit(&json!(" 1e2 ")), Some(100));
+        assert_eq!(validate_battery_limit(&json!("0b1010000")), Some(80));
+        assert_eq!(validate_battery_limit(&json!("\u{a0}60\u{feff}")), Some(60));
+        assert_eq!(validate_battery_limit(&json!("80px")), None);
+        assert_eq!(validate_battery_limit(&json!("Infinity")), None);
+        assert_eq!(validate_battery_limit(&json!("-0x50")), None);
     }
 
     #[test]
@@ -367,17 +392,30 @@ mod tests {
 
     #[test]
     fn fan_curves() {
-        assert!(validate_fan_curves(&json!({"cpu": good_curve()})).is_none());
-        assert!(validate_fan_curves(&json!({"fan7": good_curve()})).is_some());
-        assert!(validate_fan_curves(&json!({})).is_some());
+        assert!(validate_fan_curves(Some(&json!({"cpu": good_curve()}))).is_none());
+        assert!(validate_fan_curves(Some(&json!({"fan7": good_curve()}))).is_some());
+        assert!(validate_fan_curves(Some(&json!({}))).is_some());
         let mut c = good_curve();
         c["pwms"][7] = json!(100);
-        assert!(validate_fan_curves(&json!({"gpu": c})).unwrap().contains("150"));
+        assert!(validate_fan_curves(Some(&json!({"gpu": c}))).unwrap().contains("150"));
         let mut c = good_curve();
         c["temps"][3] = json!(50);
-        assert!(validate_fan_curves(&json!({"gpu": c})).is_some());
+        assert!(validate_fan_curves(Some(&json!({"gpu": c}))).is_some());
         let mut c = good_curve();
         c["pwms"][0] = json!(1.5);
-        assert!(validate_fan_curves(&json!({"gpu": c})).is_some());
+        assert!(validate_fan_curves(Some(&json!({"gpu": c}))).is_some());
+        // JS numbers: 1e300 is an integer and prints as 1e+300; 30.0 is the integer 30.
+        let mut c = good_curve();
+        c["temps"][0] = json!(1e300);
+        assert!(validate_fan_curves(Some(&json!({"cpu": c}))).unwrap().ends_with("temperatura 1e+300 fuera de 20..105 °C"));
+        let mut c = good_curve();
+        c["temps"][0] = json!(30.0);
+        assert!(validate_fan_curves(Some(&json!({"cpu": c}))).is_none());
+        // the first bad fan in payload (insertion) order, like priv.js
+        let bad = json!({"temps": [1, 40, 50, 60, 70, 80, 90, 100], "pwms": good_curve()["pwms"]});
+        let curves: Value = serde_json::from_str(&format!(r#"{{"zzz": {g}, "cpu": {b}}}"#, g = good_curve(), b = bad)).unwrap();
+        assert_eq!(validate_fan_curves(Some(&curves)).unwrap(), "ventilador desconocido / unknown fan: zzz");
+        assert!(validate_fan_curves(None).is_some());
+        assert!(validate_fan_curves(Some(&json!([good_curve()]))).is_some());
     }
 }

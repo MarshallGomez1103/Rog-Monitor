@@ -129,8 +129,9 @@ class KeyReaderParser(unittest.TestCase):
                     keys.append(k)
                 os.write(master, b"q")
                 keys.append(kr.get(timeout=0.2))
-            # las secuencias (ratón, flechas, SS3) se descartan; sólo el ESC final llega
-            self.assertEqual(keys, ["x"] * n + ["\x1b", "q"])
+            # mouse, F-keys and other sequences are dropped; a bare arrow is a named key
+            # (settings mode) and the final lone ESC is the Esc key
+            self.assertEqual(keys, ["x", "UP"] * n + ["\x1b", "q"])
         finally:
             os.close(master)
             os.close(slave)

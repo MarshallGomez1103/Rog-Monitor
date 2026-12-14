@@ -216,8 +216,8 @@
   }
 
   /* ------------------------------------------------------------------ helpers */
-  function _t(key) {
-    return (typeof window.t === 'function') ? window.t(key) : key;
+  function _t(key, vars) {
+    return (typeof window.t === 'function') ? window.t(key, vars) : key;
   }
 
   function _esc(s) {

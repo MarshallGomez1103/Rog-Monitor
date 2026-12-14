@@ -7,8 +7,10 @@ mod commands;
 mod ctx;
 mod disk_usage;
 mod fans;
+mod js;
 mod music;
 mod music_zones;
+mod order;
 mod overlay;
 mod privb;
 mod procs;
@@ -27,8 +29,8 @@ use backend::{Bridge, Event};
 
 /// Single renderer channel: window.rog.* → rog_call(channel, args).
 #[tauri::command]
-async fn rog_call(app: tauri::AppHandle, window: tauri::Window, channel: String, args: Option<Vec<Value>>) -> Value {
-    commands::dispatch(app, window.label().to_string(), channel, args.unwrap_or_default()).await
+async fn rog_call(app: tauri::AppHandle, window: tauri::Window, channel: String, args: Option<Vec<Value>>) -> Result<tauri::ipc::Response, String> {
+    commands::call(app, window.label().to_string(), channel, args.unwrap_or_default()).await
 }
 
 /// Reads the overlay preference in X11 mode before GTK is created (GDK_BACKEND only applies at start-up).
@@ -60,7 +62,25 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| app::show_main(app)))
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![rog_call])
+        .invoke_handler({
+            let generated: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![rog_call];
+            move |invoke: tauri::ipc::Invoke| {
+                // A fan call takes its turn ticket here: this handler runs on the main thread in
+                // the order the messages arrive, like ipcMain in Electron (see order.rs).
+                let fan = match invoke.message.payload() {
+                    tauri::ipc::InvokeBody::Json(p) => commands::fan_request(invoke.message.command(), p),
+                    tauri::ipc::InvokeBody::Raw(_) => None,
+                };
+                let Some((channel, args)) = fan else { return generated(invoke) };
+                let ticket = commands::FAN_ORDER.ticket();
+                let app = invoke.message.webview().app_handle().clone();
+                let sender = invoke.message.webview().window().label().to_string();
+                invoke.resolver.respond_async(async move {
+                    commands::call_ticketed(app, sender, channel, args, Some(ticket)).await.map_err(tauri::ipc::InvokeError::from)
+                });
+                true
+            }
+        })
         .setup(move |tapp| {
             let handle = tapp.handle().clone();
             let ctx = Arc::new(ctx::Ctx::new(tapp.path().resource_dir().ok()));

@@ -2,9 +2,10 @@
 # Launch the ROG Monitor desktop app.
 #
 # Shell choice: the Tauri shell when it has been built (src-tauri/target/release/rog-monitor)
-# and the build is not older than the checkout (VERSION or anything in renderer/ changed after
-# it, e.g. after an update), Electron otherwise. ROG_SHELL=electron forces Electron;
-# ROG_SHELL=tauri requires the Tauri build and also runs an outdated one.
+# and the build is not older than the checkout (VERSION, anything in renderer/ or the Tauri
+# sources in src-tauri/ changed after it, e.g. after an update), Electron otherwise.
+# ROG_SHELL=electron forces Electron; ROG_SHELL=tauri requires the Tauri build and also runs an
+# outdated one.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Directorios del usuario AL FINAL: un ~/.local/bin plantado no debe ganar a /usr/bin.
@@ -15,9 +16,13 @@ TAURI_BIN="$DIR/src-tauri/target/release/rog-monitor"
 if [[ "$ROG_SHELL" != "electron" ]]; then
     stale=""
     if [[ -f "$TAURI_BIN" && -x "$TAURI_BIN" && "$ROG_SHELL" != "tauri" ]]; then
-        # The release binary embeds renderer/: after a git pull it would show the old UI.
+        # The release binary embeds renderer/ and is built from src-tauri/ (sources, Cargo.toml,
+        # Cargo.lock, tauri.conf.json, capabilities…): after a git pull it would show the old UI
+        # or run the old Rust code. Build outputs (target/) and generated schemas (gen/) are not inputs.
         if [[ "$(dirname "$DIR")/VERSION" -nt "$TAURI_BIN" ]] \
-            || [[ -n "$(find "$DIR/renderer" -newer "$TAURI_BIN" -print -quit 2>/dev/null)" ]]; then
+            || [[ -n "$(find "$DIR/renderer" -newer "$TAURI_BIN" -print -quit 2>/dev/null)" ]] \
+            || [[ -n "$(find "$DIR/src-tauri" -mindepth 1 \( -path "$DIR/src-tauri/target" -o -path "$DIR/src-tauri/gen" \) -prune \
+                -o -newer "$TAURI_BIN" -print -quit 2>/dev/null)" ]]; then
             stale=1
             printf 'The Tauri build is older than this checkout; using Electron. Rebuild it with: cd %s/src-tauri && cargo build --release\n' "$DIR" >&2
         fi

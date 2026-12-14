@@ -390,7 +390,10 @@ function _onDiagKeyUp(e) {
 
 function _updateKbCounter() {
   const span = document.querySelector('.diag-kb-counter span');
-  if (span) span.textContent = _dt('diag.kb_count', { n: _diagKbTouched.size });
+  if (span) {
+    span.dataset.i18nVars = JSON.stringify({ n: _diagKbTouched.size });   // a later i18n.apply() keeps the count
+    span.textContent = _dt('diag.kb_count', { n: _diagKbTouched.size });
+  }
 }
 
 function _resetKbTest() {

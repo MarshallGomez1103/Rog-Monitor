@@ -49,8 +49,8 @@ export const RULES = [
   { id: 'readme-requirements', file: 'README', ok: has(/^## Requirements\s*$/m), why: 'falta la sección "## Requirements"' },
   { id: 'readme-req-python-rich', file: 'README', ok: (t) => /Python/.test(t) && /\brich\b/i.test(t), why: 'Requirements debe nombrar Python y rich' },
   { id: 'readme-req-node22', file: 'README', ok: has(/Node(\.js)? 22/), why: 'Requirements debe nombrar Node 22' },
-  { id: 'readme-electron44', file: 'README', ok: has(/Electron 44/), why: 'falta "Electron 44"' },
-  { id: 'readme-no-electron42', file: 'README', ok: lacks(/Electron 42/), why: '"Electron 42" ya no es la versión actual' },
+  { id: 'readme-electron45', file: 'README', ok: has(/Electron 45/), why: 'falta "Electron 45"' },
+  { id: 'readme-no-electron42', file: 'README', ok: lacks(/Electron 4[24]\b/), why: '"Electron 42" o "Electron 44" ya no es la versión actual' },
   { id: 'readme-six-states', file: 'README', ok: (t) => /\bsix widget states\b/i.test(t)
       && ['loading', 'ok', 'empty', 'unsupported', 'error', 'stale'].every((s) => new RegExp(`\\b${s}\\b`, 'i').test(t)),
     why: 'debe decir "six widget states" y nombrar loading/ok/empty/unsupported/error/stale' },
@@ -88,8 +88,8 @@ export const RULES = [
       const u = releaseSection(t, c.version);
       return ['Security', 'Fixed', 'Changed', 'Added', 'Tests & CI', 'Performance', 'Docs'].every((s) => subsection(u, s).trim() !== '');
     }, why: 'la sección de la versión actual debe tener Security/Fixed/Changed/Added/Tests & CI/Performance/Docs con contenido' },
-  { id: 'changelog-electron44', file: 'CHANGELOG', ok: (t, c) => /Electron 44/.test(releaseSection(t, c.version)) && !/Electron 42/.test(releaseSection(t, c.version)),
-    why: 'la versión actual debe decir Electron 44 y no "Electron 42"' },
+  { id: 'changelog-electron45', file: 'CHANGELOG', ok: (t, c) => /Electron 45/.test(releaseSection(t, c.version)) && !/Electron 42/.test(releaseSection(t, c.version)),
+    why: 'la versión actual debe decir Electron 45 y no "Electron 42"' },
   { id: 'changelog-watchdog-criterion', file: 'CHANGELOG', ok: (t) => { const u = releaseSection(t, V22); return /3000 rpm/.test(u) && /25 ?%/.test(u) && !/1200 ?RPM/i.test(u); },
     why: 'criterio del vigilante: ≥3000 rpm y margen max(900 rpm, 25 %), no ">1200 RPM"' },
   { id: 'changelog-states-stale', file: 'CHANGELOG', ok: (t) => { const u = releaseSection(t, V22); return /NO DATA/.test(u) && /stale/i.test(u); },

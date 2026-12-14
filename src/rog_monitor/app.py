@@ -11,7 +11,7 @@ import traceback
 from rich.console import Console
 from rich.live import Live
 
-from . import actions, history_store, hwmon, ui
+from . import actions, history_store, hwmon, tui_settings, ui
 from .alerts import AlertEngine
 from .aura import AuraManager
 from .config import DATA_DIR, Config
@@ -38,7 +38,7 @@ THEME_CYCLE = list(ui.THEMES)
 ERROR_LOG = DATA_DIR / "error.log"
 # El escritorio muestra los procesos que quepan en su bloque (hasta PROCS_TOP); la TUI, 5.
 PROCS_TOP = 25
-BOUND_KEYS = frozenset("qhvtpgefiulsd[]")  # keys with an action; any other key is ignored
+BOUND_KEYS = frozenset("qhvtpgefiulsdc[]")  # keys with an action; any other key is ignored
 EVENT_FILTERS = ("all", "warn", "crit")  # filtro de severidad del panel de eventos (f)
 LONG_HISTORY_TTL = 60.0  # s: the 24 h view (key l) re-reads SQLite at most once a minute
 
@@ -165,6 +165,10 @@ class App:
         self._gpu_results: queue.Queue = queue.Queue()
         self._profile_thread: threading.Thread | None = None
         self._profile_results: queue.Queue = queue.Queue()
+        # Settings mode (key c): system changes run in a worker, results drained per tick
+        self.settings = tui_settings.SettingsMode()
+        self._settings_thread: threading.Thread | None = None
+        self._settings_results: queue.Queue = queue.Queue()
         self._resized = False  # bandera para SIGWINCH
         self._reader_errors: set[str] = set()  # lectores que fallan ahora (log único)
         # Persistent history: opened only in the long loops (run / run_json stream).
@@ -331,6 +335,7 @@ class App:
         safe("alerts", lambda: self.alerts.check(cpu, gpu, fans, watts, sysd), None)
         safe("gpu_results", self._drain_gpu_results, None)
         safe("profile_results", self._drain_profile_results, None)
+        safe("settings_results", self._drain_settings_results, None)
         if time.monotonic() > self._message_until:
             self.message = ""
 
@@ -378,6 +383,17 @@ class App:
             state["long_history"] = self.long_history()
         return state
 
+    def _tui_sample(self) -> dict:
+        """sample() plus the TUI-only settings screen (never part of the JSON snapshot)."""
+        state = self.sample()
+        state["settings_view"] = self._settings_view()
+        return state
+
+    def _settings_view(self):
+        """What the settings screen draws; None while it is closed."""
+        settings = getattr(self, "settings", None)
+        return settings.view() if settings is not None and settings.is_open else None
+
     def _drivers_state(self):
         """Inventory only while the "d" view is open (None = loading)."""
         if getattr(self, "detail_view", None) != "drivers" or not hasattr(self, "drivers"):
@@ -407,6 +423,15 @@ class App:
         t = self.t
         if key == "q":
             return False
+        settings = getattr(self, "settings", None)
+        if settings is not None and settings.is_open:
+            self._settings_effect(settings.handle(key, state), state)
+            return True
+        if key == "c" and settings is not None:
+            settings.open(state, lang=self.t.lang, interval=self.interval)
+            self.help_visible = self.events_visible = False
+            self.detail_view = None
+            return True
         if key == ESC:  # Esc cierra ayuda/eventos (no hace nada si no hay overlay)
             self.help_visible = self.events_visible = False
             self.detail_view = None
@@ -449,6 +474,65 @@ class App:
             path = actions.export_history(self.series, self.alerts.events)
             self.flash(t("exported", path=path))
         return True
+
+    def _settings_effect(self, effect, state: dict) -> None:
+        """Carries out what the settings screen asked for (tui_settings.SettingsMode)."""
+        if not effect or effect[0] == "close":
+            return
+        t = self.t
+        if effect[0] == "config":
+            _, key, value = effect
+            name = {"ui.theme": "theme", "ui.lang": "lang", "ui.interval": "interval"}[key]
+            self.config.data[name] = value
+            if key == "ui.theme":
+                self.theme = value
+            elif key == "ui.lang":
+                self.t = t = Translator(value)
+                if hasattr(self.alerts, "t"):
+                    self.alerts.t = t
+            else:
+                self.interval = float(value)
+            label = t({"ui.theme": "set.theme", "ui.lang": "set.lang",
+                       "ui.interval": "set.interval"}[key])
+            item = tui_settings.Item(key, "ui", "", value)
+            self.flash(t("set.applied", what=label, value=tui_settings.show_value(item, value, t))
+                       if self.config.save() else t("set.config_failed"))
+            return
+        if effect[0] == "plan":
+            plan = effect[1]
+            if self._settings_thread and self._settings_thread.is_alive():
+                self.flash(t("set.busy"))
+                return
+
+            def worker():
+                self._settings_results.put((plan, tui_settings.run_plan(plan)))
+
+            self._settings_thread = threading.Thread(target=worker, daemon=True)
+            self._settings_thread.start()
+            self.flash(t("set.busy"))
+
+    def _drain_settings_results(self) -> None:
+        t = self.t
+        results = getattr(self, "_settings_results", None)
+        while results is not None:
+            try:
+                plan, result = results.get_nowait()
+            except queue.Empty:
+                return
+            what = t(plan["label"], **plan["label_args"]) if plan["label_args"] else t(plan["label"])
+            item = tui_settings.Item(plan["key"], "", plan["label"], plan["value"])
+            value = tui_settings.show_value(item, plan["value"], t)
+            if result["ok"]:
+                message = t("set.applied", what=what, value=value)
+                self.alerts.log(message, source="settings", etype="action")
+            elif result["written"]:
+                message = t("set.saved_not_applied", what=what, err=result["err"][:60])
+            else:
+                message = t("set.failed", what=what, err=result["err"][:60])
+            self.flash(message)
+            self.settings.finished()
+            if plan["key"] == "gpu.mode":
+                self.gpu.invalidate()
 
     def _request_gpu_toggle(self, state: dict) -> None:
         """Mode changes can block for a long time inside supergfxd; run them
@@ -574,7 +658,7 @@ class App:
             self._stop_history()
 
     def _run_tui(self, console) -> None:
-        state = self.sample()
+        state = self._tui_sample()
 
         # Manejador de SIGWINCH: sólo activa la bandera (reentrancy-safe).
         # El bucle principal detecta _resized y re-renderiza con el ancho nuevo.
@@ -622,7 +706,9 @@ class App:
                             except Exception:
                                 self._log_error()
                         key = keyboard.get(timeout=0.1)
-                        if key not in BOUND_KEYS and key != ESC:
+                        settings_open = self._settings_view() is not None
+                        if key is None or (key not in BOUND_KEYS and key != ESC
+                                           and not settings_open):
                             continue  # tecla sin acción: no tocar nada
                         try:
                             running = self.handle_key(key, state)
@@ -637,7 +723,8 @@ class App:
                                          help_visible=self.help_visible,
                                          events_visible=self.events_visible,
                                          events_filter=self.events_filter,
-                                         message=self.message)
+                                         message=self.message,
+                                         settings_view=self._settings_view())
                             live.update(ui.build(state, self.t, console.width, console.height),
                                         refresh=True)
                         except Exception:
@@ -647,7 +734,7 @@ class App:
                     if self._resized:
                         self._resized = False
                     try:
-                        state = self.sample()
+                        state = self._tui_sample()
                         live.update(ui.build(state, self.t, console.width, console.height), refresh=True)
                     except Exception:
                         self._log_error()

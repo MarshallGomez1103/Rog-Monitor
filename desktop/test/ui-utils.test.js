@@ -87,3 +87,46 @@ test('adaptadores locales delegan al módulo compartido conservando sus parámet
   assert.deepEqual(Array.from(classes), ['c-cold', 'c-normal', 'c-hot', 'c-crit']);
   assert.equal(missing, 'c-na');
 });
+
+test('canvas chart style: flat (New UI) draws a solid tint, no glow and square markers', () => {
+  const calls = [];
+  const ctx = {
+    createLinearGradient: (...a) => { const g = { stops: [], addColorStop: (o, c) => g.stops.push([o, c]) }; calls.push(['grad', ...a]); return g; },
+    rect: (...a) => calls.push(['rect', ...a]),
+    arc: (...a) => calls.push(['arc', ...a]),
+  };
+  // default look: fade from the top alpha to transparent, glow kept, round markers
+  const grad = U.areaFill(ctx, 10, 90, '#ff0044', '33', false);
+  assert.deepEqual(calls.pop(), ['grad', 0, 10, 0, 90]);
+  assert.deepEqual(grad.stops, [[0, '#ff004433'], [1, '#ff004400']]);
+  assert.deepEqual(U.areaFill(ctx, 0, 1, '#ff0044', undefined, false).stops[0], [0, '#ff004455']);
+  assert.equal(U.lineGlow(6, false), 6);
+  U.dot(ctx, 5, 6, 3, false);
+  assert.deepEqual(calls.pop(), ['arc', 5, 6, 3, 0, Math.PI * 2]);
+  // flat: one faint solid tint, no gradient object, no glow, a square of side 2r
+  calls.length = 0;
+  assert.equal(U.areaFill(ctx, 10, 90, '#ff0044', '33', true), '#ff00441f');
+  assert.equal(U.lineGlow(6, true), 0);
+  U.dot(ctx, 5, 6, 3, true);
+  assert.deepEqual(calls, [['rect', 2, 3, 6, 6]]);
+});
+
+test('chartFlat reads --chart-style from the document and never throws', () => {
+  const load = (value, throws = false) => {
+    const window = {
+      document: { documentElement: {} },
+      getComputedStyle: () => { if (throws) throw Error('no layout'); return { getPropertyValue: (k) => (k === '--chart-style' ? value : '') }; },
+    };
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { window }, { filename: file });
+    return window.RogUiUtils;
+  };
+  assert.equal(load(' flat').chartFlat(), true);
+  assert.equal(load('').chartFlat(), false);
+  assert.equal(load('soft').chartFlat(), false);
+  assert.equal(load('flat', true).chartFlat(), false);
+  // the default argument follows the theme
+  assert.equal(load('flat').lineGlow(8), 0);
+  assert.equal(load('').lineGlow(8), 8);
+  // without a window (node) it is the default look
+  assert.equal(U.chartFlat(), false);
+});

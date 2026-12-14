@@ -12,10 +12,11 @@ use tauri_plugin_dialog::MessageDialogKind;
 
 use crate::app::{self, state, OVERLAY};
 use crate::ctx::Ctx;
+use crate::order::{Queue, Ticket};
 use crate::util::{
     append_error_log, err, now_iso, read_error_log_tail, read_json_object, run, run_app, run_json_module, sv, which, write_atomic, write_json_pretty, RunOut,
 };
-use crate::{fans, overlay, privb, procs, smart};
+use crate::{fans, js, overlay, privb, procs, smart};
 
 const PPD: [&str; 3] = ["org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.UPower.PowerProfiles"];
 const GPU_MODES: [&str; 3] = ["Integrated", "Hybrid", "AsusMuxDgpu"];
@@ -154,6 +155,20 @@ fn write_text(path: &Path, text: &str) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| e.to_string())
 }
 
+/// `mode` and the ceilings of set-thermal-guardian, as main.js computes them:
+/// `Math.max(lo, Math.min(hi, Math.round(Number(x) || def)))` (Infinity is truthy: it clamps to
+/// the top, -Infinity to the bottom; NaN and 0 take the default).
+fn guardian_ceilings(p: &Value) -> (&'static str, i64, i64) {
+    let mode = if p.get("mode").and_then(Value::as_str) == Some("gaming") { "gaming" } else { "protection" };
+    let (dc, dg) = if mode == "gaming" { (95.0, 87.0) } else { (92.0, 83.0) };
+    let or_def = |v: f64, d: f64| if v.is_nan() || v == 0.0 { d } else { v };
+    let cpu = js::round(or_def(js::to_number(p.get("cpuCeiling")), dc)).clamp(70.0, 100.0) as i64;
+    // Number(gpuCeiling || ceiling)
+    let gsrc = if js::truthy(p.get("gpuCeiling")) { p.get("gpuCeiling") } else { p.get("ceiling") };
+    let gpu = js::round(or_def(js::to_number(gsrc), dg)).clamp(70.0, 87.0) as i64;
+    (mode, cpu, gpu)
+}
+
 fn read_guardian_override() -> Value {
     let mut cpu = 92i64;
     let mut gpu = 83i64;
@@ -250,6 +265,130 @@ fn history_range(v: &Value) -> &'static str {
     }
 }
 
+/// `configs` of export-config: `JSON.parse(readFileSync(file, 'utf-8'))` of each file that
+/// exists and parses, read exactly (js::parse_exact). `true` when one is nested past
+/// js::MAX_DEPTH (Electron reads it and JSON.stringify then throws).
+fn export_configs(dir: &Path) -> (Map<String, Value>, bool) {
+    let mut configs = Map::new();
+    let mut too_deep = false;
+    for name in CONFIG_FILES {
+        match std::fs::read(dir.join(name)).map(|b| js::parse_exact(&b)) {
+            Ok(Ok(v)) => {
+                configs.insert(name.into(), v);
+            }
+            Ok(Err(js::ParseError::TooDeep)) => too_deep = true,
+            _ => {}
+        }
+    }
+    (configs, too_deep)
+}
+
+/// Where the fan channels read and write for this app.
+pub fn fan_env(ctx: &Ctx) -> fans::FanEnv {
+    // path.join(process.env.ROG_SCRIPTS_DIR || REPO, 'scripts', 'rog-profile-sync.sh')
+    let scripts = std::env::var_os("ROG_SCRIPTS_DIR").filter(|v| !v.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| ctx.repo.clone());
+    fans::FanEnv {
+        store: ctx.fan_curves_json(),
+        sync_script: scripts.join("scripts/rog-profile-sync.sh"),
+        hwmon: "/sys/class/hwmon".into(),
+        env: ctx.app_env.clone(),
+    }
+}
+
+/// `runPriv` for the fan channels: the helper error or the pkexec result, kept apart because
+/// main.js returns them with different shapes.
+pub async fn run_priv_out(ctx: &Ctx, name: &str, args: Vec<String>, timeout_ms: u64) -> fans::PrivOut {
+    match privb::resolve_helper(name, &ctx.version, Path::new(privb::LIBEXEC), true) {
+        privb::Helper::Err { err, needs_install } => fans::PrivOut::Helper { err, needs_install },
+        privb::Helper::Ok(p) => {
+            let (cmd, argv) = privb::pkexec_argv(&p, &args);
+            fans::PrivOut::Ran(run(&cmd, &argv, timeout_ms, &ctx.priv_env, &ctx.repo).await)
+        }
+    }
+}
+
+/// The channels of fans.rs (main.js runs them in issue order on its one JS thread).
+pub const FAN_CHANNELS: [&str; 6] = ["get-fan-config", "set-fan-config", "set-fan-config-multi", "get-gaming-cap", "set-gaming-cap", "fan-benchmark"];
+
+/// Turn order of the fan channels (see order.rs).
+pub static FAN_ORDER: Queue = Queue::new();
+
+/// `(channel, args)` of a `rog_call` message for a fan channel, read the way the command's own
+/// arguments are (`args` absent or null is no arguments). `None` for anything else, which then
+/// goes through the generated handler (and its errors) unchanged.
+pub fn fan_request(command: &str, payload: &Value) -> Option<(String, Vec<Value>)> {
+    if command != "rog_call" {
+        return None;
+    }
+    let channel = payload.get("channel")?.as_str().filter(|c| FAN_CHANNELS.contains(c))?;
+    let args = match payload.get("args") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(a)) => a.clone(),
+        Some(_) => return None,
+    };
+    Some((channel.to_string(), args))
+}
+
+/// Handlers of main.js that throw before doing anything (the renderer gets a rejection).
+fn precheck(channel: &str, args: &[Value]) -> Result<(), js::JsError> {
+    match channel {
+        // `async (_e, { enabled, … })`: an undefined or null payload throws before any pkexec
+        "set-thermal-guardian" => fans::destructure(args.first(), "enabled").map(|_| ()),
+        _ => Ok(()),
+    }
+}
+
+/// Fan channels. `None` for any other channel. `Err` is the exception the Electron handler
+/// throws, which the renderer receives as a rejected promise.
+async fn fan_call(ctx: &Ctx, channel: &str, args: &[Value]) -> Option<fans::Reply> {
+    let env = fan_env(ctx);
+    let a0 = args.first();
+    let run_priv = |name: &'static str, argv: Vec<String>, t: u64| run_priv_out(ctx, name, argv, t);
+    Some(match channel {
+        "get-fan-config" => {
+            // spawnSync blocks for up to 10 s: keep it off the async workers
+            let profile = a0.cloned();
+            match tokio::task::spawn_blocking(move || fans::get_fan_config(&env, profile.as_ref())).await {
+                Ok(r) => r,
+                Err(e) => Err(crate::js::JsError { name: "Error".into(), message: e.to_string() }),
+            }
+        }
+        "set-fan-config" => fans::set_fan_config(&env, a0, run_priv).await,
+        "set-fan-config-multi" => fans::set_fan_config_multi(&env, a0, run_priv).await,
+        "get-gaming-cap" => fans::get_gaming_cap(&env),
+        "set-gaming-cap" => fans::set_gaming_cap(&env, a0),
+        "fan-benchmark" => fans::fan_benchmark(&env, run_priv).await,
+        _ => return None,
+    })
+}
+
+/// Entry point of `rog_call`: a resolved value, or the rejection text Electron's
+/// ipcRenderer.invoke gives (`Error invoking remote method '<channel>': TypeError: …`).
+/// A fan call that did not get its ticket on arrival (see main.rs) takes one here.
+pub async fn call(app: AppHandle, sender: String, channel: String, args: Vec<Value>) -> Result<tauri::ipc::Response, String> {
+    let ticket = FAN_CHANNELS.contains(&channel.as_str()).then(|| FAN_ORDER.ticket());
+    call_ticketed(app, sender, channel, args, ticket).await
+}
+
+/// [`call`] with the fan ticket taken when the message arrived. Fan replies are written with
+/// JSON.stringify semantics (js.rs), so values read from fan-curves.json reach the renderer as
+/// JSON.parse in Electron gives them (lone surrogates included; ±Infinity, which JSON cannot
+/// carry, as null).
+pub async fn call_ticketed(app: AppHandle, sender: String, channel: String, args: Vec<Value>, ticket: Option<Ticket>) -> Result<tauri::ipc::Response, String> {
+    let reject = |e: js::JsError| format!("Error invoking remote method '{channel}': {e}");
+    let ctx = state(&app).ctx.clone();
+    if let Some(t) = ticket {
+        // get-fan-config blocks the JS thread in Electron (spawnSync): it keeps the turn
+        let hold = channel == "get-fan-config";
+        if let Some(r) = t.run(hold, fan_call(&ctx, &channel, &args)).await {
+            return r.map(|v| tauri::ipc::Response::new(js::stringify(&v))).map_err(reject);
+        }
+    }
+    precheck(&channel, &args).map_err(reject)?;
+    let v = dispatch(app, sender, channel, args).await;
+    Ok(tauri::ipc::Response::new(serde_json::to_string(&v).unwrap_or_else(|_| "null".into())))
+}
+
 pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec<Value>) -> Value {
     let st = state(&app);
     let ctx = st.ctx.clone();
@@ -315,63 +454,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             None => err("El límite debe ser un entero entre 20 y 100."),
             Some(v) => priv_json(&run_priv(ctx, "rog-ctl.sh", &sv(&["battery-limit", &v.to_string()]), 30000).await),
         },
-        // ---- fans (fans.rs: same logic as main.js) ----
-        "get-fan-config" => {
-            let profile = s(&a0);
-            let store = fans::read_store(&ctx.fan_curves_json());
-            let script =
-                std::env::var("ROG_SCRIPTS_DIR").map(std::path::PathBuf::from).unwrap_or_else(|_| ctx.repo.clone()).join("scripts/rog-profile-sync.sh");
-            let defaults = fans::script_defaults(&script, &profile, &ctx.app_env).unwrap_or_default();
-            let keys = fans::detect_fan_keys(Path::new("/sys/class/hwmon"));
-            fans::fan_config_response(&profile, &store, &defaults, &keys, &ctx.fan_curves_json())
-        }
-        "set-fan-config" | "set-fan-config-multi" => {
-            let mut store = fans::read_store(&ctx.fan_curves_json());
-            let merged = if channel == "set-fan-config" {
-                fans::merge_single(&mut store, &a0)
-            } else {
-                fans::merge_multi(&mut store, a0.get("profiles").unwrap_or(&Value::Null))
-            };
-            if let Err(e) = merged {
-                return err(e);
-            }
-            if let Err(e) = fans::write_store(&ctx.fan_curves_json(), &store) {
-                return err(format!("No pude guardar {}: {e}", ctx.fan_curves_json().display()));
-            }
-            let res = run_priv(ctx, "rog-ctl.sh", &sv(&["fans-restart"]), 60000).await;
-            if res.0.ok {
-                json!({"ok": true})
-            } else {
-                err(format!("Curvas guardadas, pero no se aplicaron (servicio): {}", res.0.err))
-            }
-        }
-        "get-gaming-cap" => fans::gaming_cap(&fans::read_store(&ctx.fan_curves_json())),
-        "set-gaming-cap" => {
-            let mut store = fans::read_store(&ctx.fan_curves_json());
-            fans::set_gaming_cap(&mut store, Some(&a0));
-            if let Err(e) = fans::write_store(&ctx.fan_curves_json(), &store) {
-                return err(e.to_string());
-            }
-            json!({"ok": true, "rpm": store.get("gaming_cap_rpm").cloned().unwrap_or(Value::Null)})
-        }
-        "fan-benchmark" => {
-            let res = run_priv(ctx, "calibrate-fans.sh", &[], 360000).await;
-            if !res.0.ok {
-                return priv_json(&res);
-            }
-            match fans::parse_calibration(&res.0.out) {
-                Err(e) => json!({"ok": false, "err": e, "raw": res.0.out}),
-                Ok((calibration, max)) => {
-                    let mut store = fans::read_store(&ctx.fan_curves_json());
-                    store.insert("calibration".into(), Value::Object(calibration.clone()));
-                    store.insert("max_rpm".into(), Value::Object(max.clone()));
-                    if let Err(e) = fans::write_store(&ctx.fan_curves_json(), &store) {
-                        return err(format!("Medí los máximos pero no pude guardar: {e}"));
-                    }
-                    json!({"ok": true, "max": max, "calibration": calibration, "raw": res.0.out})
-                }
-            }
-        }
+        // ---- fans: see `call` (fans.rs, same logic as main.js) ----
         // ---- MangoHud ----
         "get-fps-logging" => {
             json!({"ok": true, "enabled": overlay::read_enabled(&ctx.mangohud_conf(), &overlay::FPS_MARKERS), "mangohud": which(ctx, "mangohud").is_some()})
@@ -394,16 +477,16 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
         }
         // ---- export / import configuration ----
         "export-config" => {
-            let mut configs = Map::new();
-            for name in CONFIG_FILES {
-                if let Some(v) = std::fs::read_to_string(ctx.config_dir.join(name)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
-                    configs.insert(name.into(), v);
-                }
-            }
+            let (configs, too_deep) = export_configs(&ctx.config_dir);
             let bundle = json!({"app": "rog-monitor", "version": ctx.version, "exported_at": now_iso(), "configs": configs});
             let default = ctx.documents_dir().join(format!("rog-monitor-config-{}.json", stamp_date()));
             let Some(path) = app::save_dialog(&app, "Exportar configuración", default, ("JSON", &["json"])).await else { return err("cancelado") };
-            let mut text = serde_json::to_string_pretty(&bundle).unwrap_or_default();
+            if too_deep {
+                // JSON.stringify(bundle) throws inside the try (see js::MAX_DEPTH)
+                return err(js::STACK_EXCEEDED);
+            }
+            // JSON.stringify(bundle, null, 2) + '\n': numbers, key order and strings as in JavaScript
+            let mut text = js::stringify_pretty(&bundle);
             text.push('\n');
             match write_text(&path, &text) {
                 Ok(()) => json!({"ok": true, "path": path.to_string_lossy(), "items": configs.keys().collect::<Vec<_>>()}),
@@ -427,7 +510,8 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 if target.exists() {
                     let _ = std::fs::copy(&target, ctx.config_dir.join(format!("{name}.pre-import")));
                 }
-                if let Err(e) = write_json_pretty(&target, cfg) {
+                // same lock as the fan channels, so an import never interleaves with a save
+                if let Err(e) = fans::with_store(&target, || write_json_pretty(&target, cfg)) {
                     return err(e.to_string());
                 }
                 imported.push(name);
@@ -884,14 +968,10 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             )
         }
         "set-thermal-guardian" => {
-            let mode = if a0["mode"] == "gaming" { "gaming" } else { "protection" };
-            let (dc, dg) = if mode == "gaming" { (95.0, 87.0) } else { (92.0, 83.0) };
-            let or_def = |v: f64, d: f64| if v.is_finite() && v != 0.0 { v } else { d };
-            let cpu = fans::js_round(or_def(fans::js_number(a0.get("cpuCeiling")), dc)).clamp(70.0, 100.0) as i64;
-            let gsrc = if overlay::truthy(a0.get("gpuCeiling").unwrap_or(&Value::Null)) { a0.get("gpuCeiling") } else { a0.get("ceiling") };
-            let gpu = fans::js_round(or_def(fans::js_number(gsrc), dg)).clamp(70.0, 87.0) as i64;
-            let enabled = overlay::truthy(&a0["enabled"]);
-            let dry = overlay::truthy(&a0["dry"]);
+            // (null/undefined payloads were rejected in `call_ticketed`)
+            let (mode, cpu, gpu) = guardian_ceilings(&a0);
+            let enabled = js::truthy(a0.get("enabled"));
+            let dry = js::truthy(a0.get("dry"));
             let Some(argv) = privb::guardian_args(enabled, mode, &json!(cpu), &json!(gpu), Some(&json!(dry))) else {
                 return err("Parámetros del guardián inválidos.");
             };
@@ -904,8 +984,13 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 return v;
             }
             let active = run_app(ctx, "systemctl", &sv(&["is-active", GUARDIAN_SERVICE]), 4000).await;
-            json!({"ok": true, "active": active.out == "active", "enabled": a0.get("enabled").cloned().unwrap_or(Value::Null),
-                "cpuCeiling": cpu, "gpuCeiling": gpu, "ceiling": gpu, "mode": mode, "dry": dry})
+            let mut r = json!({"ok": true, "active": active.out == "active", "enabled": a0.get("enabled").cloned().unwrap_or(Value::Null),
+                "cpuCeiling": cpu, "gpuCeiling": gpu, "ceiling": gpu, "mode": mode, "dry": dry});
+            if a0.get("enabled").is_none() {
+                // `enabled: undefined` is not serialized
+                r.as_object_mut().map(|m| m.shift_remove("enabled"));
+            }
+            r
         }
         "zoom" => {
             // Chromium level: factor = 1.2^level (same storage in localStorage)
@@ -961,6 +1046,94 @@ pub async fn aura_startup_with_retry(ctx: Arc<Ctx>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fan_requests_are_recognized_like_the_command_reads_them() {
+        let p = json!({"channel": "set-gaming-cap", "args": [5000]});
+        assert_eq!(fan_request("rog_call", &p), Some(("set-gaming-cap".into(), vec![json!(5000)])));
+        assert_eq!(fan_request("rog_call", &json!({"channel": "get-gaming-cap"})), Some(("get-gaming-cap".into(), vec![])));
+        assert_eq!(fan_request("rog_call", &json!({"channel": "get-gaming-cap", "args": null})), Some(("get-gaming-cap".into(), vec![])));
+        assert_eq!(fan_request("rog_call", &json!({"channel": "set-profile", "args": []})), None);
+        assert_eq!(fan_request("rog_call", &json!({"channel": "set-gaming-cap", "args": 5})), None, "left to the generated handler");
+        assert_eq!(fan_request("other", &p), None);
+        assert_eq!(fan_request("rog_call", &json!({"channel": 3})), None);
+    }
+
+    /// Calls issued in one tick: the second set-gaming-cap's task starts first and the first
+    /// one's task starts late, yet the store ends with the second value and a read issued after
+    /// both sees it, as with Electron's single JS thread.
+    #[test]
+    fn same_tick_fan_calls_complete_in_issue_order() {
+        let root = std::env::temp_dir().join(format!("rogorder-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let env = Arc::new(fans::FanEnv {
+            store: root.join("fan-curves.json"),
+            sync_script: root.join("none.sh"),
+            hwmon: root.join("hwmon"),
+            env: Default::default(),
+        });
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
+        for round in 0..20 {
+            let q: &'static Queue = Box::leak(Box::new(Queue::new()));
+            let (t1, t2, t3) = (q.ticket(), q.ticket(), q.ticket());
+            let (e1, e2, e3) = (env.clone(), env.clone(), env.clone());
+            let read = rt.spawn(t3.run(false, async move { fans::get_gaming_cap(&e3) }));
+            let second = rt.spawn(t2.run(false, async move { fans::set_gaming_cap(&e2, Some(&json!(6000 + round))) }));
+            let first = rt.spawn(async move {
+                tokio::time::sleep(Duration::from_millis(15)).await;
+                t1.run(false, async move { fans::set_gaming_cap(&e1, Some(&json!(5000 + round))) }).await
+            });
+            let (a, b, c) = rt.block_on(async { (first.await.unwrap().unwrap(), second.await.unwrap().unwrap(), read.await.unwrap().unwrap()) });
+            assert_eq!((a["rpm"].clone(), b["rpm"].clone(), c["rpm"].clone()), (json!(5000 + round), json!(6000 + round), json!(6000 + round)));
+            let file: Value = serde_json::from_str(&std::fs::read_to_string(&env.store).unwrap()).unwrap();
+            assert_eq!(file["gaming_cap_rpm"], json!(6000 + round), "round {round}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn thermal_guardian_payloads_like_main_js() {
+        // undefined/null payloads throw before any pkexec (the same TypeError as V8)
+        let e = precheck("set-thermal-guardian", &[]).unwrap_err();
+        assert_eq!(e.to_string(), "TypeError: Cannot destructure property 'enabled' of 'undefined' as it is undefined.");
+        let e = precheck("set-thermal-guardian", &[Value::Null]).unwrap_err();
+        assert_eq!(e.to_string(), "TypeError: Cannot destructure property 'enabled' of 'object null' as it is null.");
+        // other primitives destructure to undefined fields, as in JavaScript
+        for p in [json!(5), json!("gaming"), json!(true), json!([1])] {
+            assert!(precheck("set-thermal-guardian", std::slice::from_ref(&p)).is_ok());
+            assert_eq!(guardian_ceilings(&p), ("protection", 92, 83));
+        }
+        assert!(precheck("set-profile", &[]).is_ok());
+        // Number(x) || def, then Math.round and the clamp
+        let c = |v: Value| guardian_ceilings(&v);
+        assert_eq!(c(json!({"mode": "gaming"})), ("gaming", 95, 87));
+        assert_eq!(c(json!({"cpuCeiling": "Infinity", "gpuCeiling": "-Infinity"})), ("protection", 100, 70));
+        assert_eq!(c(json!({"cpuCeiling": "1e400", "ceiling": "0x50"})), ("protection", 100, 80));
+        assert_eq!(c(json!({"cpuCeiling": 0, "gpuCeiling": 0, "ceiling": 75})), ("protection", 92, 75), "0 || ceiling");
+        assert_eq!(c(json!({"cpuCeiling": "abc", "gpuCeiling": null})), ("protection", 92, 83));
+        assert_eq!(c(json!({"cpuCeiling": 84.5, "gpuCeiling": [77.4]})), ("protection", 85, 77));
+        assert_eq!(c(json!({"cpuCeiling": -3, "mode": "Gaming"})), ("protection", 70, 83));
+    }
+
+    #[test]
+    fn export_reads_configs_like_json_parse() {
+        let dir = std::env::temp_dir().join(format!("rogexport-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("fan-curves.json"), r#"{"b":6100.0,"1":1e400,"s":"\ud800","n":12345678901234567}"#).unwrap();
+        std::fs::write(dir.join("aura.json"), "{bad").unwrap();
+        let (configs, deep) = export_configs(&dir);
+        assert!(!deep);
+        assert_eq!(configs.keys().collect::<Vec<_>>(), ["fan-curves.json"]);
+        let bundle = json!({"configs": configs});
+        assert_eq!(
+            js::stringify_pretty(&bundle),
+            "{\n  \"configs\": {\n    \"fan-curves.json\": {\n      \"1\": null,\n      \"b\": 6100,\n      \"s\": \"\\ud800\",\n      \"n\": 12345678901234568\n    }\n  }\n}"
+        );
+        std::fs::write(dir.join("config.json"), format!("{}1{}", "[".repeat(js::MAX_DEPTH + 1), "]".repeat(js::MAX_DEPTH + 1))).unwrap();
+        assert!(export_configs(&dir).1, "past MAX_DEPTH: the export fails like JSON.stringify");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn gpu_pending_cleanup_matches_js() {

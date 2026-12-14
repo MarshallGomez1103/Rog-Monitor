@@ -5,7 +5,7 @@
 // colour of every skin is checked against its worst background (85 % panel over a white scene, or
 // the black glyph outline for the "plain" skin, which has no panel).
 // Alert text (--hot, --crit and the warning tone --state-warn) on --panel is checked for every
-// theme and mode: it must reach 4.5:1 in the Thomas theme (and its dashed --hair-strong edges
+// theme and mode: it must reach 4.5:1 in the New UI theme (and its dashed --hair-strong edges
 // 3:1); for the other themes the ratios are printed as information only.
 //   node scripts/contrast-check.mjs          -> table + summary, exit 1 if any text pair < 4.5
 //   node scripts/contrast-check.mjs --all    -> print every pair, not only the failures
@@ -18,7 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const css = readFileSync(join(root, 'desktop/renderer/style.css'), 'utf8');
 const tokensCss = readFileSync(join(root, 'desktop/renderer/styles/tokens.css'), 'utf8');
 // themes whose alert colors are enforced (the others are reported, not failed)
-const ALERT_ENFORCED = new Set(['thomas']);
+const ALERT_ENFORCED = new Set(['newui']);
 const showAll = process.argv.includes('--all');
 
 // ---- parse `html[data-mode="x"][data-theme="y"] { --a: #hex; ... }` blocks ----

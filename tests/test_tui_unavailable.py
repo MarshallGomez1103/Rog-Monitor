@@ -80,8 +80,9 @@ class TuiAllUnavailable(unittest.TestCase):
         state = fixture_state()
         state["sys"].update(rx_mbps=None, tx_mbps=None)
         out = draw(ui.system_panel(state, Translator("es"), ui.THEMES["rog"]))
-        self.assertIn("N/A", out)
-        self.assertNotIn("↓0.0", out)
+        net = next(ln for ln in out.splitlines() if "Red " in ln)
+        self.assertIn("N/A", net)
+        self.assertNotIn("↓0.0", net)  # disks keep their own (real) 0.0 I/O rates
         self.assertIn(f"{state['sys']['ram_total_gb']:.0f}G", out)
         self.assertIn(f"{state['sys']['uptime_h']:.1f}h", out)
 
