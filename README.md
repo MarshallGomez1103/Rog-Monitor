@@ -158,11 +158,11 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
   and Processes.
 - **Power Center**: CPU/GPU power limit control with firmware clamps (ASUS
   hardware; see below).
-- **13 palettes** x light/dark mode: Thomas (default: cool graphite with one accent,
+- **13 palettes** x light/dark mode: New UI (default: cool graphite with one accent,
   square indicators, no glow), Magma, Nebula, Ocean, Glacier, Reactor, Graphite, Neon,
   Sunset, Neon Nights, Cyberpunk, Aurora, and Dawn. Every palette stays selectable in
-  Settings; the Thomas design system is documented in
-  [docs/design/thomas](docs/design/thomas/README.md).
+  Settings; the New UI design system is documented in
+  [docs/design/newui](docs/design/newui/README.md).
 - **Interactive history charts**: temperature/power or usage mode (CPU % and GPU % on
   0–100, RAM and swap in GiB on 0..total); hover shows the exact value and how many
   seconds ago it was recorded.

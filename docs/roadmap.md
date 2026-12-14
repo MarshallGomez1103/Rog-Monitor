@@ -66,9 +66,9 @@ English-first public docs and an 8-language UI, with a guardian nobody else ship
   retired from the pending list, and Flatpak moved to the longer-horizon packaging track. *(v20)*
 * [x] **i18n long-tail polish**: history-chart hover text, fan-curve generated labels,
   and Power Center Guardian labels now follow the active UI language. *(v20)*
-* [x] **Visual audit pass** of every view and dialog in the Thomas theme (dark and light,
+* [x] **Visual audit pass** of every view and dialog in the New UI theme (dark and light,
   1600×1000 and 1280×800): flat canvas charts, no leftover emoji, radius, gradients or glow
-  in Thomas; aligned dialog buttons, one-row top bar at 1280 px and the last untranslated
+  in New UI; aligned dialog buttons, one-row top bar at 1280 px and the last untranslated
   benchmark / toast strings fixed for every theme. *(Unreleased)*
 
 * [x] **v21 — hardening release** (full audit, 90 checkpoints): root only runs root-owned

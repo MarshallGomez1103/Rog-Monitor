@@ -88,7 +88,7 @@ test('adaptadores locales delegan al módulo compartido conservando sus parámet
   assert.equal(missing, 'c-na');
 });
 
-test('canvas chart style: flat (Thomas) draws a solid tint, no glow and square markers', () => {
+test('canvas chart style: flat (New UI) draws a solid tint, no glow and square markers', () => {
   const calls = [];
   const ctx = {
     createLinearGradient: (...a) => { const g = { stops: [], addColorStop: (o, c) => g.stops.push([o, c]) }; calls.push(['grad', ...a]); return g; },

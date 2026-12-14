@@ -473,7 +473,7 @@
   function chartConfigs(isGpu) {
     const accent = _cv('--accent', '#f25c3d');
     const accent2 = _cv('--accent2', '#3da0f2');
-    // third series: green, or what the theme puts in --chart-3 (Thomas: neutral ink)
+    // third series: green, or what the theme puts in --chart-3 (New UI: neutral ink)
     const green = _cv('--chart-3', '#4cc38a');
     if (isGpu) {
       return [

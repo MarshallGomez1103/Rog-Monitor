@@ -794,7 +794,7 @@
         if (!key) return;
         const v = _t(key, _vars(el));
         // A leading pictograph ("🌡 CPU temp alert") goes in its own span, so a theme can hide
-        // it (the Thomas theme does) without touching the 8 translations.
+        // it (the New UI theme does) without touching the 8 translations.
         const g = _GLYPH.exec(v);
         if (g) {
           const rest = v.slice(g[0].length);

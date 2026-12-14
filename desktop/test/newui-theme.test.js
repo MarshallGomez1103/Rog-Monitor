@@ -1,9 +1,9 @@
 'use strict';
-// Thomas Design System guard rails (static checks on the renderer sources):
-//  - styles/thomas.css only targets the Thomas theme and is the last stylesheet, so the other
+// New UI design system guard rails (static checks on the renderer sources):
+//  - styles/newui.css only targets the New UI theme and is the last stylesheet, so the other
 //    12 themes render exactly as before;
 //  - it draws no gradient, glow or round shape itself;
-//  - the Thomas palette has one warning tone, red/amber alerts and ink for normal/cold, and no
+//  - the New UI palette has one warning tone, red/amber alerts and ink for normal/cold, and no
 //    other theme overrides the shared alert tokens;
 //  - the dashboard Processes card is paged (10 rows + "Show 10 more") with RogPagedList.
 const test = require('node:test');
@@ -13,13 +13,13 @@ const path = require('node:path');
 
 const R = path.join(__dirname, '..', 'renderer');
 const read = (f) => fs.readFileSync(path.join(R, f), 'utf8');
-const THOMAS = read('styles/thomas.css');
+const NEWUI = read('styles/newui.css');
 const STYLE = read('style.css');
 const HTML = read('index.html');
 const APP = read('app.js');
 const noComments = (css) => css.replace(/\/\*[^]*?\*\//g, '');
 
-/* selectors of every rule in a flat stylesheet (thomas.css has no at-rules) */
+/* selectors of every rule in a flat stylesheet (newui.css has no at-rules) */
 function selectors(css) {
   const out = [];
   const re = /([^{}]+)\{[^{}]*\}/g;
@@ -44,22 +44,22 @@ function palette(mode, theme) {
   return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((d) => [d[1], d[2].trim().toLowerCase()]));
 }
 
-test('thomas.css: every selector is scoped to the Thomas theme', () => {
-  const css = noComments(THOMAS);
+test('newui.css: every selector is scoped to the New UI theme', () => {
+  const css = noComments(NEWUI);
   assert.doesNotMatch(css, /@(media|supports|keyframes|import)/, 'no at-rules: they could leak out of the theme scope');
-  const sel = selectors(THOMAS);
+  const sel = selectors(NEWUI);
   assert.ok(sel.length > 30, `expected many rules, found ${sel.length}`);
-  const bad = sel.filter((s) => !s.startsWith('html[data-theme="thomas"]'));
+  const bad = sel.filter((s) => !s.startsWith('html[data-theme="newui"]'));
   assert.deepEqual(bad, []);
 });
 
-test('thomas.css is the last stylesheet of index.html (its overrides win over the shared layer)', () => {
+test('newui.css is the last stylesheet of index.html (its overrides win over the shared layer)', () => {
   const links = [...HTML.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(links[links.length - 1], 'styles/thomas.css');
+  assert.equal(links[links.length - 1], 'styles/newui.css');
 });
 
-test('thomas.css draws no gradient, glow, pulse or round shape', () => {
-  const css = noComments(THOMAS);
+test('newui.css draws no gradient, glow, pulse or round shape', () => {
+  const css = noComments(NEWUI);
   assert.doesNotMatch(css, /gradient\(/);
   assert.doesNotMatch(css, /border-radius:\s*(50%|[3-9]px|\d{2,}px)/);
   assert.doesNotMatch(css, /drop-shadow\(/);
@@ -72,13 +72,13 @@ test('thomas.css draws no gradient, glow, pulse or round shape', () => {
   for (const m of css.matchAll(/animation:\s*([^;!}]+)/g)) assert.equal(m[1].trim(), 'none');
 });
 
-test('Thomas palette: one warning tone, red/amber alerts >= 4.5:1, normal and cold are plain ink', () => {
+test('New UI palette: one warning tone, red/amber alerts >= 4.5:1, normal and cold are plain ink', () => {
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
   const lum = (h) => { const [r, g, b] = hex(h).map(lin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   for (const mode of ['dark', 'light']) {
-    const p = palette(mode, 'thomas');
+    const p = palette(mode, 'newui');
     assert.equal(p['--hot'], p['--state-warn'], `${mode}: --hot and --state-warn differ`);
     assert.equal(p['--lvl-hot'], p['--hot'], `${mode}: big-number warning differs from --hot`);
     assert.equal(p['--lvl-crit'], p['--crit'], `${mode}: big-number critical differs from --crit`);
@@ -92,7 +92,7 @@ test('no other theme overrides the shared alert tokens (their colors stay as the
   const re = /html\[data-mode="(dark|light)"\]\[data-theme="([a-z-]+)"\]\s*\{([^}]*)\}/g;
   const offenders = [];
   for (const m of STYLE.matchAll(re)) {
-    if (m[2] === 'thomas') continue;
+    if (m[2] === 'newui') continue;
     if (/--(hot|crit|okstate|cold|state-warn|hair-strong)\s*:/.test(noComments(m[3]))) offenders.push(`${m[1]}/${m[2]}`);
   }
   assert.deepEqual(offenders, []);
@@ -123,9 +123,9 @@ test('dashboard Processes card: its height does not depend on the live process c
   assert.match(STYLE, /#procs td\.pname \{ max-width: 0; overflow: hidden; text-overflow: ellipsis; \}/);
 });
 
-test('Thomas canvas charts are flat and only Thomas asks for it', () => {
+test('New UI canvas charts are flat and only New UI asks for it', () => {
   // ui-utils.js reads --chart-style: "flat" = solid tint, no glow, square markers
-  assert.match(noComments(THOMAS), /--chart-style:\s*flat;/);
+  assert.match(noComments(NEWUI), /--chart-style:\s*flat;/);
   for (const f of ['style.css', 'styles/extras.css', 'styles/onboarding.css', 'styles/power.css']) {
     assert.doesNotMatch(noComments(read(f)), /--chart-style\s*:/, `${f} must not set the chart style of every theme`);
   }
@@ -138,9 +138,9 @@ test('Thomas canvas charts are flat and only Thomas asks for it', () => {
   assert.match(read('game-session.js'), /function flatChart\(\)/);
 });
 
-test('Thomas hides leading pictographs of translations (fan dialog excluded) and squares controls', () => {
-  const css = noComments(THOMAS);
-  assert.match(css, /html\[data-theme="thomas"\]\[data-mode\] :not\(#fan-modal \*\) > \.i18n-glyph \{ display: none; \}/);
+test('New UI hides leading pictographs of translations (fan dialog excluded) and squares controls', () => {
+  const css = noComments(NEWUI);
+  assert.match(css, /html\[data-theme="newui"\]\[data-mode\] :not\(#fan-modal \*\) > \.i18n-glyph \{ display: none; \}/);
   // selects and the game-session buttons follow the square-corner token, not their own radius
   assert.match(css, /:where\(select, \.gs-start-btn, \.gs-stop-btn, \.gs-compare-run-btn\) \{\s*border-radius: var\(--radius\) !important;/);
   // bullets of the roadmap and event-detail lists are squares

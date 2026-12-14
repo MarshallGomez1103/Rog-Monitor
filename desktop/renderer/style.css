@@ -36,13 +36,13 @@ html[data-mode="dark"] {
   /* líneas de rejilla de las gráficas — en oscuro: igual que --hair (ya tenue) */
   --chart-grid: var(--hair);
 }
-/* Thomas — cool graphite and a single "signal" accent (Thomas Design System): no glow,
+/* New UI — cool graphite and a single "signal" accent (New UI design system): no glow,
    colour is kept for state (amber / red). */
-html[data-mode="dark"][data-theme="thomas"] {
+html[data-mode="dark"][data-theme="newui"] {
   --bg: #0e1011; --panel: #141719; --hair: #30373b;
   --accent: #4fb8c6; --accent2: #86d3dd; --chip: #212629;
   --ink: #e7e9ea; --dim: #a9b0b5; --glow: transparent;
-  /* Alert colors (Thomas only): one amber for warning (--hot = --state-warn = --lvl-hot) and
+  /* Alert colors (New UI only): one amber for warning (--hot = --state-warn = --lvl-hot) and
      one red for critical (--crit = --lvl-crit), both >= 4.5:1 on --panel. Normal and cold
      states are plain ink, not green or blue. --hair-strong: dashed edges that must reach 3:1. */
   --hot: #e5a12e; --state-warn: #e5a12e; --lvl-hot: #e5a12e;
@@ -146,12 +146,12 @@ html[data-mode="light"] {
      color-mix al 18% con transparent → casi invisibles, solo orientativas. */
   --chart-grid: color-mix(in srgb, var(--hair) 18%, transparent);
 }
-/* Thomas light — white and graphite, deep signal accent */
-html[data-mode="light"][data-theme="thomas"] {
+/* New UI light — white and graphite, deep signal accent */
+html[data-mode="light"][data-theme="newui"] {
   --bg: #eff1f2; --panel: #ffffff; --hair: #a7aeb3;
   --accent: #136e7b; --accent2: #0c5560; --chip: #eff1f2;
   --ink: #14181b; --dim: #49525a;
-  /* Same alert rules as dark Thomas, darkened for a white panel. */
+  /* Same alert rules as dark New UI, darkened for a white panel. */
   --hot: #8f5c00; --state-warn: #8f5c00; --lvl-hot: #8f5c00;
   --crit: #c42020; --lvl-crit: #c42020;
   --okstate: #14181b; --cold: #14181b; --lvl-ok: #14181b; --lvl-cold: #14181b;
@@ -1657,7 +1657,7 @@ body.hist-dragging, body.hist-dragging * { cursor: grabbing !important; user-sel
 .hist-seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .hist-edit-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Thomas Design System component overrides live in styles/thomas.css (loaded last). */
+/* New UI design system component overrides live in styles/newui.css (loaded last). */
 
 /* Small windows: denser cards (less margin and spacing, same content).
    At the end of the file to win over the base rules of .block/.bignum/.statgrid. */

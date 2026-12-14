@@ -30,7 +30,7 @@
 
   /*
    * Canvas charts follow the theme through the CSS custom property --chart-style:
-   * "flat" (the Thomas theme: no gradients, no glow, square markers) or anything else for
+   * "flat" (the New UI theme: no gradients, no glow, square markers) or anything else for
    * the default look (fade under the line, soft glow, round markers).
    */
   function chartFlat() {

@@ -1287,7 +1287,7 @@
         ctx.lineTo(pts[0][0], padT + plotH);
         ctx.closePath();
         if (flatChart()) {
-          ctx.fillStyle = withAlpha(se.color, 0.12);   // Thomas: one faint tint, no gradient
+          ctx.fillStyle = withAlpha(se.color, 0.12);   // New UI: one faint tint, no gradient
         } else {
           const g = ctx.createLinearGradient(0, padT, 0, padT + plotH);
           g.addColorStop(0, withAlpha(se.color, 0.32));
