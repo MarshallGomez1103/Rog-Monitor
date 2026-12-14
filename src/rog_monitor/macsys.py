@@ -760,7 +760,9 @@ class MacProcReader:
                 hidden.add(pid)
                 continue
             cpu_ns, rss = stats
-            name = self.api.process_name(pid) or str(pid)
+            # Nombre: solo se pregunta por pids nuevos (un syscall menos por proceso y tick)
+            name = (self.names.get(pid) if pid in self._last else None) \
+                or self.api.process_name(pid) or str(pid)
             current[pid], names[pid] = cpu_ns, name
             mem_mb = rss // (1024 * 1024)
             if mem_mb > 0:
