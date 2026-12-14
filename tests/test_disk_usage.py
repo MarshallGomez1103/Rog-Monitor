@@ -167,6 +167,69 @@ class ScanTree(unittest.TestCase):
         self.assertIsNone(find(result['tree'], 'docs'))
         self.assertEqual(result['files'], 1)
 
+    def test_mine_bytes_follow_the_owner_check(self):
+        real_root = os.path.realpath(self.root)
+        docs = os.path.join(real_root, 'docs')
+
+        def owner(path, _st):  # everything inside docs (and docs itself) belongs to the user
+            return path == docs or path.startswith(docs + os.sep)
+
+        result = scan(str(self.root), owner=owner)
+        tree = result['tree']
+        docs_node = find(tree, 'docs')
+        self.assertEqual(docs_node['mine'], docs_node['size'])
+        self.assertEqual(find(tree, 'big.bin')['mine'], 0)
+        self.assertEqual(tree['mine'], docs_node['size'])
+        self.assertEqual(result['mine_bytes'], docs_node['size'])
+        by_path = {f['path']: f['mine'] for f in result['top_files']}
+        self.assertFalse(by_path[os.path.join(real_root, 'big.bin')])
+        self.assertTrue(by_path[os.path.join(docs, 'a.txt')])
+
+    def test_mine_is_kept_in_the_other_node(self):
+        result = scan(str(self.root), top_n=1, owner=lambda _p, _st: True)
+        other = [c for c in result['tree']['children'] if c['kind'] == 'other'][0]
+        self.assertEqual(other['mine'], other['size'])
+        self.assertEqual(result['mine_bytes'], result['total_bytes'])
+
+    def test_default_owner_is_the_current_user(self):
+        result = scan(str(self.root))
+        if hasattr(os, 'getuid'):  # the temp tree was written by this user
+            self.assertEqual(result['mine_bytes'], result['total_bytes'])
+
+    def test_windows_folders_are_lstat_ed_and_reparse_points_skipped(self):
+        real_root = os.path.realpath(self.root)
+        docs = os.path.join(real_root, 'docs')
+        empty = os.path.join(real_root, 'empty')
+        real_entry_stat = disk_usage._entry_stat
+
+        def entry_stat(entry):  # what DirEntry.stat() gives on Windows: no st_dev
+            values = list(real_entry_stat(entry))
+            values[2] = 0
+            return os.stat_result(values)
+
+        class WinStat:
+            def __init__(self, st, attrs):
+                self._st = st
+                self.st_file_attributes = attrs
+
+            def __getattr__(self, name):
+                return getattr(self._st, name)
+
+        def dir_stat(entry):
+            st = os.lstat(entry.path)
+            return WinStat(st, disk_usage.FILE_ATTRIBUTE_REPARSE_POINT if entry.path == empty else 0)
+
+        with mock.patch.object(disk_usage, 'IS_WINDOWS', True), \
+                mock.patch.object(disk_usage, '_entry_stat', side_effect=entry_stat), \
+                mock.patch.object(disk_usage, '_dir_stat', side_effect=dir_stat):
+            result = scan(str(self.root), owner=lambda _p, _st: True)
+        self.assertEqual(result['skipped']['mount_count'], 0)
+        self.assertIsNotNone(find(result['tree'], 'docs'))
+        self.assertEqual(find(result['tree'], 'docs')['files'], 3)
+        self.assertIsNone(find(result['tree'], 'empty'))
+        self.assertEqual(result['links_skipped'], 1)
+        self.assertTrue(docs)
+
     def test_virtual_roots_are_skipped_inside_and_refused_as_root(self):
         real_root = os.path.realpath(self.root)
         result = scan(str(self.root), virtual_roots=(os.path.join(real_root, 'docs'),))
