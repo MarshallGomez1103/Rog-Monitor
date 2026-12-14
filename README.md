@@ -160,7 +160,9 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
   hardware; see below).
 - **13 palettes** x light/dark mode: Thomas (default: cool graphite with one accent,
   square indicators, no glow), Magma, Nebula, Ocean, Glacier, Reactor, Graphite, Neon,
-  Sunset, Neon Nights, Cyberpunk, Aurora, and Dawn.
+  Sunset, Neon Nights, Cyberpunk, Aurora, and Dawn. Every palette stays selectable in
+  Settings; the Thomas design system is documented in
+  [docs/design/thomas](docs/design/thomas/README.md).
 - **Interactive history charts**: temperature/power or usage mode (CPU % and GPU % on
   0–100, RAM and swap in GiB on 0..total); hover shows the exact value and how many
   seconds ago it was recorded.
@@ -198,20 +200,26 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
   toast offers **Undo** and puts it back where it was.
 - Draggable modals, full JSON export/import, and configurable text size.
 
-#### Tauri shell (preview, opt-in)
+#### Tauri shell (default when built) and Electron fallback
 
-`desktop/src-tauri/` is a second desktop shell built with Tauri 2 and the system
-WebKitGTK instead of a bundled Chromium. It loads the **same renderer** and the
-same Python backend, and answers the same 67 IPC channels as `desktop/main.js`
+`desktop/src-tauri/` is a desktop shell built with Tauri 2 and the system WebKitGTK
+instead of a bundled Chromium. It loads the **same renderer** and the same Python
+backend, and answers the same 67 IPC channels as `desktop/main.js`
 (`renderer/tauri-bridge.js` defines `window.rog` with the exact preload API;
-`desktop/test/tauri-bridge.test.js` checks that). Electron stays the default
-until the Tauri shell has been used on real hardware.
+`desktop/test/tauri-bridge.test.js` checks that).
 
-- Measured in CI conditions (Xvfb, no GPU, same 40 s window, `scripts/measure.py`,
-  PSS of the whole process tree): **~240 MB** for Tauri vs **~437 MB** for Electron.
-  On a real GPU both numbers change; re-measure with `scripts/measure.py --pid`.
-- Build and run: `cd desktop/src-tauri && cargo build --release && ./target/release/rog-monitor`
-  (needs `webkit2gtk-4.1` and `libayatana-appindicator3`; see `desktop/src-tauri/README.md`).
+- `desktop/start.sh` (and the app-menu entry) runs the Tauri shell when
+  `desktop/src-tauri/target/release/rog-monitor` is built, and Electron otherwise.
+  `ROG_SHELL=electron` forces Electron; `ROG_SHELL=tauri` fails with a hint when the
+  Tauri shell is not built.
+- `scripts/install-desktop.sh` builds it when `cargo` and the WebKitGTK 4.1 headers are
+  installed (`--electron` skips it); if they are missing or the build fails, the app
+  uses Electron and the installer says what to install.
+- Measured under Xvfb (1600x1000, no GPU), PSS of the whole process tree: **249 MB** for
+  Tauri vs **427 MB** for Electron. On a real GPU both numbers change; re-measure with
+  `scripts/measure.py --pid`.
+- Manual build: `cd desktop/src-tauri && cargo build --release` (needs `webkit2gtk-4.1`
+  and `libayatana-appindicator3`; see `desktop/src-tauri/README.md`).
 
 #### Widget states and NO DATA
 
@@ -354,6 +362,17 @@ nothing). Run it again after any update that changes `VERSION`: until you do,
 privileged actions are refused, and the app offers **REINSTALL / REPAIR** under
 **System -> Maintenance**. Why root only runs installed copies:
 [docs/adr/0001-privilege-boundary.md](docs/adr/0001-privilege-boundary.md).
+
+**Passwordless helpers (opt-in).** `sudo bash scripts/install-system.sh --passwordless`
+(or answering yes to its one question) creates the `rog-monitor` group, adds you to it and
+installs `/etc/polkit-1/rules.d/49-rog-monitor.rules`, so power limits, GPU clock offsets and
+system settings (`rog-ctl.sh`) stop asking for the password in your local active session.
+The risk: any program running as a member of that group in the local active session can call
+those three root helpers without a password. They still validate their arguments and only
+accept the allowlisted values and limits, they are root-owned copies in
+`/usr/local/libexec/rog-monitor/`, and fan calibration and asusd setup still ask. Undo it
+with `sudo bash scripts/install-system.sh --no-passwordless` or the safe-mode uninstall.
+Details: [SECURITY.md](SECURITY.md).
 
 **Updating to v22:** several root-side scripts changed in v22 (for example
 `rog-profile-sync.sh`, which holds the fan watchdog). During development they changed
