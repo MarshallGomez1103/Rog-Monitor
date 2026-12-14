@@ -7,7 +7,8 @@ background internet calls, and no root access for the main monitoring path.
 > ⚠️ **Early release — actively improving.** ROG Monitor is used daily and works,
 > but it is still evolving: expect bugs, rough edges, and fast-moving features.
 > **Linux first**. The terminal UI also runs read-only on Windows (see
-> [Windows (terminal UI)](#windows-terminal-ui)); a Windows desktop app is listed
+> [Windows (terminal UI)](#windows-terminal-ui)) and macOS (see
+> [macOS (terminal UI)](#macos-terminal-ui)); desktop apps for both are listed
 > in the [roadmap](docs/roadmap.md). The project is tested mostly on ASUS ROG hardware;
 > unsupported machines degrade to read-only instead of guessing. Privileged
 > actions for power, fans, and firmware are designed to be reversible, but use
@@ -98,6 +99,34 @@ with *Options -> Remote Web Server* turned on (default `http://127.0.0.1:8085`).
 ROG Monitor reads its `data.json` on localhost only; set `ROG_LHM_URL` to change
 the address, or to an empty value to turn it off. Config and history go under
 `%APPDATA%\rog-monitor` and `%LOCALAPPDATA%\rog-monitor`.
+
+## macOS (terminal UI)
+
+The terminal UI runs on macOS (Apple Silicon and Intel) as a **read-only** monitor.
+It reads macOS itself through `ctypes` on `libSystem` and the IOKit registry (no
+extra Python packages besides `rich`, no root), and it never changes anything:
+`p` and `g` only show a notice, and `--desktop` says the desktop app is Linux-only.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+PYTHONPATH=src .venv/bin/python -m rog_monitor          # or --once / --json
+```
+
+What you get: CPU usage (total and per core; the clock speed only on Intel Macs),
+RAM as Activity Monitor counts it (app + wired + compressed), swap, load average,
+uptime, local volumes (`/` is the whole APFS container, like "Macintosh HD" in
+Finder), network (Wi-Fi and Ethernet), battery (charge, watts, cycle count and
+health), processes (other users' processes, such as `WindowServer` and
+`kernel_task`, come from `ps` every 3 s) and GPU usage (Apple Silicon, AMD or Intel).
+
+**Not exposed**: CPU and GPU temperatures, fan RPM and CPU/GPU watts. macOS only
+gives them to root (`powermetrics`) or through the private SMC interface, so the
+TUI says "not exposed by macOS without root" and never runs `sudo`. Config and
+history use the same paths as on Linux, `~/.config/rog-monitor` and
+`~/.local/share/rog-monitor` (or `$XDG_CONFIG_HOME` / `$XDG_DATA_HOME`). Covered by
+mocked tests and by the `tui-macos` CI job on GitHub's macOS runners; not yet tried
+on a real Mac.
 
 ## Security at a glance
 
@@ -381,6 +410,10 @@ without a `VERSION` bump and the app could not tell your installed copies were o
 bumps `VERSION`, so the app now asks you to reinstall them. After updating, run
 `sudo bash scripts/install-system.sh` once; otherwise the root service keeps the
 previous behavior.
+
+**Updating to v24:** `VERSION` is now 24.0.0, so the app asks once more for
+`sudo bash scripts/install-system.sh`; it also installs the new polkit policy for the
+root-owned helpers. The terminal UI on Windows and macOS needs none of this.
 
 Run it with:
 
