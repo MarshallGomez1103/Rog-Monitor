@@ -267,3 +267,65 @@ test('onFrame gets every frame, even while a write is in flight, and its errors 
   release();
   await first;
 });
+
+function kickSignal(seconds, bpm = 120) {
+  const sr = 22050;
+  const total = sr * seconds;
+  const sig = new Float64Array(total);
+  for (let t = 0; t < seconds; t += 60 / bpm) {
+    const at = Math.round(t * sr);
+    for (let i = 0; i < sr * 0.12 && at + i < total; i++) sig[at + i] += 0.8 * Math.sin(2 * Math.PI * 60 * i / sr) * Math.exp(-i / (sr * 0.03));
+  }
+  return sig;
+}
+
+test('beat mode: the brightness never waits behind a slow colour write', async () => {
+  let clock = 1000;
+  const bright = [];
+  const colours = [];
+  const engine = createMusicEngine({
+    baseState: { colour: 'ff0000' },
+    options: { band: 'kick', rainbow: true },
+    now: () => clock,
+    writeBrightness: async (b) => { bright.push([clock, b]); return true; },
+    // a colour write that never finishes (asusctl can take about a second)
+    writeColour: (w) => { colours.push(w.colour); return new Promise(() => {}); },
+  });
+  const sig = kickSignal(12);
+  const step = engine.blockBytes / 2;
+  for (let i = 0; i < sig.length; i += step) {
+    engine.feed(pcm((k) => sig[i + k] || 0, step));
+    await new Promise((r) => setImmediate(r));
+    clock += step / 22050 * 1000;
+  }
+  assert.equal(colours.length, 1, 'one colour write in flight at most');
+  const late = bright.filter(([t]) => t > 9000).map(([, b]) => b);
+  assert.ok(late.includes('high') && late.includes('low'), `brightness kept pulsing: ${late.join(',')}`);
+});
+
+test('beat mode with one zone and no rainbow: only the brightness pulses, the colour stays', async () => {
+  let clock = 1000;
+  const colours = [];
+  const engine = createMusicEngine({
+    baseState: { colour: '00ff88' },
+    options: { band: 'auto' },
+    now: () => clock,
+    writeBrightness: async () => true,
+    writeColour: async (w) => { colours.push(w.colour); return { ok: true }; },
+  });
+  assert.equal(engine.blockBytes, 1024 * 2);
+  const sig = kickSignal(10);
+  for (let i = 0; i < sig.length; i += 1024) {
+    const p = engine.feed(pcm((k) => sig[i + k] || 0, 1024));
+    if (p) await p;
+    clock += 46;
+  }
+  assert.deepEqual([...new Set(colours)], ['00ff88']);
+});
+
+test('block size: long blocks for the classic mode and for zones', () => {
+  const opts = { writeBrightness: async () => true, writeColour: async () => ({ ok: true }) };
+  assert.equal(createMusicEngine({ ...opts, options: { band: 'peak' } }).blockBytes, 4096);
+  assert.equal(createMusicEngine({ ...opts, options: { band: 'auto', zones: true }, zoneIds: ['1', '2'] }).blockBytes, 4096);
+  assert.equal(createMusicEngine({ ...opts, options: { band: 'auto' } }).blockBytes, 2048);
+});

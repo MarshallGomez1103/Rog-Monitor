@@ -1089,7 +1089,7 @@ async function startMusicMode(baseState, rawOptions) {
   let buffer = Buffer.alloc(0);
   proc.stdout.on('data', (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
-    if (buffer.length < 4096) return;
+    if (buffer.length < engine.blockBytes) return;
     const block = buffer;
     buffer = Buffer.alloc(0);
     if (!musicMode.active || musicMode.engine !== engine) return;

@@ -16,11 +16,22 @@
  * If a write with --zone fails, zones are turned off for the rest of the
  * session (back to 1 zone) and it is not retried: we never insist on a command
  * the keyboard rejected.
+ *
+ * Beat modes (a band is chosen): the pulse is the brightness, so it has its own lane.
+ * A colour write takes about a second; if the brightness waited behind it the
+ * keyboard would change about once a second, whatever the beat. Here each kind of
+ * write has its own lane: never two writes of the same kind in flight, brightness at
+ * least BRIGHT_GAP_MS apart, colour at least minGapMs apart. With one zone and no
+ * rainbow the colour stays the base colour (only the brightness pulses), and blocks
+ * are half as long (BEAT_BLOCK_BYTES) so a beat reaches the keyboard sooner.
  */
 const Z = require('./renderer/aura-zones-model');
 const B = require('./renderer/aura-beat-model');
 
 const MIN_GAP_MS = 90;
+const BRIGHT_GAP_MS = 40;
+const BLOCK_BYTES = 4096; // 2048 samples, ~93 ms at 22050 Hz
+const BEAT_BLOCK_BYTES = 2048; // ~46 ms: beat mode with one zone
 
 function readPcm(buffer, maxSamples) {
   const length = buffer.length - (buffer.length % 2);
@@ -65,6 +76,11 @@ function createMusicEngine(opts) {
     lastFrameTs: null,
     edges: null,
     bassEdges: null,
+    // beat modes: one lane per kind of write
+    brightApplying: false,
+    lastBrightTs: -Infinity,
+    colourApplying: false,
+    lastColourTs: -Infinity,
   };
 
   function zoneCount() {
@@ -131,8 +147,8 @@ function createMusicEngine(opts) {
     }
     if (options.rainbow) st.phase = Z.advancePhase(st.phase, dt, beat.beat);
     if (n === 1 && !options.rainbow) {
-      const f = Z.singleZoneFrame(beat.level, base.colour);
-      return { brightness: f.brightness, colours: [f.colour] };
+      // Only the brightness follows the beat; the colour stays put (no slow writes).
+      return { brightness: Z.brightnessForLevel(beat.level), colours: [base.colour || 'ff5500'] };
     }
     return {
       brightness: Z.brightnessForLevel(beat.level),
@@ -168,18 +184,59 @@ function createMusicEngine(opts) {
           st.lastBrightness = frame.brightness;
         } else if (res && res.zoneFailed && zoneIds.length) {
           // The keyboard rejected --zone: a single zone from now on, no retries.
-          zoneIds = [];
-          st.written = [];
-          st.edges = null;
-          st.agcMax = null;
-          st.smooth = null;
-          st.hold = null;
-          if (typeof opts.onZonesDisabled === 'function') opts.onZonesDisabled();
+          disableZones();
         }
       }
     } finally {
       st.applying = false;
     }
+  }
+
+  function disableZones() {
+    zoneIds = [];
+    st.written = [];
+    st.edges = null;
+    st.agcMax = null;
+    st.smooth = null;
+    st.hold = null;
+    if (typeof opts.onZonesDisabled === 'function') opts.onZonesDisabled();
+  }
+
+  // Beat modes: brightness and colour in separate lanes (see the header).
+  function writeLanes(frame, ts) {
+    const jobs = [];
+    if (!st.brightApplying && ts - st.lastBrightTs >= BRIGHT_GAP_MS && frame.brightness !== st.lastBrightness) {
+      st.brightApplying = true;
+      st.lastBrightTs = ts;
+      jobs.push((async () => {
+        try {
+          if (await opts.writeBrightness(frame.brightness)) st.lastBrightness = frame.brightness;
+        } finally {
+          st.brightApplying = false;
+        }
+      })());
+    }
+    const idx = st.colourApplying || ts - st.lastColourTs < minGap ? -1 : Z.pickZoneWrite(frame.colours, st.written);
+    if (idx >= 0) {
+      st.colourApplying = true;
+      st.lastColourTs = ts;
+      const zone = zoneIds.length ? zoneIds[idx] : null;
+      jobs.push((async () => {
+        try {
+          const res = await opts.writeColour({ zone, colour: frame.colours[idx], brightness: frame.brightness });
+          if (res && res.ok) {
+            st.written[idx] = frame.colours[idx];
+            // The colour apply also set a (by now old) brightness: write it again next block.
+            st.lastBrightness = null;
+          } else if (res && res.zoneFailed && zoneIds.length) {
+            disableZones();
+          }
+        } finally {
+          st.colourApplying = false;
+        }
+      })());
+    }
+    return jobs.length ? Promise.all(jobs).then(() => {}) : null;
   }
 
   // One PCM block (s16le mono). The analysis runs on every block (continuous smoothing
@@ -205,6 +262,7 @@ function createMusicEngine(opts) {
     if (typeof opts.onFrame === 'function') {
       try { opts.onFrame(frame); } catch (_) { /* never stops the keyboard */ }
     }
+    if (tracker) return writeLanes(frame, ts);
     if (st.applying || ts - st.lastApplyTs < minGap) return null;
     return writeFrame(frame, ts);
   }
@@ -213,9 +271,11 @@ function createMusicEngine(opts) {
     feed,
     computeFrame,
     get zoneIds() { return zoneIds.slice(); },
+    // Bytes of PCM per block: shorter in beat mode with one zone (lower latency).
+    get blockBytes() { return tracker && zoneIds.length < 2 ? BEAT_BLOCK_BYTES : BLOCK_BYTES; },
     get options() { return { ...options }; },
     get state() { return st; },
   };
 }
 
-module.exports = { createMusicEngine, readPcm, MIN_GAP_MS };
+module.exports = { createMusicEngine, readPcm, MIN_GAP_MS, BRIGHT_GAP_MS, BLOCK_BYTES, BEAT_BLOCK_BYTES };
