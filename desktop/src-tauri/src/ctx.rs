@@ -31,7 +31,8 @@ pub struct Ctx {
     pub app_env: HashMap<String, String>,
     /// Same as app_env + PYTHONPATH=<repo>/src.
     pub py_env: HashMap<String, String>,
-    /// Environment for pkexec: only the system PATH.
+    /// Environment for pkexec: the app environment with PATH set to the system directories
+    /// (pkexec cleans the environment anyway).
     pub priv_env: HashMap<String, String>,
     pub config_dir: PathBuf,
     pub data_dir: PathBuf,

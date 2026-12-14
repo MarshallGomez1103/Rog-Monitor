@@ -91,3 +91,51 @@ test('ROG_SHELL=tauri with a build runs Tauri', () => {
   assert.strictEqual(r.status, 0, r.stderr);
   assert.match(r.stdout, /^TAURI --minimized$/m);
 });
+
+function staleTree(what) {
+  const t = tree();
+  const bin = path.join(t.desk, 'src-tauri', 'target', 'release', 'rog-monitor');
+  const old = new Date(Date.now() - 3600 * 1000);
+  fs.utimesSync(bin, old, old);
+  if (what === 'renderer') {
+    fs.mkdirSync(path.join(t.desk, 'renderer'));
+    fs.writeFileSync(path.join(t.desk, 'renderer', 'app.js'), '// newer than the build\n');
+  } else {
+    fs.writeFileSync(path.join(t.root, 'VERSION'), '24.0.0\n');
+  }
+  return t;
+}
+
+test('a Tauri build older than renderer/ falls back to Electron with a rebuild hint', () => {
+  const t = staleTree('renderer');
+  const r = run(t);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^ELECTRON /m);
+  assert.doesNotMatch(r.stdout, /TAURI/);
+  assert.match(r.stderr, /older than this checkout/);
+  assert.match(r.stderr, /cargo build --release/);
+});
+
+test('a Tauri build older than VERSION falls back to Electron', () => {
+  const r = run(staleTree('version'));
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^ELECTRON /m);
+});
+
+test('ROG_SHELL=tauri still runs an outdated build', () => {
+  const r = run(staleTree('renderer'), { ROG_SHELL: 'tauri' });
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^TAURI --minimized$/m);
+  assert.strictEqual(r.stderr, '');
+});
+
+test('a Tauri build newer than the checkout is used', () => {
+  const t = tree();
+  fs.mkdirSync(path.join(t.desk, 'renderer'));
+  const old = new Date(Date.now() - 3600 * 1000);
+  fs.writeFileSync(path.join(t.desk, 'renderer', 'app.js'), '//\n');
+  fs.utimesSync(path.join(t.desk, 'renderer', 'app.js'), old, old);
+  fs.utimesSync(path.join(t.desk, 'renderer'), old, old);
+  const r = run(t);
+  assert.match(r.stdout, /^TAURI --minimized$/m);
+});

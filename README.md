@@ -367,6 +367,7 @@ privileged actions are refused, and the app offers **REINSTALL / REPAIR** under
 (or answering yes to its one question) creates the `rog-monitor` group, adds you to it and
 installs `/etc/polkit-1/rules.d/49-rog-monitor.rules`, so power limits, GPU clock offsets and
 system settings (`rog-ctl.sh`) stop asking for the password in your local active session.
+In that list, `rog-ctl.sh` covers reapplying the saved fan curves (`fans-restart`), the thermal guardian (on/off, mode and limits), the battery charge limit and SMART reads of any disk.
 The risk: any program running as a member of that group in the local active session can call
 those three root helpers without a password. They still validate their arguments and only
 accept the allowlisted values and limits, they are root-owned copies in
