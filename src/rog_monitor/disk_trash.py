@@ -46,6 +46,9 @@ PROTECTED = frozenset({
 # Folders whose whole content is never moved (package managers and the OS own them).
 PROTECTED_TREES = ('/bin', '/boot', '/dev', '/etc', '/lib', '/lib32', '/lib64', '/libx32', '/proc',
                    '/run', '/sbin', '/sys', '/usr', '/var/lib', '/System', '/Library')
+# Real disks inside a protected tree: udisks mounts them at /run/media/<user>/<label>. The
+# folders that hold them (and each mount point) stay protected; the files on the disk do not.
+OPEN_TREES = ('/run/media',)
 
 
 class TrashError(Exception):
@@ -57,6 +60,14 @@ class TrashError(Exception):
 def _under(path: str, top: str) -> bool:
     top = top.rstrip('/') or '/'
     return path == top or path.startswith(top + '/') if top != '/' else True
+
+
+def _protected_tree(path: str) -> bool:
+    for top in OPEN_TREES:
+        if _under(path, top):
+            # /run/media and /run/media/<user> are never moved; deeper paths follow the other rules
+            return path.count('/') <= top.count('/') + 1
+    return any(_under(path, t) for t in PROTECTED_TREES)
 
 
 def _home() -> str:
@@ -94,7 +105,7 @@ def validate(path: object, root: object) -> tuple[str, os.stat_result]:
     parent = os.path.dirname(path)
     if os.path.realpath(parent) != parent:
         raise TrashError('symlink_parent')  # a link above it could point anywhere
-    if path in PROTECTED or path == _home() or any(_under(path, t) for t in PROTECTED_TREES):
+    if path in PROTECTED or path == _home() or _protected_tree(path):
         raise TrashError('protected')
     if _is_trash_path(path):
         raise TrashError('in_trash')

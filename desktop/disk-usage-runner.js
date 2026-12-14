@@ -9,13 +9,17 @@ const { StringDecoder } = require('string_decoder');
 const { createParserState, parseNdjson } = require('./backend-bridge');
 
 const VIRTUAL_ROOTS = ['/proc', '/sys', '/dev', '/run'];
+// Real disks inside a virtual root: udisks mounts secondary and removable disks at
+// /run/media/<user>/<label>.
+const REAL_UNDER_VIRTUAL = ['/run/media'];
 const MAX_PATH_LENGTH = 4096;
 const RESULT_MAX_BUFFER = 32 * 1024 * 1024; // the trimmed tree weighs < 1 MB; ample headroom
 const KILL_GRACE_MS = 3000;
 const HARD_TIMEOUT_MS = 180000; // the scanner stops on its own at 120 s; this is the safety net
 
+const under = (p, roots) => roots.some((v) => p === v || p.startsWith(v + '/'));
 function isVirtual(p) {
-  return VIRTUAL_ROOTS.some((v) => p === v || p.startsWith(v + '/'));
+  return !under(p, REAL_UNDER_VIRTUAL) && under(p, VIRTUAL_ROOTS);
 }
 
 // Validates the chosen folder: string, absolute, no NUL, exists and is a directory
@@ -139,4 +143,4 @@ function createDiskScanManager(opts) {
   return { start, cancel, isRunning: () => !!current };
 }
 
-module.exports = { VIRTUAL_ROOTS, validateScanPath, cleanProgress, createDiskScanManager, isVirtual };
+module.exports = { VIRTUAL_ROOTS, REAL_UNDER_VIRTUAL, validateScanPath, cleanProgress, createDiskScanManager, isVirtual };

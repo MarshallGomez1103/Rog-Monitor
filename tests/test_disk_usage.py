@@ -41,6 +41,19 @@ class Helpers(unittest.TestCase):
         self.assertFalse(is_virtual('/process'))
         self.assertFalse(is_virtual('/home/run'))
 
+    def test_disks_mounted_by_udisks_under_run_media_are_real(self):
+        self.assertTrue(is_virtual('/run'))
+        self.assertTrue(is_virtual('/run/user/1000'))
+        self.assertFalse(is_virtual('/run/media'))
+        self.assertFalse(is_virtual('/run/media/me/Data'))
+        self.assertTrue(is_virtual('/run/mediaX'))
+
+    def test_mount_containers(self):
+        for path in ('/run/media', '/run/media/me', '/media', '/media/me', '/mnt'):
+            self.assertTrue(disk_usage.is_mount_container(path), path)
+        for path in ('/', '/home', '/mnt/disk', '/run/media/me/Data', '/run'):
+            self.assertFalse(disk_usage.is_mount_container(path), path)
+
     def test_allocated_size_prefers_blocks(self):
         self.assertEqual(allocated_size(mock.Mock(st_blocks=8, st_size=1)), 4096)
         st = mock.Mock(spec=['st_size'], st_size=123)
@@ -166,6 +179,28 @@ class ScanTree(unittest.TestCase):
         self.assertEqual(result['skipped']['mounts'], [other])
         self.assertIsNone(find(result['tree'], 'docs'))
         self.assertEqual(result['files'], 1)
+
+    def test_a_mount_folder_enters_the_disks_mounted_in_it(self):
+        real_root = os.path.realpath(self.root)
+        other = os.path.join(real_root, 'docs')
+        real = disk_usage._entry_stat
+
+        def fake(entry):
+            st = real(entry)
+            if entry.path == other or entry.path.startswith(other + '/'):
+                values = list(st)
+                values[2] = st.st_dev + 1  # the disk mounted at docs
+                return os.stat_result(values)
+            return st
+
+        with mock.patch.object(disk_usage, '_entry_stat', side_effect=fake), \
+                mock.patch.object(disk_usage, 'is_mount_container', side_effect=lambda p: p == real_root):
+            result = scan(str(self.root))
+        self.assertEqual(result['skipped']['mount_count'], 0)
+        self.assertIsNotNone(find(result['tree'], 'docs'))
+        # inside that disk, folders on its own filesystem are walked as usual
+        self.assertEqual(result['files'], 4)
+        self.assertEqual(find(result['tree'], 'docs')['files'], 3)
 
     def test_mine_bytes_follow_the_owner_check(self):
         real_root = os.path.realpath(self.root)

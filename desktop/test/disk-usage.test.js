@@ -509,3 +509,56 @@ test('UI: a folder can be moved from inside it; refusals are explained and nothi
   await old.q('#du-confirm-yes').dispatch('click');
   assert.equal(old.q('#du-status').textContent, 'T:du.err_unavailable');
 });
+
+test('helpers: file type of a name, bar widths and the disks offered as shortcuts', () => {
+  assert.equal(M.extensionOf('Movie.MKV'), 'mkv');
+  assert.equal(M.extensionOf('.bashrc'), '');
+  assert.equal(M.extensionOf('weird.ext-with-dash'), '');
+  assert.equal(M.fileCategory('song.flac'), 'audio');
+  assert.equal(M.fileCategory('noext'), 'other');
+  assert.deepEqual([...M.barWidths([200, 100, 0])], [100, 50, 0.5]);
+  assert.deepEqual([...M.barWidths([])], []);
+  assert.deepEqual([...M.barWidths([0, 0])], [0, 0]);
+  const disks = M.diskShortcuts([
+    { mount: '/', label: 'root', used_gb: 100, total_gb: 500 },
+    { mount: '/run/media/me/Data', label: 'Data', used_gb: 1, total_gb: 2 },
+    { mount: '/', label: 'dup' },
+    { mount: '/run/user/1000/doc' },
+    { mount: '/proc' },
+    { mount: 'relative' },
+    null,
+  ]);
+  assert.deepEqual(disks.map((d) => d.mount), ['/', '/run/media/me/Data']);
+  assert.equal(disks[0].used, 100e9);
+  assert.equal(disks[1].label, 'Data');
+});
+
+test('UI: a mounted disk scans in one click; files, bars and the type view are coloured by type', async () => {
+  const b = browser();
+  b.window.RogDiskUsage.setDisks([{ mount: '/', label: 'root', used_gb: 10, total_gb: 20 },
+    { mount: '/run/media/me/Data', label: 'Data', used_gb: 1, total_gb: 2 }]);
+  b.window.RogDiskUsage.open();
+  const shortcuts = b.qa('.du-disk');
+  assert.equal(shortcuts.length, 2);
+  assert.match(shortcuts[1].getAttribute('aria-label'), /du\.scan_disk/);
+  await shortcuts[1].dispatch('click');
+  assert.deepEqual(b.calls, [['start', '/run/media/me/Data']]);
+  assert.equal(b.qa('.du-disk').length, 0); // while scanning only Cancel is offered
+  b.subs.done({ id: 1, ok: true, result: RESULT });
+  // file blocks carry the colour of their type
+  const files = b.qa('.du-blk.du-file');
+  assert.ok(files.length > 0);
+  assert.ok(files.every((n) => /du-cat-[a-z]+/.test(n.className)));
+  // every list row has a bar; the biggest is full width
+  const rows = b.qa('.du-list')[0].children;
+  assert.ok(rows.every((li) => li.querySelector('.du-bar')));
+  assert.equal(rows[0].querySelector('.du-bar i').style.width, '100%');
+  // types view: blocks and legend by type
+  await b.qa('.du-view')[1].dispatch('click');
+  assert.ok(b.qa('.du-types .du-blk').every((n) => /du-cat-/.test(n.className)));
+  assert.ok(b.qa('.du-cats .du-sw').length >= 1);
+  assert.ok(b.qa('.du-list')[0].children.every((li) => li.querySelector('.du-bar')));
+  // a new list of disks redraws the open window
+  b.window.RogDiskUsage.setDisks([{ mount: '/home', label: 'home' }]);
+  assert.equal(b.qa('.du-disk').length, 1);
+});

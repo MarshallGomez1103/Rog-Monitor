@@ -92,6 +92,16 @@ class LinuxTrash(unittest.TestCase):
                 validate(str(self.root / 'Videos' / 'keep.mkv'), str(self.root))
         self.assertEqual(ctx.exception.reason, 'not_mine')
 
+    def test_files_on_disks_under_run_media_are_not_system_files(self):
+        self.assertTrue(disk_trash._protected_tree('/run/user/1000/x'))
+        self.assertTrue(disk_trash._protected_tree('/run/media'))
+        self.assertTrue(disk_trash._protected_tree('/run/media/me'))
+        self.assertFalse(disk_trash._protected_tree('/run/media/me/Data'))  # its mount point check still applies
+        self.assertFalse(disk_trash._protected_tree('/run/media/me/Data/Games/old.iso'))
+        with self.assertRaises(TrashError) as ctx:
+            validate('/run/media/me', '/run/media')
+        self.assertEqual(ctx.exception.reason, 'protected')
+
     def test_items_already_in_a_trash_are_refused(self):
         bad = self.root / '.Trash-1000' / 'files' / 'x'
         bad.parent.mkdir(parents=True)

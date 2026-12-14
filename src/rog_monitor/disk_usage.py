@@ -3,7 +3,9 @@
 Walks one folder with ``os.scandir`` iteratively (explicit stack, no recursion limit and only
 one directory handle open at a time), sums *allocated* sizes from ``lstat`` (``st_blocks * 512``
 where the platform reports blocks), never follows symlinks, stays on the starting filesystem
-(``st_dev``) and skips the virtual trees /proc, /sys, /dev and /run. Permission errors are
+(``st_dev``) and skips the virtual trees /proc, /sys, /dev and /run (except /run/media, where
+udisks mounts real disks). Scanning a mount folder itself (/run/media/<user>, /media, /mnt)
+enters each disk mounted right under it. Permission errors are
 counted, not raised. A time budget, an entry budget and a cancel callback stop the walk early;
 the partial tree is still returned (``partial: true`` + ``stop_reason``).
 
@@ -38,11 +40,18 @@ from typing import Callable
 
 SCHEMA = 1
 VIRTUAL_ROOTS = ('/proc', '/sys', '/dev', '/run')
+# Real filesystems that live under a virtual root: udisks mounts secondary and removable disks
+# at /run/media/<user>/<label>.
+REAL_UNDER_VIRTUAL = ('/run/media',)
+# Folders whose only job is to hold mount points. Scanning one of them (or /run/media/<user>,
+# /media/<user>) enters the disks mounted right under it instead of skipping them.
+MOUNT_CONTAINERS = ('/run/media', '/media', '/mnt')
+USER_MOUNT_CONTAINERS = ('/run/media', '/media')  # these hold one folder per user
 IS_WINDOWS = os.name == 'nt'
 FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 DEFAULT_TOP_N = 20
 DEFAULT_MAX_DEPTH = 12
-DEFAULT_MAX_NODES = 8000
+DEFAULT_MAX_NODES = 20000
 DEFAULT_MAX_SECONDS = 120.0
 DEFAULT_MAX_ENTRIES = 5_000_000
 TOP_FILES = 50
@@ -113,21 +122,34 @@ def extension_of(name: str) -> str:
     return ext
 
 
+def _under(path: str, roots) -> bool:
+    return any(path == r or path.startswith(r + '/') for r in roots)
+
+
 def is_virtual(path: str, virtual_roots=VIRTUAL_ROOTS) -> bool:
-    return any(path == v or path.startswith(v + '/') for v in virtual_roots)
+    if _under(path, REAL_UNDER_VIRTUAL):
+        return False
+    return _under(path, virtual_roots)
+
+
+def is_mount_container(path: str) -> bool:
+    """/run/media, /media, /mnt and the per-user folders /run/media/<user>, /media/<user>."""
+    return path in MOUNT_CONTAINERS or os.path.dirname(path) in USER_MOUNT_CONTAINERS
 
 
 class _Frame:
-    __slots__ = ('path', 'name', 'depth', 'pending', 'own', 'own_mine', 'files', 'files_mine',
+    __slots__ = ('path', 'name', 'depth', 'dev', 'pending', 'own', 'own_mine', 'files', 'files_mine',
                  'dirs', 'dirs_mine', 'heap', 'other_size', 'other_mine', 'other_count', 'children',
                  'total_files', 'total_dirs', 'seq')
 
-    def __init__(self, path: str, name: str, depth: int, own: int, own_mine: bool = False):
+    def __init__(self, path: str, name: str, depth: int, own: int, own_mine: bool = False,
+                 dev: int = 0):
         self.path = path
         self.name = name
         self.depth = depth
-        # subfolders to visit: (name, own size, own size is mine) — None = not read yet
-        self.pending: list[tuple[str, int, bool]] | None = None
+        self.dev = dev  # filesystem of this folder: subfolders on another one are mount points
+        # subfolders to visit: (name, own size, own size is mine, st_dev) — None = not read yet
+        self.pending: list[tuple[str, int, bool, int]] | None = None
         self.own = own  # size of the directory itself (its blocks)
         self.own_mine = own if own_mine else 0
         self.files = 0  # bytes of direct files
@@ -187,6 +209,7 @@ class DiskScanner:
         self._started = 0.0
         self._last_progress = 0.0
         self._current = ''
+        self.cross_mounts = False
 
     # ---------------------------------------------------------------- helpers
     def _error(self, exc: OSError, path: str) -> None:
@@ -265,7 +288,7 @@ class DiskScanner:
 
     def _read_dir(self, frame: _Frame) -> None:
         """List a directory once: files are accounted now, subfolders queued."""
-        pending: list[tuple[str, int, bool]] = []
+        pending: list[tuple[str, int, bool, int]] = []
         frame.pending = pending
         try:
             it = os.scandir(frame.path)
@@ -300,7 +323,7 @@ class DiskScanner:
                         if is_reparse_point(st):
                             self.skipped_links += 1  # junction or mounted folder: never entered
                             continue
-                    if st.st_dev != self.root_dev:
+                    if st.st_dev != frame.dev and not (self.cross_mounts and is_mount_container(frame.path)):
                         self.skipped_mount_count += 1
                         if len(self.skipped_mounts) < MAX_SAMPLES:
                             self.skipped_mounts.append(entry.path)
@@ -310,7 +333,8 @@ class DiskScanner:
                             self.skipped_virtual.append(entry.path)
                         continue
                     # name + the subfolder's own size (so the lstat is not repeated)
-                    pending.append((entry.name, allocated_size(st), bool(self.is_mine(entry.path, st))))
+                    pending.append((entry.name, allocated_size(st), bool(self.is_mine(entry.path, st)),
+                                    st.st_dev))
                 else:
                     self._add_file(frame, entry.name, frame.path, st)
 
@@ -356,11 +380,12 @@ class DiskScanner:
         root_mine = bool(self.is_mine(root, st))
         self.root = root
         self.root_dev = st.st_dev
+        self.cross_mounts = is_mount_container(root)
         self._started = self.clock()
         self._last_progress = self._started
         self.dirs = 1
         self.entries = 0
-        root_frame = _Frame(root, root, 0, allocated_size(st), root_mine)
+        root_frame = _Frame(root, root, 0, allocated_size(st), root_mine, st.st_dev)
         self.bytes += root_frame.own
         self.mine_bytes += root_frame.own_mine
         stack = [root_frame]
@@ -371,8 +396,8 @@ class DiskScanner:
                 self._current = frame.path
                 self._read_dir(frame)
             if frame.pending and not self._stop and not self._check_budget():
-                name, own, own_mine = frame.pending.pop()
-                child = _Frame(os.path.join(frame.path, name), name, frame.depth + 1, own, own_mine)
+                name, own, own_mine, dev = frame.pending.pop()
+                child = _Frame(os.path.join(frame.path, name), name, frame.depth + 1, own, own_mine, dev)
                 self.dirs += 1
                 self.bytes += child.own
                 self.mine_bytes += child.own_mine
