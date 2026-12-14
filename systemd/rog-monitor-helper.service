@@ -1,0 +1,14 @@
+[Unit]
+Description=ROG Monitor resident helper (polkit-checked, three allowlisted root helpers)
+Requires=rog-monitor-helper.socket
+After=rog-monitor-helper.socket
+
+[Service]
+Type=simple
+# -I -S: no user site, no PYTHON* variables, standard library only.
+ExecStart=/usr/bin/python3 -I -S /usr/local/libexec/rog-monitor/rog-helperd.py
+# It exits by itself after two idle minutes; the socket starts it again on the next request.
+# Same reach as the helpers under pkexec (they write /sys, /etc/rog-monitor and call
+# systemctl), so only conservative hardening:
+NoNewPrivileges=yes
+PrivateTmp=yes

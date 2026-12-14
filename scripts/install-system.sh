@@ -69,7 +69,7 @@ HELPERS=(
     apply-power-control.sh apply-gpu-clocks.sh calibrate-fans.sh
     enable-asusd.sh enable-cpu-power.sh
     rog-profile-sync.sh rog-thermal-guardian.sh rog-power-source.sh
-    rog-battery-limit.sh rog-monitor-safe-mode.sh rog-amdgpu.sh
+    rog-battery-limit.sh rog-monitor-safe-mode.sh rog-amdgpu.sh rog-helperd.py
 )
 
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -96,7 +96,8 @@ esac
 # Origen: ningún symlink (root no debe leer un archivo ajeno vía un enlace del repo).
 need_file() { [[ -f "$1" && ! -L "$1" ]] || die "falta (o es un symlink): $1"; }
 for h in "${HELPERS[@]}"; do need_file "$REPO/scripts/$h"; done
-for f in rog-profile-sync.service rog-thermal-guardian.service rog-battery-limit.service rog-power-source.service; do
+for f in rog-profile-sync.service rog-thermal-guardian.service rog-battery-limit.service rog-power-source.service \
+         rog-monitor-helper.service rog-monitor-helper.socket; do
     need_file "$REPO/systemd/$f"
 done
 need_file "$REPO/scripts/rog-battery-limit-resume.sh"
@@ -160,6 +161,9 @@ act mv -- "$STAGE" "$PYLIB/rog_monitor"
 act install -m 0644 "$REPO/systemd/rog-profile-sync.service" "$UNITS/rog-profile-sync.service"
 act install -m 0644 "$REPO/systemd/rog-thermal-guardian.service" "$UNITS/rog-thermal-guardian.service"  # sin habilitar
 act install -m 0644 "$REPO/systemd/rog-battery-limit.service" "$UNITS/rog-battery-limit.service"
+# Resident helper: one polkit-checked root process instead of one pkexec per action.
+act install -m 0644 "$REPO/systemd/rog-monitor-helper.service" "$UNITS/rog-monitor-helper.service"
+act install -m 0644 "$REPO/systemd/rog-monitor-helper.socket" "$UNITS/rog-monitor-helper.socket"
 # /usr es de solo lectura en Fedora Atomic: /etc/systemd/system-sleep es el sitio soportado.
 act install -m 0755 "$REPO/scripts/rog-battery-limit-resume.sh" "$SLEEP_DIR/rog-battery-limit"
 # El auto-perfil sigue siendo opt-in: solo se REFRESCA su unidad si ya existía.
@@ -232,6 +236,9 @@ act install -m 0644 "$REPO/VERSION" "$LIBEXEC/VERSION"
 sysact systemctl daemon-reload
 sysact systemctl enable rog-profile-sync.service
 sysact systemctl restart rog-profile-sync.service || true
+# The helper restarts on the next request with the new code (it exits when idle).
+sysact systemctl enable --now rog-monitor-helper.socket || true
+sysact systemctl stop rog-monitor-helper.service 2>/dev/null || true
 if [[ -z "$PREFIX" ]] && systemctl is-active --quiet rog-thermal-guardian.service 2>/dev/null; then
     act systemctl restart rog-thermal-guardian.service || true
 fi

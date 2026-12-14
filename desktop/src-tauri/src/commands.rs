@@ -12,6 +12,7 @@ use tauri_plugin_dialog::MessageDialogKind;
 
 use crate::app::{self, state, OVERLAY};
 use crate::ctx::Ctx;
+use crate::helperd;
 use crate::messages;
 use crate::order::{Queue, Ticket};
 use crate::util::{
@@ -51,6 +52,10 @@ pub async fn run_priv(ctx: &Ctx, name: &str, args: &[String], timeout_ms: u64) -
     match privb::resolve_helper(name, &ctx.version, Path::new(privb::LIBEXEC), true) {
         privb::Helper::Err { err, needs_install } => (RunOut { ok: false, out: String::new(), err }, needs_install),
         privb::Helper::Ok(p) => {
+            // Resident helper first (helperd.rs); None = not there, so pkexec runs it.
+            if let Some(r) = helperd::request(name, args, timeout_ms).await {
+                return (r, false);
+            }
             let (cmd, argv) = privb::pkexec_argv(&p, args);
             (run(&cmd, &argv, timeout_ms, &ctx.priv_env, &ctx.repo).await, false)
         }

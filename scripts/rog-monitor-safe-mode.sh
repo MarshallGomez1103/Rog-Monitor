@@ -64,6 +64,8 @@ SYSTEM_SERVICES=(
     rog-power-source.service
     rog-profile-sync.service
     rog-thermal-guardian.service
+    rog-monitor-helper.socket
+    rog-monitor-helper.service
 )
 
 USER_SERVICES=(
@@ -103,6 +105,8 @@ uninstall_system() {
         "$P/etc/systemd/system/rog-profile-sync.service" \
         "$P/etc/systemd/system/rog-thermal-guardian.service" \
         "$P/etc/systemd/system/rog-battery-limit.service" \
+        "$P/etc/systemd/system/rog-monitor-helper.service" \
+        "$P/etc/systemd/system/rog-monitor-helper.socket" \
         "$P/etc/systemd/system-sleep/rog-battery-limit" \
         "$P/etc/udev/rules.d/99-rog-power-source.rules" \
         "$P/usr/local/sbin/rog-power-source" \

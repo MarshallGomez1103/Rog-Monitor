@@ -48,6 +48,7 @@ which asks first and runs the same script through `pkexec`):
 | Resume hook for the charge limit | `/etc/systemd/system-sleep/rog-battery-limit` | `root:root`, 0755 (calls the libexec copy) |
 | polkit policy for those helpers | `/usr/share/polkit-1/actions/org.rogmonitor.helpers.policy` | `root:root`, 0644 (skipped when `/usr` is read-only) |
 | Optional passwordless rule (`--passwordless`) | `/etc/polkit-1/rules.d/49-rog-monitor.rules` | `root:root`, 0644 |
+| Resident helper socket and service | `/etc/systemd/system/rog-monitor-helper.{socket,service}` | `root:root`, 0644 (`ExecStart` runs `/usr/local/libexec/rog-monitor/rog-helperd.py`) |
 
 - Root Python always runs isolated through `rog-py.sh`
   (`/usr/bin/python3 -I`, `sys.path` fixed to `/usr/local/lib/rog-monitor`), so
@@ -128,6 +129,34 @@ status JSON there; both are data, never executed or imported.
   only meant for a manual `sudo` run by someone who trusts that prefix; the app
   never passes it (it runs the script with `--yes` only), so the in-app Aura
   enable button fails closed until the payload is root-owned.
+
+## Resident helper
+
+`rog-helperd.py` is one root process, started on demand by systemd
+(`rog-monitor-helper.socket`, `/run/rog-monitor/helper.sock`) and gone after two idle
+minutes. It replaces one `pkexec` process per action for exactly three helpers:
+`rog-ctl.sh`, `apply-power-control.sh` and `apply-gpu-clocks.sh`.
+
+- The socket is mode 0666 on purpose: anyone may *ask*, and authorization is per request.
+  The daemon reads the caller's pid and uid from the kernel (`SO_PEERCRED`) and the pid's
+  start time from `/proc`, then runs `pkcheck --process pid,start,uid` with the same action
+  id and `program` detail that `pkexec` would use (`org.rogmonitor.ctl`,
+  `org.rogmonitor.power-control`, `org.rogmonitor.gpu-clocks`). So the password prompt,
+  `auth_admin_keep` and the optional passwordless rule behave exactly as with `pkexec`. When
+  the policy file is not installed (Fedora Atomic), it asks for
+  `org.freedesktop.policykit.exec` instead, which always asks for the password.
+- Only those three names are accepted, only from `/usr/local/libexec/rog-monitor/`, only if
+  the file is a regular root-owned file that group and others cannot write. Arguments are
+  passed as a list (no shell), at most 32 of at most 512 bytes, and each helper validates
+  them again as before. The helper runs with a fixed `PATH` and `LANG` and `PKEXEC_UID` set
+  to the caller, like `pkexec`.
+- Requests are one JSON line of at most 64 KiB; at most four run at a time.
+- The app (Electron and Tauri) and the TUI try the socket first and fall back to `pkexec`
+  when it is missing, so nothing changes on an older install. Fans (`rog-ctl.sh
+  fans-restart`), fan calibration, asusd setup, safe mode and the installer itself always
+  use `pkexec`.
+- `sudo systemctl disable --now rog-monitor-helper.socket` turns it off; safe-mode
+  uninstall removes both units.
 
 ## Input validation and fan safety
 
