@@ -21,12 +21,43 @@ _ESC_BYTE = 0x1B
 # Named keys the settings mode uses. Arrows come as CSI (ESC [ A) or, in application
 # cursor mode, SS3 (ESC O A); any other sequence (mouse, F-keys, modifiers) is dropped.
 ENTER, UP, DOWN, RIGHT, LEFT = "ENTER", "UP", "DOWN", "RIGHT", "LEFT"
+MOUSE_ON = "\x1b[?1000h\x1b[?1006h"  # button presses + wheel, SGR coordinates
+MOUSE_OFF = "\x1b[?1006l\x1b[?1000l"
 _ARROWS = {ord("A"): UP, ord("B"): DOWN, ord("C"): RIGHT, ord("D"): LEFT}
 
 
+MOUSE = "MOUSE:"  # prefix of the mouse events get() returns: MOUSE:<kind>:<x>:<y>, 0-based
+_MOUSE_KINDS = {0: "click", 2: "right", 64: "up", 65: "down"}  # SGR button codes
+
+
+def mouse_event(key: str) -> tuple[str, int, int] | None:
+    """("click" | "right" | "up" | "down", x, y) for a MOUSE: key, None for any other key."""
+    if not key.startswith(MOUSE):
+        return None
+    try:
+        _, kind, x, y = key.split(":")
+        return kind, int(x), int(y)
+    except ValueError:
+        return None
+
+
+def _sgr_mouse(params: bytes, press: bool) -> str | None:
+    """SGR report ESC [ < b ; x ; y M (press) / m (release). Only presses of the left and
+    right buttons and the wheel count; drags, releases and other buttons are dropped."""
+    try:
+        b, x, y = (int(p) for p in params.decode("ascii").split(";"))
+    except ValueError:
+        return None
+    kind = _MOUSE_KINDS.get(b)  # modifier bits (Shift, Alt, Ctrl, motion) give other codes
+    if kind is None or not press:
+        return None
+    return f"{MOUSE}{kind}:{x - 1}:{y - 1}"
+
+
 def _parse(buf: bytes) -> tuple[list[str], bytes]:
-    """Separa `buf` en teclas imprimibles. Toda secuencia de escape (CSI,
-    ratón SGR/X10, SS3, Alt+tecla, ESC solitario) se descarta entera.
+    """Separa `buf` en teclas imprimibles. Las flechas salen como UP/DOWN/LEFT/RIGHT y los
+    clics y la rueda del ratón (SGR) como MOUSE:...; el resto de secuencias de escape
+    (CSI, ratón X10, SS3, Alt+tecla, ESC solitario) se descarta entera.
     Devuelve (teclas, resto_incompleto)."""
     keys: list[str] = []
     i, n = 0, len(buf)
@@ -57,6 +88,10 @@ def _parse(buf: bytes) -> tuple[list[str], bytes]:
                 return keys, buf[i:]
             if j == i + 2 and buf[j] in _ARROWS:  # bare arrow: ESC [ A..D, no parameters
                 keys.append(_ARROWS[buf[j]])
+            elif buf[i + 2] == ord("<") and buf[j] in (ord("M"), ord("m")):
+                mouse = _sgr_mouse(buf[i + 3:j], buf[j] == ord("M"))
+                if mouse:
+                    keys.append(mouse)
             i = j + 1 if 0x40 <= buf[j] <= 0x7E else j  # malformada: tirar sólo el prefijo
         elif nxt == ord("O"):  # SS3: ESC O x
             if i + 3 > n:
@@ -94,8 +129,10 @@ def _win_bytes(chars: str) -> bytes:
 
 
 class KeyReader:
-    def __init__(self, fd: int | None = None):
+    def __init__(self, fd: int | None = None, mouse: bool = False):
         self.fd = fd  # None -> stdin; se resuelve en __enter__
+        self.mouse = mouse  # report clicks and the wheel (POSIX terminals only)
+        self._mouse_on = False
         self._saved = None
         self._queue: list[str] = []
         self._win = False  # True: reading through msvcrt (Windows)
@@ -112,15 +149,24 @@ class KeyReader:
                 self.fd = fd
                 self._saved = termios.tcgetattr(fd)
                 tty.setcbreak(fd)
-                # ponytail: ratón desactivado a propósito (CP-4.02); la TUI no lo usa
-                # y los reportes de clic/rueda se colaban como teclas. Para activarlo:
-                # escribir "\x1b[?1000h\x1b[?1006h" aquí y "\x1b[?1006l\x1b[?1000l"
-                # en __exit__; _parse() ya descarta esos reportes.
+                # Mouse like btop: clicks and the wheel come as SGR reports (1006), which
+                # _parse() turns into MOUSE: keys. Shift+drag still selects text.
+                if self.mouse and sys.stdout is not None and sys.stdout.isatty():
+                    sys.stdout.write(MOUSE_ON)
+                    sys.stdout.flush()
+                    self._mouse_on = True
                 return self
         self.fd = None
         return self
 
     def __exit__(self, *exc):
+        if self._mouse_on:
+            try:
+                sys.stdout.write(MOUSE_OFF)
+                sys.stdout.flush()
+            except (OSError, ValueError):
+                pass
+            self._mouse_on = False
         if self._saved is not None:
             termios.tcsetattr(self.fd, termios.TCSADRAIN, self._saved)
             self._saved = None

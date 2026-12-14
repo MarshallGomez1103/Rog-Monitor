@@ -123,15 +123,15 @@ class KeyReaderParser(unittest.TestCase):
                 n = 30
                 os.write(master, (CLICK + b"x" + WHEEL + RIGHT + X10 + ARROW) * n + b"\x1b")
                 keys = []
-                self.assertEqual(kr.get(timeout=0.2), "x")  # ESC solitario al final: tecla Esc
-                keys.append("x")
                 while (k := kr.get(timeout=0.2)) is not None:
                     keys.append(k)
                 os.write(master, b"q")
                 keys.append(kr.get(timeout=0.2))
-            # mouse, F-keys and other sequences are dropped; a bare arrow is a named key
-            # (settings mode) and the final lone ESC is the Esc key
-            self.assertEqual(keys, ["x", "UP"] * n + ["\x1b", "q"])
+            # SGR presses of the left/right button and the wheel are MOUSE: keys (0-based
+            # cells), releases, X10 reports and F-keys are dropped, a bare arrow is a named
+            # key and the final lone ESC is the Esc key
+            one = ["MOUSE:click:9:4", "x", "MOUSE:up:9:4", "MOUSE:right:9:4", "UP"]
+            self.assertEqual(keys, one * n + ["\x1b", "q"])
         finally:
             os.close(master)
             os.close(slave)
@@ -145,6 +145,7 @@ class KeyReaderParser(unittest.TestCase):
                 os.write(master, b"a\x1b[<0;1")
                 threading.Timer(0.01, os.write, (master, b"2;5Mb")).start()
                 self.assertEqual(kr.get(timeout=0.2), "a")
+                self.assertEqual(kr.get(timeout=0.2), "MOUSE:click:11:4")
                 self.assertEqual(kr.get(timeout=0.2), "b")
                 self.assertIsNone(kr.get(timeout=0.1))
         finally:
@@ -196,7 +197,10 @@ class TuiPty(unittest.TestCase):
             self.assertLessEqual(calls, elapsed / 1.0 + 3,
                                  f"sample() llamado {calls} veces en {elapsed:.1f}s")
             self.assertIn(b"\x1b[?1049l", data, "no salió de la pantalla alterna")
-            self.assertNotIn(b"?1000h", data, "no debe activar seguimiento de ratón")
+            # Clicks and the wheel are on while the TUI runs and off again when it exits
+            on, off = data.find(b"\x1b[?1000h"), data.rfind(b"\x1b[?1000l")
+            self.assertGreaterEqual(on, 0, "el ratón no se activó")
+            self.assertGreater(off, on, "el ratón no se desactivó al salir")
 
 
     def test_sigterm_restores_terminal(self):
