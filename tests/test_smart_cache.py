@@ -1,5 +1,7 @@
 """SMART sin root: lectura de la caché de la app, edad/stale, capacidad y línea de la TUI."""
 
+import builtins
+import io
 import json
 import os
 import tempfile
@@ -158,15 +160,33 @@ class TuiLine(unittest.TestCase):
 
 
 class SnapshotKeys(unittest.TestCase):
+    def test_cache_snapshot_never_reads_host_metrics(self):
+        def guard(opener):
+            def checked(path, *args, **kwargs):
+                if not isinstance(path, int) and os.fsdecode(path).startswith(("/proc/", "/sys/")):
+                    raise AssertionError("host metrics path")
+                return opener(path, *args, **kwargs)
+            return checked
+
+        with mock.patch("builtins.open", guard(builtins.open)), \
+                mock.patch("io.open", guard(io.open)), \
+                mock.patch.object(sysinfo.os, "getloadavg", side_effect=AssertionError("host load")), \
+                mock.patch.object(sysinfo, "dmi_info", side_effect=AssertionError("host DMI")), \
+                mock.patch.object(sysinfo, "_DMI_CACHE", None):
+            self.test_read_adds_keys_from_the_user_cache()
+
     def test_read_adds_keys_from_the_user_cache(self):
         with tempfile.TemporaryDirectory() as home:
             cache = Path(home, "rog-monitor", "smart.json")
             cache.parent.mkdir()
             cache.write_text(json.dumps({"/dev/nvme0n1": {**GOOD, "ts_epoch": time.time() - 60}}))
             sysinfo._smart_file_memo = (None, None)
-            r = sysinfo.SysReader({}, sys_root="/nonexistent")
+            r = sysinfo.SysReader({}, proc_root=str(Path(home, "proc")),
+                                  sys_root=str(Path(home, "sys")))
             disk = {"block_dev": "nvme0n1"}
             with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": home}), \
+                    mock.patch.object(sysinfo, "get_dmi", return_value={"product_name": "Fake laptop"}), \
+                    mock.patch.object(sysinfo.os, "getloadavg", return_value=(0.1, 0.2, 0.3)), \
                     mock.patch.object(r, "_disks", return_value=[disk]), \
                     mock.patch.object(r, "_disk_io", return_value=[{"dev": "sda"}]):
                 snap = r.read()
@@ -175,6 +195,8 @@ class SnapshotKeys(unittest.TestCase):
         self.assertAlmostEqual(snap["disks"][0]["smart_cached"]["age_s"], 60, delta=5)
         self.assertIsNone(snap["disk_io"][0]["smart_cached"])
         self.assertEqual(snap["disk_io"][0]["smart"]["type"], "sata")
+        self.assertEqual(snap["load"], (0.1, 0.2, 0.3))
+        self.assertEqual(snap["dmi"], {"product_name": "Fake laptop"})
         json.dumps(snap)  # serializable (el contrato es JSON)
 
 

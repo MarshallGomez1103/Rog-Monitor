@@ -1,6 +1,5 @@
 'use strict';
-// escapeHtml vive en renderer/app.js (script clásico, sin módulos): se extrae
-// el texto de la función y se evalúa aislado.
+// Verifica el adaptador clásico de app.js con el módulo compartido real.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -9,7 +8,8 @@ const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
 const m = src.match(/^function escapeHtml\(s\) \{[\s\S]*?^\}/m);
 assert.ok(m, 'escapeHtml no encontrada en app.js');
-const escapeHtml = new Function(`${m[0]}; return escapeHtml;`)();
+const vm = require('node:vm');
+const escapeHtml = vm.runInNewContext(`(${m[0]})`, { window: { RogUiUtils: require('../renderer/ui-utils.js') } });
 
 test('escapa etiquetas HTML', () => {
   assert.strictEqual(escapeHtml('<img src=x onerror=1>'), '&lt;img src=x onerror=1&gt;');

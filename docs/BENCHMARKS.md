@@ -25,11 +25,21 @@ resultado y cómo comparar dos corridas sin engañarse. Solo biblioteca estánda
 
 ```
 python3 -m rog_monitor.benchmarks cpu --seconds 45 --warmup 5 --reps 3
+python3 -m rog_monitor.benchmarks cpu --seconds 45 --split-seconds 3 --text --lang es
 python3 -m rog_monitor.benchmarks gpu --seconds 45 --reps 2 --idle-baseline 42 --start-margin 8
+python3 -m rog_monitor.benchmarks split --seconds 3 --warmup 1 --text
 ```
 
-En la app: Benchmark térmico → Calentamiento (s) y Repeticiones (por defecto
-5 s y 1). Al abrir un resultado del historial se ven percentiles y condiciones.
+`--text` prints a readable report for the terminal (verdict with its reasons,
+p50/p95/p99, throughput and the sub-test table) instead of JSON; `--lang`
+picks the language (default `$LANG`). The CLI is the terminal output of the
+benchmark: the TUI does not start loads.
+
+In the app: Thermal benchmark → Warm-up (s) and Repetitions (default 5 s and 1);
+the CPU test adds the sub-tests (`--split-seconds 3`). Opening a result from the
+history shows the verdict, percentiles, sub-tests and conditions. `SIGTERM` (the
+app's deadline) becomes `KeyboardInterrupt`: each load stops in its `finally`
+and no orphan processes are left.
 
 ## Métricas
 
@@ -53,6 +63,109 @@ el máximo: con series cortas lee p95/p99 como "pico típico", no como cola real
 Las funciones puras (`percentile`, `describe`, `cv_percent`, `build_stats`,
 `throughput`) tienen tests con series fijas en `tests/test_benchmarks.py`.
 
+## Verdict (`verdict`)
+
+Every run carries `verdict = {verdict, severity, reasons, signals, thresholds}`,
+computed by the pure function `compute_verdict` (table-driven tests in
+`tests/test_bench_verdict.py`) **only from what the run already stores**: measured
+samples (no warm-up), `stats.aggregate`, `summary` and `conditions`.
+
+| Signal | How it is measured |
+|---|---|
+| Drop between thirds | CPU: `Δwork/Δt` rate of the first third vs the last one of each repetition (mean over repetitions). GPU (no work metric): mean GPU clock in the first vs the last third. Needs `VERDICT_MIN_SAMPLES` samples per repetition. |
+| Package throttling | Delta of `package_throttle_total_time_ms` per repetition, in ms and in % of the measured time. CPU only. |
+| Temperature vs limit | p95 of the package (otherwise the core mean) or of the GPU against `cpu_temp_limit_c` / `gpu_temp_limit_c`. |
+| Clock vs maximum | p50 of `cpu_freq_ghz` against `cpu_max_ghz` (mean of `cpuinfo_max_freq` per policy, the same mean as the samples). CPU only. |
+| Fan cap | The existing `summary.fan_cap` verdict (the fan logic is not touched). |
+
+Thresholds (named constants in `benchmarks.py`; stored in
+`verdict.thresholds` with every run):
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `VERDICT_MIN_SAMPLES` | 6 | measured samples per repetition needed to compare thirds |
+| `VERDICT_DROP_THROTTLE_PCT` | 8 % | drop between thirds that already counts as THROTTLING |
+| `VERDICT_DROP_STEADY_PCT` | 3 % | largest drop that still counts as "sustained" throughput |
+| `VERDICT_DROP_CRIT_FACTOR` | 2 | drop ≥ 2 × 8 % = critical severity |
+| `VERDICT_THROTTLE_TIME_PCT` | 2 % | measured time with package throttling that already counts as THROTTLING |
+| `VERDICT_TEMP_AT_LIMIT_C` | 3 °C | p95 within ≤ 3 °C of the limit = at the limit (critical) |
+| `VERDICT_HEADROOM_MARGIN_C` | 15 °C | p95 ≥ 15 °C below the limit = thermal headroom |
+| `VERDICT_CLOCK_LOW_RATIO` | 0.55 | p50 clock below 55 % of the maximum = THROTTLING |
+| `VERDICT_REASONS_MAX` | 2 | reasons shown |
+
+Rules, in order:
+
+1. **THROTTLING** if there is any bad signal (at the thermal limit, drop ≥ 8 %,
+   throttling ≥ 2 % of the time, clock < 55 % of the maximum). Severity `crit`
+   (red) if it hits the thermal limit or the drop is ≥ 16 %; otherwise `warn` (amber).
+   Reasons: critical ones first.
+2. **HEADROOM** if there are no bad signals, the p95 stays ≥ 15 °C below the limit,
+   the drop is ≤ 3 % and no fan went past its cap. Reasons: thermal headroom and
+   sustained throughput.
+3. **STABLE** otherwise. Reasons: first what prevented HEADROOM (fan cap
+   exceeded, margin < 15 °C, drop between 3 and 8 %, not enough temperature
+   or samples), then the confirmation.
+4. No measurable temperature, throughput, throttling or clock:
+   `verdict: null` ("no verdict").
+
+Each reason is `{code, ...numbers}` (e.g. `{code: "throughput_drop", value: 10,
+limit: 8}`); the app and the terminal translate it with the same templates
+(`src/rog_monitor/bench_view.py` and `desktop/renderer/bench-detail.js`).
+
+**Thermal limits** (`conditions`): `cpu_temp_limit_c` = TjMax of the package
+sensor (`temp*_crit` from coretemp/k10temp, `cpu_temp_limit_source: "tjmax"`); if
+it cannot be read, the configured alert threshold (`alerts.cpu_temp_warn`, 92 °C by
+default, source `"alert"`). `gpu_temp_limit_c` = `alerts.gpu_temp_warn` (85 °C
+by default): the NVML *slowdown* threshold is not read. How strict these limits
+are defines the verdict: with a low alert threshold, HEADROOM is harder to get.
+
+Honest limits: at 1 Hz and 45 s, each third is ~15 samples; a short run
+(< 6 samples per repetition) does not decide the drop. The maximum clock is the
+single-core turbo: under an all-core load 60-80 % is normal, which is why the
+threshold is 55 %. A quiet profile with a low PL1 can come out as THROTTLING on
+clock without being hot: that is correct, the CPU is not running as fast as it could.
+
+## CPU sub-tests by type (`cpu_split`)
+
+Same style as the main load: one Python process per logical CPU that
+writes its counter with `pwrite`. Three kernels:
+
+- **int**: integer LCG (`(v·1103515245 + 12345) & 0x7FFFFFFF`), `iter/s`.
+- **float**: the floating-point loop of the main test, `iter/s`.
+- **bulk**: `zlib.crc32` over a 1 MiB buffer (C from the standard
+  library), `MiB/s`.
+
+**AVX is not measured.** Pure Python cannot emit vector instructions, and a
+"vector" kernel written in Python would only measure the interpreter. "bulk" is the
+closest thing without native code: C routines over buffers, which may or may not use
+SIMD (e.g. PCLMULQDQ in the CRC) depending on how zlib was compiled. The result
+declares it (`avx: {measured: false, reason: "native_code_required"}`) and the app and
+the terminal say so. An honest AVX measurement needs a native helper.
+
+**Core groups**: on Intel hybrid CPUs, `/sys/devices/cpu_core/cpus` (P) and
+`/sys/devices/cpu_atom/cpus` (E); if they do not exist, are invalid or overlap,
+a single `all` group. Only the CPUs the process is allowed to use are used
+(`sched_getaffinity`, respects cgroups). Each worker is pinned to **one** logical
+CPU with `os.sched_setaffinity` from the parent, after the spawn; if that fails
+(`OSError`, CPU outside the cpuset) the worker stays unpinned and the group is marked
+`pinned: false` ("unpinned"). Without `sched_setaffinity`, P cannot be separated from
+E: one unpinned `all` group.
+
+**Measurement**: per group and kernel, `--warmup` s outside the measurement (interpreter
+start-up) and `--seconds` s measured; `rate = Δcounter/Δt` and `per_thread =
+rate / threads`. The groups run **separately** (the other cores stay idle, so
+turbo can be somewhat higher than with everything loaded). On P-cores
+with Hyper-Threading there are two workers per physical core: the per-thread figure is
+that of one thread with its sibling busy. It runs right after the main test
+(the machine is already hot; the order is always int → float → bulk).
+
+**Duration** ≈ groups × 3 × (warm-up + measured) + spawn: 12.0 s measured in the
+development container (4 CPUs, one group, 3 + 1 s); on a hybrid laptop
+(2 groups) ≈ 24-26 s. `--seconds` and `--warmup` are capped at 30 s.
+
+The figures are for comparing operation types and P against E on **this**
+machine, not for comparing against other CPUs.
+
 ## Condiciones guardadas (`conditions`, esquema 2)
 
 Versión de la app y del esquema, kernel, modelo de CPU, nombre y driver de la
@@ -61,6 +174,9 @@ ventiladores del perfil, estado del guardián térmico, temperaturas de arranque
 (CPU/GPU), hilos de carga, duración, calentamiento, repeticiones y los umbrales
 de arranque. Se leen una vez al inicio de los lectores existentes (el perfil PPD
 usa `busctl` una sola vez). Resultados anteriores al esquema 2 no las tienen.
+Since the verdict, also `cpu_temp_limit_c`/`_source`, `gpu_temp_limit_c`/`_source`
+and `cpu_max_ghz` (added fields, the schema stays at 2; old results have no
+`verdict` or `cpu_split` and the app simply does not show them).
 
 ## Exportar
 
@@ -110,6 +226,8 @@ ctx/s, procesos lanzados) usa `scripts/measure.py --cmd "python3 -m rog_monitor
 - Muestreo de 1 Hz: no ve picos de milisegundos. RAPL mide el paquete (no la
   pared). El score es una carga Python sintética: sirve para tendencia, no para
   comparar contra otras CPUs.
+- No AVX measurement (see "CPU sub-tests by type"). No Vulkan path-tracing
+  stress test (pending in the roadmap).
 - Una sola repetición no tiene CV: usa `--reps 3` o más para saber cuánto vale
   una diferencia.
 

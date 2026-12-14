@@ -8,11 +8,14 @@ las pruebas les inyectan tests/fixtures/proc/. Fixtures:
   t2/  stat                               (cpu2 vuelve con contadores más bajos)
   noswap/meminfo                          (sin swap y sin MemAvailable)
 """
+import builtins
+import io
 import os
 import shutil
 import tempfile
 import unittest
 from collections import namedtuple
+from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
@@ -20,6 +23,26 @@ from rog_monitor import cpu, procs, sysinfo
 
 FX = Path(__file__).resolve().parent / "fixtures" / "proc"
 Usage = namedtuple("Usage", "total used free")
+
+
+def setUpModule():
+    stack = ExitStack()
+    unittest.addModuleCleanup(stack.close)
+    root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+    for target, name, value in (
+        (cpu, "CPUFREQ", root / "cpufreq"),
+        (cpu, "THROTTLE_GLOB", str(root / "cpu*/thermal_throttle/package_throttle_count")),
+    ):
+        stack.enter_context(mock.patch.object(target, name, value))
+    for target, name, value in (
+        (cpu.CpuReader, "_model_name", "Fake CPU"),
+        (cpu.CpuReader, "_read_topology", {}),
+        (cpu.CpuReader, "_read_per_cpu_freq", {}),
+        (sysinfo, "get_dmi", {}),
+        (sysinfo, "_read_smart_file", {}),
+        (sysinfo.os, "getloadavg", (0.0, 0.0, 0.0)),
+    ):
+        stack.enter_context(mock.patch.object(target, name, return_value=value))
 
 
 def merged_proc(tmp: Path, *dirs: str) -> str:
@@ -109,12 +132,31 @@ class Memory(unittest.TestCase):
 
     def test_net_rate_never_negative_on_counter_reset(self):
         rd = self.make(FX / "t0")                       # contador inicial (0, 0)
-        with mock.patch.object(sysinfo.SysReader, "_net_bytes", return_value=(5_000_000, 9_000_000)):
-            rd.read()
-        with mock.patch.object(sysinfo.SysReader, "_net_bytes", return_value=(1_000, 2_000)):
-            r = rd.read()                               # interfaz recreada: el contador baja
+        clock = iter([rd._net_ts + 1.0, rd._net_ts + 100.0, rd._net_ts + 101.0,
+                      rd._net_ts + 102.0, rd._net_ts + 103.0, rd._net_ts + 104.0])
+        with mock.patch.object(sysinfo.time, "monotonic", lambda: next(clock)):
+            with mock.patch.object(sysinfo.SysReader, "_net_bytes",
+                                   return_value=(5_000_000, 9_000_000)):
+                rd.read()
+            with mock.patch.object(sysinfo.SysReader, "_net_bytes", return_value=(1_000, 2_000)):
+                r = rd.read()                           # interfaz recreada: el contador baja
         self.assertEqual(r["rx_mbps"], 0)
         self.assertEqual(r["tx_mbps"], 0)
+
+    def test_getloadavg_oserror_only_load_is_none(self):
+        """N-DEF-11: getloadavg roto deja solo `load` en None; el resto de `sys` sigue."""
+        rd = self.make(FX / "t0")
+        with mock.patch.object(sysinfo.os, "getloadavg", side_effect=OSError("x")):
+            r = self.read(rd)
+        self.assertIsNone(r["load"])
+        self.assertAlmostEqual(r["ram_total_gb"], 16_000_000 / (1024 * 1024))
+        self.assertIn("uptime_s", r)
+
+    def test_getloadavg_ok_keeps_three_values(self):
+        rd = self.make(FX / "t0")
+        with mock.patch.object(sysinfo.os, "getloadavg", return_value=(0.1, 0.2, 0.3)):
+            r = self.read(rd)
+        self.assertEqual(tuple(r["load"]), (0.1, 0.2, 0.3))
 
     def test_used_is_total_minus_available(self):
         r = self.read(self.make(FX / "t0"))
@@ -143,8 +185,10 @@ class Memory(unittest.TestCase):
 
     def test_unreadable_meminfo_does_not_crash(self):
         r = self.read(self.make("/nonexistent"))
-        self.assertEqual((r["ram_total_gb"], r["ram_percent"]), (0, 0))
+        # N-DEF-02: fuente ilegible = null, no 0 GiB / 0 %
+        self.assertEqual((r["ram_total_gb"], r["ram_percent"]), (None, None))
         self.assertIsNone(r["swap_percent"])
+        self.assertIsNone(r["swap_total_gb"])
 
 
 class IoRates(unittest.TestCase):
@@ -309,6 +353,23 @@ class Disks(unittest.TestCase):
 
     def test_unescape_mount(self):
         self.assertEqual(sysinfo._unescape_mount(r"/a\040b\011c"), "/a b\tc")
+
+
+class HostIsolation(unittest.TestCase):
+    def test_cpu_and_memory_samples_never_open_host_metrics(self):
+        def guard(opener):
+            def checked(path, *args, **kwargs):
+                if not isinstance(path, int) and os.fsdecode(path).startswith(("/proc/", "/sys/")):
+                    raise AssertionError("host metrics path")
+                return opener(path, *args, **kwargs)
+            return checked
+
+        with mock.patch("builtins.open", guard(builtins.open)), \
+                mock.patch("io.open", guard(io.open)), \
+                mock.patch("os.scandir", guard(os.scandir)), \
+                mock.patch.object(sysinfo, "dmi_info", side_effect=AssertionError("host DMI")):
+            CpuStat().test_reader_warmup_offline_and_return()
+            Memory().test_used_is_total_minus_available()
 
 
 if __name__ == "__main__":

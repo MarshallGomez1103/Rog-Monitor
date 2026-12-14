@@ -5,7 +5,9 @@
 // sin excepciones. NO pulsa nada privilegiado (guardián, poder, ventiladores, GPU, SMART,
 // desinstalar, límite de batería, Aura) y no arranca benchmarks ni el test de teclado.
 //
-// Uso:   node scripts/e2e-smoke.mjs [--out DIR] [--port N] [--keep]
+// Uso:   node scripts/e2e-smoke.mjs [--out DIR] [--port N] [--keep] [--layout-shots PREFIJO]
+//        --layout-shots: also saves full-page screenshots PREFIJO-WxH.png in DIR
+//        for each size in LAYOUT_SIZES (before/after layout changes).
 // Env:   ROG_ELECTRON  binario de electron (def: desktop/node_modules/electron/dist/electron)
 //        ROG_E2E_OUT   carpeta de la captura (def: tmp)
 //        ROG_E2E_PORT  puerto CDP (def: uno libre)
@@ -23,6 +25,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gapsFromRects, collectContentRects } from './layout-gaps.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP_DIR = path.join(ROOT, 'desktop');
@@ -30,6 +33,7 @@ const ELECTRON = process.env.ROG_ELECTRON || path.join(APP_DIR, 'node_modules/el
 const argv = process.argv.slice(2);
 const arg = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
 const KEEP = argv.includes('--keep');
+const LAYOUT_SHOTS = arg('--layout-shots');
 const OUT = arg('--out') || process.env.ROG_E2E_OUT || mkdtempSync(path.join(tmpdir(), 'rog-e2e-out-'));
 
 // Ruido de consola conocido y benigno (se lista en el informe si aparece).
@@ -165,6 +169,28 @@ const MODALS = [
   { name: 'config',      modal: '#config-modal',    open: '#config-btn',    close: '#config-close' },
   { name: 'alerts',      modal: '#alerts-modal',    open: '#alerts-btn',    close: '#alerts-close' },  // sin GUARDAR Y APLICAR
   { name: 'benchmarks',  modal: '#benchmark-modal', open: '#benchmark-btn', close: '#benchmark-close' }, // sin lanzar benchmark
+  { name: 'sysinfo',     modal: '#sysinfo-modal',   open: '#sysinfo-btn',   close: '#sysinfo-close' },  // "My system", read-only
+  { name: 'drivers',     modal: '#drivers-modal',   open: '#drivers-btn',   close: '#drivers-close' },   // read-only: never installs
+  { name: 'overlay',     modal: '#overlay-modal',   open: '#overlay-settings', close: '#overlay-close' }, // without turning on the overlay or game mode
+];
+
+// Window sizes for the dead-space check (9). The two usual laptop sizes are CHECKED;
+// the large ones are only measured and reported (and captured with --layout-shots).
+// LAYOUT_MAX_GAP: the shortest dashboard card (Benchmarks/Disks with one row) is
+// ~150 px tall; an empty span taller than that could hold a whole card, so it is
+// "dead space". Below that it is normal slack: the gap between the content of two
+// neighbouring cards already adds up to ~50 px (padding 16+16 + gap 16) and a centered
+// empty state leaves ~60-90 px above and below its message.
+const LAYOUT_SIZES = [[1280, 800], [1600, 1000], [1920, 1080], [2560, 1440]];
+const LAYOUT_CHECKED = new Set(['1600x1000', '1280x800']);
+const LAYOUT_MAX_GAP = 150;
+// default: as is. no-lighting: short hardware column (no Lighting, the roadmap case).
+// desktop: no battery, disks or benchmarks (minimal desktop machine): the data column
+// is short and Processes/Events used to stretch empty.
+const LAYOUT_SCENARIOS = [
+  { name: 'default', hide: [] },
+  { name: 'no-lighting', hide: ['aura'] },
+  { name: 'desktop', hide: ['battery', 'disks', 'bench'] },
 ];
 
 /* ---------------- ejecución ---------------- */
@@ -224,6 +250,25 @@ try {
         check(`tema restaurado a ${orig}`, !!back);
       } else check('tema: hay tarjetas', false);
     }
+    if (m.name === 'sysinfo' && opened) {
+      // "My system": every row carries its confidence; screenshot for human review
+      const rows = await waitFor(() => ev(`document.querySelectorAll('#sysinfo-body .sysinfo-row[data-conf]').length`), 4000, 100);
+      check('My system: rows with confidence', rows > 0, `rows=${rows}`);
+      const shotS = await cdp('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(path.join(OUT, 'e2e-sysinfo.png'), Buffer.from(shotS.data, 'base64'));
+    }
+    if (m.name === 'overlay' && opened) {
+      // preview = same nodes as the overlay; up/down reorders and keeps focus on the button
+      const rowsOf = () => ev(`[...document.querySelectorAll('#ov-preview-rows .row')].map(r=>r.dataset.row).join(',')`);
+      const before = await rowsOf();
+      check('overlay: the preview draws rows', before.length > 0, before);
+      await click('#ov-mv-gpu-up');
+      const after = await waitFor(async () => { const v = await rowsOf(); return v !== before && v; }, 2000, 80);
+      check('overlay: moving GPU up reorders the preview', !!after && after.startsWith('gpu'), `${before} -> ${after}`);
+      check('overlay: focus stays on an order button', /^ov-mv-gpu-/.test(await ev(`document.activeElement && document.activeElement.id`)));
+      await click('#ov-mv-gpu-down'); // restore
+      await waitFor(async () => (await rowsOf()) === before, 2000, 80);
+    }
     if (opened) {
       await click(m.close);
       let closed = await waitFor(async () => !(await isOpen(m.modal)), 3000, 80);
@@ -277,6 +322,14 @@ try {
   writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
   log(`screenshot: ${shotPath}`);
 
+  // 7b) disks panel (temperatures, TRIM) for human review
+  if (await ev(`!!document.getElementById('disks-block')`)) {
+    await ev(`document.getElementById('disks-block').scrollIntoView({block:'start'})`);
+    await sleep(800);
+    const shotD = await cdp('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(path.join(OUT, 'e2e-disks.png'), Buffer.from(shotD.data, 'base64'));
+  }
+
   // 8) modo uso del historial (F2-03/05): CPU %, RAM GiB, swap GiB, GPU % con ejes fijos
   if (await click('#hist-mode')) {
     await ev(`document.getElementById('history-block').scrollIntoView({block:'start'})`);
@@ -287,6 +340,93 @@ try {
     writeFileSync(path.join(OUT, 'e2e-usage.png'), Buffer.from(shot2.data, 'base64'));
     await click('#hist-mode'); // restaurar
   }
+  // 9) dashboard dead space (roadmap "Smarter, space-aware layout"). The viewport is
+  //    emulated (fires 'resize' like a real window) and layout-gaps.mjs measures the
+  //    longest empty vertical span inside <main>. Besides the default dashboard, two
+  //    unbalanced dashboards with blocks hidden by the user are tested (see
+  //    LAYOUT_SCENARIOS): those are the cases where a column used to end up short.
+  await hideWizard();
+  await ev(`window.scrollTo(0,0)`);
+  const setHidden = (keys) => ev(`(()=>{
+    const tg=document.getElementById('dash-edit-toggle'); if(!tg) return false;
+    const edit=(on)=>{tg.checked=on;tg.dispatchEvent(new Event('change'));};
+    edit(true);
+    let b; while((b=document.querySelector('#dash-config-body .dash-show-btn'))) b.click();
+    for (const k of ${Q('KEYS')}) { const h=document.querySelector('[data-block="'+k+'"] .dash-hide-btn'); if(h) h.click(); }
+    edit(false); return true; })()`.replace(Q('KEYS'), Q(keys)));
+  const layoutReport = [];
+  for (const sc of LAYOUT_SCENARIOS) {
+    if (!(await setHidden(sc.hide))) { check(`dashboard: scenario ${sc.name} applicable`, false); continue; }
+    for (const [w, h] of LAYOUT_SIZES) {
+      const size = `${w}x${h}`;
+      await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+      await sleep(700); // > relayout debounce (dashboard.js) + one frame
+      const { rects, area } = await ev(`(${collectContentRects.toString()})()`);
+      const g = gapsFromRects(rects, area);
+      const tracks = await ev(`(()=>{const m=document.querySelector('main');return m.dataset.tracks?m.dataset.tracks+(m.dataset.wide==='1'?'+wide':''):'-'})()`);
+      const line = `${sc.name} ${size} [tracks ${tracks}]: max gap ${g.maxGap}px${g.at ? ` (x=${g.at.x}, y=${g.at.top}..${g.at.bottom})` : ''}, dead area ${(g.deadRatio * 100).toFixed(1)}%, dashboard height ${Math.round(area.bottom - area.top)}px`;
+      layoutReport.push(line);
+      if (LAYOUT_CHECKED.has(size)) {
+        check(`dashboard ${sc.name} ${size}: no vertical gap > ${LAYOUT_MAX_GAP}px`, g.lines > 0 && g.maxGap <= LAYOUT_MAX_GAP, line);
+      }
+      if (LAYOUT_SHOTS && (sc.name === 'default' || LAYOUT_CHECKED.has(size))) {
+        // Full page: viewport as tall as the document (captureBeyondViewport does not
+        // paint cards with clip-path off screen correctly). With height = document
+        // height the layout is the same.
+        const docH = await ev(`Math.ceil(document.documentElement.scrollHeight)`);
+        await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: Math.max(h, docH), deviceScaleFactor: 1, mobile: false });
+        await sleep(700);
+        const shotL = await cdp('Page.captureScreenshot', { format: 'png' });
+        const suffix = sc.name === 'default' ? '' : `-${sc.name}`;
+        writeFileSync(path.join(OUT, `${LAYOUT_SHOTS}-${size}${suffix}.png`), Buffer.from(shotL.data, 'base64'));
+      }
+    }
+  }
+  await setHidden([]);
+  layoutReport.forEach((l) => log('  layout ' + l));
+  // 9b) no jumps with the 1 s refresh: with the window still, 4 s of telemetry do not
+  //     re-lay out anything (no recomputation and no cards moving).
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await sleep(1500);
+  const snap = () => ev(`(()=>{const m=document.querySelector('main');return {n:Number(m.dataset.relayouts)||0,
+    r:[...m.querySelectorAll('[data-block]')].map(b=>{const x=b.getBoundingClientRect();return [b.dataset.block,Math.round(x.left),Math.round(x.top),Math.round(x.height)]})}})()`);
+  const s0 = await snap();
+  await sleep(4000);
+  const s1 = await snap();
+  const moved = s0.r.filter((a, i) => JSON.stringify(a) !== JSON.stringify(s1.r[i])).map((a) => a[0]);
+  check('dashboard still for 4 s: no relayout and no cards moved', s0.n > 0 && s1.n === s0.n && !moved.length,
+    `relayouts ${s0.n}->${s1.n}${moved.length ? ', moved: ' + moved.join(',') : ''}`);
+  // 9b2) a card that grows (new data) beyond its slot: it is re-laid out once, without
+  //      overlapping, and keeps tracks and columns (the dashboard shape does not change).
+  const grow = await ev(`(async()=>{
+    const m=document.querySelector('main'), sys=document.querySelector('[data-block="system"]');
+    const cols=()=>[...m.querySelectorAll('[data-block]:not(.dash-hidden)')].map(b=>b.dataset.block+':'+Math.round(b.getBoundingClientRect().left)).join(',');
+    const n0=Number(m.dataset.relayouts)||0, t0=m.dataset.tracks, c0=cols();
+    const pad=document.createElement('div'); pad.style.height='240px'; pad.id='e2e-grow'; sys.appendChild(pad);
+    await new Promise(r=>setTimeout(r,400));
+    const rs=[...m.querySelectorAll('[data-block]:not(.dash-hidden)')].map(b=>b.getBoundingClientRect());
+    const overlap=rs.some((a,i)=>rs.some((b,j)=>i<j&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1));
+    const out={n:(Number(m.dataset.relayouts)||0)-n0, same:t0===m.dataset.tracks, cols:c0===cols(), overlap};
+    pad.remove(); return out; })()`);
+  check('dashboard: a growing card is re-laid out without overlapping or changing tracks',
+    grow && grow.n >= 1 && grow.same && grow.cols && !grow.overlap, JSON.stringify(grow));
+  // 9c) drag in the grid: dropping System on the top half of CPU puts it before
+  //     CPU and in the hardware group; then "Reset dashboard" puts it back.
+  const dragged = await ev(`(()=>{
+    const tg=document.getElementById('dash-edit-toggle'); tg.checked=true; tg.dispatchEvent(new Event('change'));
+    const src=document.querySelector('[data-block="system"]'), dst=document.querySelector('[data-block="cpu"]');
+    const r=dst.getBoundingClientRect(), dt=new DataTransfer();
+    const at={clientX:r.left+r.width/2, clientY:r.top+8, bubbles:true, cancelable:true, dataTransfer:dt};
+    src.dispatchEvent(new DragEvent('dragstart', at));
+    dst.dispatchEvent(new DragEvent('dragover', at));
+    dst.dispatchEvent(new DragEvent('drop', at));
+    src.dispatchEvent(new DragEvent('dragend', at));
+    const ok = src.parentElement.classList.contains('col-left') && src.nextElementSibling === dst;
+    document.getElementById('dash-reset-btn').click();
+    tg.checked=false; tg.dispatchEvent(new Event('change'));
+    return ok && document.querySelector('[data-block="system"]').closest('.col-right') !== null; })()`);
+  check('dashboard: dragging System onto CPU reorders it (and reset undoes it)', !!dragged);
+  await cdp('Emulation.clearDeviceMetricsOverride');
   await sleep(300); // deja llegar excepciones tardías
 } catch (e) {
   check('ejecución sin error del runner', false, e.message);

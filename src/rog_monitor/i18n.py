@@ -43,6 +43,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "mín",
+        "graph_avg": "prom",
+        "graph_max": "máx",
+        "graph_now": "ahora",
         "avg_1m": "1m",
         "avg_5m": "5m",
         "avg_15m": "15m",
@@ -88,6 +93,8 @@ STRINGS = {
             "h  cerrar esta ayuda (Esc)"
         ),
         "profile_set": "Perfil cambiado a {p}",
+        "profile_sending": "Cambiando el perfil a {p}…",
+        "profile_err": "No se pudo cambiar el perfil: {p}",
         "gpu_mode_set": "Modo GPU solicitado: {m} (cierra sesión para aplicar)",
         "gpu_mode_cancel": "Cambio de GPU cancelado, se queda en {m}",
         "gpu_mode_busy": "Cambio de GPU en curso, espera un momento…",
@@ -121,6 +128,12 @@ STRINGS = {
         "fans_none": "sin ventiladores detectados",
         "gpu_suspended": "dGPU suspendida (ahorro de energía)",
         "gpu_mode_na": "supergfxd no disponible",
+        "state": "Estado",
+        "battery_health": "salud",
+        "battery_cycles": "ciclos",
+        "exiting": "Saliendo…",
+        "alert_badge_one": "{n} aviso",
+        "alert_badge_many": "{n} avisos",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% usado",
         "smart_ago_min": "hace {n} min",
@@ -168,6 +181,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "min",
+        "graph_avg": "avg",
+        "graph_max": "max",
+        "graph_now": "now",
         "avg_1m": "1m",
         "avg_5m": "5m",
         "avg_15m": "15m",
@@ -213,6 +231,8 @@ STRINGS = {
             "h  close this help (Esc)"
         ),
         "profile_set": "Profile set to {p}",
+        "profile_sending": "Switching profile to {p}…",
+        "profile_err": "Could not set profile: {p}",
         "gpu_mode_set": "GPU mode requested: {m} (log out to apply)",
         "gpu_mode_cancel": "GPU change cancelled, staying on {m}",
         "gpu_mode_busy": "GPU change in progress, hold on…",
@@ -246,6 +266,12 @@ STRINGS = {
         "fans_none": "no fans detected",
         "gpu_suspended": "dGPU suspended (power saving)",
         "gpu_mode_na": "supergfxd unavailable",
+        "state": "State",
+        "battery_health": "health",
+        "battery_cycles": "cycles",
+        "exiting": "Exiting…",
+        "alert_badge_one": "{n} warning",
+        "alert_badge_many": "{n} warnings",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% used",
         "smart_ago_min": "{n} min ago",
@@ -293,6 +319,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "min",
+        "graph_avg": "moy",
+        "graph_max": "max",
+        "graph_now": "maint.",
         "avg_1m": "1m",
         "avg_5m": "5m",
         "avg_15m": "15m",
@@ -338,6 +369,8 @@ STRINGS = {
             "h  fermer cette aide (Esc)"
         ),
         "profile_set": "Profil défini sur {p}",
+        "profile_sending": "Changement de profil vers {p}…",
+        "profile_err": "Impossible de changer de profil : {p}",
         "gpu_mode_set": "Mode GPU demandé : {m} (déconnectez-vous pour appliquer)",
         "gpu_mode_cancel": "Changement GPU annulé, reste sur {m}",
         "gpu_mode_busy": "Changement GPU en cours, patienter…",
@@ -371,6 +404,12 @@ STRINGS = {
         "fans_none": "aucun ventilateur détecté",
         "gpu_suspended": "dGPU suspendue (économie d'énergie)",
         "gpu_mode_na": "supergfxd indisponible",
+        "state": "État",
+        "battery_health": "santé",
+        "battery_cycles": "cycles",
+        "exiting": "Fermeture…",
+        "alert_badge_one": "{n} alerte",
+        "alert_badge_many": "{n} alertes",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% utilisé",
         "smart_ago_min": "il y a {n} min",
@@ -418,6 +457,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "min",
+        "graph_avg": "media",
+        "graph_max": "max",
+        "graph_now": "ora",
         "avg_1m": "1m",
         "avg_5m": "5m",
         "avg_15m": "15m",
@@ -463,6 +507,8 @@ STRINGS = {
             "h  chiudi questo aiuto (Esc)"
         ),
         "profile_set": "Profilo impostato su {p}",
+        "profile_sending": "Cambio profilo a {p}…",
+        "profile_err": "Impossibile cambiare profilo: {p}",
         "gpu_mode_set": "Modalità GPU richiesta: {m} (esci per applicare)",
         "gpu_mode_cancel": "Cambio GPU annullato, resta su {m}",
         "gpu_mode_busy": "Cambio GPU in corso, attendere…",
@@ -496,6 +542,12 @@ STRINGS = {
         "fans_none": "nessuna ventola rilevata",
         "gpu_suspended": "dGPU sospesa (risparmio energetico)",
         "gpu_mode_na": "supergfxd non disponibile",
+        "state": "Stato",
+        "battery_health": "salute",
+        "battery_cycles": "cicli",
+        "exiting": "Uscita…",
+        "alert_badge_one": "{n} avviso",
+        "alert_badge_many": "{n} avvisi",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% usato",
         "smart_ago_min": "{n} min fa",
@@ -543,6 +595,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "mín",
+        "graph_avg": "méd",
+        "graph_max": "máx",
+        "graph_now": "agora",
         "avg_1m": "1m",
         "avg_5m": "5m",
         "avg_15m": "15m",
@@ -588,6 +645,8 @@ STRINGS = {
             "h  fechar esta ajuda (Esc)"
         ),
         "profile_set": "Perfil definido para {p}",
+        "profile_sending": "Mudando o perfil para {p}…",
+        "profile_err": "Não foi possível mudar o perfil: {p}",
         "gpu_mode_set": "Modo GPU solicitado: {m} (termine a sessão para aplicar)",
         "gpu_mode_cancel": "Mudança GPU cancelada, fica em {m}",
         "gpu_mode_busy": "Mudança GPU em curso, aguarde…",
@@ -621,6 +680,12 @@ STRINGS = {
         "fans_none": "nenhuma ventoinha detectada",
         "gpu_suspended": "dGPU suspensa (economia de energia)",
         "gpu_mode_na": "supergfxd indisponível",
+        "state": "Estado",
+        "battery_health": "saúde",
+        "battery_cycles": "ciclos",
+        "exiting": "Saindo…",
+        "alert_badge_one": "{n} aviso",
+        "alert_badge_many": "{n} avisos",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% usado",
         "smart_ago_min": "há {n} min",
@@ -668,6 +733,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "最小",
+        "graph_avg": "平均",
+        "graph_max": "最大",
+        "graph_now": "现在",
         "avg_1m": "1分",
         "avg_5m": "5分",
         "avg_15m": "15分",
@@ -713,6 +783,8 @@ STRINGS = {
             "h  关闭帮助 (Esc)"
         ),
         "profile_set": "配置已切换为 {p}",
+        "profile_sending": "正在切换配置为 {p}…",
+        "profile_err": "无法切换配置：{p}",
         "gpu_mode_set": "已请求GPU模式：{m}（注销以应用）",
         "gpu_mode_cancel": "GPU切换已取消，保持 {m}",
         "gpu_mode_busy": "GPU切换进行中，请稍候…",
@@ -745,6 +817,12 @@ STRINGS = {
         "fans_none": "未检测到风扇",
         "gpu_suspended": "dGPU 已挂起（节能）",
         "gpu_mode_na": "supergfxd 不可用",
+        "state": "状态",
+        "battery_health": "健康度",
+        "battery_cycles": "循环次数",
+        "exiting": "正在退出…",
+        "alert_badge_one": "{n} 条警告",
+        "alert_badge_many": "{n} 条警告",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "已用 {p}%",
         "smart_ago_min": "{n} 分钟前",
@@ -792,6 +870,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "最小",
+        "graph_avg": "平均",
+        "graph_max": "最大",
+        "graph_now": "今",
         "avg_1m": "1分",
         "avg_5m": "5分",
         "avg_15m": "15分",
@@ -837,6 +920,8 @@ STRINGS = {
             "h  このヘルプを閉じる (Esc)"
         ),
         "profile_set": "プロファイルを {p} に設定",
+        "profile_sending": "プロファイルを {p} に切り替え中…",
+        "profile_err": "プロファイルを変更できません: {p}",
         "gpu_mode_set": "GPUモード要求：{m}（ログアウトして適用）",
         "gpu_mode_cancel": "GPU変更キャンセル、{m} のまま",
         "gpu_mode_busy": "GPU変更中、しばらくお待ちください…",
@@ -870,6 +955,12 @@ STRINGS = {
         "fans_none": "ファンが検出されません",
         "gpu_suspended": "dGPU 一時停止中（省電力）",
         "gpu_mode_na": "supergfxd 利用不可",
+        "state": "状態",
+        "battery_health": "健全性",
+        "battery_cycles": "サイクル",
+        "exiting": "終了中…",
+        "alert_badge_one": "警告 {n} 件",
+        "alert_badge_many": "警告 {n} 件",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "使用 {p}%",
         "smart_ago_min": "{n}分前",
@@ -917,6 +1008,11 @@ STRINGS = {
         "gpu_temp_graph": "GPU °C",
         "cpu_power_graph": "CPU W",
         "gpu_power_graph": "GPU W",
+        "gpu_util_graph": "GPU %",
+        "graph_min": "최소",
+        "graph_avg": "평균",
+        "graph_max": "최대",
+        "graph_now": "지금",
         "avg_1m": "1분",
         "avg_5m": "5분",
         "avg_15m": "15분",
@@ -962,6 +1058,8 @@ STRINGS = {
             "h  이 도움말 닫기 (Esc)"
         ),
         "profile_set": "프로파일이 {p}(으)로 설정됨",
+        "profile_sending": "프로파일을 {p}(으)로 바꾸는 중…",
+        "profile_err": "프로파일을 바꿀 수 없음: {p}",
         "gpu_mode_set": "GPU 모드 요청: {m} (로그아웃하여 적용)",
         "gpu_mode_cancel": "GPU 변경 취소됨, {m} 유지",
         "gpu_mode_busy": "GPU 변경 중, 잠시 기다리세요…",
@@ -995,6 +1093,12 @@ STRINGS = {
         "fans_none": "팬이 감지되지 않음",
         "gpu_suspended": "dGPU 일시 중지됨 (절전)",
         "gpu_mode_na": "supergfxd 사용 불가",
+        "state": "상태",
+        "battery_health": "건강도",
+        "battery_cycles": "사이클",
+        "exiting": "종료 중…",
+        "alert_badge_one": "경고 {n}건",
+        "alert_badge_many": "경고 {n}건",
         # SMART sin root (caché de la app de escritorio)
         "smart_used": "{p}% 사용",
         "smart_ago_min": "{n}분 전",
@@ -1008,8 +1112,85 @@ STRINGS = {
 }
 
 
+# Texts of the cross-platform TUI (Windows, macOS and machines without the ASUS interfaces)
+_PLATFORM_STRINGS = {
+    "unsupported_os": {
+        "es": "no disponible en este sistema", "en": "not available on this system",
+        "fr": "indisponible sur ce système", "it": "non disponibile su questo sistema",
+        "pt": "indisponível neste sistema", "zh": "此系统不可用",
+        "ja": "このシステムでは利用できません", "ko": "이 시스템에서 사용 불가",
+    },
+    "na_sensor_win": {
+        "es": "abre LibreHardwareMonitor con servidor web",
+        "en": "open LibreHardwareMonitor with its web server",
+        "fr": "ouvrez LibreHardwareMonitor avec son serveur web",
+        "it": "apri LibreHardwareMonitor con il server web",
+        "pt": "abra o LibreHardwareMonitor com servidor web",
+        "zh": "请打开 LibreHardwareMonitor 并启用网页服务器",
+        "ja": "LibreHardwareMonitor を Web サーバー有効で起動",
+        "ko": "웹 서버를 켠 LibreHardwareMonitor를 실행하세요",
+    },
+    "na_sensor_mac": {
+        "es": "macOS no lo expone sin root", "en": "not exposed by macOS without root",
+        "fr": "non exposé par macOS sans root", "it": "non esposto da macOS senza root",
+        "pt": "não exposto pelo macOS sem root", "zh": "macOS 无 root 不提供",
+        "ja": "macOS は root なしでは非公開", "ko": "macOS는 root 없이 제공하지 않음",
+    },
+    "platform_profile": {
+        "es": "Perfil plataforma", "en": "Platform profile", "fr": "Profil plateforme",
+        "it": "Profilo piattaforma", "pt": "Perfil da plataforma", "zh": "平台配置",
+        "ja": "プラットフォーム", "ko": "플랫폼 프로필",
+    },
+}
+for _key, _translations in _PLATFORM_STRINGS.items():
+    for _lang, _value in _translations.items():
+        STRINGS[_lang][_key] = _value
+
+from .bench_view import LABELS as BENCH_LABELS
+from .cpu_info_view import LABELS as CPU_INFO_LABELS
+from .gpu_info_view import LABELS as GPU_INFO_LABELS
+from .history_view import LABELS as HISTORY_LABELS
+from .provenance_view import LABELS as PROVENANCE_LABELS
+from .drivers_view import LABELS as DRIVERS_LABELS
+from .tui_i18n import LABELS as TUI_LABELS
+for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS | PROVENANCE_LABELS | DRIVERS_LABELS | BENCH_LABELS | TUI_LABELS).items():
+    for _lang, _value in _translations.items():
+        STRINGS[_lang][_key] = _value
+for _lang, _strings in STRINGS.items():
+    _label = 'CPU: ' + _strings['cpu.info.tab_info']
+    _strings['keys_pairs'].append(['i', _label])
+    _strings['help_body'] += '\ni  ' + _label
+    _strings['keys_pairs'].extend([['[', '‹'], [']', '›'], ['u', _strings['gpu.info.title']]])
+    _strings['help_body'] += '\n[  ‹\n]  ›\nu  ' + _strings['gpu.info.title']
+    _strings['keys_pairs'].append(['l', _strings['lh.key']])
+    _strings['help_body'] += '\nl  ' + _strings['lh.key']
+
+    _strings['keys_pairs'].append(['s', _strings['prov.title']])
+    _strings['help_body'] += '\ns  ' + _strings['prov.title']
+
+    _strings['keys_pairs'].append(['d', _strings['drivers.title']])
+    _strings['help_body'] += '\nd  ' + _strings['drivers.title']
+
+    _strings['keys_pairs'].append(['c', _strings['set.key']])
+    _strings['help_body'] += '\nc  ' + _strings['set.help']
+
+
+def _windows_locale() -> str:
+    """Windows account language ("es-CO"); "" outside Windows or if it fails."""
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(85)
+        if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 85):
+            return buf.value
+    except (AttributeError, OSError):
+        pass
+    return ""
+
+
 def detect_lang() -> str:
     lang = os.environ.get("LANG", "")
+    if not lang and os.name == "nt":
+        lang = _windows_locale()
     code = lang.lower()[:2]
     return code if code in STRINGS else "es"
 

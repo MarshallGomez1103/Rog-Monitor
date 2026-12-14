@@ -11,6 +11,8 @@ const subscribe = (channel, withPayload = true) => (callback) => {
 
 contextBridge.exposeInMainWorld('rog', {
   onStats: subscribe('stats'),
+  getGpuApis: () => ipcRenderer.invoke('get-gpu-apis'),
+  getDrivers: () => ipcRenderer.invoke('get-drivers'),
   onOverlayConfig: subscribe('overlay-config'),
   onBackendDown: subscribe('backend-down'),
   onBackendReconnecting: subscribe('backend-reconnecting', false),
@@ -42,6 +44,9 @@ contextBridge.exposeInMainWorld('rog', {
   getErrorLog: () => ipcRenderer.invoke('get-error-log'),
   diskHealth: () => ipcRenderer.invoke('disk-health'),
   getSettings: () => ipcRenderer.invoke('get-settings'),
+  // --- historial persistente SQLite (rog_monitor.history_store) ---
+  historyQuery: (range) => ipcRenderer.invoke('history-query', range),
+  historyExport: (range) => ipcRenderer.invoke('history-export', range),
   saveSettings: (payload) => ipcRenderer.invoke('save-settings', payload),
   getAuraState: () => ipcRenderer.invoke('get-aura-state'),
   enableAuraService: () => ipcRenderer.invoke('enable-aura-service'),
@@ -66,6 +71,13 @@ contextBridge.exposeInMainWorld('rog', {
   setOverlay: (cfg) => ipcRenderer.invoke('set-overlay', cfg),
   getFpsLogging: () => ipcRenderer.invoke('get-fps-logging'),
   setFpsLogging: (enabled) => ipcRenderer.invoke('set-fps-logging', enabled),
+  getGameMode: () => ipcRenderer.invoke('get-game-mode'),
+  setGameMode: (enabled) => ipcRenderer.invoke('set-game-mode', enabled),
+  setOverlayCompat: (on) => ipcRenderer.invoke('set-overlay-compat', on),
+  relaunchApp: () => ipcRenderer.invoke('relaunch-app'),
+  onOverlayState: subscribe('overlay-state'),
+  // la ventana del overlay informa el tamaño de su tarjeta para ajustarse y anclarse bien
+  overlayFit: (size) => ipcRenderer.send('overlay-fit', size),
   exportConfig: () => ipcRenderer.invoke('export-config'),
   importConfig: () => ipcRenderer.invoke('import-config'),
   zoom: (delta) => {
@@ -91,4 +103,10 @@ contextBridge.exposeInMainWorld('rog', {
   setBatteryLimit: (limit) => ipcRenderer.invoke('set-battery-limit', limit),
   // --- SMART bajo demanda (pkexec smartctl -j -a <device>) ---
   readSmart: (device) => ipcRenderer.invoke('readSmart', device),
+  // --- disk space usage (WizTree-like view, read-only, on demand) ---
+  diskUsagePickFolder: () => ipcRenderer.invoke('disk-usage-pick-folder'),
+  diskUsageStart: (path) => ipcRenderer.invoke('disk-usage-start', { path }),
+  diskUsageCancel: () => ipcRenderer.invoke('disk-usage-cancel'),
+  onDiskUsageProgress: subscribe('disk-usage-progress'),
+  onDiskUsageDone: subscribe('disk-usage-done'),
 });

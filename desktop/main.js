@@ -9,6 +9,15 @@ const fs = require('fs');
 const os = require('os');
 const priv = require('./priv');
 const smartCache = require('./smart');
+const { createMusicEngine } = require('./aura-music');
+const { settingsNeedBackendRestart } = require('./settings-model');
+const { cleanGpuPending, cleanGpuAction } = require('./gpu-pending');
+const { createBackendBridge } = require('./backend-bridge');
+const { terminateProcess, readProcessIdentity } = require('./process-actions');
+const { text: processActionText } = require('./renderer/process-action-view');
+const overlayWin = require('./overlay-window');
+const mango = require('./mangohud-block');
+const { createDiskScanManager } = require('./disk-usage-runner');
 
 // En dev: la raíz del repo es el padre de desktop/. Empaquetado (AppImage): el
 // backend Python, scripts y VERSION viajan como extraResources en resourcesPath.
@@ -40,13 +49,12 @@ const ERROR_LOG_PATH = path.join(DATA_DIR_PATH, 'errors.jsonl');
 const LAST_ISSUE_REPORT_PATH = path.join(DATA_DIR_PATH, 'last-issue-report.txt');
 
 function readVersion() {
-  const envVersion = String(process.env.ROG_MONITOR_VERSION || '').trim();
-  if (envVersion) return envVersion;
+  // VERSION es la única fuente (V22-D10); package.json se mantiene con scripts/bump-version.mjs.
   try {
     const version = fs.readFileSync(VERSION_FILE, 'utf-8').trim();
     if (version) return version;
-  } catch (_) { /* fallback below */ }
-  return require('./package.json').version;
+  } catch (_) { /* sin VERSION: 0.0.0-dev, como el núcleo Python */ }
+  return '0.0.0-dev';
 }
 
 const APP_VERSION = readVersion();
@@ -83,19 +91,15 @@ let tray = null;
 // Salir-de-verdad vs minimizar-a-bandeja: el botón "Salir"/Quit pone esto en
 // true para que el handler de `close` deje cerrar la ventana en vez de ocultarla.
 let isQuitting = false;
-let overlayCfg = { enabled: false, displayId: null, corner: 'top-center', show: null, layout: 'row', accent: null };
+let overlayCfg = overlayWin.normalizeCfg();
 // Últimos umbrales [lo, mid, hi] de temperatura recibidos del backend; el
 // overlay los usa para colorear por nivel (mismos valores que el dashboard).
-let lastTempLimits = null;
-let backend = null;
+let lastTempLimits = null; // espejo de bridge.lastTempLimits (lo lee pushOverlayConfig)
 let musicProc = null;
 let musicMode = {
   active: false,
   baseState: null,
-  lastBrightness: null,
-  lastColour: null,
-  lastApplyTs: 0,
-  applying: false,
+  engine: null,
 };
 
 // Taskbar identity: app name + desktop-file match so KDE/GNOME show
@@ -105,13 +109,27 @@ if (process.platform === 'linux') {
   app.setDesktopName('rog-monitor.desktop');
 }
 
-const gotSingleInstanceLock = app.requestSingleInstanceLock();
+// Modo compatibilidad del overlay (ADR-0007 A2): la plataforma ozone solo cambia desde la línea de
+// órdenes (appendSwitch aquí no surte efecto en Electron 44, medido), así que se relanza con la bandera.
+// En AppImage process.execPath vive en un montaje temporal: se relanza el propio .AppImage.
+function relaunchApp(x11) {
+  const opts = { args: overlayWin.relaunchArgs(process.argv.slice(1), x11) };
+  if (process.env.APPIMAGE) opts.execPath = process.env.APPIMAGE;
+  app.relaunch(opts);
+}
+const RELAUNCH_X11 = overlayWin.needsX11Relaunch(readAppConfig(), process.env, process.argv, process.platform);
+if (RELAUNCH_X11) {
+  relaunchApp(true);
+  app.exit(0);
+}
+
+const gotSingleInstanceLock = !RELAUNCH_X11 && app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
     if (!win || win.isDestroyed()) return;
-    mainVisible = true;
+    bridge.setMainVisible(true);
     try {
       if (win.isMinimized()) win.restore();
       win.show();
@@ -144,135 +162,34 @@ function closeAction() {
 
 let closePromptOpen = false;
 
-function startBackend() {
-  if (backend) {
-    backend.removeAllListeners();
-    // Un proceso en SIGSTOP no atiende SIGTERM hasta reanudarse: sin SIGCONT quedaba
-    // en estado T para siempre al reiniciar con la ventana oculta (ARC-03 / F3-05).
-    try { backend.kill('SIGCONT'); } catch (_) { /* ya murió */ }
-    backend.kill();
-    backendPaused = false;
-  }
-  backend = spawn(PYTHON, ['-m', 'rog_monitor', '--json-stream', '--interval', '1'], {
-    env: PY_ENV,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-
-  let buffer = '';
-  backend.stdout.on('data', (chunk) => {
-    buffer += chunk.toString();
-    let idx;
-    while ((idx = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, idx).trim();
-      buffer = buffer.slice(idx + 1);
-      if (!line) continue;
-      try {
-        const stats = JSON.parse(line);
-        lastStatsAt = Date.now(); // watchdog: reset on every good stats line
-        // Recordar los umbrales de temperatura vivos (cpu/gpu) para que el
-        // overlay pueda colorear por nivel con los MISMOS valores que el
-        // dashboard, vía pushOverlayConfig (el stream no manda temp_colors).
-        if (stats.limits) lastTempLimits = stats.limits;
-        if (win && !win.isDestroyed()) win.webContents.send('stats', stats);
-        if (overlay && !overlay.isDestroyed()) overlay.webContents.send('stats', stats);
-      } catch (_) { /* partial line, ignore */ }
-    }
-  });
-  backend.stderr.on('data', (d) => {
-    const text = d.toString().trim();
-    console.error('[backend]', text);
-    if (text) appendErrorLog('backend-stderr', { message: text });
-  });
-  backend.on('exit', (code) => {
-    console.error('[backend] exited', code);
-    appendErrorLog('backend-exit', { code });
-    backendPaused = false;
-    if (win && !win.isDestroyed()) {
-      win.webContents.send('backend-down', code);
-      win.webContents.send('backend-reconnecting'); // show reconnecting indicator
-      setTimeout(startBackend, 3000); // auto-recover
-    }
-  });
-}
-
-/* ---------- Ahorro de energía: congelar el backend cuando nadie lo ve ----------
-   Con la ventana minimizada/oculta y SIN overlay activo, el proceso Python no
-   necesita leer /proc ni sensores. Lo pausamos con SIGSTOP (literalmente 0% de
-   CPU) y lo reanudamos con SIGCONT al volver. Así "solo tener la app abierta"
-   (minimizada o en bandeja) no se nota en consumo. El renderer, al estar oculto,
-   ya lo throttlea Electron, así que entre ambos el costo en reposo es ínfimo. */
-let backendPaused = false;
-let mainVisible = true;
-// Watchdog: timestamp of last stats line received from the backend.
-// Reset on every valid JSON stats line; checked every WATCHDOG_INTERVAL ms.
-let lastStatsAt = Date.now();
-const WATCHDOG_INTERVAL = 5000; // ms between checks
-const WATCHDOG_STALE_MS = 5000; // tolerate up to 5s silence before acting
-
+/* ---------- Backend Python: fachada sobre desktop/backend-bridge.js ----------
+   El módulo hace spawn, parseo NDJSON, respawn, pausa SIGSTOP/SIGCONT y watchdog
+   (ahorro de energía: con la ventana oculta y sin overlay el backend queda congelado).
+   Aquí solo se cablean los efectos de Electron: enviar a la ventana y al overlay. */
 function overlayNeedsBackend() {
   return !!(overlay && !overlay.isDestroyed()); // si existe, está mostrándose en juego
 }
 
-// OJO: ChildProcess.killed pasa a true con CUALQUIER señal entregada (también
-// SIGSTOP), así que no sirve para saber si sigue vivo; exitCode/signalCode sí.
-function backendAlive() {
-  return !!backend && backend.exitCode === null && backend.signalCode === null;
-}
+const sendToWin = (channel, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(channel, ...a); };
 
-function setBackendPaused(paused) {
-  if (!backendAlive() || paused === backendPaused) return;
-  try {
-    backend.kill(paused ? 'SIGSTOP' : 'SIGCONT');
-    backendPaused = paused;
-    // Reset the watchdog clock on resume: the first stat after SIGCONT takes
-    // up to 1 s to arrive; give it a fresh WATCHDOG_STALE_MS window.
-    if (!paused) lastStatsAt = Date.now();
-  } catch (_) { /* pudo morir; el auto-recover lo recrea */ }
-}
+const bridge = createBackendBridge({
+  spawn,
+  command: PYTHON,
+  args: ['-m', 'rog_monitor', '--json-stream', '--interval', '1', '--telemetry-schema', '2'],
+  env: PY_ENV,
+  recordError: appendErrorLog,
+  hasWindow: () => !!(win && !win.isDestroyed()),
+  overlayNeeded: overlayNeedsBackend,
+  onStats(stats) {
+    lastTempLimits = bridge.lastTempLimits;
+    sendToWin('stats', stats);
+    if (overlay && !overlay.isDestroyed()) overlay.webContents.send('stats', stats);
+  },
+  onDown: (code) => sendToWin('backend-down', code),
+  onReconnecting: () => sendToWin('backend-reconnecting'), // indicador "reconectando"
+});
 
-function updateBackendPower() {
-  setBackendPaused(!(mainVisible || overlayNeedsBackend()));
-}
-
-/* ---------- Watchdog: fuerza SIGCONT si la ventana está visible pero los
-   stats se detuvieron. Cubre el caso en que SIGSTOP se disparó (minimize/hide)
-   pero el SIGCONT nunca llegó porque los eventos del window manager no se
-   emitieron (KDE/GNOME a veces dispara `focus` sin `show` o viceversa).
-   Lógica minimalista: un solo setInterval; resetea lastStatsAt cada stat.
-   Si detecta silencio > WATCHDOG_STALE_MS cuando la ventana debería correr:
-   1. fuerza SIGCONT (puede que solo estuviera pausado por error de evento)
-   2. si pasados otros 3 s sigue sin stats, mata y respawnea el proceso */
-function startWatchdog() {
-  setInterval(() => {
-    if (!mainVisible && !overlayNeedsBackend()) return; // ok, está pausado a propósito
-    if (!backendAlive()) return; // el exit handler ya maneja esto
-    if (backendPaused) {
-      // El flag dice pausado pero la ventana es visible → estado inconsistente.
-      // Forzar SIGCONT para corregir cualquier misfire del window manager.
-      console.warn('[watchdog] backend paused but window visible — forcing SIGCONT');
-      appendErrorLog('watchdog-force-cont', {});
-      setBackendPaused(false);
-      lastStatsAt = Date.now(); // darle un ciclo antes de declararlo muerto
-      return;
-    }
-    const stale = Date.now() - lastStatsAt;
-    if (stale < WATCHDOG_STALE_MS) return; // stats llegando con normalidad
-    // Silencio anormal: intentar SIGCONT primero (podría estar en SIGSTOP no registrado)
-    console.warn(`[watchdog] no stats for ${stale}ms — sending SIGCONT`);
-    appendErrorLog('watchdog-stale', { staleMs: stale });
-    if (win && !win.isDestroyed()) win.webContents.send('backend-reconnecting');
-    try { backend.kill('SIGCONT'); } catch (_) { /* ya murió */ }
-    backendPaused = false;
-    // Si en 3 s sigue sin stats, matar y respawnear
-    const snapStatsAt = lastStatsAt;
-    setTimeout(() => {
-      if (lastStatsAt !== snapStatsAt) return; // llegó algo, ok
-      console.warn('[watchdog] still no stats after SIGCONT — respawning backend');
-      appendErrorLog('watchdog-respawn', {});
-      startBackend();
-    }, 3000);
-  }, WATCHDOG_INTERVAL);
-}
+function updateBackendPower() { bridge.updatePower(); }
 
 function run(cmd, args, timeoutMs = 10000, env = APP_ENV) {
   return new Promise((resolve) => {
@@ -349,6 +266,10 @@ async function runJsonModule(module, args, timeoutMs = 10000) {
 
 // Lista COMPLETA de procesos bajo demanda (modal "ver todos"): el stream 1 Hz
 // solo trae el top 5; esto spawnea un one-shot ligero que muestrea dos veces.
+ipcMain.handle('get-gpu-apis', () => runJsonModule('rog_monitor.gpu_info', ['--json', '--apis'], 12000));
+// Read-only driver inventory on demand (DRIVERS modal): never installs anything.
+ipcMain.handle('get-drivers', () => runJsonModule('rog_monitor.drivers', ['--json'], 20000));
+
 ipcMain.handle('list-all-procs', () =>
   runJsonModule('rog_monitor', ['--procs-all'], 8000));
 
@@ -373,21 +294,6 @@ ipcMain.handle('set-profile', async (_e, profile) => {
 
 const GPU_MODES = new Set(['Integrated', 'Hybrid', 'AsusMuxDgpu']);
 
-function cleanGpuPending(value, current) {
-  const raw = String(value || '').trim();
-  const norm = raw.toLowerCase();
-  if (!raw || norm === 'none' || norm === 'unknown' || norm === String(current || '').toLowerCase()) {
-    return null;
-  }
-  return raw;
-}
-
-function cleanGpuAction(value) {
-  const raw = String(value || '').trim();
-  const norm = raw.toLowerCase();
-  if (!raw || norm === 'none' || norm === 'noaction' || norm === 'unknown') return null;
-  return raw;
-}
 
 async function readGpuModeState() {
   const current = await run('supergfxctl', ['-g'], 10000);
@@ -433,7 +339,7 @@ ipcMain.handle('do-update', async () => {
   if (!pull.ok) return pull;
   await run(path.join(REPO, '.venv', 'bin', 'pip'),
     ['install', '--quiet', '--upgrade', '-r', 'requirements.txt'], 120000);
-  startBackend();
+  bridge.restart();
   return { ok: true, out: pull.out };
 });
 
@@ -710,52 +616,36 @@ ipcMain.handle('fan-benchmark', async () => {
   return { ok: true, max, calibration, raw: res.out };
 });
 
-/* ---------- FPS via MangoHud logging ----------
-   Only MangoHud (inside the game) knows the real FPS. With logging enabled it
-   appends CSV rows while playing; the backend tails the freshest file. */
+/* ---------- MangoHud: registro de FPS + "modo juego" (capa B, ADR-0007) ----------
+   Solo MangoHud (dentro del juego) conoce los FPS reales: con el registro activo escribe CSV y el
+   backend lee el más reciente. El modo juego dibuja el HUD de MangoHud con las métricas y el anclaje
+   del overlay. Ambos son bloques marcados propios en MangoHud.conf (mangohud-block.js). */
 
 const MANGOHUD_CONF = path.join(os.homedir(), '.config', 'MangoHud', 'MangoHud.conf');
 const FPS_LOG_DIR = path.join(os.homedir(), '.local', 'share', 'rog-monitor', 'mangohud-logs');
-const FPS_BLOCK_START = '# --- ROG Monitor FPS (autogenerado, no editar) ---';
-const FPS_BLOCK_END = '# --- /ROG Monitor FPS ---';
-
-function fpsLoggingEnabled() {
-  try {
-    return fs.readFileSync(MANGOHUD_CONF, 'utf-8').includes(FPS_BLOCK_START);
-  } catch (_) {
-    return false;
-  }
-}
 
 ipcMain.handle('get-fps-logging', () => ({
   ok: true,
-  enabled: fpsLoggingEnabled(),
+  enabled: mango.readEnabled(MANGOHUD_CONF, mango.FPS_MARKERS),
   mangohud: !!whichBin('mangohud'),
 }));
 
 ipcMain.handle('set-fps-logging', (_e, enabled) => {
-  let conf = '';
-  try { conf = fs.readFileSync(MANGOHUD_CONF, 'utf-8'); } catch (_) { /* new file */ }
-  const blockRe = new RegExp(`\\n?${FPS_BLOCK_START}[\\s\\S]*?${FPS_BLOCK_END}\\n?`);
-  conf = conf.replace(blockRe, '\n');
-  if (enabled) {
-    conf = conf.trimEnd() + [
-      '', FPS_BLOCK_START,
-      `output_folder=${FPS_LOG_DIR}`,
-      'autostart_log=1',
-      'log_interval=500',
-      FPS_BLOCK_END, '',
-    ].join('\n');
-  }
-  try {
-    fs.mkdirSync(path.dirname(MANGOHUD_CONF), { recursive: true });
-    fs.mkdirSync(FPS_LOG_DIR, { recursive: true });
-    writeAtomic(MANGOHUD_CONF, conf.trimStart());
-  } catch (err) {
-    return { ok: false, err: `No pude editar ${MANGOHUD_CONF}: ${err.message}` };
-  }
-  return { ok: true, enabled };
+  if (enabled) { try { fs.mkdirSync(FPS_LOG_DIR, { recursive: true }); } catch (_) { /* lo reporta MangoHud */ } }
+  return mango.writeBlock(MANGOHUD_CONF, mango.FPS_MARKERS,
+    enabled ? [`output_folder=${FPS_LOG_DIR}`, 'autostart_log=1', 'log_interval=500'] : null);
 });
+
+ipcMain.handle('get-game-mode', () => ({
+  ok: true,
+  enabled: mango.readEnabled(MANGOHUD_CONF, mango.GAME_MARKERS),
+  mangohud: !!whichBin('mangohud'),
+  missing: mango.missingRows(overlayCfg.metrics),
+}));
+
+// Las métricas/anclaje salen de overlayCfg (ya validado en set-overlay), no del renderer.
+ipcMain.handle('set-game-mode', (_e, enabled) =>
+  mango.writeBlock(MANGOHUD_CONF, mango.GAME_MARKERS, enabled ? mango.gameModeLines(overlayCfg) : null));
 
 /* ---------- config export / import ----------
    Toda la configuración del usuario vive en ~/.config/rog-monitor (curvas y
@@ -767,7 +657,7 @@ const CONFIG_FILES = ['fan-curves.json', 'aura.json', 'config.json'];
 ipcMain.handle('export-config', async () => {
   const bundle = {
     app: 'rog-monitor',
-    version: require('./package.json').version,
+    version: APP_VERSION,
     exported_at: new Date().toISOString(),
     configs: {},
   };
@@ -822,7 +712,7 @@ ipcMain.handle('import-config', async () => {
     return { ok: false, err: String(err.message) };
   }
   if (!imported.length) return { ok: false, err: 'El archivo no traía configuraciones.' };
-  startBackend(); // recarga umbrales/colores
+  bridge.restart(); // recarga umbrales/colores
   return { ok: true, items: imported };
 });
 
@@ -918,25 +808,69 @@ ipcMain.handle('readSmart', async (_e, device) => {
   if (noData) return { ok: false, reason: 'no_data', err: noData };
   // Lectura buena iniciada por el usuario: dejar el resumen en la caché sin root (TUI/backend).
   const cached = smartCache.recordSmart(device, json);
-  return { ok: true, ...json, rog_ts_epoch: Math.floor(Date.now() / 1000), rog_cached: cached };
+  return {
+    ok: true, ...json, rog_ts_epoch: Math.floor(Date.now() / 1000), rog_cached: cached,
+    rog_self_test: smartCache.selfTest(json),
+  };
 });
+
+/* ---------- disk space usage (WizTree-like view, read-only) ----------
+   Only when a button is pressed and a folder picked. The scanner runs in another Python
+   process (rog_monitor.disk_usage, nice 10): the telemetry stream never waits. Progress via
+   'disk-usage-progress', result via 'disk-usage-done'. Never deletes anything. */
+const diskScan = createDiskScanManager({
+  spawn, fs, command: PYTHON, env: PY_ENV, cwd: REPO,
+  onProgress: (p) => sendToWin('disk-usage-progress', p),
+  onDone: (d) => sendToWin('disk-usage-done', d),
+});
+
+ipcMain.handle('disk-usage-pick-folder', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win || undefined, {
+    title: 'ROG Monitor', defaultPath: os.homedir(), properties: ['openDirectory', 'dontAddToRecent'],
+  });
+  if (canceled || !filePaths || !filePaths[0]) return { ok: false, cancelled: true };
+  return { ok: true, path: filePaths[0] };
+});
+
+ipcMain.handle('disk-usage-start', (_e, payload) =>
+  diskScan.start(payload && typeof payload === 'object' ? payload.path : payload));
+
+ipcMain.handle('disk-usage-cancel', () => diskScan.cancel());
 
 /* ---------- settings (alert thresholds / colors) ---------- */
 
 ipcMain.handle('get-settings', async () =>
   runJsonModule('rog_monitor.settings', ['get'], 6000));
 
-function settingsNeedBackendRestart(payload = {}) {
-  return ['alerts', 'temp_colors', 'notifications', 'lang']
-    .some((key) => Object.prototype.hasOwnProperty.call(payload || {}, key));
-}
 
 ipcMain.handle('save-settings', async (_e, payload) => {
   const res = await runJsonModule('rog_monitor.settings', ['update', '--json', JSON.stringify(payload)], 6000);
   // AlertEngine reads config.json once at startup; restart the backend so the
   // new thresholds, colors, language and notification setting take effect.
-  if (res.ok && settingsNeedBackendRestart(payload)) startBackend();
+  if (res.ok && settingsNeedBackendRestart(payload)) bridge.restart();
   return res;
+});
+
+/* ---------- persistent history (SQLite, rog_monitor.history_store) ----------
+   The backend writes one row per minute; here it is only read on demand ("Long-term"
+   modal). The range is validated against a fixed list before it is passed to Python. */
+
+const HISTORY_RANGES = new Set(['24h', '7d', '30d']);
+const historyRange = (range) => (HISTORY_RANGES.has(range) ? range : '24h');
+
+ipcMain.handle('history-query', (_e, range) =>
+  runJsonModule('rog_monitor.history_store', ['query', '--range', historyRange(range)], 15000));
+
+ipcMain.handle('history-export', async (_e, range) => {
+  const r = historyRange(range);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: 'Exportar historial (CSV)',
+    defaultPath: path.join(app.getPath('documents'), `rog-monitor-history-${r}-${stamp}.csv`),
+    filters: [{ name: 'CSV', extensions: ['csv'] }],
+  });
+  if (canceled || !filePath) return { ok: false, cancelled: true, err: 'cancelado' };
+  return runJsonModule('rog_monitor.history_store', ['export', '--range', r, '--out', filePath], 60000);
 });
 
 /* ---------- Aura / RGB ---------- */
@@ -985,32 +919,6 @@ ipcMain.handle('delete-aura-profile', async (_e, name) =>
 ipcMain.handle('set-aura-startup', async (_e, { name, enabled }) =>
   runJsonModule('rog_monitor.aura', ['set-startup', '--name', name || '', ...(enabled ? ['--enabled'] : [])], 8000));
 
-function hexToRgb(hex) {
-  const clean = String(hex || 'ff5500').replace('#', '');
-  return {
-    r: parseInt(clean.slice(0, 2), 16) || 0,
-    g: parseInt(clean.slice(2, 4), 16) || 0,
-    b: parseInt(clean.slice(4, 6), 16) || 0,
-  };
-}
-
-function rgbToHex({ r, g, b }) {
-  return [r, g, b].map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('');
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-function brighten(hex, factor) {
-  const base = hexToRgb(hex);
-  const mixed = {
-    r: lerp(base.r, 255, factor),
-    g: lerp(base.g, 255, factor * 0.55),
-    b: lerp(base.b, 255, factor * 0.2),
-  };
-  return rgbToHex(mixed);
-}
 
 // Ruta D-Bus del teclado Aura (para escribir Brightness directo: ~20 ms
 // contra ~1 s de spawnear asusctl — la música necesita esa velocidad).
@@ -1029,38 +937,24 @@ function auraPath() {
 
 const BRIGHTNESS_NUM = { off: 0, low: 1, med: 2, high: 3 };
 
-async function applyMusicFrame(level) {
-  if (!musicMode.active || !musicMode.baseState) return;
-  const now = Date.now();
-  if (musicMode.applying || now - musicMode.lastApplyTs < 90) return;
-  // Color cuantizado a 5 niveles: cambiarlo cuesta ~1 s de asusctl, así que
-  // solo cuando el salto es notorio. El brillo (rápido) lleva el pulso.
-  const colour = brighten(musicMode.baseState.colour || 'ff5500',
-    Math.min(1, Math.round(level * 5) / 5 * 1.4));
-  // Nunca bajamos a 'off' en silencio: el teclado se vería "apagado/roto".
-  // El piso es 'low' para que siempre se note que el modo música está vivo.
-  const brightness = level < 0.05 ? 'low' : level < 0.15 ? 'med' : 'high';
-  if (brightness === musicMode.lastBrightness && colour === musicMode.lastColour) return;
-  musicMode.applying = true;
-  musicMode.lastApplyTs = now;
-  try {
-    const path = auraPath();
-    if (brightness !== musicMode.lastBrightness && path) {
-      const res = await run('busctl', ['--system', 'set-property', 'xyz.ljones.Asusd',
-        path, 'xyz.ljones.Aura', 'Brightness', 'u', String(BRIGHTNESS_NUM[brightness])], 3000);
-      if (res.ok) musicMode.lastBrightness = brightness;
-    }
-    if (colour !== musicMode.lastColour) {
-      const payload = { ...musicMode.baseState, effect: 'static', brightness, colour };
-      const res = await runJsonModule('rog_monitor.aura', ['apply', '--json', JSON.stringify(payload)], 8000);
-      if (res.ok) {
-        musicMode.lastBrightness = brightness;
-        musicMode.lastColour = colour;
-      }
-    }
-  } finally {
-    musicMode.applying = false;
-  }
+// Music engine writers (desktop/aura-music.js). They are the SAME two
+// usual paths, without root and without USB writes: brightness over asusd D-Bus
+// and static colour through `rog_monitor.aura apply` (asusctl). With zones, the colour
+// carries --zone N, only for zones asusd announced (CLI `aura zones`).
+async function musicWriteBrightness(brightness) {
+  const path = auraPath();
+  if (!path || !(brightness in BRIGHTNESS_NUM)) return false;
+  const res = await run('busctl', ['--system', 'set-property', 'xyz.ljones.Asusd',
+    path, 'xyz.ljones.Aura', 'Brightness', 'u', String(BRIGHTNESS_NUM[brightness])], 3000);
+  return !!res.ok;
+}
+
+async function musicWriteColour({ zone, colour, brightness }) {
+  const payload = { ...musicMode.baseState, effect: 'static', brightness, colour, persist: false };
+  if (zone) payload.zone = zone;
+  else delete payload.zone;
+  const res = await runJsonModule('rog_monitor.aura', ['apply', '--json', JSON.stringify(payload)], 8000);
+  return { ok: !!res.ok, zoneFailed: !!res.zone_failed };
 }
 
 // Sink por defecto (lo que suena por los parlantes). OJO: "<sink>.monitor"
@@ -1106,8 +1000,16 @@ function pickAudioCapture(sink) {
   return null;
 }
 
-function startMusicMode(baseState) {
-  if (musicProc) stopMusicMode(false);
+async function startMusicMode(baseState, rawOptions) {
+  if (musicProc) await stopMusicMode(false);
+  const options = rawOptions && typeof rawOptions === 'object' ? rawOptions : {};
+  // The zones come from the backend (D-Bus reads + asusctl help), never from the
+  // renderer: that way only zones asusd announced are sent.
+  let zoneIds = [];
+  if (options.zones === true) {
+    const info = await runJsonModule('rog_monitor.aura', ['zones'], 8000);
+    if (info && info.supported === true && Array.isArray(info.ids)) zoneIds = info.ids;
+  }
   const monitor = resolveDefaultSink();
   const capture = pickAudioCapture(monitor);
   if (!capture) {
@@ -1122,34 +1024,35 @@ function startMusicMode(baseState) {
   }
 
   musicProc = proc;
-  musicMode = {
-    active: true,
-    baseState,
-    lastBrightness: null,
-    lastColour: null,
-    lastApplyTs: 0,
-    applying: false,
-  };
+  const engine = createMusicEngine({
+    baseState: baseState || {},
+    options,
+    zoneIds,
+    writeBrightness: musicWriteBrightness,
+    writeColour: musicWriteColour,
+    // The keyboard rejected --zone: the engine continues with 1 zone; it stays in the log.
+    onZonesDisabled: () => appendErrorLog('music-zones-disabled', { zones: zoneIds }),
+  });
+  musicMode = { active: true, baseState: baseState || {}, engine };
 
   let buffer = Buffer.alloc(0);
   proc.stdout.on('data', (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
     if (buffer.length < 4096) return;
-    const length = buffer.length - (buffer.length % 2);
-    let peak = 0;
-    for (let i = 0; i < length; i += 2) {
-      const sample = Math.abs(buffer.readInt16LE(i)) / 32768;
-      if (sample > peak) peak = sample;
-    }
+    const block = buffer;
     buffer = Buffer.alloc(0);
-    applyMusicFrame(peak);
+    if (!musicMode.active || musicMode.engine !== engine) return;
+    const pending = engine.feed(block);
+    if (pending) pending.catch(() => {});
   });
   proc.on('exit', () => {
+    // An old process that dies after the mode restarts does not turn off the new one.
+    if (musicProc !== proc) return;
     musicProc = null;
     musicMode.active = false;
     if (win && !win.isDestroyed()) win.webContents.send('music-stopped');
   });
-  return { ok: true, active: true };
+  return { ok: true, active: true, zones: engine.zoneIds.length, rainbow: engine.options.rainbow };
 }
 
 async function stopMusicMode(restore = true) {
@@ -1159,29 +1062,36 @@ async function stopMusicMode(restore = true) {
   }
   const previous = musicMode.baseState;
   musicMode.active = false;
+  musicMode.engine = null;
   if (restore && previous) {
     await runJsonModule('rog_monitor.aura', ['apply', '--json', JSON.stringify(previous)], 10000);
   }
   return { ok: true, active: false };
 }
 
-ipcMain.handle('set-music-mode', async (_e, { enabled, state }) => {
+ipcMain.handle('set-music-mode', async (_e, { enabled, state, options }) => {
   if (!enabled) return stopMusicMode(true);
-  return startMusicMode(state);
+  return startMusicMode(state, options);
 });
 
 /* ---------- thermal benchmarks ---------- */
 
 // opts opcional {warmup, reps}: enteros acotados (el CLI Python aplica los mismos defaults).
 // Plazo = reps × (warm-up + medido + enfriamiento 10 s) + margen de arranque.
+// CPU: after the measured phase the int/float/bulk sub-tests run per core group
+// (≤ 2 P/E groups × 3 types × (1 s start-up + BENCH_SPLIT_SECONDS + ~1 s of spawn/stop)).
+const BENCH_SPLIT_SECONDS = 3;
+const BENCH_SPLIT_BUDGET_S = 2 * 3 * (1 + BENCH_SPLIT_SECONDS + 1) + 5;
 function runBenchmarkModule(kind, seconds, opts) {
   const clamp = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
   const sec = clamp(seconds, 5, 600, 45);
   const warmup = clamp(opts && opts.warmup, 0, 60, 5);
   const reps = clamp(opts && opts.reps, 1, 10, 1);
-  return runJsonModule('rog_monitor.benchmarks',
-    [kind, '--seconds', String(sec), '--warmup', String(warmup), '--reps', String(reps)],
-    (reps * (sec + warmup + 12) + 25) * 1000);
+  const args = [kind, '--seconds', String(sec), '--warmup', String(warmup), '--reps', String(reps)];
+  const split = kind === 'cpu';
+  if (split) args.push('--split-seconds', String(BENCH_SPLIT_SECONDS));
+  return runJsonModule('rog_monitor.benchmarks', args,
+    (reps * (sec + warmup + 12) + 25 + (split ? BENCH_SPLIT_BUDGET_S : 0)) * 1000);
 }
 
 ipcMain.handle('cpu-benchmark', async (_e, seconds = 45, opts) => runBenchmarkModule('cpu', seconds, opts));
@@ -1248,16 +1158,22 @@ ipcMain.handle('export-benchmark', async (_e, { kind, text, csv }) => {
   }
 });
 
-ipcMain.handle('kill-process', (_e, pid) => {
-  pid = parseInt(pid, 10);
-  if (!pid || pid <= 1) return { ok: false, err: 'PID inválido' };
-  try {
-    process.kill(pid, 'SIGTERM');
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, err: err.code === 'EPERM' ? 'sin permiso (proceso de otro usuario)' : String(err.message) };
-  }
-});
+ipcMain.handle('kill-process', (_e, pid) => terminateProcess(pid, {
+  uid: typeof process.getuid === 'function' ? process.getuid() : undefined,
+  readIdentity: readProcessIdentity,
+  confirm: async (target) => {
+    const configured = readAppConfig().lang;
+    const lang = configured && configured !== 'auto' ? configured : app.getLocale();
+    const { response } = await dialog.showMessageBox(win || undefined, {
+      type: 'warning', title: 'ROG Monitor',
+      message: processActionText('confirm.kill_proc', lang, target),
+      buttons: [processActionText('common.ok', lang), processActionText('common.cancel', lang)],
+      defaultId: 1, cancelId: 1, noLink: true,
+    });
+    return response === 0;
+  },
+  sendSignal: (target, signal) => process.kill(target, signal),
+}));
 
 ipcMain.handle('export-events', async (_e, text) => {
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
@@ -1297,7 +1213,7 @@ ipcMain.handle('get-autostart', () => {
 ipcMain.handle('reinstall-app', async () => {
   // Reinstala dependencias de usuario (venv) y reinicia el backend. Sin sudo.
   const res = await run('bash', [path.join(REPO, 'scripts', 'install.sh')], 180000);
-  if (res.ok) startBackend();
+  if (res.ok) bridge.restart();
   if (!res.ok || privHelper('rog-ctl.sh').ok) return res;
   // Integración de sistema ausente o de otra versión: se ofrece instalarla
   // (diálogo nativo explícito; es la única acción que ejecuta el repo como root).
@@ -1357,101 +1273,53 @@ ipcMain.handle('set-autostart', (_e, enabled) => {
   }
 });
 
-/* ---------- gaming overlay (always-on-top stats) ----------
-   A frameless, click-through, transparent window pinned to a corner of the
-   chosen monitor. It stays above fullscreen games so you can watch temps and
-   fan RPM while playing. No undervolt/overclock here — only read-only stats. */
+/* ---------- overlay para juegos (S11 / ADR-0007) ----------
+   Ventana transparente, click-through y sin foco con stats de solo lectura. La geometría
+   (monitor por índice, 7 anclajes sobre bounds, tamaño) vive en overlay-window.js. En Wayland
+   nativo KWin ignora la posición: el modo compatibilidad (XWayland) la respeta (medido en S10). */
 
-const OVERLAY_MARGIN = 18;
+let overlayFitSize = null; // tamaño medido de la tarjeta (lo manda overlay.js)
 
-function displayList() {
-  const primaryId = screen.getPrimaryDisplay().id;
-  return screen.getAllDisplays().map((d, i) => ({
-    id: d.id,
-    label: `Monitor ${i + 1} (${d.size.width}×${d.size.height})${d.id === primaryId ? ' · principal' : ''}`,
-    primary: d.id === primaryId,
-  }));
-}
-
-function pickDisplay(displayId) {
-  const all = screen.getAllDisplays();
-  return all.find((d) => d.id === displayId) || screen.getPrimaryDisplay();
+function overlayMode() {
+  return { ...overlayWin.sessionInfo(process.env, process.argv), compat: readAppConfig().overlay_xwayland === true };
 }
 
 function positionOverlay() {
   if (!overlay || overlay.isDestroyed()) return;
-  const d = pickDisplay(overlayCfg.displayId);
-  const wa = d.workArea; // respects panels/taskbars
-  const { width, height } = overlay.getBounds();
-  const right = wa.x + wa.width - width - OVERLAY_MARGIN;
-  const bottom = wa.y + wa.height - height - OVERLAY_MARGIN;
-  const left = wa.x + OVERLAY_MARGIN;
-  const top = wa.y + OVERLAY_MARGIN;
-  const centerX = wa.x + Math.round((wa.width - width) / 2);
-  const centerY = wa.y + Math.round((wa.height - height) / 2);
-  const pos = {
-    'top-left': [left, top],
-    'top-center': [centerX, top],
-    'top-right': [right, top],
-    'center': [centerX, centerY],
-    'bottom-left': [left, bottom],
-    'bottom-center': [centerX, bottom],
-    'bottom-right': [right, bottom],
-  }[overlayCfg.corner] || [centerX, top];
-  overlay.setPosition(Math.round(pos[0]), Math.round(pos[1]));
-}
-
-// Tamaño según layout: fila delgada (default) o cuadro clásico.
-function overlaySize() {
-  return overlayCfg.layout === 'box'
-    ? { width: 232, height: 150 }
-    : { width: 540, height: 58 };
+  const pick = overlayWin.pickDisplay(screen.getAllDisplays(), overlayCfg, screen.getPrimaryDisplay().id);
+  if (!pick) return;
+  const size = overlayWin.fitSize(overlayFitSize);
+  const pos = overlayWin.overlayPosition(pick.display.bounds, size, overlayCfg.corner,
+    { x: overlayCfg.offsetX, y: overlayCfg.offsetY });
+  overlay.setBounds({ ...pos, ...size });
 }
 
 function createOverlay() {
-  const { width, height } = overlaySize();
-  overlay = new BrowserWindow({
-    width,
-    height,
-    frame: false,
-    transparent: true,
-    resizable: false,
-    movable: false,
-    minimizable: false,
-    maximizable: false,
-    skipTaskbar: true,
-    focusable: false,
-    hasShadow: false,
-    alwaysOnTop: true,
-    backgroundColor: '#00000000',
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
-  // float above fullscreen games on every virtual desktop
+  const size = overlayWin.fitSize(overlayFitSize);
+  overlay = new BrowserWindow(overlayWin.windowOptions(size, path.join(__dirname, 'preload.js')));
+  // encima de juegos a pantalla completa en todos los escritorios virtuales
   overlay.setAlwaysOnTop(true, 'screen-saver');
   overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  overlay.setIgnoreMouseEvents(true); // click-through so it never grabs the game
+  overlay.setIgnoreMouseEvents(true); // click-through: nunca se queda con el ratón del juego
   overlay.loadFile(path.join(__dirname, 'renderer', 'overlay.html'));
   overlay.once('ready-to-show', () => {
     positionOverlay();
     pushOverlayConfig();
+    overlay.showInactive(); // sin robar el foco
   });
   overlay.on('closed', () => { overlay = null; });
 }
 
-// El overlay decide qué filas pintar, el layout (fila/cuadro) y el acento del
-// tema según lo que mande el modal.
+// The overlay paints the chosen metrics at the S/M/L/XL scale (S11b), in the chosen row order and
+// skin (same overlay-config channel: nothing new per tick).
 function pushOverlayConfig() {
   if (overlay && !overlay.isDestroyed()) {
     overlay.webContents.send('overlay-config', {
-      show: overlayCfg.show || { cpu: true, gpu: true, fans: true },
-      layout: overlayCfg.layout || 'row',
-      accent: overlayCfg.accent || null,
-      // Umbrales de color por nivel (cpu/gpu) — si aún no hay stats, va null y
-      // el overlay degrada a sus defaults estáticos.
+      metrics: overlayCfg.metrics,
+      scale: overlayCfg.scale,
+      order: overlayCfg.order,
+      skin: overlayCfg.skin,
+      // Umbrales de color por nivel (cpu/gpu); sin stats aún va null y el overlay usa sus defaults.
       temp_colors: lastTempLimits || null,
     });
   }
@@ -1469,24 +1337,50 @@ function applyOverlay() {
   updateBackendPower();
 }
 
-ipcMain.handle('list-displays', () => ({ ok: true, displays: displayList(), current: overlayCfg }));
+function toggleOverlay() {
+  overlayCfg = { ...overlayCfg, enabled: !overlayCfg.enabled };
+  applyOverlay();
+  sendToWin('overlay-state', { enabled: overlayCfg.enabled });
+}
+
+ipcMain.handle('list-displays', () => {
+  const primaryId = screen.getPrimaryDisplay().id;
+  const all = screen.getAllDisplays();
+  const pick = overlayWin.pickDisplay(all, overlayCfg, primaryId);
+  // offset limits for the editor (measured card size, or the default one)
+  const offsetRange = pick ? overlayWin.offsetRange(pick.display.bounds, overlayWin.fitSize(overlayFitSize), overlayCfg.corner) : null;
+  return { ok: true, displays: overlayWin.displaySummary(all, primaryId), current: overlayCfg,
+    active: pick && pick.index, fallback: !!(pick && pick.fallback), mode: overlayMode(), offsetRange };
+});
 
 ipcMain.handle('set-overlay', (_e, cfg) => {
-  const layoutChanged = cfg.layout && cfg.layout !== overlayCfg.layout;
-  overlayCfg = {
-    enabled: !!cfg.enabled,
-    displayId: cfg.displayId ?? overlayCfg.displayId,
-    corner: cfg.corner || overlayCfg.corner,
-    show: cfg.show || overlayCfg.show,
-    layout: cfg.layout || overlayCfg.layout,
-    accent: cfg.accent ?? overlayCfg.accent,
-  };
-  // Si cambió el layout, redimensionar la ventana antes de reposicionar.
-  if (layoutChanged && overlay && !overlay.isDestroyed()) {
-    overlay.setBounds(overlaySize());
-  }
+  overlayCfg = overlayWin.normalizeCfg(cfg, overlayCfg);
   applyOverlay();
+  // el modo juego refleja las mismas métricas/anclaje (solo si ya estaba activo)
+  if (mango.readEnabled(MANGOHUD_CONF, mango.GAME_MARKERS)) {
+    mango.writeBlock(MANGOHUD_CONF, mango.GAME_MARKERS, mango.gameModeLines(overlayCfg));
+  }
   return { ok: true, current: overlayCfg };
+});
+
+ipcMain.on('overlay-fit', (e, size) => {
+  if (!overlay || overlay.isDestroyed() || e.sender !== overlay.webContents) return;
+  overlayFitSize = size;
+  positionOverlay();
+});
+
+ipcMain.handle('set-overlay-compat', (_e, on) => {
+  const mode = overlayMode();
+  if (on && !mode.xwayland) return { ok: false, code: 'no_xwayland' };
+  writeAppConfig({ overlay_xwayland: !!on });
+  return { ok: true, compat: !!on, restart: mode.session === 'wayland' && !!on !== mode.x11Active };
+});
+
+// Reinicio pedido por la UI tras cambiar el modo compatibilidad (con confirmación del usuario).
+ipcMain.handle('relaunch-app', () => {
+  relaunchApp(overlayMode().compat);
+  realQuit();
+  return { ok: true };
 });
 
 // Arranque minimizado: lo usa la entrada de autostart (start.sh --minimized).
@@ -1516,7 +1410,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => {
     if (START_MINIMIZED) {
-      mainVisible = false;
+      bridge.setMainVisible(false);
       win.showInactive();   // aparece en la barra de tareas…
       win.minimize();        // …pero minimizada, sin robar foco
       updateBackendPower();  // congela el backend hasta que la abras
@@ -1527,8 +1421,8 @@ function createWindow() {
   // Ahorro: congelar/reanudar el backend según se vea o no la ventana.
   // OJO: al ocultar a bandeja se dispara `hide` → mainVisible=false → SIGSTOP
   // del backend. Así la app en bandeja NO consume CPU (comportamiento preservado).
-  ['minimize', 'hide'].forEach((ev) => win.on(ev, () => { mainVisible = false; updateBackendPower(); }));
-  ['restore', 'show', 'focus'].forEach((ev) => win.on(ev, () => { mainVisible = true; updateBackendPower(); }));
+  ['minimize', 'hide'].forEach((ev) => win.on(ev, () => bridge.setMainVisible(false)));
+  ['restore', 'show', 'focus'].forEach((ev) => win.on(ev, () => bridge.setMainVisible(true)));
 
   // El botón X respeta la preferencia del usuario. Por defecto sale de verdad;
   // quien quiera comportamiento tipo Steam puede elegir "bandeja" en Config.
@@ -1586,6 +1480,7 @@ function createTray() {
     { label: 'ROG Monitor', enabled: false },
     { type: 'separator' },
     { label: 'Mostrar / Ocultar', click: toggleMainWindow },
+    { label: 'Overlay: mostrar / ocultar', click: toggleOverlay },
     { label: 'Salir / Quit', click: realQuit },
   ]);
   tray.setContextMenu(menu);
@@ -1596,11 +1491,8 @@ function createTray() {
 function realQuit() {
   isQuitting = true;
   if (overlay && !overlay.isDestroyed()) { try { overlay.close(); } catch (_) {} }
-  if (backend) {
-    // si estaba congelado (SIGSTOP), reanudar para que reciba el SIGTERM
-    if (backendPaused) { try { backend.kill('SIGCONT'); } catch (_) {} }
-    try { backend.kill(); } catch (_) {}
-  }
+  bridge.stop(); // SIGCONT antes de SIGTERM si estaba congelado; sin respawn
+  diskScan.cancel(); // a running disk scan does not outlive the app
   stopMusicMode(false);
   if (tray) { try { tray.destroy(); } catch (_) {} tray = null; }
   app.quit();
@@ -1825,8 +1717,10 @@ if (gotSingleInstanceLock) {
   app.whenReady().then(() => {
     createWindow();
     createTray();
-    startBackend();
-    startWatchdog();
+    // monitores conectados/desconectados o reescalados: recolocar el overlay (cae al primario)
+    for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, positionOverlay);
+    bridge.start();
+    bridge.startWatchdog();
     applyAuraStartupWithRetry().catch(() => {});
   });
 }
@@ -1836,11 +1730,7 @@ if (gotSingleInstanceLock) {
 app.on('before-quit', () => { isQuitting = true; });
 
 app.on('window-all-closed', () => {
-  if (backend) {
-    // si estaba congelado (SIGSTOP), reanudar para que reciba el SIGTERM
-    if (backendPaused) { try { backend.kill('SIGCONT'); } catch (_) {} }
-    backend.kill();
-  }
+  bridge.stop();
   stopMusicMode(false);
   app.quit();
 });

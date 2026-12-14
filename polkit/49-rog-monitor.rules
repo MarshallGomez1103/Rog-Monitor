@@ -1,0 +1,52 @@
+// ROG Monitor: optional passwordless rule for three root helpers.
+//
+// Installed only on request, by `sudo bash scripts/install-system.sh --passwordless`, to
+// /etc/polkit-1/rules.d/49-rog-monitor.rules (root:root 0644). Removed by
+// `install-system.sh --no-passwordless` and by `rog-monitor-safe-mode.sh uninstall`.
+//
+// Scope: it says YES without a password only when ALL of these hold:
+//   - the action is one of the three helpers below (system settings through rog-ctl.sh,
+//     power limits, GPU clock offsets), either by its ROG Monitor action id or, where the
+//     policy file could not be installed (read-only /usr on Fedora Atomic), by polkit's
+//     generic pkexec action, and in both cases pkexec is running that exact root-owned
+//     helper path in /usr/local/libexec/rog-monitor/;
+//   - the caller is in the local, active session (not SSH, not a switched-away seat);
+//   - the caller is a member of the "rog-monitor" group.
+// Anything else returns nothing, so polkit falls back to the policy defaults
+// (auth_admin_keep: the administrator password, remembered for a few minutes).
+// asusd setup, safe mode / uninstall and fan calibration are never covered here.
+// rog-ctl.sh itself covers: reapplying the saved fan curves (fans-restart), the thermal
+// guardian (on/off, mode and limits), the battery charge limit and SMART reads of any disk.
+//
+// Risk: any program running as a member of the rog-monitor group in the local active
+// session can run these three helpers as root without a password. The helpers still
+// validate every argument and only accept their allowlisted actions, values and limits,
+// and they are root-owned copies, so the rule cannot be used to run anything else.
+// Undo: `sudo bash scripts/install-system.sh --no-passwordless` (or delete this file).
+
+polkit.addRule(function (action, subject) {
+    var LIBEXEC = "/usr/local/libexec/rog-monitor/";
+    var HELPERS = {
+        "org.rogmonitor.ctl": LIBEXEC + "rog-ctl.sh",
+        "org.rogmonitor.power-control": LIBEXEC + "apply-power-control.sh",
+        "org.rogmonitor.gpu-clocks": LIBEXEC + "apply-gpu-clocks.sh"
+    };
+    var program = action.lookup("program") || "";
+    // On Fedora Atomic /usr/local is a symlink to /var/usrlocal; accept the resolved form too.
+    if (program.indexOf("/var/usrlocal/") === 0) {
+        program = "/usr/local/" + program.substring("/var/usrlocal/".length);
+    }
+    var allowed = false;
+    if (Object.prototype.hasOwnProperty.call(HELPERS, action.id)) {
+        allowed = program === HELPERS[action.id];
+    } else if (action.id === "org.freedesktop.policykit.exec") {
+        for (var id in HELPERS) {
+            if (Object.prototype.hasOwnProperty.call(HELPERS, id) && program === HELPERS[id]) {
+                allowed = true;
+            }
+        }
+    }
+    if (allowed && subject.local && subject.active && subject.isInGroup("rog-monitor")) {
+        return polkit.Result.YES;
+    }
+});

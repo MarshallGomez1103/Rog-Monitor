@@ -1,39 +1,270 @@
 # Changelog
 
-## Unreleased (v22 in progress)
+## 24.0.0 — unreleased
 
-After the post-90 audit (`docs/audits/post90/`). Root-side fixes need
-`sudo bash scripts/install-system.sh` once.
+The TUI now also runs read-only on **macOS** (and Windows), plus everything built after
+22.0.0. Several items are partial and say what is missing (overlay, benchmarks, Full RGB,
+Flatpak, Plasma widget, Tauri shell); see `docs/roadmap.md`.
+
+### Security
+- Dependencies: Electron 45.7.0 (was 44.7.0; also in the Flatpak manifest), electron-builder 26.18.0, Pygments 2.21.0 and markdown-it-py 4.3.0 (lock file and Flatpak wheels). `npm audit --omit=dev` reports nothing; the only advisory left is a moderate one in `glob` inside electron-builder's build-time tree, whose suggested fix is a downgrade to electron-builder 24, so it stays. Unit tests 684/684 and the e2e smoke 48/48 pass on Electron 45.
+- Security / UX: opt-in passwordless helpers. `sudo bash scripts/install-system.sh --passwordless` (or yes to its one question, default No) adds you to a new `rog-monitor` group and installs `/etc/polkit-1/rules.d/49-rog-monitor.rules`, so power limits, GPU clock offsets and `rog-ctl.sh` system settings stop asking for the password in the local active session. Through `rog-ctl.sh` that also covers reapplying the saved fan curves, the thermal guardian (on/off, mode, limits), the battery charge limit and SMART reads. asusd setup, safe mode and fan calibration still ask. `--no-passwordless` and safe-mode uninstall remove the rule. To turn it on, run `sudo bash scripts/install-system.sh --passwordless` once.
+- Security / UX: a polkit policy (`polkit/org.rogmonitor.helpers.policy`) for the exact root-owned helpers in `/usr/local/libexec/rog-monitor/`. The administrator password is still required, but polkit keeps it for a few minutes in the active local session, so applying several settings in a row asks once. Remote and inactive sessions get no shortcut, fan calibration keeps the default prompt, and on Fedora Atomic (read-only `/usr`) the installer skips it. Run `sudo bash scripts/install-system.sh` again to install it; safe-mode uninstall removes it.
+- macOS: the readers never write, never ask for root and never call `sudo` or
+  `powermetrics`; `ioreg` and `ps` are run by absolute path with no shell.
 
 ### Fixed
-- **Fans stuck at full speed after the machine cooled down** (the firmware kept the old
-  speed until the curve was rewritten): `rog-profile-sync` compares each fan with what
-  its curve asks at its temperature (calibrated RPM; GPU read without waking it) and
-  re-applies all curves if one stays >1200 RPM too high for 60 s. Cold → all down.
-- **Per-profile power limits almost never applied**: the firmware answers EBUSY right
-  after a profile switch; the service now retries every ≤30 s (5 tries).
-- Network rate could go negative after a counter reset; TUI spun at ~94 % CPU with no
-  terminal; a paused backend could be left stopped (state T) on restart.
-- E-core usage bars were invisible in the CPU cores view; EPP text overlapped Uptime.
-- CI: Electron 42 binary is downloaded explicitly and the job uses Node 22; the E2E
-  smoke now runs green on GitHub.
+- TUI on other Linux machines: NVMe temperatures with native multipath (Fedora numbering), SATA temperatures with `drivetemp`, per-disk temperature in the system panel, CPU temperature fallbacks (`x86_pkg_temp`, `cpu_thermal`, `soc_thermal`), AMD GPU fixes (utilization, VRAM, name and watts were read from the wrong sysfs path; iGPU plus dGPU now shows the dGPU), more filesystems (`bcachefs`, `jfs`, `reiserfs`, `fuseblk`). The profile row says "Perfil ASUS" only on ASUS boards.
+- TUI: a read error on the keyboard no longer stops the app (TUI-11); `--lang` accepts all 8 TUI languages.
+- TUI: `p` no longer freezes the screen while power-profiles-daemon answers (the change runs in a worker, like `g`), and its error now names the profile instead of the GPU mode.
+
+### Changed
+- App: visual pass over every view and dialog (dark and light, 1600×1000 and 1280×800). New UI theme: canvas charts are flat (one solid tint under the line, no glow, square markers, ink instead of green for the third series) through the new `--chart-style` switch read by `ui-utils.js`; leading emoji of translated labels (alerts, events help, light/dark/system) are hidden; selects, the game-session buttons, the wizard corner, the skeleton shimmer, the roadmap rail, core tiles and menu/dialog halos lose their radius, gradient or glow; roadmap bullets are square. All themes: drag/hide controls of empty cards are no longer half-visible, the Tutorial entry in the Help menu looks like its siblings, the top bar stays on one row at 1280 px, the sort arrow in the Processes header no longer wraps, dialog buttons line up (alerts, maintenance, dashboard settings), "My system" opens at the top, the text size buttons show the active size, and "Show {n} more" in events and the keyboard-test counter show their numbers. Benchmark cards and the benchmark detail, GPU and report toasts and the Aura profile tooltips are translated in the 8 languages, and CPU watts show `--` instead of `root` without RAPL access.
+- TUI: polish without changing its look. The GPU name sits in the bottom border of the GPU panel like the CPU name; History shows four graphs over time (CPU °C, CPU %, GPU °C, GPU %; the watt and RAM graphs are gone); the top strip shows the battery (charging, discharging, full or not charging, with %) next to the profile; the System panel uses one grid, so the RAM bar has the width and columns of the disk bars; every disk gets one row with its bar, read/write rate, temperature and SMART summary (block stats and NVMe temperatures are now matched by device, so the second NVMe shows them too).
+- **Version 24.0.0.** The work after 22.0.0 was never published as 23; it ships as 24.0.0.
+  The Electron 45 shell stays available as the fallback. `VERSION` changes, so the app asks you to run
+  `sudo bash scripts/install-system.sh` again (that also installs the polkit policy under Security).
+- Desktop: the Tauri shell is now the default when it is built. `desktop/start.sh` runs `desktop/src-tauri/target/release/rog-monitor` if it exists and falls back to Electron otherwise; `ROG_SHELL=electron` forces Electron and `ROG_SHELL=tauri` fails with a build hint when it is missing. A build older than the checkout (after an update) is skipped in favour of Electron, with a rebuild hint. `scripts/install-desktop.sh` builds it when `cargo` and the WebKitGTK 4.1 headers are present (`--electron` skips it) and never fails the install over it. Measured under Xvfb without a GPU: 249 MB vs 427 MB PSS for the whole process tree.
+- App: space-aware dashboard. Cards now sit in one grid of equal tracks that follows the window width (1 to 6), hardware first and then data in your saved order; the app picks the arrangement with the fewest gaps and evens out the bottoms, so the stretched Lighting/Processes cards and the empty strip under the shorter column are gone (e2e smoke at 1600×1000 and 1280×800: longest empty run from up to 655 px to at most 106 px; the board went from ~1380–1460 px tall to 632–1056 px). History and Processes take two tracks only when one is too narrow, small windows get denser cards, and nothing moves on the 1 s refresh: it re-lays out only on resize, order or hidden-card changes, and a card that outgrows its slot only pushes the cards below it in its own track. Saved order, hidden cards and drag-and-drop keep working.
+- App: the event list and the all-processes modal show 10 rows and a "Show 10 more" button; changing the filter or the sort, or reopening, goes back to 10, and the refresh every few seconds keeps what you already opened. Events use the 60 the backend keeps (30 before). Sorting by CPU, RAM, PID or name stays in the column headers.
+- App: new default theme **New UI** (New UI design system): cool graphite, a single signal accent, no background glow, square status indicators and a dotted square instead of a circle for "no data". Amber and red stay for alerts only. The other 12 themes (Neon Nights and Glacier included) remain selectable, and a theme you already picked is kept.
+- New UI theme: closes the known design-system gaps, in the New UI theme only (the other 12 palettes render as before). No glow, gradients, pulsing or round shapes (`desktop/renderer/styles/newui.css`, loaded last); one amber warning tone and one red, both at least 4.5:1 on cards in dark and light; normal and cold states are plain ink instead of green and blue; no text under 11px outside the fan views; the "Show 10 more" edge reaches 3:1. `scripts/contrast-check.mjs` now also checks the alert text colors of every theme (failing only for New UI). Remaining items are listed under "Known gaps" in `docs/design/newui/README.md`.
+- App: the dashboard Processes card shows 10 rows with a "Show 10 more" button (all themes), like the event list and "All processes"; sorting by a column goes back to the first 10 of that order. It no longer fills its card with up to 25 rows.
+- App: the dashboard Processes card always takes one page (10 rows, empty ruled rows when fewer processes are active, and the place of "Show 10 more"), so its height and the dashboard arrangement no longer depend on how many processes are running; a long process name is cut with an ellipsis instead of wrapping. The layout search now also counts the blank inside cards (a centered empty state) and refines its best arrangement by moving or swapping cards; in the e2e smoke the longest empty run is at most 99 px at 1600×1000 and 1280×800 (139 px at the large sizes), with few or many busy processes.
+- AMD: RAPL also accepts `amd-rapl:N` powercap zones (AMD Zen normally appears as `intel-rapl:N`, which already worked; `energy_uj` stays root-only since kernel 5.10).
+- Accessibility: every modal is a labelled `role="dialog"`; focus moves into an opened modal, Tab stays inside it and focus returns to the opener on close; unlabeled inputs and the nav-collapse button got translated names; active profile/GPU/theme/language/Aura-mode buttons expose `aria-pressed` and the top-bar menus `aria-expanded`.
+- `scripts/bump-version.mjs` also bumps the plasmoid version and checks the Flatpak metainfo release.
 
 ### Added
-- CPU card shows **usage %**; processes show **cores used** (2.35) instead of "235 %"
-  and fill the available space (up to 25).
-- History usage mode: CPU % and GPU % on 0–100, **RAM and swap in GiB on 0..total**.
-- **RAM, swap and disk-full alerts** (the RAM/Disk event filters now have producers).
-- IOPS and % busy in the disk panel. "GPU mode" explained and hidden when unknown.
-- Configuration → "Fan animation in saver mode" (smooth by default).
+- TUI: new settings mode on `c`: power profile, GPU mode, per-fan cap and Gaming cap of a chosen fan profile, battery charge limit, theme, language and refresh interval. It uses the same commands and root helpers as the desktop app, writes `fan-curves.json` byte for byte like the app (tested against `desktop/main.js` under node) and never writes curves; every system change is confirmed first and shows the exact command. What a machine cannot do is listed disabled with the reason (Windows and macOS are read-only).
+- **TUI on macOS (read-only)**: `src/rog_monitor/macsys.py` reads macOS itself with `ctypes`
+  on `libSystem` (no new Python packages): CPU usage total and per core
+  (`host_processor_info`), RAM as Activity Monitor counts it (`host_statistics64` +
+  `hw.memsize`), swap (`vm.swapusage`), load, uptime (`kern.boottime`), local volumes
+  (`getfsstat`; `/` counts the whole APFS container, like "Macintosh HD" in Finder), network
+  with 64-bit counters (`NET_RT_IFLIST2`, Ethernet/Wi-Fi only), processes (your own measured
+  per tick with `libproc`, other users' from `ps`), battery (charge, watts, cycles, health
+  from `AppleSmartBattery`) and GPU usage (`IOAccelerator`, Apple Silicon, AMD or Intel).
+  CPU frequency only on Intel Macs. **Not exposed**: CPU/GPU temperatures, fan RPM and CPU
+  watts (they need root through `powermetrics` or the private SMC); the TUI says "not
+  exposed by macOS without root" and never asks for `sudo`. `p` and `g` show a notice;
+  `--desktop` explains that the desktop app is Linux-only. Config and history stay in
+  `~/.config/rog-monitor` and `~/.local/share/rog-monitor` (or `$XDG_CONFIG_HOME` /
+  `$XDG_DATA_HOME`), the same paths the Tauri shell uses.
+- Overlay: new **1% low** reading in the FPS row (off by default; tick it in the overlay settings, the live preview shows it). The backend computes it from the `frametime` column of the same MangoHud log as the FPS: 1000 / the mean of the slowest 1 % of the recent rows (last 10 s, extended to at least 100 rows but never past 60 s; cached 2 s). With fewer than 100 rows, or a log without `frametime`, it shows `—`. MangoHud logs one row per `log_interval` (500 ms with the logging the app sets up), not every frame, so it approximates the per-frame 1% low. New additive snapshot key `fps_low1` (`null` on Windows). MangoHud's own game mode does not show it.
+- TUI on Windows (read-only): native WinAPI readers through `ctypes` for CPU (total, per core, clocks), RAM and page file, disks, network, battery, processes and uptime; NVIDIA through `nvml.dll`; temperatures, CPU watts and fan RPM from LibreHardwareMonitor's local web server when it runs. Keyboard through `msvcrt`, resize by polling, config under `%APPDATA%`/`%LOCALAPPDATA%`. `p` and `g` show a notice instead of acting.
+- Tauri 2 desktop shell (default when built, see Changed) in `desktop/src-tauri/`: same renderer, same
+  backend and the same 67 IPC channels as the Electron shell; ~240 MB vs ~437 MB PSS in
+  the same Xvfb test.
+- Persistent history: the backend keeps one row per minute (average and maximum of CPU/GPU temperature, CPU/GPU usage, RAM %, CPU/GPU power and the fastest fan's rpm) in a local SQLite file (`~/.local/share/rog-monitor/history.sqlite`, 30 days by default, pruned hourly). Only one process writes when the TUI and the app run together. The app adds a **Long-term** button in History (24 h / 7 d / 30 d charts, CSV export, on/off switch and retention); the TUI shows the last 24 h with `l`. Turn it off with `history.enabled` in `config.json` or from that modal.
+- **My system** (System provenance / anti-scam report): new view in the app (System → My system) and the TUI (`s`). It lists the DMI manufacturer, model and BIOS, an OS-install estimate (earliest of the root filesystem birth time, `/etc/machine-id`, `/var/log/installer` and the first line of the pacman/dnf/apt log), uptime, the journal boot count when the journal is readable without root, disk power-on hours and power cycles from the SMART cache, and battery cycles, wear and manufacture date. Every value shows its source and a confidence label (hardware-reported, kernel/OS estimate, not exposed). CPU and GPU lifetime hours are shown as not exposed: Linux has no such counter. Serial numbers need root and are not read. Backend: `rog_monitor/provenance.py` (cached 60 s / 10 min / 1 h), snapshot key `provenance`.
+- **Disk depth**: the disks panel and the TUI show the temperature of every disk (NVMe via hwmon, SATA via `drivetemp`, otherwise the SMART-cache value with its age), last and next periodic TRIM from `systemctl show fstrim.timer` (no root, cached 10 min, "no systemd" handled) plus continuous TRIM from the `discard` mount option, and the last SMART self-test result and the power-on hour it ran at. The SMART cache now also stores power cycles and the self-test log; old cache files keep working. Starting a self-test needs root and is not in the app yet (it needs a new `rog-ctl.sh` action); the panel shows the `sudo smartctl -t short` command instead.
+- Disks: new read-only **disk space view** (WizTree-like) from the Disks panel (SPACE USAGE). You press a button and pick a folder (home by default); `python -m rog_monitor.disk_usage` scans it in a separate, niced process (iterative `os.scandir`, allocated sizes from `lstat`, no symlinks followed, one filesystem only, /proc /sys /dev /run skipped, permission errors counted, time/entry budget, cancel keeps a partial result). The modal shows a neutral squarified treemap with drill-down and breadcrumb, the largest files of the current folder and per-extension totals, 10 rows at a time. It never deletes files. New IPC: `disk-usage-pick-folder`, `disk-usage-start`, `disk-usage-cancel`, events `disk-usage-progress` / `disk-usage-done`.
+- Drivers (read-only): new inventory of the kernel, GPU (NVIDIA kernel module vs user-space library, amdgpu/i915/xe with the Mesa package version), Wi-Fi/Bluetooth/Ethernet (Wi-Fi firmware via `ethtool -i` when installed), every PCI device with its bound driver and ASUS pieces (asus-nb-wmi, asus_wmi, asusd version from the package). It detects the distro family (Arch/Omarchy, Fedora, Fedora Atomic, Debian/Ubuntu, openSUSE) and shows the update command to copy; the app never runs it. "Outdated" is flagged only where an offline check is honest: NVIDIA module/library mismatch (reboot pending) and the running kernel's modules removed by an upgrade. The dGPU is never woken (the version comes from the libnvidia-ml file name). App: SYSTEM > DRIVERS modal with copy buttons (new IPC channel `get-drivers`); TUI: `d` view. Backend: `python -m rog_monitor.drivers --json`, cached 300 s.
+- Platform profile on any vendor (read-only): the snapshot has a new additive `platform_profile` key (current profile, `platform_profile_choices`, kernel provider, whether asus-wmi is present). Without the ASUS interface the app and the TUI label it "Platform profile" and list the choices; changing it needs root and the privileged helper, which does not exist yet.
+- Customizable overlay: 3 looks (Classic, the usual panel and the default; Plain, text only with a black outline; Compact row, everything on one line), row order with move up/down buttons (keyboard accessible), a live preview inside the editor (the same card as the overlay, with live or sample data), an X/Y offset bounded to what fits on the chosen monitor with a "Back to the anchor" button, and new metrics: disk read/write (MB/s) and battery % / W (yellow at ≤ 20 % and red at ≤ 10 %, only while discharging). Saved preferences migrate on their own (v3): without changing anything, the overlay looks the same as before. No new timers or per-sample IPC; MangoHud game mode is unchanged and warns that disk and battery are not shown there. `scripts/contrast-check.mjs` also checks the contrast of each look.
+- Benchmarks: every run now has a **verdict** — STABLE, THROTTLING or HEADROOM — with the one or two reasons that decided it, with numbers (p95 temperature vs TjMax / alert limit, throughput drop between the first and last third, package throttle time, CPU clock vs max, fan-cap verdict). Pure `compute_verdict` with table-driven tests; named thresholds in `docs/BENCHMARKS.md`. Shown in the benchmark detail view (neutral; amber/red only for THROTTLING) and in the new terminal report (`python -m rog_monitor.benchmarks cpu --text`), 8 languages.
+- Benchmarks: CPU **sub-tests by operation type** (integer, floating point, "bulk" native-stdlib `zlib.crc32`) per P-core / E-core group on Intel hybrid CPUs (one group otherwise), one worker pinned per logical CPU with `os.sched_setaffinity` (falls back to unpinned and says so). Run after the CPU test in the app (`--split-seconds 3`, about 12 s on 4 CPUs, about 25 s on a hybrid laptop) or alone with `split`. **AVX is not measured**: it needs native code, and the app, the terminal report and the docs say so instead of faking it. `SIGTERM` now stops the load workers cleanly.
+- Lighting: music mode by zones and a rainbow option (roadmap "Full RGB", partial). With "By zones" on, the spectrum is split into log-spaced FFT bands, one per keyboard zone (bass on the left, treble on the right), with per-band auto gain, smoothing and peak hold; "Rainbow" spreads hues across the zones and drifts them slowly, with a nudge on each beat; "Sensitivity" goes from 50 to 200 %. A small square-cell preview shows the zones. Zones are used only when asusd reports Key1..Key4 (`SupportedBasicZones`, read-only D-Bus) and `asusctl aura effect static` accepts `--zone`; otherwise music mode stays single-zone (as before) and the panel says zones are not supported on this keyboard. Writes keep the old cadence (one write in flight, at least 90 ms apart, one zone per write) through the same non-root asusd/asusctl path; if the keyboard rejects `--zone`, music mode drops to one zone for the session. Music frames no longer overwrite the saved "last applied" Aura state. Tested only with fake writers and fake asusctl/busctl output, not yet on a real 4-zone keyboard.
+- Tauri shell: music mode by zones, rainbow and sensitivity ported to Rust (`music_zones.rs` mirrors `aura-zones-model.js`, with unit tests cross-checked against values from the JS model); same cadence and the same one-zone fallback when the keyboard rejects `--zone`. Without options it behaves as before.
+- Flatpak (experimental, monitoring only): manifest `packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json` (freedesktop 25.08 + Electron base app, pinned `rich` wheels and Electron zip), `.desktop` and AppStream metainfo, and `docs/FLATPAK.md` with build steps, permissions and what works inside the sandbox. Default permissions exclude `org.freedesktop.Flatpak`, host/home, network and `--device=all`; privileged actions through `flatpak-spawn --host` are documented as an opt-in that is not wired yet. Not built with `flatpak-builder` nor tested on hardware. CI validates the manifest JSON, the `.desktop` file and the metainfo.
+- Plasma 6 widget (`packaging/plasma/`): CPU/GPU temperature and usage plus the active profile, square in the panel, amber/red only at the alert thresholds (with a text cue). It reads the new `--json-summary` CLI mode every 5 s (configurable). Not tested in a real Plasma session yet.
+- CLI: `--json-summary` prints a small one-shot JSON (CPU/GPU temperature, usage, `na`/`ok`/`hot`/`crit` level, profile) for panel widgets.
+
+### Performance
+- Backend: one `/proc` scan per tick (top-memory reuses the CPU scan) and the schema-2 encoder reuses its validation JSON instead of two deep copies: 6.3 ms to 4.1 ms of CPU per tick with 93 processes.
+- macOS: per-tick reads are `ctypes` calls (no process per tick); `ioreg` (battery every
+  10 s, GPU every 2 s) and `ps` (every 3 s) run in a background thread with a cache, so a
+  slow call never delays the screen.
+
+### Tests & CI
+- CI: `tests.test_cli_modes` passes on Windows: the `--procs-all` tests fake the reader of the branch they pin (procs on Linux, winsys on Windows, both on every OS), the `--desktop` launch tests pin the Linux branch, a new test covers `--desktop` on Windows (message, exit code 2, nothing launched), and the fake-`/proc` end-to-end test runs on Linux only.
+- CI: new Windows job (real WinAPI tests, `--once`, `--json`, `--procs-all`) and Fedora/Arch container jobs; workflow token is read-only.
+- CI: new `tauri-shell` job (rustfmt, clippy with warnings as errors, Rust tests, release
+  build, launch under Xvfb with a RAM check).
+- CI: new `tui-macos` job on `macos-latest`: simulated readers (`tests/test_macsys.py`,
+  mocked `sysctl`/`ioreg`/`ps`/route-message buffers and a full simulated-macOS TUI at three
+  sizes) plus the real `libSystem`/IOKit calls (`tests/test_macsys_live.py`), then
+  `--once | grep "ROG MONITOR"`, `--json` and `--procs-all`. The Fedora/Arch jobs also run
+  the simulation.
+- CI: new `tauri-macos` job: `cargo clippy -D warnings` and `cargo build --release` of the Tauri
+  shell on `macos-latest` (no Rust code changes were needed; `cargo test` stays Linux-only
+  because some tests read `/proc`). The coverage floors stay at 80 % (Python) and 90 %
+  of lines (Node).
+
+### Docs
+- Docs: the New UI design system (principles, tokens, components, how to add a theme) is documented in `docs/design/newui/`; the other 12 palettes are unchanged and stay selectable.
+- `README.md`: new "macOS (terminal UI)" section (what works, what is not exposed, how to run
+  it). `docs/supported-devices.md`: macOS row and the macOS runners under "CI only".
+  `docs/roadmap.md`: macOS item and what 24.0.0 adds.
+
+### Known limits / pending validation
+- **macOS** is covered only by mocks and the `tui-macos` CI job on GitHub's `macos-latest`
+  runners (a VM without battery, possibly without a GPU entry), not by a real Mac. Temperatures, fans and CPU/GPU
+  watts are not shown there. A macOS desktop app is future work: the Tauri shell compiles
+  in CI but has not been run or packaged on macOS.
+- **Windows** TUI: CI runners only, no real laptop.
+- **Wayland**: overlay positioning (corner, always on top) is still unverified.
+- **Installer**: `install-system.sh` is dry-run in CI; a clean-VM run for 24.0.0 is pending.
+- **Thermal**: no run under real heat has been recorded for 24.0.0.
+- Music mode by zones: fake keyboards only (no real 4-zone keyboard yet); Flatpak not built
+  with `flatpak-builder`; the Plasma widget not tried in a real Plasma session.
+
+## 22.0.0 — 2026-10-14
+
+- TUI: hero strip with CPU/GPU temperature and usage, VRAM and profile; History graphs on fixed scales (30-100 °C, 0-100 %, watts) with one-line titles and a real time axis; events replaced by a one-line alert badge (`v` still opens the full list); layout adapts to width (1/2/3 columns) and height.
+- Fans (`rog-profile-sync.sh`): the service follows the curve and the rpm cap (6000 rpm in Performance by default) and no longer pins the fans: the slow-fan interlock raises each fan to its cap, not to full speed, and releases after 30 s without a slow fan. Two narrow steps cover real emergencies only: 6500 rpm when the CPU or dGPU median stays at 97 °C or more for 6 s (released below 96 °C, at least 20 s), and full speed (pwm 255, about 7000 rpm) at 99 °C or more for 6 s (released below 98 °C, at least 20 s). At idle (CPU and dGPU utilization under 20 %) the fans stay near 4100 rpm unless the sensor is hot. Reinstall the service to apply it.
+- Overlay: botón OVERLAY en la barra (Ctrl+Shift+O, bandeja); modo compatibilidad XWayland que respeta monitor y esquina (requiere reiniciar); modo juego MangoHud; rediseño. Parcial hasta probarlo con juegos reales.
+- Overlay v2: estilo MangoHud de alto contraste (fondo negro 85 %, números blancos en negrita, color por fila, contraste ≥ 4.5:1 comprobado), tamaños S/M/L/XL en vivo (M por defecto), disposición vertical y cada métrica activable por separado (uso %, temperatura, W y frecuencia de CPU/GPU, RAM, VRAM, FPS, ventiladores). El modo juego MangoHud usa las mismas métricas y tamaño.
+
+After the post-90 audit (`docs/audits/2026-10-11_post90/`). **Root-side scripts changed** in this
+release (`rog-profile-sync.sh`, `rog-ctl.sh` paths and the fan watchdog) and `VERSION` is
+now **22.0.0**, so the app detects the old installed copies and asks you to reinstall them:
+run `sudo bash scripts/install-system.sh` once after updating (`--dry-run` first). Short
+SHAs below point at a representative commit; the full list is the range `7d49333..HEAD`.
+
+### Security
+- The Python path to `pkexec` now verifies `VERSION` and root ownership of the helper,
+  like `desktop/priv.js` already did (`c0ca804`). Running as root from the installed
+  copy no longer compares `VERSION` against the user's checkout, which had made
+  per-profile power limits fail with "needs install" (`14da3e4`).
+- Recovery: uninstall and `docs/RECOVERY.md` use the root-owned safe-mode script, and
+  power is restored through the calibrated profile (`335aa55`). ADR-0006 (host safety)
+  documents the rules for testing on a real machine.
+- The known `npm audit` finding in `electron-builder` (no patch available, only affects
+  packaging) is recorded instead of ignored (`067bda7`).
+
+### Fixed
+- **Dragging chart rows in the editor did nothing with a real mouse** (the native HTML5
+  drag was only tested with synthetic events). Reordering now uses Pointer Events
+  (4 px threshold, drop indicator, Escape cancels) and is tested with real CDP mouse events.
+- **Fans stuck high after the machine cooled down** (the firmware kept the old speed until
+  the curve was rewritten). The `rog-profile-sync` watchdog now covers all three profiles:
+  it looks at fans spinning at **3000 rpm or more** and compares each with what its own
+  curve asks for at the **hottest** of CPU package and dGPU temperature (dGPU read without
+  waking it), using the calibrated PWM-to-RPM table. A fan is "stuck" when it is above that
+  by more than `max(900 rpm, 25 %)` for **60 s**; then all curves of the active profile are
+  re-applied, with a **180 s** cooldown and a journal line saying whether the fans came back
+  (`34f710d`, `15cf096`, `2b6d9d6`). An earlier iteration of the watchdog only looked at
+  fans at >=4500 rpm, so quiet and balanced never triggered. The firmware behavior was observed on one ROG laptop; the
+  watchdog logic is unit-tested with a fake sysfs but **not yet validated on real hardware**.
+- Curve comparison covers all 8 points (a change in the low part of a curve was not
+  applied until the next profile switch), and enabling a curve retries once on `EINVAL`
+  (race with `asusd`) (`2b6d9d6`).
+- The quiet profile never received its PL1/PL2: Dynamic Boost is now clamped to the live
+  firmware range (quiet allows 0..0) instead of refusing the whole set (`2b6d9d6`).
+- **Per-profile power limits almost never applied**: the firmware answers EBUSY right after
+  a profile switch; the service now retries every <=30 s (5 tries) (`2fede12`).
+- Values with no source no longer pretend to be `0`: `cpu.hot90`, `cpu.throttle_count`,
+  `battery.on_ac`, RAM and swap, `uptime` and the network rate are `null` when `/proc` or
+  sysfs cannot be read, and the TUI shows `N/A` (`4fe4693`, `884b3de`, `a1cecf9`,
+  `3747691`). `procs_vram` carries a stable `reason_code` (`c90c80c`). Schema stays 1.
+- Battery `charge_*` (uAh) was reported as Wh (`37356f0`). A reused PID could give negative
+  CPU in the full process list (`405d1f3`). Network rate could go negative after a counter
+  reset; TUI spun at ~94 % CPU with no terminal; a paused backend could be left stopped
+  (state T) on restart (`5b0052f`, `58cee5e`).
+- Robustness against malformed files and readers that fail: a bad `config.json`,
+  `device.json`, `power-baseline.json`, `aura.json`, MangoHud CSV, game-session JSON or
+  settings payload (NaN, Infinity, wrong types) no longer produces a traceback or breaks
+  snapshots (`dae1295`, `4a54ad5`, `b94771e`, `ed2d6d8`, `41e9691`, `c8bc6af`, `1f9f53d`).
+  A NaN/inf reading no longer contaminates benchmark maxima and the result JSON
+  (`3eb4868`). Each reader in a sampling tick is isolated: one failing reader no longer
+  discards the whole tick, and `BrokenPipeError` ends `--json-stream` cleanly
+  (`8762d8c`, `a4562ee`, `fc80a33`, `b5343a3`).
+- Desktop: benchmark cards were clipped and the list did not scroll (`a76b699`); EXPAND was
+  too faint (`a50bc5b`); E-core usage bars were invisible in the CPU cores view; EPP text
+  overlapped Uptime (`17cb34d`).
+- CI: the Electron binary is downloaded explicitly and the job uses Node 22, so the E2E
+  smoke runs green on GitHub (`c878859`).
+
+### Changed
+- **One version source**: the `VERSION` file. `node scripts/bump-version.mjs X.Y.Z`
+  rewrites `desktop/package.json` and `package-lock.json` (both fields) and prints the manual
+  checklist; `--check` and the test suites fail if any copy diverges. The Python core and
+  the desktop app read only `VERSION` (the `ROG_MONITOR_VERSION` override is gone).
+- **The version is shown only in Help -> About** ("ROG Monitor 22.0.0 - core 22.0.0" and the
+  app folder); it no longer appears in the status bar or the roadmap pill.
+- **Electron 44.7.0** (from 42.11.12) and GitHub Actions bumped to `checkout` 7,
+  `setup-python` 7, `setup-node` 7 and `upload-artifact` 7 (Dependabot, `9d1a483`,
+  `d1733b1`).
+- Default fan curves start at **50 C** and are identical in the service and the app; the
+  editor axis spans 40-105 C (`2b6d9d6`).
+- Fan animation is smooth by default; Configuration -> "Fan animation in saver mode"
+  switches it to stepped frames (`2dd4f66`).
+- Process tables (`#procs`, `#ram-procs`, `#allprocs`) share one sort model and one style
+  rule, and expose `aria-sort` (`49ef464`, `d322915`, `d7944ae`).
+- Benchmark delete no longer destroys the result immediately (see **Added**), and EXPAND and
+  delete are real buttons with their own `aria-label` (`5715ea9`).
+- The history chart editor was rebuilt on a pure model (`chart-editor-model.js`); legacy
+  chart keys are rejected instead of shown (`2d22a2c`, `e67f82e`).
+- The sampling cadence follows the monotonic clock (1.00 s instead of ~1.13 s) (`a8f68cd`).
+
+### Added
+- **Chart editor** (History -> Charts): choose which charts show, reorder them with the
+  arrow buttons, Up/Down or Alt+Up/Down, or drag by the handle; quick presets; Escape
+  closes the editor and returns focus to its button (`2227049`, `521b6b4`, `9cae37e`).
+- **`NO DATA · N s` notice** and dimmed panels when the backend stops sending samples
+  (threshold 6 s, visible window only); every snapshot carries `ts` (`22aed9a`). The gaming
+  overlay dims too, and shows FPS as N/A when it was requested (`8a30bc4`).
+- **Six panel states** (`loading`, `ok`, `empty`, `unsupported`, `error`, `stale`) as a pure
+  model in `desktop/renderer/widget-states.js`, replacing the old four (`3f04ff5`). The
+  `unsupported` state is still drawn like `empty` until the CSS supports it.
+- **Undo** (6 s toast) when deleting a benchmark result (`5715ea9`).
+- CPU card shows **usage %**; processes show **cores used** (2.35) instead of "235 %" and
+  fill the available space (up to 25 in the desktop app; the TUI keeps 5) (`563cf4c`,
+  `2dd4f66`).
+- History usage mode: CPU % and GPU % on 0-100, **RAM and swap in GiB on 0..total**.
+- **RAM, swap and disk-full alerts** (the RAM/Disk event filters now have producers)
+  (`95810a1`). IOPS and % busy in the disk panel (`00d00a5`).
+- "GPU mode" explained and hidden when `supergfxd` does not report it (`d38c191`).
+- `README.md`: Requirements, widget states, chart editor, fan watchdog, opt-in thermal
+  guardian, quality gates and an honest note on which screenshots are old.
+  `scripts/check-docs.mjs` fails if those facts drift.
+
+### Tests & CI
+- **Python coverage 52.28 % -> about 90 %**: CI floor raised **50 -> 80 %** (`22171b7`,
+  measured 90.54 % on Python 3.12 in CI when the floor was raised). New suites exercise
+  `cli`, `procs`, `fps`, `settings`, `gpu`/NVML, `power`, `power_control`, `fans`,
+  `game_session`, `aura`, `benchmarks` and `app` orchestration with fake sysfs, clocks and
+  runners (`751919e` ... `e491ee2`). The live-GPU shape test is now opt-in
+  (`ROG_LIVE_GPU=1`) because it could wake the dGPU (`e89e1f6`).
+- **Node coverage** floor 90 % of lines (CI: `node --test --experimental-test-coverage`);
+  `desktop/test/*.test.js` also covers the pure models for processes, chart editor,
+  widget states, the overlay stale state, benchmarks and this docs checker.
+- `scripts/check-docs.mjs` (README/CHANGELOG facts, personal paths, relative links) runs
+  with `node scripts/check-docs.mjs`; it is **not wired into CI yet**.
+- Baseline before the v22 work: 162 Python tests, 46 Node tests, E2E 29/29; dependency
+  versions pinned in `requirements-lock.txt` (`4c49a4d`).
 
 ### Performance
 - Exact sampling cadence (1.00 s instead of ~1.13 s).
-- Atomic writes for config, fan curves and autostart; timeouts on blocking calls.
+- Atomic writes for config, fan curves and autostart; timeouts on blocking calls (`6b89e8d`).
+- The per-process VRAM list refreshes in the background: the tick no longer waits up to
+  6.5 s for `nvidia-smi` (`e41b5c4`).
+- Measured with the app visible on the maintainer's machine (Wayland, one machine, not a
+  general benchmark): smooth fan animation ~58 % CPU, stepped "saver" animation ~18 %, no
+  animation ~11 % (`2dd4f66`, `77885ea`). Smooth is the default.
 
 ### Docs
-- Roadmap: v21 current, v22 in progress, P1 items marked **partial** with what is done
-  and what is missing. `docs/RECOVERY.md` uses the root-owned safe-mode and restores
-  power through the calibrated profile. ADR-0006 (host safety).
+- Roadmap: v22.0.0 current, overlay and benchmarks marked **partial** with
+  what is done and what is missing; Guardian 2.0 and the single privileged helper stay
+  future work. The unproven promise of an overlay over KDE/Wayland was removed (`98f1883`).
+- `docs/RECOVERY.md` uses the root-owned safe-mode and restores power through the
+  calibrated profile. ADR-0006 (host safety). The v22 plan, status and checkpoint notes
+  live in `docs/agent-work/v22/`.
+
+### Known limits / pending validation
+- **Wayland overlay not validated**: the gaming overlay has not been verified over
+  fullscreen games on KDE Wayland.
+- **Installer in a clean VM not validated**: `install-system.sh` was only exercised with
+  `--dry-run` and on the maintainer's machine, not on a fresh VM.
+- **Real thermal test of the fan watchdog pending**: the owner still has to run a heat and
+  cool-down test on hardware after installing the new root scripts
+  (`journalctl -u rog-profile-sync | grep -i fan`).
+- Overlay (opt-in) and benchmarks are **partial**; the roadmap lists what is missing in each
+  (for benchmarks: the extra GPU stress test, a per-core CPU split and a stable /
+  throttling verdict). Guardian 2.0 and a single polkit helper are future work, not shipped.
+- Screenshots `01`-`07` and the demo GIF in the README predate v22.
 
 ## 21.0.0 — 2026-10-10
 

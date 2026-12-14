@@ -14,6 +14,7 @@ desktop/dist/
 AGENTS.md
 CLAUDE.md
 HANDOFF.md
+!docs/agent-work/v22/HANDOFF.md
 docs/HANDOFF.md
 docs/HANDOFF-*.md
 docs/INTERNAL.md
@@ -32,3 +33,4 @@ docs/agent-work/*
 ROG_MONITOR_PLAN_MAESTRO_IA.md
 # Logs pesados/privados de agentes (plan v22 §3)
 .ai/
+.coverage

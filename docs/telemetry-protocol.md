@@ -1,0 +1,53 @@
+# Transporte de telemetría
+
+El contrato de datos conserva `schema:1`. La CLI lo emite por defecto:
+
+```sh
+python -m rog_monitor --json-stream
+python -m rog_monitor --json-stream --telemetry-schema 2
+```
+
+El escritorio solicita schema 2 y reconstruye el snapshot antes de enviarlo a
+dashboard y overlay. La TUI conserva su muestreo directo.
+
+Schema 2 usa objetos NDJSON con `schema:2`, `stream`, `seq`, `type` y `data`.
+`stream` cambia al reiniciar el productor y `seq` comienza en cero. El primer
+mensaje y cada trigésimo son `type:"snapshot"`; `data` contiene el snapshot
+schema 1 completo. Los deltas contienen todos los campos actuales excepto
+`series`; cada operación de serie admite exactamente una de estas formas:
+
+```json
+{"cpu_temp":{"drop":1,"append":[null]}}
+```
+
+`drop` elimina puntos iniciales antes de añadir `append`. `{ "replace": [...] }`
+reemplaza una serie y `{ "remove": true }` la retira. Las claves son los IDs
+existentes; `ts`, cuando existe, es el timestamp epoch de la muestra. No se
+fabrican timestamps para snapshots schema 1 antiguos ni se convierten huecos
+`null` en ceros.
+
+Los mensajes conocidos inválidos, pérdidas, repeticiones, cambios de stream
+sin snapshot y orden inverso invalidan la reconstrucción. Hasta el próximo
+snapshot válido no se publican muestras ni se reinicia el reloj de frescura.
+Versiones y tipos desconocidos se ignoran. Una línea rota invalida la secuencia
+en su posición exacta; un snapshot anterior en el mismo chunk no la recupera.
+
+El parser limita cada línea a 1.048.576 caracteres y descarta el exceso hasta
+el siguiente salto. Los historiales admiten como máximo 128 series de 86.400
+puntos por serie, sujetos también al límite de línea. No existe una cola de
+reintentos de deltas: la recuperación usa snapshots periódicos o el reinicio
+supervisado del backend. El pipe aplica contrapresión al productor.
+
+## Medición reproducible sin sensores
+
+```sh
+PYTHONPATH=src python scripts/measure-telemetry.py --schema 1
+PYTHONPATH=src python scripts/measure-telemetry.py --schema 2
+node --test desktop/test/telemetry-protocol.test.js desktop/test/backend-bridge.test.js
+PYTHONPATH=src python -m unittest tests.test_telemetry_protocol tests.test_contract tests.test_cli_modes
+```
+
+El escenario usa el fixture completo, ocho series, ventanas de 600 puntos y
+1.000 ticks. Incluye la serialización inicial de `snapshot_json` en ambos modos.
+PSS mide únicamente el proceso de simulación; no representa la aplicación ni
+el coste de sus sensores.

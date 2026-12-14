@@ -16,14 +16,14 @@ separate:
 | System monitoring | Mission Center, Resources, btop | Full dashboard, history, per-core grid |
 | Fan curves | CoolerControl | Per-profile 8-point curves + RPM cap + calibration |
 | Power / undervolt / OC | LACT, CoreCtrl, TuxClocker, ryzenadj | Power Center: PL1/PL2/Dynamic Boost/thermal, double-clamp |
-| RGB | OpenRGB, asusctl, Polychromatic | Aura grid + music mode (+ Redragon planned) |
-| Gaming overlay | MangoHud | Click-through overlay (row/box), FPS via MangoHud |
+| RGB | OpenRGB, asusctl, Polychromatic | Aura grid + music mode by zones / rainbow (+ Redragon planned) |
+| Gaming overlay | MangoHud | Click-through overlay, 3 skins, row order, live preview; FPS via MangoHud |
 | Thermal automation | (mostly DIY scripts) | **Smart guardian** (Protection / Gaming) — unique |
 
 The differentiator is the **combination + safety + UX**: everything in one place,
 English-first public docs and an 8-language UI, with a guardian nobody else ships.
 
-## Current (done) — through v21
+## Current (done) — through v24
 
 * [x] Unified CPU/GPU smart guardian with separate thermal ceilings.
 * [x] Guardian modes: **Protection** and **Gaming** (fans-only, no throttling). *(v14)*
@@ -46,6 +46,8 @@ English-first public docs and an 8-language UI, with a guardian nobody else ship
   sectors) via a single `pkexec .../rog-ctl.sh smart-json` call (validated device, root-owned helper). *(v18)*
 * [x] **Hardware diagnostics hub**: one place with CPU/GPU/iGPU/battery/fans/motherboard
   info cards plus interactive **keyboard, speaker and display** tests. *(v18)*
+* [x] **Battery charge limit** in the UI (20-100 %, `rog-ctl.sh battery-limit`), persisted
+  across reboot and resume; shown next to the wear / health panel. *(shipped between v20 and v21)*
 * [x] **Clickable, categorized events** with a per-type explanation modal in all 8
   languages. *(v18)*
 * [x] Benchmark detail fully internationalized; benchmark / event exports now generated
@@ -64,6 +66,10 @@ English-first public docs and an 8-language UI, with a guardian nobody else ship
   retired from the pending list, and Flatpak moved to the longer-horizon packaging track. *(v20)*
 * [x] **i18n long-tail polish**: history-chart hover text, fan-curve generated labels,
   and Power Center Guardian labels now follow the active UI language. *(v20)*
+* [x] **Visual audit pass** of every view and dialog in the New UI theme (dark and light,
+  1600×1000 and 1280×800): flat canvas charts, no leftover emoji, radius, gradients or glow
+  in New UI; aligned dialog buttons, one-row top bar at 1280 px and the last untranslated
+  benchmark / toast strings fixed for every theme. *(Unreleased)*
 
 * [x] **v21 — hardening release** (full audit, 90 checkpoints): root only runs root-owned
   copies (`/usr/local/libexec/rog-monitor`, ADR-0001), validated power/fan inputs, hardened
@@ -73,84 +79,216 @@ English-first public docs and an 8-language UI, with a guardian nobody else ship
   simulation mode + safe restore, reproducible benchmarks, SMART cache, CI with 160+ tests and
   an Electron E2E smoke. *(v21)*
 
-## In progress — v22 (branch `feat/v22`, not released yet)
+* [x] **CoolerControl-level fans** (closed in v22, no new code): each fan has its own
+  8-point curve per profile and its own sensor (CPU fan: package; GPU fan: dGPU, and the
+  CPU from 88 °C; mid and extra fans: the hotter of the two), read at a smoothed mean with
+  up-at-once / down-after-hold hysteresis, plus the rpm cap and the measured calibration.
+
+## Done — v24.0.0 (unreleased)
+
+Not published yet. The work after 22.0.0 (never released as 23) ships as 24.0.0; the
+items marked *partial* below say what is still missing.
+
+* [x] **TUI on macOS** (read-only, no root): CPU total and per core, RAM, swap, load,
+  uptime, local volumes, network, battery (charge, watts, cycles, health), processes and
+  GPU usage through `libSystem` and IOKit. Temperatures, fan RPM and CPU watts are shown as
+  not exposed. CI: `tui-macos` (real calls on `macos-latest`) and `tauri-macos` (the Tauri
+  shell compiles on macOS).
+* [x] **TUI on Windows** (read-only): WinAPI readers, NVML, optional LibreHardwareMonitor
+  for temperatures, watts and fan RPM; CI job on `windows-latest`.
+* [x] TUI on other Linux machines: NVMe/SATA temperatures, CPU temperature fallbacks, AMD
+  GPU fixes and more filesystems; Fedora and Arch CI containers.
+* [x] Tauri 2 desktop shell as an opt-in preview with the same renderer and backend.
+* [x] Default **New UI** theme and a polkit policy for the root-owned helpers.
+
+## Done — v22.0.0
+
+Released as 22.0.0. Everything below is covered by tests. Items that touch the privileged
+side (fans / power) are tested with fakes and a real thermal run, and only take effect on a
+machine after reinstalling with `install-system.sh` (needs root, run by the owner); the
+bump of `VERSION` makes the app ask for it.
 
 * [x] CPU card shows **usage %** next to the temperature; per-process load shown as **cores
   used** (2.35) instead of a confusing "235 %".
-* [x] History "usage" mode: CPU % and GPU % on a fixed 0–100 axis, **RAM and swap in GiB on a
+* [x] History "usage" mode: CPU % and GPU % on a fixed 0-100 axis, **RAM and swap in GiB on a
   0..total axis**, "no swap" label when there is none.
 * [x] **RAM, swap and disk-full alerts**: the RAM / Disk event filters finally have producers.
 * [x] Disk panel shows IOPS and % busy.
+* [x] **History chart editor**: reorder charts with SVG arrows, a drag handle or the keyboard,
+  hide / show each one; Escape closes the editor and gives the focus back.
+* [x] **NO DATA states**: if the backend stops sending samples the app shows "NO DATA · N s"
+  after 6 s and dims the panels (the overlay too); a value that cannot be read shows N/A
+  instead of a fake 0.
+* [x] **Benchmarks history**: cards are no longer clipped and the list scrolls; EXPAND is
+  readable and deleting a run offers **Undo** in a toast.
+* [x] The three process tables (CPU, RAM, all processes) share one look and one sort model:
+  identical numerics whichever column is sorted, with `aria-sort` for screen readers.
+* [x] **Reactive fans in all three profiles** (quiet, balanced, performance): a firmware-bug
+  watchdog from 3000 rpm compares each fan with the curve for the hottest sensor, fan curves
+  start at 50 °C, and quiet now applies its PL1/PL2. *(needs `install-system.sh`)*
 * [x] **Fans that stay stuck high after the machine cools down** are detected and the profile
   curves are re-applied (each fan vs its own curve, calibrated RPM, 60 s hold).
 * [x] Per-profile power limits are retried when the firmware answers "busy" right after a
   profile switch (they almost never applied before).
-* [x] App with the window open: ~30–60 % → ~11–19 % CPU (animations stepped); exact 1.00 s
+* [x] **Robustness**: a failing reader no longer drops the whole tick; unreadable RAM, uptime,
+  network, throttle counters and AC state are `null` (shown as N/A) instead of a made-up 0;
+  a NaN reading no longer poisons benchmark results.
+* [x] **Battery energy**: `charge_*` values in µAh are no longer reported as Wh.
+* [x] **Coverage in CI**: Python must stay at or above 80 % (measured about 95 %) and Node
+  at or above 90 % of lines.
+* [x] Electron updated to **Electron 44** (e2e 31/31 on it).
+* [x] App with the window open: ~30-60 % → ~11-19 % CPU (animations stepped); exact 1.00 s
   sampling cadence; atomic config writes; TUI no longer spins without a terminal.
 
 ## P1 — DIFFERENTIATORS (what nobody else bundles)
 
 The standout features that make ROG Monitor unique.
 
-* [~] **Customizable overlay** — *partial*. **Done:** opt-in click-through overlay, thin row
-  or box layout, monitor picker, 7 anchor positions, choose CPU / GPU / fans / FPS (FPS via
-  MangoHud). **Missing:** themes/skins, free drag placement, RAM / VRAM / disks / battery and
-  CPU-usage metrics, metric order, live preview, and a real test on KDE Wayland over a
-  fullscreen game (not verified yet — Wayland may ignore positioning). Must stay lightweight.
+* [~] **Customizable overlay** — *partial*. **Done:** opt-in click-through overlay, monitor
+  picker, 7 anchor positions plus an X/Y offset from the anchor (numeric fields bounded to what
+  fits on the chosen monitor, clamped on screen by the window geometry), sizes S/M/L/XL, 3 skins
+  (Classic = the MangoHud-style panel, Plain = no panel with a black glyph outline, Compact row;
+  square corners, same colours, contrast checked), row order (up/down buttons, keyboard
+  accessible), a live preview in the editor (the same card component, live or sample values),
+  and each reading on its own: CPU/GPU usage, temperature, watts and clock, RAM, VRAM, FPS and
+  its 1% low (via the MangoHud log; the 1% low is off by default), fans, disk read/write and
+  battery % / W. No extra timer or IPC per tick.
+  **Missing:** mouse-drag placement (only offset fields), game mode does not mirror the row
+  order, disk, battery or the 1% low (MangoHud has no equivalent we can drive safely), and a real test on
+  KDE Wayland over a fullscreen game (not verified yet — native Wayland ignores positioning;
+  the XWayland compatibility mode honours it, see ADR-0007). Must stay lightweight.
 * [ ] **Per-game / per-application profiles**: on game launch, auto-apply power +
   fan curve + RGB + overlay. Detect via process / GameMode / MangoHud — nobody
   bundles all four. (`game_session.py` is the base.)
 * [~] **Serious benchmarks** — *partial*. **Done (v21):** reproducible CPU and local-GPU
   load tests with recorded conditions, warm-up, repetitions, p50 / p95 / p99, throughput,
-  throttle events, fan-cap verdict and export. **Missing:** the GPU Path Tracing stress in
-  Vulkan (BVH build on the CPU, graceful without RT cores — do **not** assume RTX), the CPU
-  AVX / int / float split reported per P-core / E-core, and a clear verdict:
-  stable / throttling / headroom.
-* [~] **Guardian 2.0** — *partial*. **Done (v21):** simulation mode (on by default the first
-  time), every decision logged with its reason, gradual and crash-safe power restore.
-  **Missing:** one owner per fan/power attribute (asusd also writes curves), a scheduled
-  "silent" mode and configurable response curves.
+  throttle events, fan-cap verdict and export. **Done (unreleased):** a clear per-run verdict
+  (stable / throttling / headroom) with the reasons and numbers that decided it, and the
+  CPU int / float / bulk split reported per P-core / E-core (pinned workers), in the app and
+  the terminal report. **Missing:** the GPU Path Tracing stress in Vulkan (BVH build on the
+  CPU, graceful without RT cores — do **not** assume RTX) and an honest AVX measurement
+  (needs native code; not faked).
+* [ ] **Guardian 2.0** — *future (owner decision, not scheduled)*. **Done (v21):** simulation
+  mode (on by default the first time), every decision logged with its reason, gradual and
+  crash-safe power restore. **Future work:** one owner per fan/power attribute (asusd also
+  writes curves), local telemetry of what the guardian limited and when, a scheduled "silent"
+  mode and configurable response curves.
 * [~] **Single privileged helper** — *partial*. **Done (v21):** one root-owned entry point
-  (`rog-ctl.sh`) with validated arguments and an allowlist in the app. **Missing:** a real
-  polkit policy so each action does not need its own password prompt.
+  (`rog-ctl.sh`) with validated arguments and an allowlist in the app. **Done (v23):** a polkit
+  policy (`polkit/org.rogmonitor.helpers.policy`) for the exact root-owned helpers, so the
+  administrator password is asked once and kept for a few minutes in the active session
+  (`auth_admin_keep`; never for remote or inactive sessions; fan calibration keeps the
+  default prompt). **Missing:** a single long-running helper (D-Bus service) instead of one
+  pkexec process per action, and Fedora Atomic, where `/usr` is read-only and the policy is
+  skipped.
 
 ## P2 — REACH (more hardware, more depth)
 
-* [ ] **AMD**: CPU via ryzenadj / RAPL, CoreCtrl-style amdgpu, more ASUS SKUs, and a
-  generic read-only fallback.
-* [ ] **Packaging — Flatpak**: optional package format. Needs real hardware testing
-  because Flatpak's sandbox conflicts with direct `/sys`, udev, `pkexec`, and systemd
-  workflows unless permissions/portals are designed carefully.
-* [ ] **Battery**: charge-limit control in the UI (asusctl exposes it). *(wear / health done in v18)*
-* [ ] **Disk depth**: SMART self-tests, predictive-failure alerts and per-disk temperature
-  history (live read-only stats + on-demand SMART shipped in v18).
-* [ ] **System provenance / anti-scam report**: a new **My System Info** view that
-  collects hardware-reported usage signals in one place: disk/NVMe power-on hours,
-  battery cycles and wear, BIOS/DMI model and date, and any CPU/GPU/fan/runtime
-  counters exposed by firmware, drivers or the kernel. Every field must show its
-  source and confidence (`hardware-reported`, `kernel-estimated`, or `not exposed`)
-  so we help buyers spot suspicious "new" machines without pretending every
-  component exposes lifetime hours.
-* [ ] **Driver manager**: detect installed GPU/Wi-Fi/chipset drivers and their versions,
+* [~] **AMD**: CPU via ryzenadj / RAPL, CoreCtrl-style amdgpu, more ASUS SKUs, and a
+  generic read-only fallback. *partial* — **Done (read-only):** CPU package power via RAPL on
+  AMD (the zone is `intel-rapl:N` on Zen; `amd-rapl:N` accepted too; `energy_uj` is root-only
+  since kernel 5.10, so the app shows "root" otherwise), amdgpu hwmon read paths, and the generic
+  `platform_profile` shown on non-ASUS machines. **Missing:** ryzenadj limits, any amdgpu control
+  (CoreCtrl-style clocks / power cap), validation on a real AMD laptop, more ASUS SKUs.
+* [~] **Packaging — Flatpak** — *partial*. **Done:** a monitoring-only manifest
+  (`packaging/flatpak/`, freedesktop 25.08 + Electron base app, pinned sources), `.desktop`
+  and AppStream metainfo validated in CI, and `docs/FLATPAK.md` with what works inside the
+  sandbox (read-only `/sys` sensors) and what does not. **Missing:** a real `flatpak-builder`
+  build and a test on ASUS hardware, the power profile inside the sandbox, and privileged
+  actions through `flatpak-spawn --host` (opt-in, not wired): the sandbox conflicts with
+  `/sys` writes, udev, `pkexec`, and systemd.
+* [~] **Disk depth** — *partial*. **Done (Unreleased):** temperature of every disk (NVMe
+  via hwmon, SATA via `drivetemp`, otherwise the SMART-cache value with its age), last and
+  next periodic TRIM (`systemctl show fstrim.timer`, no root; cached 10 min) plus continuous
+  TRIM (`discard` mount option), and the last SMART self-test result from the cached
+  `smartctl` JSON (shown at its power-on hour: smartctl gives no wall-clock date), in the
+  disks panel and the TUI. **Missing:** starting SMART self-tests from the app (needs a new
+  root action in `rog-ctl.sh`; the panel shows the `sudo smartctl -t short` command instead),
+  predictive-failure alerts, per-disk temperature history and "open in file manager" from
+  the treemap (live read-only stats + on-demand SMART shipped in v18). **Also done:** an
+  on-demand, read-only disk space view (WizTree-like squarified treemap with drill-down,
+  largest files and per-extension totals) from the Disks panel; the scan runs in a
+  separate process.
+* [~] **System provenance / anti-scam report** — *partial*. **Done (Unreleased):** a
+  **My System Info** view (app: System → My system; TUI: `s`) with DMI manufacturer, model
+  and BIOS, an OS-install estimate (root filesystem birth time, `/etc/machine-id`,
+  `/var/log/installer`, first line of the package-manager log), uptime, journal boot count
+  (only when the journal is readable without root), disk power-on hours and power cycles
+  from the SMART cache, and battery cycles, wear and manufacture date. Every field shows its
+  source and confidence (`hardware-reported`, `kernel-estimated`, or `not exposed`); CPU and
+  GPU lifetime hours are shown as not exposed because Linux has no such counter.
+  **Missing:** fan/runtime counters (none exposed in sysfs on the tested paths),
+  peripherals, serial numbers (need root) and an exportable report.
+* [~] **Driver manager**: detect installed GPU/Wi-Fi/chipset drivers and their versions,
   flag outdated ones, and offer safe updates (NVIDIA/Mesa/firmware) via the distro's
   package manager — read-only inventory first, guided updates with a recovery path.
-* [ ] **Smarter, space-aware layout**: auto-fill empty areas (e.g. the gap left when the
+  *partial* — **Done (read-only inventory):** kernel, GPU (NVIDIA kernel module vs user-space
+  library, amdgpu/i915/xe + Mesa package), Wi-Fi/Bluetooth/Ethernet drivers (Wi-Fi firmware via
+  `ethtool -i`), every PCI device with its bound driver and pci.ids name, ASUS modules and asusd
+  version; distro family detection (Arch/Omarchy, Fedora, Fedora Atomic, Debian/Ubuntu,
+  openSUSE) with the update command to copy (the app never runs it). "Outdated" only where an
+  offline check is honest (NVIDIA module/library mismatch, running kernel's modules removed).
+  App modal (SYSTEM > DRIVERS) and TUI view (`d`). **Missing:** latest-version checks (need
+  network), missing-firmware messages (root-only dmesg), guided updates with a recovery path.
+* [~] **Smarter, space-aware layout**: auto-fill empty areas (e.g. the gap left when the
   Lighting block is short), denser cards on small windows, and a tidy default arrangement
   so no large dead space remains.
-* [ ] **CoolerControl-level fans**: multiple temperature sources, mixed / function
-  curves, and a GPU fan curve.
-* [ ] **Full RGB**: music-by-zone, an OpenRGB bridge for non-ASUS peripherals, and
-  AniMe Matrix where present. **Redragon** stays BLOCKED until a Windows USB capture
+  *partial* — **Done (unreleased):** the dashboard is one grid of equal tracks (1–6 by
+  window width, `desktop/renderer/layout-pack.js`); hardware cards go first and data cards
+  after, each group in the saved order, which is also kept inside every track. A small
+  search picks the track for each card (and whether History/Processes take two tracks)
+  with the fewest gaps (counting the blank inside cards, such as a centered empty state),
+  refines it by moving or swapping cards, then evens out the bottoms by sharing the slack;
+  the Processes card always takes one page of 10 rows (empty ruled rows when fewer are
+  active), so the arrangement does not depend on the live process count. Denser
+  padding/gaps at ≤1440×820. It re-lays out
+  only on resize (debounced), order/hidden changes, theme/language, a block's empty↔data
+  switch or when a card outgrows its slot — never on the 1 s refresh; a card that outgrows
+  its slot keeps every card in its track and only pushes the ones below. Saved order,
+  hidden cards and drag-and-drop keep working. Measured with the e2e smoke
+  (`scripts/layout-gaps.mjs`, checked at 1600×1000 and 1280×800 with a 150 px limit): the
+  longest empty vertical run went from 629/655 px (no Lighting) and 610/594 px (no
+  battery/disks/bench) to 88/70 px and 99/70 px (78/66 px with every card; the same with
+  15 busy processes), and the board from ~1380–1460 px tall at every size to 652–1096 px.
+  **Missing:** picking a card's width by hand, charts that grow into spare height (at
+  2560×1440 the board ends at ~820 px and the rest of the window stays empty), and a check
+  with real hardware data (only Xvfb with empty sensors so far).
+* [~] **Full RGB** — *partial*. **Done (unreleased):** music mode by zones (log-spaced
+  FFT bands, bass left to treble right, smoothing and peak hold, one zone written per
+  slot so the keyboard gets the same command rate as before), a rainbow option (hues
+  spread across zones, drifting slowly and kicked by the beat) and a sensitivity
+  setting, with a square-cell zone preview in the Lighting panel (Electron and the Tauri
+  shell, `desktop/src-tauri/src/music_zones.rs`). Zones are used only
+  when asusd reports Key1..Key4 (`SupportedBasicZones`) and `asusctl` accepts `--zone`;
+  otherwise music mode stays single-zone with a "not supported on this keyboard" note.
+  **Missing:** a test on real 4-zone hardware (only fakes so far), per-key keyboards
+  (asusd exposes no zones for them here), an OpenRGB bridge for non-ASUS peripherals,
+  and AniMe Matrix where present. **Redragon** stays BLOCKED until a Windows USB capture
   (Sinowealth family, documented brick risk) — never send blind commands.
 
 ## P3 — ECOSYSTEM (community and long term)
 
-* [ ] **Persistent history**: SQLite, a long-term thermal panel + export, and an
-  optional Prometheus / Grafana exporter.
+* [~] **Persistent history** — *partial*. **Done:** one row per minute in SQLite (WAL,
+  single writer with a lock file, retention 30 days by default, corrupt-file recovery),
+  a **Long-term** modal in the app (24 h / 7 d / 30 d charts, CSV export, on/off and
+  retention) and a 24 h view in the TUI (`l`). **Missing:** Prometheus/Grafana exporter:
+  not done.
 * [ ] **Crowdsourced device profiles**: community `device_profiles.json` plus a simple
   web to share calibrated profiles.
-* [ ] **Plasma widget**, an accessibility pass, and broader OEM support
-  (Lenovo Legion, HP Omen, Acer Predator, MSI) via a generic `platform_profile` backend.
+* [~] **Plasma widget**, an accessibility pass, and broader OEM support — *partial*.
+  **Done:** a Plasma 6 widget (`packaging/plasma/`: CPU/GPU temperature and usage plus the
+  profile, read from `rog-monitor --json-summary`), an accessibility pass on the desktop
+  app (named controls, labelled dialogs, focus kept inside modals, state not shown by colour
+  alone) and, read-only, the generic `/sys/firmware/acpi/platform_profile` (current profile,
+  `platform_profile_choices` and the kernel provider name) shown in the app and the TUI as
+  "Platform profile" when the ASUS interface is missing. **Missing:** changing the profile
+  (needs root and the single privileged helper), testing the widget in a real Plasma session,
+  and broader OEM support tested on real hardware (Lenovo Legion, HP Omen, Acer Predator, MSI).
+* [~] **macOS** — *partial*. **Done:** a read-only TUI on macOS (CPU total and per core, RAM,
+  swap, volumes, network, battery with cycles and health, processes and GPU usage, no root)
+  and the Tauri shell compiles on macOS in CI. **Missing:** temperatures, fans and watts
+  (macOS only gives them with root through `powermetrics` or the private SMC), a tested and
+  packaged macOS desktop app, and testing on a real Mac.
 * [ ] **Windows app**: a companion build for Windows to control the same machine
   (power / fans / RGB / overlay) where the vendor tools are heavy or intrusive —
   reusing the Python sensor core and the desktop UI, with a Windows-native privileged

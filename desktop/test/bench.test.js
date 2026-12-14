@@ -56,3 +56,108 @@ test('resultado antiguo sin condiciones exporta igual (schema 1, app_version nul
   assert.strictEqual(obj.schema, 1);
   assert.strictEqual(obj.app_version, null);
 });
+
+// ---- Verdict and CPU sub-tests: presentation (the computation is Python, here it is only painted) ----
+const registered = {};
+const tSandbox = {
+  window: {
+    i18n: { register(map) { Object.assign(registered, map); } },
+    t(key, vars) {
+      const tr = registered[key];
+      if (!tr) return key;
+      return String(tr[tSandbox.__lang] || tr.es).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? vars[k] : m));
+    },
+  },
+  __lang: 'es',
+  console,
+};
+vm.createContext(tSandbox);
+vm.runInContext(src, tSandbox);
+const BD = tSandbox.window.RogBenchDetail;
+const LANGS = ['es', 'en', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
+
+const verdictItem = (verdict, severity, reasons) => ({ kind: 'cpu', verdict: { verdict, severity, reasons } });
+
+test('verdict: labels and texts registered in the 8 languages', () => {
+  const keys = Object.keys(registered).filter((k) => k.startsWith('bench.v.') || k.startsWith('bench.split.'));
+  assert.ok(keys.length >= 35, `only ${keys.length} keys`);
+  for (const k of keys) for (const l of LANGS) assert.ok(registered[k][l] && registered[k][l].trim(), `${k}.${l}`);
+});
+
+test('critical THROTTLING verdict: red, explanation and the reasons with figures', () => {
+  const html = BD.verdictBlock(verdictItem('throttling', 'crit', [
+    { code: 'temp_at_limit', sensor: 'cpu', value: 98.25, limit: 100, margin: 1.75 },
+    { code: 'throughput_drop', value: 10, limit: 8 },
+  ]));
+  assert.match(html, /class="benchd-verdict is-crit"/);
+  assert.match(html, /THROTTLING/);
+  assert.match(html, /No sostuvo la carga/);
+  assert.match(html, /CPU p95 98\.3 °C, a 1\.8 °C del límite de 100 °C\./);
+  assert.match(html, /El rendimiento cayó 10 % entre el primer y el último tercio \(umbral 8 %\)\./);
+});
+
+test('non-critical THROTTLING is amber; STABLE, HEADROOM and no verdict are neutral', () => {
+  assert.match(BD.verdictBlock(verdictItem('throttling', 'warn', [{ code: 'throttle_time', value: 500, share: 4.56, limit: 2 }])),
+    /class="benchd-verdict is-warn"[^]*4\.6 % del tiempo medido/);
+  for (const [v, word] of [['stable', 'ESTABLE'], ['headroom', 'MARGEN'], [null, 'SIN VEREDICTO']]) {
+    const html = BD.verdictBlock(verdictItem(v, null, [{ code: 'insufficient_data' }]));
+    assert.match(html, /class="benchd-verdict"/);
+    assert.ok(html.includes(word), word);
+    assert.doesNotMatch(html, /is-warn|is-crit/);
+  }
+});
+
+test('clock in GHz with 2 decimals; fan with its cap; no reasons means no list', () => {
+  assert.strictEqual(BD.reasonText({ code: 'clock_low', value: 2.345, max: 4.9, ratio: 47.857, limit: 55 }),
+    'Reloj CPU p50 2.35 GHz = 47.9 % del máximo de 4.9 GHz (umbral 55 %).');
+  assert.match(BD.reasonText({ code: 'fan_cap_exceeded', fan: 'cpu_fan', value: 4600, limit: 4000 }), /cpu_fan llegó a 4600 RPM con un tope de 4000/);
+  assert.doesNotMatch(BD.verdictBlock(verdictItem('stable', null, [])), /benchd-verdict-r/);
+});
+
+test('old result without verdict or split: paints nothing', () => {
+  assert.strictEqual(BD.verdictBlock({ kind: 'cpu' }), '');
+  assert.strictEqual(BD.verdictBlock(null), '');
+  assert.strictEqual(BD.splitBlock({ kind: 'cpu' }), '');
+  assert.strictEqual(BD.splitBlock({ cpu_split: { groups: [] } }), '');
+});
+
+test('split: table per P/E group with per-thread figures, "unpinned" and an honest AVX note', () => {
+  const html = BD.splitBlock({ cpu_split: {
+    kinds: ['int', 'float', 'bulk'], seconds: 3, warmup_seconds: 1, elapsed_s: 26.4,
+    avx: { measured: false, reason: 'native_code_required' },
+    groups: [
+      { name: 'P', cpus: '0-11', threads: 12, pinned: true, results: {
+        int: { per_thread: 1.13e7, unit: 'iter/s' }, float: { per_thread: 2.0e7, unit: 'iter/s' }, bulk: { per_thread: 5232.4, unit: 'MiB/s' } } },
+      { name: 'E', cpus: '12-19', threads: 8, pinned: false, results: { int: { per_thread: null, unit: 'iter/s' } } },
+    ] } });
+  assert.match(html, /class="benchd-table benchd-split"/);
+  assert.match(html, /<th>Núcleos<\/th><th>Hilos<\/th><th>Entero<\/th><th>Coma flotante<\/th><th>Bulk \(C nativo\)<\/th>/);
+  assert.match(html, /Núcleos P<\/th><td>12 · 0-11<\/td><td>11\.3 M iter\/s<\/td><td>20 M iter\/s<\/td><td>5232 MiB\/s<\/td>/);
+  assert.match(html, /Núcleos E \(sin fijar\)<\/th><td>8 · 12-19<\/td><td>--<\/td><td>--<\/td><td>--<\/td>/);
+  assert.match(html, /Total 26\.4 s/);
+  assert.match(html, /AVX: no medido/);
+  const measured = BD.splitBlock({ cpu_split: { kinds: ['int'], avx: { measured: true }, groups: [{ name: 'all', pinned: true, results: {} }] } });
+  assert.doesNotMatch(measured, /AVX/);
+  assert.match(measured, /Todos<\/th><td>-- · <\/td>/);
+});
+
+test('number format equal to the terminal one (bench_view.fmt_num / fmt_rate)', () => {
+  assert.strictEqual(BD.fmtNum(12), '12');
+  assert.strictEqual(BD.fmtNum(12.04), '12');
+  assert.strictEqual(BD.fmtNum(12.345), '12.3');
+  assert.strictEqual(BD.fmtNum(null), '--');
+  assert.strictEqual(BD.fmtNum(5, 0), '5');
+  assert.strictEqual(BD.fmtRate(64.5e6, 'iter/s'), '64.5 M iter/s');
+  assert.strictEqual(BD.fmtRate(900, 'iter/s'), '900 iter/s');
+  assert.strictEqual(BD.fmtRate(null, 'MiB/s'), '--');
+});
+
+test('the verdict shows in every language', () => {
+  for (const l of LANGS) {
+    tSandbox.__lang = l;
+    const html = BD.verdictBlock(verdictItem('headroom', null, [{ code: 'throughput_steady', value: 1.2, limit: 3 }]));
+    assert.ok(html.includes(registered['bench.v.headroom'][l]), l);
+    assert.ok(html.includes(registered['bench.v.explain_headroom'][l].replace(/'/g, '&#39;')) || html.includes(registered['bench.v.explain_headroom'][l]), l);
+  }
+  tSandbox.__lang = 'es';
+});

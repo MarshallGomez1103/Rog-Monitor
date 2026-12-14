@@ -12,9 +12,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
+import sys
 
 from .config import CONFIG_FILE, Config
+from .history_store import DEFAULT_RETENTION_DAYS, clamp_retention
 
 # key -> (min, max) allowed range for the numeric alert thresholds
 ALERT_BOUNDS = {
@@ -34,7 +37,7 @@ COLOR_BOUNDS = {
     "gpu": (40, 105),
 }
 APPEARANCE_THEMES = {
-    "magma", "nebula", "oceano", "glaciar", "reactor", "grafito",
+    "newui", "magma", "nebula", "oceano", "glaciar", "reactor", "grafito",
     "neon", "atardecer", "neon-nights", "cyberpunk", "aurora", "alba",
 }
 APPEARANCE_MODES = {"light", "dark", "system"}
@@ -45,6 +48,17 @@ HEX_RE = re.compile(r"^[0-9a-fA-F]{6}$")
 
 def _clamp(value, low, high):
     return max(low, min(high, value))
+
+
+def _to_int(value) -> int:
+    """int(round(float(value))) that refuses nan/inf with ValueError."""
+    try:
+        number = float(value)
+    except OverflowError:  # int gigante
+        raise ValueError(f"valor fuera de rango: {str(value)[:20]}") from None
+    if not math.isfinite(number):
+        raise ValueError(f"valor no finito: {value!r}")
+    return int(round(number))
 
 
 def _valid_id(value) -> bool:
@@ -94,9 +108,12 @@ def _normalize_appearance(raw) -> dict | None:
         out["mode"] = mode
     if "zoom_level" in raw:
         try:
-            out["zoom_level"] = _clamp(float(raw["zoom_level"]), -3, 4)
+            zoom = float(raw["zoom_level"])
         except (TypeError, ValueError):
             return None
+        if not math.isfinite(zoom):
+            return None
+        out["zoom_level"] = _clamp(zoom, -3, 4)
     return out
 
 
@@ -112,7 +129,21 @@ def _normalize_aura_draft(raw) -> dict | None:
         value = str(raw.get(key) or "").strip().lstrip("#")
         if HEX_RE.fullmatch(value):
             out[key] = value.lower()
+    # Music mode options (zones / rainbow / sensitivity in %).
+    for key in ("music_zones", "music_rainbow"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    sens = raw.get("music_sensitivity")
+    if isinstance(sens, (int, float)) and not isinstance(sens, bool) and math.isfinite(sens):
+        out["music_sensitivity"] = int(_clamp(round(sens), 50, 200))
     return out
+
+
+def _history_settings(cfg) -> dict:
+    hist = cfg.get("history")
+    hist = hist if isinstance(hist, dict) else {}
+    return {"enabled": bool(hist.get("enabled", True)),
+            "retention_days": clamp_retention(hist.get("retention_days", DEFAULT_RETENTION_DAYS))}
 
 
 def get_settings() -> dict:
@@ -129,31 +160,38 @@ def get_settings() -> dict:
         "dashboard_edit_mode": bool(cfg.get("dashboard_edit_mode", False)),
         "aura_draft": dict(cfg.get("aura_draft", {})),
         "ui_prefs_migrated": bool(cfg.get("ui_prefs_migrated", False)),
+        "history": _history_settings(cfg),
         "config_path": str(CONFIG_FILE),
     }
 
 
 def update_settings(raw: dict) -> dict:
+    if not isinstance(raw, dict):
+        return {"ok": False, "err": "Los ajustes deben ser un objeto JSON."}
     cfg = Config()
     alerts = dict(cfg.get("alerts", {}))
     colors = dict(cfg.get("temp_colors", {}))
 
     in_alerts = raw.get("alerts") or {}
+    if not isinstance(in_alerts, dict):
+        return {"ok": False, "err": "alerts debe ser un objeto."}
     for key, (low, high) in ALERT_BOUNDS.items():
         if key in in_alerts and in_alerts[key] is not None:
             try:
-                alerts[key] = _clamp(int(round(float(in_alerts[key]))), low, high)
+                alerts[key] = _clamp(_to_int(in_alerts[key]), low, high)
             except (TypeError, ValueError):
                 return {"ok": False, "err": f"Valor inválido para {key}: {in_alerts[key]!r}"}
 
     in_colors = raw.get("temp_colors") or {}
+    if not isinstance(in_colors, dict):
+        return {"ok": False, "err": "temp_colors debe ser un objeto."}
     for key, (low, high) in COLOR_BOUNDS.items():
         if key in in_colors and in_colors[key] is not None:
             seq = in_colors[key]
             if not isinstance(seq, (list, tuple)) or len(seq) != 3:
                 return {"ok": False, "err": f"{key} debe ser una lista de 3 valores [verde, amarillo, naranja]."}
             try:
-                vals = [_clamp(int(round(float(v))), low, high) for v in seq]
+                vals = [_clamp(_to_int(v), low, high) for v in seq]
             except (TypeError, ValueError):
                 return {"ok": False, "err": f"Valores de color inválidos para {key}: {seq!r}"}
             if not (vals[0] < vals[1] < vals[2]):
@@ -190,6 +228,19 @@ def update_settings(raw: dict) -> dict:
         cfg.data["aura_draft"] = draft
     if "ui_prefs_migrated" in raw:
         cfg.data["ui_prefs_migrated"] = bool(raw.get("ui_prefs_migrated"))
+    if "history" in raw:
+        in_hist = raw.get("history")
+        if not isinstance(in_hist, dict):
+            return {"ok": False, "err": "history debe ser un objeto."}
+        hist = _history_settings(cfg)
+        if "enabled" in in_hist:
+            hist["enabled"] = bool(in_hist["enabled"])
+        if "retention_days" in in_hist:
+            try:
+                hist["retention_days"] = clamp_retention(_to_int(in_hist["retention_days"]))
+            except (TypeError, ValueError):
+                return {"ok": False, "err": f"Valor inválido para retention_days: {in_hist['retention_days']!r}"}
+        cfg.data["history"] = hist
     if not cfg.save():
         return {"ok": False, "err": f"No se pudo escribir {CONFIG_FILE}."}
     return {"ok": True, "alerts": alerts, "temp_colors": colors,
@@ -200,7 +251,8 @@ def update_settings(raw: dict) -> dict:
             "dashboard_layout": dict(cfg.get("dashboard_layout", {})),
             "dashboard_edit_mode": bool(cfg.get("dashboard_edit_mode", False)),
             "aura_draft": dict(cfg.get("aura_draft", {})),
-            "ui_prefs_migrated": bool(cfg.get("ui_prefs_migrated", False))}
+            "ui_prefs_migrated": bool(cfg.get("ui_prefs_migrated", False)),
+            "history": _history_settings(cfg)}
 
 
 def main(argv=None) -> int:
@@ -215,7 +267,12 @@ def main(argv=None) -> int:
         print(json.dumps(get_settings()))
         return 0
     if args.cmd == "update":
-        print(json.dumps(update_settings(json.loads(args.json))))
+        try:
+            payload = json.loads(args.json)
+        except ValueError as exc:
+            print(f"JSON inválido en --json: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(update_settings(payload)))
         return 0
     return 1
 

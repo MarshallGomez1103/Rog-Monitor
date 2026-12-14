@@ -1,5 +1,5 @@
 /* ROG Monitor desktop.
-   Theme system: 8 palettes × light/dark, set via data-theme / data-mode on <html>.
+   Theme system: 13 palettes × light/dark, set via data-theme / data-mode on <html>.
    Semantic state colors (cold/normal/hot/critical) are shared by every theme.
    Identidad visual: esquinas cortadas en diagonal (clip-path), chips numerados
    inclinados y textura de fondo sutil — NO tarjetas redondeadas genéricas. */
@@ -35,6 +35,20 @@ html[data-mode="dark"] {
   --lvl-crit: #ff4d4d;
   /* líneas de rejilla de las gráficas — en oscuro: igual que --hair (ya tenue) */
   --chart-grid: var(--hair);
+}
+/* New UI — cool graphite and a single "signal" accent (New UI design system): no glow,
+   colour is kept for state (amber / red). */
+html[data-mode="dark"][data-theme="newui"] {
+  --bg: #0e1011; --panel: #141719; --hair: #30373b;
+  --accent: #4fb8c6; --accent2: #86d3dd; --chip: #212629;
+  --ink: #e7e9ea; --dim: #a9b0b5; --glow: transparent;
+  /* Alert colors (New UI only): one amber for warning (--hot = --state-warn = --lvl-hot) and
+     one red for critical (--crit = --lvl-crit), both >= 4.5:1 on --panel. Normal and cold
+     states are plain ink, not green or blue. --hair-strong: dashed edges that must reach 3:1. */
+  --hot: #e5a12e; --state-warn: #e5a12e; --lvl-hot: #e5a12e;
+  --crit: #f25555; --lvl-crit: #f25555;
+  --okstate: #e7e9ea; --cold: #e7e9ea; --lvl-ok: #e7e9ea; --lvl-cold: #e7e9ea;
+  --hair-strong: #5f6970;
 }
 /* Magma — rojo volcánico sobre negro carbón (firma ROG) */
 html[data-mode="dark"][data-theme="magma"] {
@@ -131,6 +145,17 @@ html[data-mode="light"] {
      (las 3 líneas horizontales molestaban mucho sobre fondos claros tintados).
      color-mix al 18% con transparent → casi invisibles, solo orientativas. */
   --chart-grid: color-mix(in srgb, var(--hair) 18%, transparent);
+}
+/* New UI light — white and graphite, deep signal accent */
+html[data-mode="light"][data-theme="newui"] {
+  --bg: #eff1f2; --panel: #ffffff; --hair: #a7aeb3;
+  --accent: #136e7b; --accent2: #0c5560; --chip: #eff1f2;
+  --ink: #14181b; --dim: #49525a;
+  /* Same alert rules as dark New UI, darkened for a white panel. */
+  --hot: #8f5c00; --state-warn: #8f5c00; --lvl-hot: #8f5c00;
+  --crit: #c42020; --lvl-crit: #c42020;
+  --okstate: #14181b; --cold: #14181b; --lvl-ok: #14181b; --lvl-cold: #14181b;
+  --hair-strong: #80888e;
 }
 /* Magma claro — ladrillo ascua sobre lienzo casi blanco con susurro rojizo */
 html[data-mode="light"][data-theme="magma"] {
@@ -609,6 +634,12 @@ body.stale main { opacity: .45; transition: opacity .3s; }
   .control-menu-toggle { min-width: 0; }
   .control-menu-panel { max-width: calc(100vw - 32px); }
 }
+/* 1024-1440px (a 1280 or 1366 px laptop): the toggles keep their own width instead of 112px,
+   so the controls stay on one row instead of pushing HELP / language / collapse to a second. */
+@media (min-width: 1024px) and (max-width: 1440px) {
+  .control-menu-toggle { min-width: 0; }
+  #topbar .controls { gap: 8px; }
+}
 @media (max-width: 560px) {
   .brand-mark { font-size: 16px; letter-spacing: 1px; }
   .lamp-label { letter-spacing: 1px; }
@@ -670,6 +701,23 @@ main {
 .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 /* El último bloque de cada columna se estira para llenar la altura → sin hueco. */
 .col > .block:last-child { flex: 1 1 auto; }
+
+/* Dashboard that uses the space (dashboard.js + layout-pack.js). The rules above are the
+   fallback layout (no JS); with main.dash-packed all the cards move into a
+   single grid of N equal tracks and thin rows of --dash-unit: dashboard.js gives each
+   card its track (grid-column), its height in rows (grid-row) and min-height to even out
+   the bottoms. The columns and the .split stay in the DOM (saved order, dragging) but
+   generate no box. */
+main.dash-packed {
+  grid-template-columns: repeat(var(--dash-tracks, 2), minmax(0, 1fr));
+  grid-auto-rows: var(--dash-unit, 4px);
+  row-gap: 0;
+  align-items: start;
+}
+main.dash-packed > .col,
+main.dash-packed .split { display: contents; }
+main.dash-packed .block { min-width: 0; }
+
 
 .block {
   position: relative;
@@ -1107,32 +1155,9 @@ html.fan-eco .fan-blades { animation-timing-function: steps(10); }
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
-.bench-history {
-  list-style: none;
-  display: grid;
-  gap: 8px;
-  max-height: 180px;
-  overflow-y: auto;
-}
-.bench-history li {
-  border: 1px solid var(--hair);
-  border-radius: var(--radius);
-  border-left: 3px solid var(--accent);
-  padding: 9px 10px;
-  background: var(--chip);
-  font-size: 12.5px;
-}
-.bench-history li b {
-  display: block;
-  font-family: var(--mono);
-  margin-bottom: 3px;
-}
-.bench-history li span {
-  color: var(--dim);
-}
-.bench-history li.dim {
-  color: var(--dim);
-}
+/* La lista de historial (.bench-history) y sus tarjetas (.bench-card*) se definen
+   SOLO en styles/extras.css. Antes había aquí reglas `.bench-history li/b/span`
+   que pisaban a las tarjetas (color, tamaño, borde, glow); se eliminaron. */
 .bench-note {
   color: var(--dim);
   white-space: pre-wrap;
@@ -1171,62 +1196,75 @@ html.fan-eco .fan-blades { animation-timing-function: steps(10); }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
 
-#events { list-style: none; max-height: 240px; overflow-y: auto; font-size: 13.5px; }
+#events { list-style: none; max-height: 320px; overflow-y: auto; font-size: 13.5px; }
 #events li { padding: 4px 0; border-bottom: 1px dashed var(--hair); }
 #events li time { color: var(--dim); margin-right: 8px; font-family: var(--mono); font-size: 12px; }
 #events li.warn { color: var(--hot); }
 #events li.crit { color: var(--crit); }
 #events li.dim { color: var(--dim); }
 
-#procs { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-#procs th {
+/* ---------- tablas de procesos: UNA sola regla compartida (.proc-table) ----------
+   #procs (dashboard), #allprocs (modal VER TODOS) y #ram-procs (modal RAM) llevan
+   class="proc-table". Antes cada una repetía sus reglas con tamaños (13.5/13/13.5),
+   pesos de cabecera y colores base distintos, y el neón de «columna ordenada» y
+   .procs-core solo existían en #procs. Aquí:
+   - th iguales en las tres; td mono 13.5px; numéricos NO ordenados en --ink; PID --dim.
+   - la columna ordenada (table[data-sort-col], lo fija el JS con PROC_COL_CLASS)
+     usa el mismo acento + neón en las tres, incluido el <span.procs-core> de NÚCLEOS.
+   Lo específico de cada tabla (anchos de columna, th pegajoso de #allprocs) vive junto
+   a su contenedor: #procs abajo, #allprocs en styles/extras.css. #vram-procs no es
+   ordenable y conserva sus reglas propias (más abajo). */
+.proc-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.proc-table th {
   text-align: left; font-weight: 600; font-size: 10.5px; letter-spacing: 1px;
   text-transform: uppercase; color: var(--dim);
-  padding: 0 6px 6px; border-bottom: 1px solid var(--hair);
+  padding: 4px 6px 6px; border-bottom: 1px solid var(--hair);
+  white-space: nowrap; /* the sort arrow stays on the label's line (no taller header row) */
 }
-#procs th.r { text-align: right; }
-#procs th.sortable { cursor: pointer; user-select: none; transition: color 0.12s; }
-#procs th.sortable:hover { color: var(--ink); }
-#procs th.sortable.sort-active { color: var(--accent); text-shadow: var(--neon-glow-soft, 0 0 5px currentColor); }
-#procs th.sortable.sort-active[data-dir="desc"]::after { content: ' ▼'; font-size: 0.8em; }
-#procs th.sortable.sort-active[data-dir="asc"]::after  { content: ' ▲'; font-size: 0.8em; }
-#procs td { padding: 5px 6px; border-bottom: 1px dashed var(--hair); font-family: var(--mono); }
-#procs td.pid { color: var(--dim); width: 12%; font-size: 12px; }
-#procs td.cpu { text-align: right; width: 18%; }
-#procs td.cpu-core { color: var(--ink); text-align: right; }
-#procs td.mem { color: var(--dim); text-align: right; width: 22%; }
+.proc-table th.r { text-align: right; }
+.proc-table th.sortable { cursor: pointer; user-select: none; transition: color 0.12s; }
+.proc-table th.sortable:hover { color: var(--ink); }
+.proc-table th.sortable.sort-active { color: var(--accent); text-shadow: var(--neon-glow-soft, 0 0 5px currentColor); }
+.proc-table th.sortable.sort-active[data-dir="desc"]::after { content: ' ▼'; font-size: 0.8em; }
+.proc-table th.sortable.sort-active[data-dir="asc"]::after  { content: ' ▲'; font-size: 0.8em; }
+.proc-table td { padding: 5px 6px; border-bottom: 1px dashed var(--hair); font-family: var(--mono); color: var(--ink); }
+.proc-table td.pid { color: var(--dim); font-size: 12px; }
+.proc-table td.cpu,
+.proc-table td.cpu-core,
+.proc-table td.mem { text-align: right; }
 /* neón SOLO en la columna actualmente ordenada (data-sort-col lo fija el JS) */
-#procs[data-sort-col="pid"]      td.pid,
-#procs[data-sort-col="pname"]    td.pname,
-#procs[data-sort-col="cpu"]      td.cpu,
-#procs[data-sort-col="cpu-core"] td.cpu-core,
-#procs[data-sort-col="mem"]      td.mem {
+.proc-table[data-sort-col="pid"]      td.pid,
+.proc-table[data-sort-col="pname"]    td.pname,
+.proc-table[data-sort-col="cpu"]      td.cpu,
+.proc-table[data-sort-col="cpu-core"] td.cpu-core,
+.proc-table[data-sort-col="mem"]      td.mem {
   color: var(--accent);
   text-shadow: var(--neon-glow-soft, 0 0 5px currentColor);
 }
-/* el % por-núcleo va dentro de <span class="procs-core"> (color base --dim);
-   cuando esa columna está seleccionada el span debe tomar el neón igual que las demás. */
-#procs[data-sort-col="cpu-core"] td.cpu-core .procs-core {
-  color: var(--accent);
-  text-shadow: var(--neon-glow-soft, 0 0 5px currentColor);
+/* el valor de NÚCLEOS va dentro de <span class="procs-core"> (base pequeña y gris en
+   extras.css, pensada para el indicador suelto): en las tablas hereda tamaño, color y
+   neón de su celda, así que sin reducción y resaltado al ordenar por núcleos. */
+.proc-table .procs-core {
+  font-size: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  letter-spacing: inherit;
+  margin-left: 0;
 }
-#procs tbody tr { cursor: pointer; }
-#procs tbody tr:hover { background: var(--chip); }
-
-/* v17-D: RAM modal sortable table (mirrors #procs pattern) */
-#ram-procs th.sortable { cursor: pointer; user-select: none; transition: color 0.12s; }
-#ram-procs th.sortable:hover { color: var(--ink); }
-#ram-procs th.sortable.sort-active { color: var(--accent); text-shadow: var(--neon-glow-soft, 0 0 5px currentColor); }
-#ram-procs th.sortable.sort-active[data-dir="desc"]::after { content: ' ▼'; font-size: 0.8em; }
-#ram-procs th.sortable.sort-active[data-dir="asc"]::after  { content: ' ▲'; font-size: 0.8em; }
-#ram-procs[data-sort-col="pid"]   td.pid,
-#ram-procs[data-sort-col="pname"] td.pname,
-#ram-procs[data-sort-col="mem"]   td.mem {
-  color: var(--accent);
-  text-shadow: var(--neon-glow-soft, 0 0 5px currentColor);
-}
-#ram-procs tbody tr { cursor: pointer; }
-#ram-procs tbody tr:hover { background: var(--chip); }
+.proc-table tbody tr { cursor: pointer; }
+.proc-table tbody tr:hover { background: var(--chip); }
+/* anchos de columna propios de la tabla del dashboard */
+#procs td.pid { width: 12%; }
+#procs td.cpu { width: 18%; }
+#procs td.mem { width: 22%; }
+/* Stable card height (the dashboard packer measures it): one line per row (a long name is
+   cut with an ellipsis, the full name is in the row title), empty ruled filler rows up to
+   10 (app.js) and the "Show 10 more" row keeps its place while it is hidden. */
+#procs td { white-space: nowrap; }
+#procs td.pname { max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.proc-table tbody tr.proc-pad { cursor: default; }
+.proc-table tbody tr.proc-pad:hover { background: transparent; }
+#procs-more[hidden] { display: block; visibility: hidden; }
 
 .block-hint { font-size: 11.5px; color: var(--dim); font-weight: 400; text-transform: none; letter-spacing: 0; }
 
@@ -1240,6 +1278,24 @@ html.fan-eco .fan-blades { animation-timing-function: steps(10); }
   font-size: 11.5px;
   color: var(--dim);
 }
+
+/* Estado de sensores: la región viva (#backend-state) solo cambia de texto cuando cambia el
+   estado; el reloj vive aparte en #backend-meta (sin spam de anuncios). El nivel se
+   comunica con forma + color: warn = triángulo, error = rombo, info = punto; ok = nada. */
+#backend-state { display: inline-flex; align-items: center; gap: 8px; }
+#backend-state::before {
+  content: ""; flex: 0 0 auto; width: 9px; height: 9px;
+  background: var(--dim);
+  clip-path: circle(38% at 50% 50%);
+}
+/* ok = sin texto ni marcador y fuera del flujo (la hora/versión queda a la izquierda); la región viva sigue en el DOM */
+#backend-state[data-level="ok"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#backend-state[data-level="ok"]::before { display: none; }
+#backend-state[data-level="warn"] { color: var(--ink); }
+#backend-state[data-level="warn"]::before { background: var(--hot); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+#backend-state[data-level="error"] { color: var(--ink); }
+#backend-state[data-level="error"]::before { background: var(--crit); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+#backend-meta { color: var(--dim); }
 
 /* ---------- toast ---------- */
 #toast {
@@ -1359,6 +1415,8 @@ html.fan-eco .fan-blades { animation-timing-function: steps(10); }
 .theme-card .name { display: block; font-size: 13.5px; font-weight: 600; padding: 8px 12px 0; }
 .theme-card .desc { display: block; font-size: 11.5px; color: var(--dim); padding: 2px 12px 0; }
 .modal-close { margin-top: 16px; width: 100%; }
+/* In an action row the row itself sets the spacing: Close lines up with its siblings */
+.confirm-actions .modal-close { margin-top: 0; }
 
 /* ---------- fan control modal ---------- */
 .clickable { cursor: pointer; }
@@ -1391,6 +1449,7 @@ input[type="number"] {
 .curve-table { display: grid; grid-template-columns: 70px repeat(8, 1fr); gap: 4px; align-items: center; }
 .curve-table span { font-size: 11px; color: var(--dim); }
 .curve-table input { width: 100%; padding: 4px 4px; font-size: 12px; text-align: center; }
+.curve-table .fan-rpm-cell { text-align: center; }
 .warn-note { margin-top: 12px; }
 
 /* ---------- v7.1: layout & polish ---------- */
@@ -1398,26 +1457,17 @@ input[type="number"] {
 .hist-toggle { padding: 2px 8px; font-size: 11px; letter-spacing: 0.5px; }
 @media (max-width: 760px) { .chart-row.grid2 { grid-template-columns: 1fr; } }
 .size-title { margin-top: 16px; margin-bottom: 8px; font-size: 13px; }
-#ram-procs,
 #vram-procs { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-#ram-procs th,
 #vram-procs th { text-align: left; font-size: 10.5px; letter-spacing: 1px;
   text-transform: uppercase; color: var(--dim); padding: 0 6px 6px;
   border-bottom: 1px solid var(--hair); }
-#ram-procs th.r,
 #vram-procs th.r { text-align: right; }
-#ram-procs td,
 #vram-procs td { padding: 5px 6px; border-bottom: 1px dashed var(--hair); font-family: var(--mono); }
-#ram-procs td.pid,
 #vram-procs td.pid { color: var(--dim); font-size: 12px; }
-/* vram no es ordenable → mem siempre neón; ram es ordenable → mem neón solo
-   cuando es la columna seleccionada (regla #ram-procs[data-sort-col="mem"]). */
+/* vram no es ordenable → mem siempre neón (#ram-procs usa la clase .proc-table) */
 #vram-procs td.mem { color: var(--accent); text-align: right; }
-#ram-procs td.mem { color: var(--ink); text-align: right; }
 #vram-procs td.r { text-align: right; }
-#ram-procs tbody tr,
 #vram-procs tbody tr { cursor: pointer; }
-#ram-procs tbody tr:hover,
 #vram-procs tbody tr:hover { background: var(--chip); }
 #disk-health-out { user-select: text; font-family: var(--mono); font-size: 12px; }
 
@@ -1449,6 +1499,14 @@ body::-webkit-scrollbar { width: 0; }
 .settings-grid label.f-fan { border-left-color: var(--cold); }
 .settings-grid label.f-time { border-left-color: var(--dim); }
 #events-help { margin-top: 8px; }
+/* "Show 10 more": flat full-width button, no extra colour (same tone as the dim text) */
+.list-more {
+  display: block; width: 100%; margin-top: 6px; padding: 5px 8px;
+  font-size: 12px; color: var(--dim); border: 1px dashed var(--hair);
+  background: transparent; cursor: pointer; text-align: center;
+}
+.list-more:hover, .list-more:focus-visible { color: var(--ink); border-color: var(--accent); }
+.list-more[hidden] { display: none; }
 
 /* ---------- event filter chips ---------- */
 .event-filter-bar {
@@ -1542,18 +1600,72 @@ html[data-mode="dark"][data-theme="neon-nights"] .block::before {
 .maint-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
 /* Botón peligroso UNIFORME con los demás (mismo borde/forma que "Cerrar"); solo
    el texto lleva un matiz rojo de aviso, y al pasar el mouse se llena de rojo. */
-.ghost.danger { color: var(--state-hot); }
-.ghost.danger:hover { background: var(--state-hot); color: var(--bg); border-color: var(--state-hot); }
+.ghost.danger { color: var(--hot); }
+.ghost.danger:hover { background: var(--hot); color: var(--bg); border-color: var(--hot); }
 
 /* Celdas de texto de las tarjetas (EPP, modo…): nunca invaden la celda vecina */
 .statgrid b.small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Editor de gráficas del historial (F4-05/06) */
-.hist-editor { margin: 6px 0 12px; padding: 10px 12px; border: 1px solid var(--hair); display: grid; gap: 4px; }
-.hist-editor .note { margin: 0 0 4px; }
-.hist-edit-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.hist-edit-row.off label { color: var(--dim); }
-.hist-edit-row label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
-.hist-edit-btns button { min-width: 30px; padding: 2px 8px; }
-.hist-edit-btns button:disabled { opacity: .3; cursor: default; }
-.hist-edit-presets { display: flex; gap: 8px; margin-top: 6px; }
+/* Editor de gráficas del historial (F4-05/06, S02 N-A3-01/02/03): filas con asa, flechas SVG de 30 px
+   (aria-disabled = se ve, solo cambia el trazo y el cursor), casilla cuadrada del tema, presets en segmento. */
+.hist-editor { margin: 6px 0 14px; padding: 10px 12px 12px; border: 1px solid var(--hair); background: color-mix(in srgb, var(--panel) 70%, var(--bg)); display: grid; gap: 0; }
+.hist-editor .note { margin: 0 0 8px; }
+.hist-edit-row { display: flex; align-items: center; gap: 4px; min-height: 38px; padding-right: 2px; border-bottom: 1px solid var(--hair); border-top: 2px solid transparent; transition: background .12s; }
+.hist-edit-row:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.hist-edit-row.dragging { opacity: .45; }
+.hist-edit-row.drop-above { border-top-color: var(--accent); }
+.hist-edit-row.drop-below { border-bottom-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+.hist-edit-row:not(.off) { user-select: none; }
+.hist-edit-grip { flex: none; width: 24px; height: 30px; display: grid; place-items: center; color: var(--dim); cursor: grab; touch-action: none; }
+.hist-edit-row:not(.off):hover .hist-edit-grip { color: var(--accent); }
+body.hist-dragging, body.hist-dragging * { cursor: grabbing !important; user-select: none; }
+.hist-edit-row.off .hist-edit-grip { cursor: default; opacity: .45; }
+.hist-edit-grip svg { width: 14px; height: 14px; }
+.hist-edit-check { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; font-size: 13px; color: var(--ink); }
+.hist-edit-row.off .hist-edit-check { color: var(--dim); }
+.hist-edit-check input {
+  appearance: none; -webkit-appearance: none; flex: none; margin: 0; width: 18px; height: 18px;
+  display: grid; place-content: center; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 60%, var(--dim)); border-radius: 0; background: var(--chip);
+  transition: background .12s, border-color .12s;
+}
+.hist-edit-check input::after {
+  content: ""; width: 9px; height: 5px; margin-top: -2px;
+  border-left: 2px solid var(--bg); border-bottom: 2px solid var(--bg);
+  transform: rotate(-45deg) scale(0); transition: transform .1s;
+}
+.hist-edit-check input:checked { background: var(--accent); border-color: var(--accent); }
+.hist-edit-check input:checked::after { transform: rotate(-45deg) scale(1); }
+.hist-edit-check input:hover { border-color: var(--accent); }
+.hist-edit-btns { flex: none; display: inline-flex; gap: 4px; }
+.hist-btn {
+  width: 30px; height: 30px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  color: var(--ink); background: var(--chip); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--hair)); border-radius: var(--radius);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+  transition: color .12s, border-color .12s, box-shadow .12s;
+}
+.hist-btn svg { width: 16px; height: 16px; }
+.hist-btn:hover, .hist-btn:focus-visible { border-color: var(--accent); box-shadow: 0 0 9px color-mix(in srgb, var(--accent) 38%, transparent); }
+/* Sin recorrido: se ve igual de grande y legible (contraste AA), pero plano y con trazo discontinuo */
+.hist-btn[aria-disabled="true"] { color: color-mix(in srgb, var(--dim) 55%, var(--ink)); background: transparent; border-style: dashed; border-color: var(--hair); box-shadow: none; cursor: not-allowed; }
+.hist-edit-presets { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; }
+.hist-edit-legend { font-size: 11.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); }
+.hist-seg { display: inline-flex; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--hair)); }
+.hist-seg-btn { min-height: 30px; padding: 0 14px; border: 0; background: var(--chip); color: var(--ink); font: 600 12.5px var(--sans); cursor: pointer; }
+.hist-seg-btn + .hist-seg-btn { border-left: 1px solid color-mix(in srgb, var(--accent) 45%, var(--hair)); }
+.hist-seg-btn:hover { background: color-mix(in srgb, var(--accent) 16%, var(--chip)); }
+.hist-seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.hist-edit-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* New UI design system component overrides live in styles/newui.css (loaded last). */
+
+/* Small windows: denser cards (less margin and spacing, same content).
+   At the end of the file to win over the base rules of .block/.bignum/.statgrid. */
+@media (max-width: 1440px), (max-height: 820px) {
+  main { gap: 12px; padding: 12px 16px; }
+  .col { gap: 12px; }
+  .block { padding: 12px 14px; }
+  .block h2 { margin-bottom: 9px; }
+  .bignum { font-size: 44px; margin: 2px 0 10px; }
+  .statgrid { gap: 8px 12px; }
+}

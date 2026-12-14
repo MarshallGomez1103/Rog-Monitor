@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ROG Monitor",
+  "version": "../package.json",
+  "identifier": "org.rogmonitor.app",
+  "build": {
+    "frontendDist": "../renderer"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["appimage", "deb", "rpm"],
+    "category": "Utility",
+    "shortDescription": "Hardware monitor and control center for Linux laptops",
+    "longDescription": "ROG Monitor: thermals, power, fans, lighting and a gaming overlay for Linux laptops. Monitoring works on any vendor; write controls are ASUS-only and degrade to read-only elsewhere.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
+    "resources": {
+      "../../src/rog_monitor/": "src/rog_monitor/",
+      "../../scripts/": "scripts/",
+      "../../systemd/": "systemd/",
+      "../../VERSION": "VERSION",
+      "../../requirements.txt": "requirements.txt"
+    },
+    "linux": {
+      "deb": { "depends": ["python3", "libwebkit2gtk-4.1-0", "libgtk-3-0"] },
+      "rpm": { "depends": ["python3", "webkit2gtk4.1", "gtk3"] }
+    }
+  }
+}

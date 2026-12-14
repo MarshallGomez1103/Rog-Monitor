@@ -191,9 +191,9 @@ function _buildKeyboard() {
    ============================================================ */
 function _buildDiagModal() {
   return `
-  <div id="diag-modal" class="modal hidden">
+  <div id="diag-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="diag-title">
     <div class="modal-card diag-card">
-      <h3 data-i18n="diag.title">${_dt('diag.title')}</h3>
+      <h3 id="diag-title" data-i18n="diag.title">${_dt('diag.title')}</h3>
 
       <p class="diag-section-title" data-i18n="diag.info_section">${_dt('diag.info_section')}</p>
       <div class="diag-cards-grid" id="diag-info-grid"></div>
@@ -390,7 +390,10 @@ function _onDiagKeyUp(e) {
 
 function _updateKbCounter() {
   const span = document.querySelector('.diag-kb-counter span');
-  if (span) span.textContent = _dt('diag.kb_count', { n: _diagKbTouched.size });
+  if (span) {
+    span.dataset.i18nVars = JSON.stringify({ n: _diagKbTouched.size });   // a later i18n.apply() keeps the count
+    span.textContent = _dt('diag.kb_count', { n: _diagKbTouched.size });
+  }
 }
 
 function _resetKbTest() {

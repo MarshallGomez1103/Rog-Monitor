@@ -2,7 +2,13 @@
 # Integración de sistema de ROG Monitor (requiere root). La llama install.sh
 # (con sudo) y la app (REINSTALAR / REPARAR, con pkexec) tras avisar al usuario.
 #
-#   sudo bash scripts/install-system.sh [--dry-run]
+#   sudo bash scripts/install-system.sh [--dry-run] [--passwordless | --no-passwordless]
+#
+# --passwordless (opt-in) installs polkit/49-rog-monitor.rules and adds the invoking user
+# to the "rog-monitor" group, so the power, GPU clock and system-setting helpers run
+# without a password for that group in the local active session. --no-passwordless
+# removes the rule. With neither flag and a TTY on stdin, the script asks once (default No);
+# an already installed rule is refreshed and kept.
 #
 # INVARIANTE DE SEGURIDAD: nada de lo que corre como root (pkexec o unidades
 # systemd) se ejecuta ni se importa desde un archivo escribible por el usuario.
@@ -33,9 +39,16 @@ umask 022
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DRY=0
+PASSWORDLESS=""   # "" = not asked on the command line, "yes" / "no" = explicit flag
 for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY=1 ;;
+        --passwordless|--no-passwordless)
+            want="yes"; [[ "$arg" == "--no-passwordless" ]] && want="no"
+            if [[ -n "$PASSWORDLESS" && "$PASSWORDLESS" != "$want" ]]; then
+                printf 'Use only one of --passwordless and --no-passwordless.\n' >&2; exit 2
+            fi
+            PASSWORDLESS="$want" ;;
         -*) printf 'Opción desconocida: %s\n' "$arg" >&2; exit 2 ;;
         *) ;;  # ruta de repo posicional (compat. antigua): se ignora, REPO sale de este script
     esac
@@ -90,6 +103,33 @@ need_file "$REPO/scripts/rog-battery-limit-resume.sh"
 need_file "$REPO/VERSION"
 [[ -d "$REPO/src/rog_monitor" && ! -L "$REPO/src/rog_monitor" ]] || die "falta $REPO/src/rog_monitor"
 
+# Optional passwordless polkit rule (decided up front, before anything changes).
+RULES_DIR="$PREFIX/etc/polkit-1/rules.d"
+RULE_FILE="49-rog-monitor.rules"
+PWL_GROUP="rog-monitor"
+PWL_USER=""
+if [[ -z "$PASSWORDLESS" && -f "$RULES_DIR/$RULE_FILE" ]]; then
+    PASSWORDLESS="refresh"   # already enabled: keep it and install the current version
+elif [[ -z "$PASSWORDLESS" && "$DRY" -eq 0 && -t 0 ]]; then
+    printf 'Optional: ROG Monitor'"'"'s power, GPU clock and system-setting helpers can run without a password for members of the %s group on the local active session (you are added to it).\n' "$PWL_GROUP"
+    read -r -p 'Enable passwordless helpers? [y/N] ' answer || answer=""
+    case "${answer,,}" in y|yes) PASSWORDLESS="yes" ;; *) ;; esac
+fi
+if [[ "$PASSWORDLESS" == "yes" ]]; then
+    # The user who ran sudo / pkexec, never root itself.
+    if [[ -n "${SUDO_USER:-}" ]]; then
+        PWL_USER="$SUDO_USER"
+    elif [[ "${PKEXEC_UID:-}" =~ ^[0-9]+$ ]]; then
+        PWL_USER="$(getent passwd "$PKEXEC_UID" | cut -d: -f1)" || PWL_USER=""
+    fi
+    [[ -n "$PWL_USER" ]] || die "--passwordless: no invoking user (run it with sudo from your own account)."
+    pwl_uid="$(id -u -- "$PWL_USER" 2>/dev/null)" || die "--passwordless: unknown user: $PWL_USER"
+    [[ "$pwl_uid" != "0" ]] || die "--passwordless: refusing to add root to the $PWL_GROUP group; run it with sudo from your own account."
+fi
+if [[ "$PASSWORDLESS" == "yes" || "$PASSWORDLESS" == "refresh" ]]; then
+    need_file "$REPO/polkit/$RULE_FILE"
+fi
+
 printf 'ROG Monitor — integración de sistema%s\n' "$( ((DRY)) && printf ' (DRY-RUN: no se cambia nada)')"
 printf '  repo (origen)  : %s\n  ayudantes      : %s\n  paquete Python : %s\n\n' "$REPO" "$LIBEXEC" "$PYLIB"
 
@@ -127,9 +167,62 @@ if [[ -f "$UNITS/rog-power-source.service" ]]; then
     act install -m 0644 "$REPO/systemd/rog-power-source.service" "$UNITS/rog-power-source.service"
 fi
 
+# 3b) polkit policy: one password covers several actions in a row (auth_admin_keep), and
+#     only for the exact helpers in $LIBEXEC. polkit only reads /usr/share/polkit-1/actions;
+#     on systems with a read-only /usr (Fedora Atomic) it is skipped and pkexec asks as usual.
+POLKIT_DIR="$PREFIX/usr/share/polkit-1/actions"
+POLKIT_FILE="org.rogmonitor.helpers.policy"
+if (( DRY )); then
+    act install -D -m 0644 "$REPO/polkit/$POLKIT_FILE" "$POLKIT_DIR/$POLKIT_FILE"
+elif mkdir -p -- "$POLKIT_DIR" 2>/dev/null && [[ -w "$POLKIT_DIR" ]]; then
+    act install -D -m 0644 "$REPO/polkit/$POLKIT_FILE" "$POLKIT_DIR/$POLKIT_FILE"
+else
+    printf 'aviso: %s no es escribible; se omite la política polkit (pkexec seguirá pidiendo cada vez).\n' "$POLKIT_DIR"
+fi
+
+# 3c) Optional passwordless rule (see the header and polkit/49-rog-monitor.rules).
+PWL_MSG=""
+case "$PASSWORDLESS" in
+    yes)
+        if getent group "$PWL_GROUP" >/dev/null 2>&1; then
+            printf 'Group %s already exists.\n' "$PWL_GROUP"
+        else
+            sysact groupadd --system "$PWL_GROUP"
+        fi
+        pwl_groups=" $(id -nG -- "$PWL_USER" 2>/dev/null || true) "
+        if [[ "$pwl_groups" == *" $PWL_GROUP "* ]]; then
+            printf 'User %s is already in group %s.\n' "$PWL_USER" "$PWL_GROUP"
+        else
+            sysact usermod -aG "$PWL_GROUP" "$PWL_USER"
+        fi
+        [[ -d "$RULES_DIR" ]] || act install -d -m 0755 "$RULES_DIR"
+        act install -m 0644 "$REPO/polkit/$RULE_FILE" "$RULES_DIR/$RULE_FILE"
+        PWL_MSG="Passwordless helpers ENABLED for $PWL_USER (group $PWL_GROUP, rule /etc/polkit-1/rules.d/$RULE_FILE).
+The new group shows up in 'id' after a new login; polkit reads the group database, so it normally works right away."
+        ;;
+    refresh)
+        act install -m 0644 "$REPO/polkit/$RULE_FILE" "$RULES_DIR/$RULE_FILE"
+        PWL_MSG="Passwordless helpers stay enabled (rule refreshed). Undo: sudo bash scripts/install-system.sh --no-passwordless"
+        ;;
+    no)
+        if [[ -e "$RULES_DIR/$RULE_FILE" || -L "$RULES_DIR/$RULE_FILE" ]]; then
+            act rm -f -- "$RULES_DIR/$RULE_FILE"
+            PWL_MSG="Passwordless helpers DISABLED (rule removed)."
+        else
+            PWL_MSG="Passwordless helpers were not enabled (no rule to remove)."
+        fi
+        PWL_MSG+=" The $PWL_GROUP group was kept; remove it with: sudo groupdel $PWL_GROUP"
+        ;;
+    *) ;;
+esac
+if [[ -n "$PWL_MSG" ]] && (( DRY )); then PWL_MSG="[dry-run, nothing changed] $PWL_MSG"; fi
+
 # 4) Etiquetas SELinux para lo recién copiado (no fatal).
 if command -v restorecon >/dev/null 2>&1; then
     sysact restorecon -R "$LIBEXEC" "$PYLIB" || true
+    if [[ "$PASSWORDLESS" == "yes" || "$PASSWORDLESS" == "refresh" ]]; then
+        sysact restorecon "$RULES_DIR/$RULE_FILE" || true
+    fi
 fi
 
 # 5) VERSION al final: si algo falló antes, la app ve versión distinta y pide reinstalar.
@@ -177,3 +270,8 @@ printf '\nIntegración de sistema lista%s (ventiladores activos; guardián listo
     "$( ((DRY)) && printf ' [DRY-RUN: no se cambió nada]')"
 printf 'El auto-perfil por fuente de poder NO se instaló (opt-in). Tú mandas el perfil.\n'
 printf 'Verifica el dueño:  ls -ld %s %s   (deben ser root root)\n' "$LIBEXEC" "$PYLIB"
+if [[ -n "$PWL_MSG" ]]; then
+    printf '%s\n' "$PWL_MSG"
+elif [[ -z "$PASSWORDLESS" ]]; then
+    printf 'Passwordless helpers: not enabled (opt-in: sudo bash scripts/install-system.sh --passwordless).\n'
+fi

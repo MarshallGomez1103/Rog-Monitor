@@ -26,7 +26,7 @@ const REQUIRED = [
   'gpu.active.name', 'gpu.active.temp', 'gpu.active.util', 'gpu.active.power',
   'gpu.active.clock_mhz', 'gpu.active.vram_clock_mhz', 'gpu.active.vram_total',
   'gpu.active.vram_used',
-  'ppd_profile', 'asus_profile', 'rapl_available', 'cpu_watts', 'fps', 'power_control',
+  'ppd_profile', 'asus_profile', 'platform_profile', 'rapl_available', 'cpu_watts', 'fps', 'fps_low1', 'power_control',
   'fans', 'fans[].label', 'fans[].rpm', 'fans[].percent',
   'battery', 'battery.capacity', 'battery.status', 'battery.watts',
   'battery.charge_limit', 'battery.on_ac', 'battery.health_percent',

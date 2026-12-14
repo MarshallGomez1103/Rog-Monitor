@@ -8,6 +8,11 @@ Type=simple
 ExecStart=/usr/local/libexec/rog-monitor/rog-profile-sync.sh
 Restart=always
 RestartSec=2
+# Shaped curves back to the firmware whenever the service stops, even after a SIGKILL:
+# software control must never leave a low flat curve behind.
+ExecStopPost=-/usr/local/libexec/rog-monitor/rog-profile-sync.sh --restore
+# The script exits 143/130 from its TERM/INT traps (to run the EXIT restore): a normal stop.
+SuccessExitStatus=143 130
 
 # Endurecimiento conservador (solo lo que este servicio puede soportar):
 # - NoNewPrivileges: nada de lo que lanza necesita setuid/capacidades nuevas.

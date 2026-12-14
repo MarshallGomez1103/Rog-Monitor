@@ -297,6 +297,10 @@
   }
 
   /* ---- DOM helpers ---- */
+  function mainEl() {
+    return document.querySelector('main');
+  }
+
   function colEl(side) {
     return document.querySelector(side === 'left' ? '.col-left' : '.col-right');
   }
@@ -410,6 +414,7 @@
 
     renumber();
     updateConfigPanel();
+    relayout();
   }
 
   /* El split-div contenía events y procs en la columna derecha.
@@ -462,6 +467,185 @@
     }
   }
 
+  /* ---- dashboard that uses the space (roadmap "Smarter, space-aware layout") ----
+   * The model (how many tracks, where each card goes) is in layout-pack.js. Here it is only
+   * measured and applied, with a CSS grid of thin rows (main.dash-packed in style.css).
+   * When it relayouts: when the width of <main> changes (debounced), the order, the hidden cards,
+   * the theme/language, a block's state (empty ↔ with data) or when a card grows
+   * beyond its slot. NEVER on every 1 s refresh: if a card shrinks or grows within
+   * its slot nothing moves (min-height reserves its space). */
+  const RESIZE_DEBOUNCE_MS = 120;
+  const allocated = new Map(); // article -> alto reservado (px)
+  let relayoutTimer = null;
+  let relayoutFrame = 0;
+  let packReady = false;
+  let lastChoice = null; // { nMax, n, wide, tracks: { key: track } } of the last relayout
+  let keepPending = true; // the pending relayout only comes from cards that grow
+
+  /* Empty space inside a card beyond its padding (above its first painted content and
+     below its last), measured like scripts/layout-gaps.mjs does: text lines, replaced
+     elements and leaves that paint a background or border. layout-pack.js adds it to the
+     gaps it scores, so a card with a centered empty state is not put under a stretched one. */
+  const PAINTED_TAGS = new Set(['CANVAS', 'SVG', 'IMG', 'INPUT', 'SELECT', 'BUTTON', 'PROGRESS', 'METER', 'TEXTAREA']);
+  function cardBlank(el, pack) {
+    if (!pack.blankEdges || typeof el.checkVisibility !== 'function') return { top: 0, bottom: 0 };
+    const visibleEl = (n) => n.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    const rects = [];
+    const add = (r) => { if (r.width > 0 && r.height > 0) rects.push({ top: r.top, bottom: r.bottom }); };
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim() || !n.parentElement || !visibleEl(n.parentElement)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) add(r);
+    }
+    for (const leaf of el.querySelectorAll('*')) {
+      const replaced = PAINTED_TAGS.has(leaf.tagName.toUpperCase());
+      if (!replaced && leaf.children.length) continue;
+      if (!visibleEl(leaf)) continue;
+      if (!replaced && !leaf.textContent.trim()) {
+        const st = getComputedStyle(leaf);
+        const bg = st.backgroundColor;
+        const paints = (bg && bg !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(bg))
+          || parseFloat(st.borderTopWidth) > 0 || parseFloat(st.borderBottomWidth) > 0;
+        if (!paints) continue;
+      }
+      add(leaf.getBoundingClientRect());
+    }
+    const cs = getComputedStyle(el);
+    return pack.blankEdges(el.getBoundingClientRect(), rects,
+      { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 });
+  }
+
+  /* keep: a card grew (new data): the tracks, the wide cards and each card's track from
+     the last choice are kept so the dashboard's shape does not change; only the
+     cards below move down. If the set of cards changed, layout-pack ignores what is fixed. */
+  function relayout(opts) {
+    const keep = !!(opts && opts.keep) && keepPending;
+    keepPending = true;
+    const pack = window.RogLayoutPack;
+    const main = mainEl();
+    clearTimeout(relayoutTimer);
+    relayoutTimer = null;
+    if (relayoutFrame) { cancelAnimationFrame(relayoutFrame); relayoutFrame = 0; }
+    if (!pack || !main || !packReady) return;
+    main.classList.add('dash-packed');
+    const unit = pack.DEFAULTS.unit;
+    main.style.setProperty('--dash-unit', unit + 'px');
+    const cs = getComputedStyle(main);
+    const gap = parseFloat(cs.columnGap) || pack.DEFAULTS.gap;
+    const width = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const nMax = pack.trackCount(width, { gap });
+    const visible = layout.order.filter(({ key }) => blockEl(key) && !layout.hidden.has(key));
+
+    /* Measures the cards with n tracks (final width, no reserved height → natural height) and
+       places them. A single reflow per candidate and all before painting: nothing
+       intermediate is visible. */
+    const tryTracks = ({ n, wide }) => {
+      main.style.setProperty('--dash-tracks', String(n));
+      const tw = pack.trackWidth(width, n, gap);
+      const items = visible.map(({ key, col }) => {
+        const el = blockEl(key);
+        const span = pack.spanFor(key, n, tw, wide, gap);
+        el.style.gridColumn = `span ${span}`;
+        el.style.gridRow = 'auto';
+        el.style.minHeight = '';
+        return { key, col, span, el };
+      });
+      // Processes always takes one page of rows (10, filler rows when fewer are live, plus the
+      // "Show 10 more" row), so its measured height does not depend on the live process count.
+      items.forEach((it) => {
+        it.h = it.el.getBoundingClientRect().height;
+        const blank = cardBlank(it.el, pack);
+        it.blankTop = blank.top;
+        it.blankBottom = blank.bottom;
+      });
+      const fixed = keep && lastChoice && lastChoice.n === n ? lastChoice.tracks : null;
+      return { n, wide, items, res: pack.pack(items, n, { gap, unit, fixed }) };
+    };
+    /* A few variants (tracks and wide cards) are tried and layout-pack.js picks one
+       (choose: no large empty stretches and as low as possible). Only happens when the
+       size/order/hidden cards change, never on the 1 s refresh. */
+    const cands = (keep ? pack.candidatesKeeping(nMax, lastChoice) : pack.candidates(nMax)).map((c) => {
+      const cand = tryTracks(c);
+      cand.score = pack.score(cand.res);
+      cand.rows = cand.res.rows;
+      return cand;
+    });
+    let best = pack.choose(cands);
+    const last = cands[cands.length - 1];
+    // The last one measured may not be the chosen one: go back to its widths (and heights).
+    if (best !== last) best = tryTracks(best);
+    const { n, items, res } = best;
+    const tracks = {};
+    items.forEach((it) => { tracks[it.key] = res.place[it.key].track; });
+    lastChoice = { nMax, n, wide: best.wide, tracks };
+    main.style.setProperty('--dash-tracks', String(n));
+    main.dataset.tracks = String(n);
+    main.dataset.wide = best.wide && n >= 3 ? '1' : '0';
+    main.dataset.relayouts = String((Number(main.dataset.relayouts) || 0) + 1); // e2e: estabilidad
+    allocated.clear();
+    items.forEach((it) => {
+      const p = res.place[it.key];
+      const boxU = p.hU + p.extraU;
+      it.el.style.gridColumn = `${p.track + 1} / span ${p.span}`;
+      it.el.style.gridRow = `${p.top + 1} / span ${boxU + res.gapU}`;
+      it.el.style.minHeight = (boxU * res.unit) + 'px';
+      allocated.set(it.el, boxU * res.unit);
+    });
+  }
+
+  /* delay 0 = on the next frame (a card no longer fits); otherwise, debounced. */
+  function scheduleRelayout(delay) {
+    if (!packReady) return;
+    if (!delay) {
+      if (!relayoutFrame) relayoutFrame = requestAnimationFrame(() => { relayoutFrame = 0; relayout({ keep: true }); });
+      return;
+    }
+    keepPending = false; // size/order/state: full choice even if the frame comes first
+    clearTimeout(relayoutTimer);
+    relayoutTimer = setTimeout(relayout, delay);
+  }
+
+  function initSpaceAware() {
+    const pack = window.RogLayoutPack;
+    const main = mainEl();
+    if (!pack || !main) return; // without the model the two-column CSS layout stays
+    packReady = true;
+    const blocks = [...main.querySelectorAll('[data-block]')];
+    if (typeof ResizeObserver === 'function') {
+      let lastWidth = main.clientWidth;
+      new ResizeObserver(() => {
+        const w = main.clientWidth;
+        if (Math.abs(w - lastWidth) < 1) return; // only the width changes the layout
+        lastWidth = w;
+        scheduleRelayout(RESIZE_DEBOUNCE_MS);
+      }).observe(main);
+      const roBlocks = new ResizeObserver((entries) => {
+        for (const e of entries) {
+          const alloc = allocated.get(e.target);
+          if (alloc === undefined) continue; // hidden or not placed yet
+          if (pack.onResize(e.target.getBoundingClientRect().height, alloc) === 'relayout') {
+            scheduleRelayout(0);
+            return;
+          }
+        }
+      });
+      blocks.forEach((b) => roBlocks.observe(b));
+    } else {
+      window.addEventListener('resize', () => scheduleRelayout(RESIZE_DEBOUNCE_MS));
+    }
+    /* empty ↔ with data changes the height a lot (also when shrinking, which the RO does not report) */
+    const stateMo = new MutationObserver((recs) => {
+      if (recs.some((r) => r.target.getAttribute(r.attributeName) !== r.oldValue)) scheduleRelayout(60);
+    });
+    blocks.forEach((b) => stateMo.observe(b, { attributes: true, attributeFilter: ['data-state'], attributeOldValue: true }));
+    new MutationObserver((recs) => {
+      if (recs.some((r) => r.target.getAttribute(r.attributeName) !== r.oldValue)) scheduleRelayout(60);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode', 'lang'], attributeOldValue: true });
+    relayout();
+  }
+
   /* ---- ocultar / mostrar ---- */
   function hideBlock(key) {
     layout.hidden.add(key);
@@ -504,13 +688,14 @@
       art.addEventListener('dragend',   onDragEnd);
     });
 
-    ['.col-left', '.col-right'].forEach((sel) => {
-      const col = document.querySelector(sel);
-      if (!col) return;
-      col.addEventListener('dragover',  onDragOver);
-      col.addEventListener('drop',      onDrop);
-      col.addEventListener('dragleave', onDragLeave);
-    });
+    /* v23: the cards are placed in a single grid (layout-pack.js); the target is
+       looked up in <main> by 2D proximity, not by column. */
+    const main = mainEl();
+    if (main) {
+      main.addEventListener('dragover',  onDragOver);
+      main.addEventListener('drop',      onDrop);
+      main.addEventListener('dragleave', onDragLeave);
+    }
   }
 
   function onDragStart(e) {
@@ -537,107 +722,60 @@
       a.classList.remove('dash-drag-over'));
   }
 
+  /* Visible card closest to the cursor (distance to the rectangle) and whether it is dropped
+     before or after it (top/bottom half). */
+  function dropTarget(e) {
+    const blocks = [...document.querySelectorAll('main [data-block]:not(.dash-dragging):not(.dash-hidden)')];
+    let best = null;
+    let bestD = Infinity;
+    blocks.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+      const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+      const d = Math.hypot(dx, dy);
+      if (d < bestD) { bestD = d; best = { el, rect: r }; }
+    });
+    if (!best) return null;
+    best.after = e.clientY > best.rect.top + best.rect.height / 2;
+    return best;
+  }
+
   function onDragOver(e) {
     if (!dragSrc) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-
-    const col = this;
-    const colSide = col.classList.contains('col-left') ? 'left' : 'right';
-    const blocks  = [...col.querySelectorAll('[data-block]:not(.dash-dragging)')];
-
-    /* Encontrar el bloque más cercano al cursor */
-    let insertBefore = null;
-    let minDist = Infinity;
-
-    blocks.forEach((b) => {
-      const rect = b.getBoundingClientRect();
-      const midY = rect.top + rect.height / 2;
-      const dist = e.clientY - midY;
-      if (dist < 0 && Math.abs(dist) < minDist) {
-        minDist = Math.abs(dist);
-        insertBefore = b;
-      }
-    });
-
-    /* Mostrar indicador */
-    showDropIndicator(col, insertBefore);
-    col.dataset.dropTarget = colSide;
+    const tg = dropTarget(e);
+    if (tg) showDropIndicator(tg.rect, tg.after);
+    else hideDropIndicator();
   }
 
   function onDragLeave(e) {
-    /* Solo ocultar si realmente salimos del col (no hacia un hijo) */
-    if (!this.contains(e.relatedTarget)) {
-      hideDropIndicator();
-      delete this.dataset.dropTarget;
-    }
+    /* Only hide if we really left <main> (not towards a child) */
+    if (!this.contains(e.relatedTarget)) hideDropIndicator();
   }
 
   function onDrop(e) {
     e.preventDefault();
     if (!dragSrc) return;
-
-    const col = this;
-    const colSide  = col.classList.contains('col-left') ? 'left' : 'right';
-    const srcKey   = dragSrc.dataset.block;
-    const blocks   = [...col.querySelectorAll('[data-block]:not(.dash-dragging)')];
-
-    /* Insertar antes del bloque más cercano al cursor */
-    let insertBefore = null;
-    let minDist = Infinity;
-    blocks.forEach((b) => {
-      const rect = b.getBoundingClientRect();
-      const midY = rect.top + rect.height / 2;
-      const dist = e.clientY - midY;
-      if (dist < 0 && Math.abs(dist) < minDist) {
-        minDist = Math.abs(dist);
-        insertBefore = b;
-      }
-    });
-
-    /* Actualizar layout.order */
-    const idx = layout.order.findIndex((o) => o.key === srcKey);
-    if (idx !== -1) {
-      layout.order.splice(idx, 1);
+    const srcKey = dragSrc.dataset.block;
+    const tg = dropTarget(e);
+    const move = window.RogLayoutPack && window.RogLayoutPack.moveBlock;
+    if (move) {
+      layout.order = move(layout.order, srcKey, tg ? tg.el.dataset.block : null, tg ? tg.after : true);
     }
-
-    if (insertBefore) {
-      const targetKey = insertBefore.dataset.block;
-      const targetIdx = layout.order.findIndex((o) => o.key === targetKey);
-      layout.order.splice(targetIdx, 0, { key: srcKey, col: colSide });
-    } else {
-      /* Soltar al final de la columna */
-      const lastInCol = [...layout.order].reverse().findIndex((o) => o.col === colSide);
-      if (lastInCol === -1) {
-        layout.order.push({ key: srcKey, col: colSide });
-      } else {
-        const insertAt = layout.order.length - lastInCol;
-        layout.order.splice(insertAt, 0, { key: srcKey, col: colSide });
-      }
-    }
-
     saveLayout();
     applyLayout();
     hideDropIndicator();
   }
 
-  function showDropIndicator(col, beforeEl) {
+  /* Insertion line above (or below) the target card. The indicator is position:fixed:
+     viewport coordinates. */
+  function showDropIndicator(rect, after) {
     if (!dropIndicator) return;
-
     dropIndicator.style.display = 'block';
-
-    if (beforeEl) {
-      const rect = beforeEl.getBoundingClientRect();
-      dropIndicator.style.top    = (rect.top   + window.scrollY - 2) + 'px';
-      dropIndicator.style.left   = (rect.left  + window.scrollX) + 'px';
-      dropIndicator.style.width  = rect.width + 'px';
-    } else {
-      /* Al final de la columna */
-      const colRect = col.getBoundingClientRect();
-      dropIndicator.style.top    = (colRect.bottom + window.scrollY - 2) + 'px';
-      dropIndicator.style.left   = (colRect.left   + window.scrollX) + 'px';
-      dropIndicator.style.width  = colRect.width + 'px';
-    }
+    dropIndicator.style.top   = ((after ? rect.bottom : rect.top) - 2) + 'px';
+    dropIndicator.style.left  = rect.left + 'px';
+    dropIndicator.style.width = rect.width + 'px';
   }
 
   function hideDropIndicator() {
@@ -654,9 +792,12 @@
       modal = document.createElement('div');
       modal.id = 'dashboard-modal';
       modal.className = 'modal hidden';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'dash-panel-title');
       modal.innerHTML = `
         <div class="modal-card">
-          <h3 data-i18n="dash.panel_title">${t('dash.panel_title', 'Configuración del tablero')}</h3>
+          <h3 id="dash-panel-title" data-i18n="dash.panel_title">${t('dash.panel_title', 'Configuración del tablero')}</h3>
           <p class="sub" data-i18n="dash.panel_sub">${t('dash.panel_sub', 'Activa o desactiva bloques y restablece el orden original.')}</p>
           <label class="check-row" id="dash-edit-row" for="dash-edit-toggle"
                  title="${t('dash.edit_title_off', 'Activa el modo edición para arrastrar/ocultar/reordenar bloques.')}">
@@ -664,7 +805,7 @@
             <span id="dash-edit-label" data-i18n="dash.edit_off">${t('dash.edit_off', 'MODO EDICIÓN')}</span>
           </label>
           <div id="dash-config-body"></div>
-          <div class="mode-row" style="margin-top:1rem">
+          <div class="confirm-actions">
             <button class="ghost" id="dash-reset-btn" data-i18n="dash.reset_btn">${t('dash.reset_btn', 'Restablecer tablero')}</button>
             <button class="ghost modal-close" id="dash-config-close" data-i18n="dash.close">${t('dash.close', 'Cerrar')}</button>
           </div>
@@ -795,6 +936,8 @@
         /* Re-renderizar panel */
         updateConfigPanel();
         applyEditModeVisual();
+        /* another language = other text heights */
+        scheduleRelayout(60);
       });
     }
   }
@@ -829,6 +972,7 @@
     initDragAndDrop();
     setupI18nHook();
     applyEditModeVisual();
+    initSpaceAware();
   }
 
   /* Esperar a que el DOM esté listo */

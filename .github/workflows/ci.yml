@@ -4,6 +4,13 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-and-smoke:
     runs-on: ubuntu-latest
@@ -25,10 +32,23 @@ jobs:
           PYTHONPATH: src
         run: |
           python -m coverage run --source=src/rog_monitor -m unittest discover -s tests -v
-          python -m coverage report --sort=cover --fail-under=50
+          python -m coverage report --sort=cover --fail-under=80
 
       - name: Validate device_profiles.json
         run: python -c "import json; json.load(open('src/rog_monitor/device_profiles.json')); print('device_profiles.json OK')"
+
+      # packaging/ (Flatpak + Plasma plasmoid): static validation. No flatpak-builder
+      # (runtimes of hundreds of MB plus network); appstream and desktop-file-utils come from the Ubuntu archive.
+      - name: Validate packaging (Flatpak manifest, .desktop, AppStream, plasmoid metadata)
+        run: |
+          python -m json.tool packaging/flatpak/io.github.marshallgomez1103.RogMonitor.json > /dev/null
+          python -m json.tool packaging/plasma/metadata.json > /dev/null
+          if ! command -v appstreamcli >/dev/null || ! command -v desktop-file-validate >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends appstream desktop-file-utils
+          fi
+          desktop-file-validate packaging/flatpak/io.github.marshallgomez1103.RogMonitor.desktop
+          appstreamcli validate --no-net packaging/flatpak/io.github.marshallgomez1103.RogMonitor.metainfo.xml
 
       - name: JSON snapshot smoke (graceful degradation without ASUS hardware)
         env:
@@ -55,7 +75,7 @@ jobs:
 
       - name: node --check desktop JS
         run: |
-          for f in desktop/main.js desktop/preload.js desktop/renderer/*.js; do
+          for f in desktop/main.js desktop/preload.js desktop/renderer/*.js packaging/plasma/contents/ui/logic.js; do
             echo "checking $f"; node --check "$f"
           done
 
@@ -65,12 +85,15 @@ jobs:
       - name: Validate i18n (base langs, no undefined data-i18n, command texts)
         run: node scripts/validate-i18n.mjs
 
+      - name: Docs consistency (README/CHANGELOG terms, private paths, relative links)
+        run: node scripts/check-docs.mjs
+
       - name: Electron package smoke (unpacked dir, no AppImage)
         working-directory: desktop
         run: npx electron-builder --linux dir --publish never
 
       - name: Shell syntax (all scripts)
-        run: for f in install.sh uninstall.sh scripts/*.sh desktop/start.sh; do bash -n "$f" || exit 1; done
+        run: for f in install.sh uninstall.sh scripts/*.sh desktop/start.sh packaging/flatpak/*.sh; do bash -n "$f" || exit 1; done
 
       - name: Installer dry-run (no root)
         run: bash scripts/install-system.sh --dry-run > /dev/null
@@ -94,3 +117,208 @@ jobs:
           name: e2e-smoke-screenshot
           path: ${{ runner.temp }}/e2e/e2e-smoke.png
           if-no-files-found: ignore
+
+  # TUI on Windows (read-only): real WinAPI through ctypes, no new dependencies.
+  tui-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+
+      - name: Compile Python package
+        shell: bash
+        run: python -m py_compile src/rog_monitor/*.py
+
+      - name: Windows readers (simulated + real WinAPI) and CLI tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest -v tests.test_winsys tests.test_winsys_live tests.test_cli_modes
+
+      - name: TUI and JSON smoke on a real Windows runner
+        env:
+          PYTHONPATH: src
+        shell: bash
+        run: |
+          python -m rog_monitor --once > once.txt
+          grep -q "ROG MONITOR" once.txt
+          python -m rog_monitor --json | python -c "import json,sys; d=json.load(sys.stdin); assert d['cpu']['usage'] is not None or d['cpu']['model']; print('json OK', d['version'])"
+          python -m rog_monitor --procs-all | python -c "import json,sys; d=json.load(sys.stdin); assert d['count'] > 5, d; print('procs OK', d['count'])"
+
+  # TUI on macOS (read-only): libSystem through ctypes and IOKit through ioreg, no new dependencies.
+  tui-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+
+      - name: Compile Python package
+        run: python -m py_compile src/rog_monitor/*.py
+
+      - name: macOS readers (simulated + real libSystem/IOKit), TUI and CLI tests
+        env:
+          PYTHONPATH: src
+        run: >-
+          python -m unittest -v
+          tests.test_macsys tests.test_macsys_live tests.test_cli_modes
+          tests.test_tui_render tests.test_tui_unavailable tests.test_state_nulls tests.test_winsys
+
+      - name: TUI and JSON smoke on a real macOS runner
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m rog_monitor --once > once.txt
+          grep -q "ROG MONITOR" once.txt
+          python -m rog_monitor --json | python -c "import json,sys; d=json.load(sys.stdin); assert d['cpu']['usage'] is not None, d['cpu']; assert d['sys']['ram_total_gb'], d['sys']; assert d['sys']['disks'], d['sys']; print('json OK', d['version'], d['cpu']['model'])"
+          python -m rog_monitor --procs-all | python -c "import json,sys; d=json.load(sys.stdin); assert d['count'] > 5, d; print('procs OK', d['count'])"
+
+  # TUI on other distros: newer Python (Fedora, Arch/Omarchy) and the runner's real /sys.
+  tui-linux-distros:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["fedora:latest", "archlinux:latest"]
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install Python
+        run: |
+          if command -v dnf >/dev/null; then dnf install -y python3 python3-pip
+          else pacman -Syu --noconfirm python python-pip; fi
+
+      - uses: actions/checkout@v7
+
+      - name: Install Python deps (venv, PEP 668)
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -r requirements.txt
+
+      - name: TUI, metrics and generic-hardware tests
+        env:
+          PYTHONPATH: src
+        run: >-
+          /tmp/venv/bin/python -m unittest -v
+          tests.test_tui_render tests.test_tui_unavailable tests.test_ui_events
+          tests.test_metrics tests.test_generic_linux tests.test_gpu_sleep
+          tests.test_state_nulls tests.test_cli_modes tests.test_winsys tests.test_macsys
+
+      - name: TUI and JSON smoke
+        env:
+          PYTHONPATH: src
+        run: |
+          /tmp/venv/bin/python -m rog_monitor --once | grep -q "ROG MONITOR"
+          /tmp/venv/bin/python -m rog_monitor --json | /tmp/venv/bin/python -c "import json,sys; print('json OK', json.load(sys.stdin)['version'])"
+  # Tauri shell (desktop/src-tauri): formatting, clippy with no warnings, Rust tests, release build
+  # and a real launch under xvfb with the Python backend, measuring the RAM of the process tree.
+  tauri-shell:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: System deps (WebKitGTK 4.1, appindicator, xvfb)
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev xvfb dbus-x11
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/src-tauri/target
+          key: tauri-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+
+      - name: cargo fmt
+        run: cargo fmt --check
+
+      - name: cargo clippy (warnings = error)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --locked
+
+      - name: cargo build --release
+        run: cargo build --locked --release && ls -lh target/release/rog-monitor
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Backend venv
+        working-directory: .
+        run: python -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+      - name: Launch smoke + RAM (xvfb)
+        working-directory: .
+        run: |
+          export HOME="$RUNNER_TEMP/home" ROG_REPO="$PWD"; mkdir -p "$HOME"
+          cat > "$RUNNER_TEMP/smoke.sh" <<'SH'
+          set -u
+          desktop/src-tauri/target/release/rog-monitor > "$RUNNER_TEMP/tauri.log" 2>&1 &
+          P=$!
+          sleep 15
+          kill -0 "$P" || { echo "::error::the Tauri shell exited during start-up"; cat "$RUNNER_TEMP/tauri.log"; exit 1; }
+          python3 scripts/measure.py --pid "$P" --duration 20 --label tauri | tee "$RUNNER_TEMP/measure.txt"
+          kill "$P"; wait "$P" 2>/dev/null
+          ! grep -E "panicked|stack overflow" "$RUNNER_TEMP/tauri.log"
+          SH
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" bash "$RUNNER_TEMP/smoke.sh"
+          python3 - "$RUNNER_TEMP/measure.txt" <<'PY'
+          import json, sys
+          m = json.loads(open(sys.argv[1]).read().strip().splitlines()[-1])
+          print(f"mean PSS {m['pss_mb_mean']} MB · CPU {m['cpu_pct_mean']} % · processes {m['procs_mean']}")
+          # Electron in the same test: ~437 MB. If Tauri does not stay below that, something broke.
+          assert m["pss_mb_mean"] < 400, "the Tauri shell uses more RAM than expected"
+          assert m["procs_mean"] >= 3, "the Python backend or the web process is missing"
+          PY
+
+  # Tauri shell on macOS: build only (clippy with no warnings + release build). The Rust code is
+  # POSIX (libc::kill, getuid); whatever reads /proc or uses pkexec degrades at runtime.
+  # No cargo test here: several tests read the process's own /proc (Linux only).
+  tauri-macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/src-tauri/target
+          key: tauri-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+
+      - name: cargo clippy (warnings = error)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: cargo build --release
+        run: cargo build --locked --release && ls -lh target/release/rog-monitor

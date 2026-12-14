@@ -19,10 +19,11 @@ from pathlib import Path
 
 from . import __version__
 from .config import Config
-from .cpu import CpuReader
+from .cpu import CpuReader, khz_to_ghz
+from .cpu_info import parse_cpu_list
 from .fans import FanReader, guardian_status, load_caps
 from .gpu import GpuReader
-from .hwmon import read_str, scan
+from .hwmon import read_int, read_str, scan
 from .power import BatteryReader, RaplReader, asus_profile, ppd_profile
 
 
@@ -67,8 +68,74 @@ CPU_BURN = (
 )
 
 
+# CPU sub-tests by operation type (same style as CPU_BURN: one Python process
+# per thread, accumulated counter written with pwrite). Python cannot emit
+# vector instructions (AVX/SSE): "bulk" runs a C routine from the standard
+# library (zlib.crc32 over 1 MiB) that may or may not use SIMD depending on
+# how zlib was compiled. It is NOT an AVX measurement (see docs/BENCHMARKS.md).
+CPU_INT_BATCH = 100_000
+CPU_BULK_BATCH = 16
+CPU_BULK_BUFFER = 1 << 20
+CPU_KERNELS = {
+    "int": (
+        "import os, struct, sys\n"
+        "fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT, 0o600)\n"
+        "value = 1\n"
+        "done = 0\n"
+        "while True:\n"
+        f"    for _ in range({CPU_INT_BATCH}):\n"
+        "        value = (value * 1103515245 + 12345) & 0x7FFFFFFF\n"
+        f"    done += {CPU_INT_BATCH}\n"
+        "    os.pwrite(fd, struct.pack('<Q', done), 0)\n"
+    ),
+    "float": CPU_BURN,
+    "bulk": (
+        "import os, struct, sys, zlib\n"
+        "fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT, 0o600)\n"
+        f"buf = bytes(range(256)) * ({CPU_BULK_BUFFER} // 256)\n"
+        "crc = 0\n"
+        "done = 0\n"
+        "while True:\n"
+        f"    for _ in range({CPU_BULK_BATCH}):\n"
+        "        crc = zlib.crc32(buf, crc)\n"
+        f"    done += {CPU_BULK_BATCH}\n"
+        "    os.pwrite(fd, struct.pack('<Q', done), 0)\n"
+    ),
+}
+# Counter unit of each kernel: loop iterations, or MiB processed.
+SPLIT_UNITS = {"int": "iter/s", "float": "iter/s", "bulk": "MiB/s"}
+SPLIT_KINDS = ("int", "float", "bulk")
+SPLIT_SECONDS = 3      # measured phase per sub-test (the app passes --split-seconds 3)
+SPLIT_WARMUP_S = 1     # interpreter start-up + settling, outside the measurement
+SPLIT_MAX_SECONDS = 30
+SYS_ROOT = Path("/sys")
+
+
+# ---------------------------------------------------------------- verdict
+# Per-run verdict thresholds (documented in docs/BENCHMARKS.md, "Verdict").
+VERDICT_MIN_SAMPLES = 6             # measured samples per repetition needed to compare thirds
+VERDICT_DROP_THROTTLE_PCT = 8.0     # drop from 1st to last third that already counts as THROTTLING
+VERDICT_DROP_STEADY_PCT = 3.0       # largest drop that still counts as sustained throughput
+VERDICT_DROP_CRIT_FACTOR = 2.0      # drop >= 2 × threshold = critical severity
+VERDICT_THROTTLE_TIME_PCT = 2.0     # % of the measured time with package throttling
+VERDICT_TEMP_AT_LIMIT_C = 3.0       # p95 within <= 3 °C of the limit = at the limit
+VERDICT_HEADROOM_MARGIN_C = 15.0    # p95 >= 15 °C below the limit = there is headroom
+VERDICT_CLOCK_LOW_RATIO = 0.55      # p50 clock below 55 % of the maximum
+VERDICT_REASONS_MAX = 2
+# Temperature limit when there is no readable TjMax: the default alert threshold.
+DEFAULT_CPU_TEMP_LIMIT_C = 92.0
+DEFAULT_GPU_TEMP_LIMIT_C = 85.0
+
+
 # ---------------------------------------------------------------- estadística
 # Funciones puras (sin hardware): testeadas con series fijas en tests/test_benchmarks.py.
+
+def _finite(value):
+    """None o no finito (NaN/inf) = no es una medición: JSON.parse rechaza NaN en el renderer."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
 
 def percentile(values: list[float], q: float) -> float | None:
     """Percentil q (0-100) por interpolación lineal inclusive (tipo 7):
@@ -84,7 +151,7 @@ def percentile(values: list[float], q: float) -> float | None:
 
 def describe(values: list[float]) -> dict | None:
     """n, mean, min, max, stdev (muestral, n-1; None si n<2) y p50/p95/p99."""
-    vals = [v for v in values if v is not None]
+    vals = [v for v in map(_finite, values) if v is not None]
     if not vals:
         return None
     return {
@@ -101,7 +168,7 @@ def describe(values: list[float]) -> dict | None:
 
 def cv_percent(values: list[float]) -> float | None:
     """Coeficiente de variación = stdev muestral / media * 100. None si n<2 o media 0."""
-    vals = [v for v in values if v is not None]
+    vals = [v for v in map(_finite, values) if v is not None]
     if len(vals) < 2:
         return None
     mean = statistics.fmean(vals)
@@ -140,10 +207,289 @@ def build_stats(reps: list[list[dict]], keys=STAT_KEYS) -> dict:
 
 def throughput(samples: list[dict]) -> float | None:
     """Iteraciones/s totales = Δwork / Δt entre la primera y la última muestra medida."""
-    pts = [(s["t"], s["work"]) for s in samples if s.get("work") is not None]
+    pts = [(s["t"], s["work"]) for s in samples
+           if _finite(s.get("work")) is not None and _finite(s.get("t")) is not None]
     if len(pts) < 2 or pts[-1][0] <= pts[0][0]:
         return None
     return round((pts[-1][1] - pts[0][1]) / (pts[-1][0] - pts[0][0]), 1)
+
+
+# ---------------------------------------------------------------- verdict (pure)
+# No hardware: takes the already built result (samples, stats, summary, conditions).
+# Table-driven tests in tests/test_bench_verdict.py.
+
+def _measured_by_rep(samples: list[dict]) -> list[list[dict]]:
+    reps: dict = {}
+    for s in samples:
+        if not s.get("warmup") and _finite(s.get("t")) is not None:
+            reps.setdefault(s.get("rep", 1), []).append(s)
+    return [sorted(r, key=lambda s: s["t"]) for _, r in sorted(reps.items(), key=lambda kv: str(kv[0]))]
+
+
+def thirds_drop_pct(samples: list[dict], key: str = "work", cumulative: bool = True) -> float | None:
+    """Drop (%) between the first and the last third of the measured phase, mean over the
+    repetitions. cumulative=True: `key` is a counter (rate = Δkey/Δt per third);
+    False: `key` is a level (mean per third, e.g. GPU clock). Positive = it went down.
+    None if no repetition has VERDICT_MIN_SAMPLES valid points."""
+    drops = []
+    for rep in _measured_by_rep(samples):
+        pts = [(s["t"], s[key]) for s in rep if _finite(s.get(key)) is not None]
+        n = len(pts)
+        if n < VERDICT_MIN_SAMPLES:
+            continue
+        k = n // 3
+        if cumulative:
+            def rate(a, b):
+                return (b[1] - a[1]) / (b[0] - a[0]) if b[0] > a[0] else None
+            first, last = rate(pts[0], pts[k]), rate(pts[n - 1 - k], pts[n - 1])
+        else:
+            first = statistics.fmean(v for _, v in pts[:k])
+            last = statistics.fmean(v for _, v in pts[-k:])
+        if first is None or last is None or first <= 0:
+            continue
+        drops.append((first - last) / first * 100)
+    return round(statistics.fmean(drops), 1) if drops else None
+
+
+def throttle_share(samples: list[dict]) -> tuple[float | None, float | None]:
+    """(package throttling ms, % of the measured time) summing the counter delta
+    per repetition. (None, None) if the kernel does not expose the counter."""
+    total_ms = 0.0
+    span_s = 0.0
+    known = False
+    for rep in _measured_by_rep(samples):
+        pts = [s for s in rep if _finite(s.get("cpu_throttle_ms")) is not None]
+        if len(pts) < 2:
+            continue
+        known = True
+        total_ms += max(0.0, pts[-1]["cpu_throttle_ms"] - pts[0]["cpu_throttle_ms"])
+        span_s += max(0.0, pts[-1]["t"] - pts[0]["t"])
+    if not known:
+        return None, None
+    return round(total_ms, 1), (round(total_ms / (span_s * 1000) * 100, 2) if span_s > 0 else None)
+
+
+def _r(value, digits=1):
+    return None if value is None else round(value, digits)
+
+
+def verdict_signals(result: dict) -> dict:
+    """The quantities that decide the verdict, all from what the run already stores."""
+    kind = result.get("kind") or "cpu"
+    samples = result.get("samples") or []
+    agg = (result.get("stats") or {}).get("aggregate") or {}
+    cond = result.get("conditions") or {}
+    summary = result.get("summary") or {}
+    sig: dict = {"kind": kind}
+    if kind == "gpu":
+        sensor, temp_key, limit = "gpu", "gpu_temp", cond.get("gpu_temp_limit_c")
+        sig["drop_metric"] = "gpu_clock"
+        sig["drop_pct"] = thirds_drop_pct(samples, "gpu_clock_mhz", cumulative=False)
+        sig["throttle_ms"], sig["throttle_pct"] = None, None   # CPU counter: does not apply
+        sig["clock_p50"] = sig["clock_max"] = sig["clock_ratio"] = None
+    else:
+        temp_key = "cpu_package" if "cpu_package" in agg else "cpu_temp"
+        sensor, limit = "cpu", cond.get("cpu_temp_limit_c")
+        sig["drop_metric"] = "throughput"
+        sig["drop_pct"] = thirds_drop_pct(samples, "work", cumulative=True)
+        sig["throttle_ms"], sig["throttle_pct"] = throttle_share(samples)
+        p50 = (agg.get("cpu_freq_ghz") or {}).get("p50")
+        cmax = cond.get("cpu_max_ghz")
+        sig["clock_p50"], sig["clock_max"] = p50, cmax
+        sig["clock_ratio"] = round(p50 / cmax, 3) if p50 and cmax else None
+    p95 = (agg.get(temp_key) or {}).get("p95")
+    sig["sensor"] = sensor
+    sig["temp_key"] = temp_key
+    sig["temp_p95"] = p95
+    sig["temp_limit"] = limit
+    sig["temp_margin"] = _r(limit - p95) if p95 is not None and limit is not None else None
+    over = [(label, c) for label, c in (summary.get("fan_cap") or {}).items() if not c.get("ok")]
+    over.sort(key=lambda lc: (lc[1].get("max") or 0) - (lc[1].get("cap") or 0), reverse=True)
+    sig["fan_cap_exceeded"] = (
+        {"fan": over[0][0], "max": over[0][1].get("max"), "cap": over[0][1].get("cap")} if over else None)
+    sig["cap_respected"] = summary.get("cap_respected")
+    return sig
+
+
+def compute_verdict(result: dict) -> dict:
+    """STABLE / THROTTLING / HEADROOM with the 1-2 reasons (with numbers) that decided it.
+
+    - THROTTLING if any bad signal: p95 within <= VERDICT_TEMP_AT_LIMIT_C of the limit,
+      drop between thirds >= VERDICT_DROP_THROTTLE_PCT, package throttling
+      >= VERDICT_THROTTLE_TIME_PCT of the measured time or p50 clock < VERDICT_CLOCK_LOW_RATIO
+      of the maximum. Severity "crit" if it hits the thermal limit or the drop is >= 2× the threshold.
+    - HEADROOM if there are no bad signals, the p95 stays >= VERDICT_HEADROOM_MARGIN_C below the
+      limit, the drop is <= VERDICT_DROP_STEADY_PCT and the fans did not go past their cap.
+    - STABLE otherwise. verdict None if there is no measurable temperature or throughput.
+    """
+    sig = verdict_signals(result)
+    drop, margin = sig["drop_pct"], sig["temp_margin"]
+    temp = {"sensor": sig["sensor"], "value": sig["temp_p95"], "limit": sig["temp_limit"], "margin": margin}
+    dcode = sig["drop_metric"]   # throughput | gpu_clock
+
+    bad = []   # (code, params, critical)
+    if margin is not None and margin <= VERDICT_TEMP_AT_LIMIT_C:
+        bad.append(("temp_at_limit", temp, True))
+    if drop is not None and drop >= VERDICT_DROP_THROTTLE_PCT:
+        bad.append((f"{dcode}_drop", {"value": drop, "limit": VERDICT_DROP_THROTTLE_PCT},
+                    drop >= VERDICT_DROP_THROTTLE_PCT * VERDICT_DROP_CRIT_FACTOR))
+    if sig["throttle_pct"] is not None and sig["throttle_pct"] >= VERDICT_THROTTLE_TIME_PCT:
+        bad.append(("throttle_time", {"value": sig["throttle_ms"], "share": sig["throttle_pct"],
+                                      "limit": VERDICT_THROTTLE_TIME_PCT}, False))
+    if sig["clock_ratio"] is not None and sig["clock_ratio"] < VERDICT_CLOCK_LOW_RATIO:
+        bad.append(("clock_low", {"value": sig["clock_p50"], "max": sig["clock_max"],
+                                  "ratio": round(sig["clock_ratio"] * 100, 1),
+                                  "limit": round(VERDICT_CLOCK_LOW_RATIO * 100, 1)}, False))
+
+    def reason(code, params):
+        return {"code": code, **{k: v for k, v in params.items() if v is not None}}
+
+    out = {"signals": sig, "thresholds": verdict_thresholds()}
+    if bad:
+        bad.sort(key=lambda b: not b[2])   # critical ones first, stable order
+        out.update(verdict="throttling", severity="crit" if bad[0][2] else "warn",
+                   reasons=[reason(c, p) for c, p, _ in bad[:VERDICT_REASONS_MAX]])
+        return out
+
+    if margin is None and drop is None and sig["throttle_pct"] is None and sig["clock_ratio"] is None:
+        out.update(verdict=None, severity=None, reasons=[{"code": "insufficient_data"}])
+        return out
+
+    if drop is None:
+        sustain = None
+    elif drop <= VERDICT_DROP_STEADY_PCT:
+        sustain = (f"{dcode}_steady", {"value": drop, "limit": VERDICT_DROP_STEADY_PCT})
+    else:
+        sustain = (f"{dcode}_drift", {"value": drop, "steady": VERDICT_DROP_STEADY_PCT,
+                                      "limit": VERDICT_DROP_THROTTLE_PCT})
+    temp_reason = ("temp_margin", {**temp, "need": VERDICT_HEADROOM_MARGIN_C}) if margin is not None else None
+    cap = sig["fan_cap_exceeded"]
+    headroom = (margin is not None and margin >= VERDICT_HEADROOM_MARGIN_C
+                and drop is not None and drop <= VERDICT_DROP_STEADY_PCT and cap is None)
+    if headroom:
+        out.update(verdict="headroom", severity=None,
+                   reasons=[reason(*temp_reason), reason(*sustain)])
+        return out
+
+    # STABLE: first what prevented HEADROOM, then the confirmation that there is no throttling.
+    picks = []
+    if cap:
+        picks.append(("fan_cap_exceeded", {"fan": cap["fan"], "value": cap["max"], "limit": cap["cap"]}))
+    if temp_reason and margin < VERDICT_HEADROOM_MARGIN_C:
+        picks.append(temp_reason)
+    if sustain and sustain[0].endswith("_drift"):
+        picks.append(sustain)
+    if temp_reason is None:
+        picks.append(("temp_unknown", {}))
+    if sustain is None:
+        picks.append(("sustain_unknown", {"min": VERDICT_MIN_SAMPLES}))
+    for extra in (sustain, temp_reason):
+        if extra and extra not in picks:
+            picks.append(extra)
+    out.update(verdict="stable", severity=None,
+               reasons=[reason(c, p) for c, p in picks[:VERDICT_REASONS_MAX]])
+    return out
+
+
+def verdict_thresholds() -> dict:
+    """The thresholds in force, stored with each verdict (to compare runs)."""
+    return {
+        "min_samples": VERDICT_MIN_SAMPLES,
+        "drop_throttle_pct": VERDICT_DROP_THROTTLE_PCT,
+        "drop_steady_pct": VERDICT_DROP_STEADY_PCT,
+        "drop_crit_factor": VERDICT_DROP_CRIT_FACTOR,
+        "throttle_time_pct": VERDICT_THROTTLE_TIME_PCT,
+        "temp_at_limit_c": VERDICT_TEMP_AT_LIMIT_C,
+        "headroom_margin_c": VERDICT_HEADROOM_MARGIN_C,
+        "clock_low_ratio": VERDICT_CLOCK_LOW_RATIO,
+    }
+
+
+# ---------------------------------------------------------------- limits and topology
+
+def cpu_max_ghz(sys_root: Path = SYS_ROOT) -> float | None:
+    """Mean of cpuinfo_max_freq per policy (same mean as the samples' freq_ghz)."""
+    vals = [read_int(p) for p in sorted((sys_root / "devices/system/cpu/cpufreq").glob("policy*/cpuinfo_max_freq"))]
+    vals = [v for v in vals if v]
+    return round(khz_to_ghz(statistics.fmean(vals)), 2) if vals else None
+
+
+def cpu_tjmax(chips: dict) -> float | None:
+    """TjMax of the package sensor (temp*_crit from coretemp/k10temp), in °C."""
+    for name in ("coretemp", "k10temp", "zenpower"):
+        for dev in chips.get(name) or []:
+            crits = []
+            for crit in sorted(dev.glob("temp*_crit")):
+                value = read_int(crit)
+                if not value:
+                    continue
+                label = (read_str(dev / crit.name.replace("_crit", "_label")) or "").lower()
+                crits.append((0 if "package" in label or label in ("tctl", "tdie") else 1, value / 1000.0))
+            if crits:
+                return min(crits)[1]
+    return None
+
+
+def temp_limits(chips: dict, cfg, sys_root: Path = SYS_ROOT) -> dict:
+    """Limits the verdict compares against: the CPU TjMax if it can be read, otherwise the
+    configured alert threshold; GPU = alert threshold (NVML slowdown is not read here)."""
+    alerts = {}
+    try:
+        alerts = (cfg.get("alerts") if cfg is not None else None) or {}
+    except AttributeError:
+        alerts = {}
+    tj = cpu_tjmax(chips)
+    return {
+        "cpu_temp_limit_c": tj if tj is not None else float(alerts.get("cpu_temp_warn", DEFAULT_CPU_TEMP_LIMIT_C)),
+        "cpu_temp_limit_source": "tjmax" if tj is not None else "alert",
+        "gpu_temp_limit_c": float(alerts.get("gpu_temp_warn", DEFAULT_GPU_TEMP_LIMIT_C)),
+        "gpu_temp_limit_source": "alert",
+        "cpu_max_ghz": cpu_max_ghz(sys_root),
+    }
+
+
+def _allowed_cpus() -> list[int]:
+    try:
+        return sorted(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        return list(range(os.cpu_count() or 1))
+
+
+def cpu_topology(sys_root: Path = SYS_ROOT, allowed: list[int] | None = None) -> dict:
+    """Groups of logical CPUs for the sub-tests. Intel hybrid: kernel lists
+    /sys/devices/cpu_core/cpus (P) and cpu_atom/cpus (E); otherwise a single "all" group.
+    Only CPUs this process is allowed to use (cgroup/cpuset). Without sched_setaffinity
+    P cannot be separated from E: one unpinned "all" group."""
+    allowed_set = set(_allowed_cpus() if allowed is None else allowed)
+    affinity = hasattr(os, "sched_setaffinity")
+    p_cpus = parse_cpu_list(read_str(sys_root / "devices/cpu_core/cpus"))
+    e_cpus = parse_cpu_list(read_str(sys_root / "devices/cpu_atom/cpus"))
+    hybrid = bool(p_cpus) and bool(e_cpus) and not set(p_cpus) & set(e_cpus)
+    if hybrid and affinity:
+        groups = [{"name": name, "cpus": sorted(set(cpus) & allowed_set)}
+                  for name, cpus in (("P", p_cpus), ("E", e_cpus))]
+        groups = [g for g in groups if g["cpus"]]
+    else:
+        groups = []
+    if not groups:
+        groups = [{"name": "all", "cpus": sorted(allowed_set)}]
+    return {"topology": "hybrid" if hybrid else "uniform", "affinity": affinity, "groups": groups}
+
+
+def cpu_list_str(cpus: list[int]) -> str:
+    """[0,1,2,5] -> "0-2,5" (kernel format)."""
+    out, start, prev = [], None, None
+    for c in sorted(cpus):
+        if start is None:
+            start = prev = c
+        elif c == prev + 1:
+            prev = c
+        else:
+            out.append(f"{start}-{prev}" if prev != start else str(start))
+            start = prev = c
+    if start is not None:
+        out.append(f"{start}-{prev}" if prev != start else str(start))
+    return ",".join(out)
 
 
 def _collect_sample(cpu: CpuReader, gpu: GpuReader, fans: FanReader, rapl: RaplReader, started: float,
@@ -151,26 +497,27 @@ def _collect_sample(cpu: CpuReader, gpu: GpuReader, fans: FanReader, rapl: RaplR
     cpu_state = cpu.read()
     gpu_state = gpu.read()
     fan_state = fans.read(profile)
+    active = gpu_state.get("active") or {}
     return {
         "t": round(time.monotonic() - started, 3),
-        "cpu_temp": cpu_state.get("avg"),
-        "cpu_package": cpu_state.get("package"),
-        "cpu_watts": rapl.read_watts(),
-        "cpu_freq_ghz": cpu_state.get("freq_ghz"),
-        "cpu_util": cpu_state.get("usage"),
+        "cpu_temp": _finite(cpu_state.get("avg")),
+        "cpu_package": _finite(cpu_state.get("package")),
+        "cpu_watts": _finite(rapl.read_watts()),
+        "cpu_freq_ghz": _finite(cpu_state.get("freq_ghz")),
+        "cpu_util": _finite(cpu_state.get("usage")),
         "cpu_throttle_count": cpu_state.get("throttle_count"),
         "cpu_throttle_ms": cpu_state.get("throttle_ms"),
-        "gpu_temp": (gpu_state.get("active") or {}).get("temp"),
-        "gpu_watts": (gpu_state.get("active") or {}).get("power"),
-        "gpu_util": (gpu_state.get("active") or {}).get("util"),
-        "gpu_clock_mhz": (gpu_state.get("active") or {}).get("clock_mhz"),
+        "gpu_temp": _finite(active.get("temp")),
+        "gpu_watts": _finite(active.get("power")),
+        "gpu_util": _finite(active.get("util")),
+        "gpu_clock_mhz": _finite(active.get("clock_mhz")),
         "fans": {fan["label"]: fan["rpm"] for fan in fan_state},
     }
 
 
 def _summarize(samples: list[dict], profile: str | None = None) -> dict:
     def max_of(key: str):
-        values = [sample.get(key) for sample in samples if sample.get(key) is not None]
+        values = [v for v in (_finite(sample.get(key)) for sample in samples) if v is not None]
         return max(values) if values else None
 
     first = samples[0] if samples else {}
@@ -218,11 +565,25 @@ def _terminate_process(proc: subprocess.Popen) -> None:
         proc.wait(timeout=5)
 
 
-class _CpuLoad:
-    """N procesos Python al 100%; cada uno publica sus iteraciones en un archivo."""
+def _pin(pid: int, cpu: int) -> bool:
+    """Pins a process to one logical CPU. False (without raising) if the OS does not allow it:
+    no sched_setaffinity, CPU outside the cpuset or process already finished."""
+    try:
+        os.sched_setaffinity(pid, {cpu})
+        return True
+    except (AttributeError, OSError, ValueError):
+        return False
 
-    def __init__(self, workers: int):
+
+class _CpuLoad:
+    """N Python processes at 100%; each one publishes its iterations in a file.
+    script = kernel (CPU_BURN by default); pin = one logical CPU per worker (optional)."""
+
+    def __init__(self, workers: int, script: str = CPU_BURN, pin: list[int] | None = None):
         self.workers = workers
+        self.script = script
+        self.pin = pin
+        self.pinned: bool | None = None   # None = pinning was not requested
         self.procs: list[subprocess.Popen] = []
         self.dir = ""
 
@@ -230,7 +591,7 @@ class _CpuLoad:
         self.dir = tempfile.mkdtemp(prefix="rog-bench-")
         self.procs = [
             subprocess.Popen(
-                [sys.executable, "-c", CPU_BURN, os.path.join(self.dir, str(i))],
+                [sys.executable, "-c", self.script, os.path.join(self.dir, str(i))],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -238,6 +599,9 @@ class _CpuLoad:
             )
             for i in range(self.workers)
         ]
+        if self.pin:
+            # the parent pins after the spawn: it knows for sure whether it worked (fallback = unpinned)
+            self.pinned = all([_pin(proc.pid, cpu) for proc, cpu in zip(self.procs, self.pin)])
 
     def alive(self) -> bool:
         return True  # la carga de CPU dura lo que pida el bucle
@@ -286,7 +650,9 @@ def _conditions(cpu_state: dict, gpu_state: dict, params: dict) -> dict:
         "cpu_model": cpu_state.get("model"),
         "gpu_name": active.get("name"),
         "gpu_driver": _nvidia_driver(),
-        "power_source": None if bat is None else ("ac" if bat.get("on_ac") else "battery"),
+        # on_ac null (sin adaptador legible) = fuente desconocida, no «battery»
+        "power_source": (None if bat is None or bat.get("on_ac") is None
+                         else ("ac" if bat["on_ac"] else "battery")),
         "asus_profile": profile,
         "ppd_profile": ppd_profile(),
         "epp": cpu_state.get("epp"),
@@ -314,6 +680,7 @@ def _run_repetitions(load, seconds: int, warmup: int, reps: int, cooldown: int,
     rapl.read_watts()
     time.sleep(0.5)
     conditions = _conditions(cpu.read(), gpu.read(), params)
+    conditions.update(temp_limits(chips, cfg))
 
     started = time.monotonic()
     wall_started = datetime.now(timezone.utc).isoformat()
@@ -393,6 +760,7 @@ def _finish(kind: str, label: str, seconds: int, warmup: int, reps: int, run: di
         "conditions": run["conditions"],
         **extra,
     }
+    result["verdict"] = compute_verdict(result)
     scores = [r["score_ips"] for r in run["runs"] if r["score_ips"] is not None]
     if scores:
         threads = run["conditions"].get("threads") or 1
@@ -415,6 +783,55 @@ def run_cpu_benchmark(seconds: int = 45, workers: int | None = None, warmup: int
     run = _run_repetitions(_CpuLoad(workers), seconds, warmup, reps, cooldown,
                            idle_baseline, margin, params)
     return _finish("cpu", f"CPU al 100% · {workers} hilos en paralelo", seconds, warmup, reps, run, {})
+
+
+def run_cpu_split(seconds: int = SPLIT_SECONDS, warmup: int = SPLIT_WARMUP_S,
+                  kinds=SPLIT_KINDS, sys_root: Path = SYS_ROOT) -> dict:
+    """int / float / bulk sub-tests per core group (P / E on Intel hybrid,
+    otherwise "all"): one worker pinned per logical CPU of the group, `warmup` s outside the
+    measurement and `seconds` s measured (Δcounter / Δt). The groups run separately.
+    Duration ≈ groups × kinds × (warmup + seconds) + process start-up; cancellable
+    (KeyboardInterrupt/SIGTERM): each load stops in its finally."""
+    seconds = max(1, min(int(seconds), SPLIT_MAX_SECONDS))
+    warmup = max(0, min(int(warmup), SPLIT_MAX_SECONDS))
+    topo = cpu_topology(sys_root)
+    started = time.monotonic()
+    groups = []
+    for group in topo["groups"]:
+        cpus = group["cpus"]
+        pin = cpus if topo["affinity"] else None
+        results, pinned = {}, bool(pin)
+        for kind in kinds:
+            load = _CpuLoad(len(cpus), CPU_KERNELS[kind], pin=pin)
+            load.start()
+            try:
+                if warmup:
+                    time.sleep(warmup)
+                w0, t0 = load.work(), time.monotonic()
+                time.sleep(seconds)
+                w1, t1 = load.work(), time.monotonic()
+            finally:
+                load.stop()
+            pinned = pinned and bool(load.pinned)
+            rate = (w1 - w0) / (t1 - t0) if t1 > t0 and w1 is not None and w0 is not None else None
+            results[kind] = {
+                "rate": _r(rate),
+                "per_thread": _r(rate / len(cpus)) if rate is not None else None,
+                "unit": SPLIT_UNITS[kind],
+            }
+        groups.append({"name": group["name"], "cpus": cpu_list_str(cpus), "threads": len(cpus),
+                       "pinned": pinned, "results": results})
+    return {
+        "kinds": list(kinds),
+        "seconds": seconds,
+        "warmup_seconds": warmup,
+        "topology": topo["topology"],
+        "affinity": topo["affinity"],
+        "groups": groups,
+        "elapsed_s": round(time.monotonic() - started, 1),
+        # Honesty: without native code there is no way to emit AVX from the stdlib.
+        "avx": {"measured": False, "reason": "native_code_required"},
+    }
 
 
 # Cuántas instancias paralelas lanzar cuando la carga es un demo "ligero"
@@ -522,12 +939,35 @@ def run_gpu_benchmark(seconds: int = 45, warmup: int = WARMUP_S, reps: int = 1,
     return _finish("gpu", label, seconds, warmup, reps, run, {"instances": len(commands)})
 
 
+def _interrupt(_signum, _frame):
+    raise KeyboardInterrupt  # SIGTERM (app timeout) -> the finally blocks stop the load
+
+
+def _emit(result: dict, text: bool, lang: str | None) -> None:
+    if text:
+        from .bench_view import render_text
+        from .i18n import Translator
+        print(render_text(result, Translator(lang)))
+    else:
+        print(json.dumps(result))
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m rog_monitor.benchmarks")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
+    def output_args(p):
+        p.add_argument("--text", action="store_true", help="informe legible (terminal) en vez de JSON")
+        p.add_argument("--lang", default=None, help="idioma del informe --text (es, en, fr, it, pt, zh, ja, ko)")
+
+    sp = sub.add_parser("split", help="solo las sub-pruebas int/float/bulk por grupo de núcleos")
+    sp.add_argument("--seconds", type=int, default=SPLIT_SECONDS)
+    sp.add_argument("--warmup", type=int, default=SPLIT_WARMUP_S)
+    output_args(sp)
+
     for name in ("cpu", "gpu"):
         p = sub.add_parser(name)
+        output_args(p)
         p.add_argument("--seconds", type=int, default=45, help="duración medida por repetición")
         p.add_argument("--warmup", type=int, default=WARMUP_S, help="segundos de calentamiento excluidos de stats")
         p.add_argument("--reps", type=int, default=1, help="repeticiones")
@@ -537,15 +977,36 @@ def main(argv=None) -> int:
         p.add_argument("--start-margin", type=float, default=START_MARGIN_C)
         if name == "cpu":
             p.add_argument("--workers", type=int, default=None)
+            p.add_argument("--split-seconds", type=int, default=0,
+                           help="añade las sub-pruebas int/float/bulk (s medidos por sub-prueba; 0 = no)")
 
     args = parser.parse_args(argv)
+    try:
+        previous = signal.signal(signal.SIGTERM, _interrupt)
+    except ValueError:   # outside the main thread
+        previous = None
+    try:
+        return _main(args)
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
+
+
+def _main(args) -> int:
+    if args.cmd == "split":
+        _emit({"ok": True, "kind": "cpu_split", "cpu_split": run_cpu_split(args.seconds, args.warmup)},
+              args.text, args.lang)
+        return 0
     common = dict(seconds=args.seconds, warmup=max(0, args.warmup), reps=max(1, args.reps),
                   cooldown=max(0, args.cooldown), idle_baseline=args.idle_baseline, margin=args.start_margin)
     if args.cmd == "cpu":
-        print(json.dumps(run_cpu_benchmark(workers=args.workers, **common)))
+        result = run_cpu_benchmark(workers=args.workers, **common)
+        if args.split_seconds > 0 and result.get("ok"):
+            result["cpu_split"] = run_cpu_split(seconds=args.split_seconds)
+        _emit(result, args.text, args.lang)
         return 0
     if args.cmd == "gpu":
-        print(json.dumps(run_gpu_benchmark(**common)))
+        _emit(run_gpu_benchmark(**common), args.text, args.lang)
         return 0
     return 1
 

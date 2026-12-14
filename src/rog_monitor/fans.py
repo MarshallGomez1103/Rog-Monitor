@@ -16,6 +16,7 @@ v12 (A-FANS):
 from __future__ import annotations
 
 import json
+import math
 import sys
 import time
 
@@ -38,6 +39,11 @@ GUARDIAN_STATE_FILE = DATA_DIR / "thermal-guardian-state.json"
 # siempre si el servicio murió). Falla-segura: se reporta como desconocido,
 # nunca como "silencio".
 GUARDIAN_STATE_MAX_AGE = 30.0
+# Tolerancia (s) a un `updated` ligeramente en el futuro (deriva entre el
+# reloj del guardián y el de la app). Más allá, un `updated` futuro (reloj
+# movido / salto NTP) NO es fresco: antes daba edad negativa < MAX_AGE y el
+# guardián figuraba "vivo" (y el tope de Gaming aplicado) indefinidamente.
+GUARDIAN_CLOCK_SKEW = 5.0
 # JSON cap keys (cpu/gpu/mid) → hwmon fan labels.
 CAP_KEY = {"cpu_fan": "cpu", "gpu_fan": "gpu", "mid_fan": "mid"}
 
@@ -240,6 +246,24 @@ def save_profiles(profiles: dict) -> None:
     _save_raw(existing)
 
 
+def _valid_rpm(value) -> bool:
+    """True si `value` es un RPM utilizable: número real finito y > 0.
+    Rechaza bool (isinstance(True, int) es True: `true` valdría 1 rpm),
+    NaN, ±inf, negativos y cero."""
+    return (not isinstance(value, bool) and isinstance(value, (int, float))
+            and math.isfinite(value) and value > 0)
+
+
+def _state_is_fresh(updated, now: float | None = None) -> bool:
+    """True si `updated` (epoch) es reciente: -GUARDIAN_CLOCK_SKEW <= edad
+    < GUARDIAN_STATE_MAX_AGE. El límite superior es estricto, igual que en
+    rog-profile-sync.sh. Bool/NaN/no numérico → False."""
+    if isinstance(updated, bool) or not isinstance(updated, (int, float)):
+        return False
+    age = (time.time() if now is None else now) - updated
+    return -GUARDIAN_CLOCK_SKEW <= age < GUARDIAN_STATE_MAX_AGE
+
+
 def _gaming_cap() -> int | None:
     """Tope de Gaming (`gaming_cap_rpm`) si el guardián está en modo gaming y
     fresco; mismo criterio que rog-profile-sync.sh. Solo lectura."""
@@ -248,9 +272,9 @@ def _gaming_cap() -> int | None:
             cap = (json.load(fh) or {}).get("gaming_cap_rpm")
         with open(GUARDIAN_STATE_FILE) as fh:
             st = json.load(fh) or {}
-        if (isinstance(cap, (int, float)) and cap > 0
+        if (_valid_rpm(cap)
                 and st.get("guardian_mode") == "gaming"
-                and time.time() - float(st.get("updated", 0)) < GUARDIAN_STATE_MAX_AGE):
+                and _state_is_fresh(st.get("updated"))):
             return int(cap)
     except (OSError, ValueError, TypeError, AttributeError):
         pass
@@ -274,12 +298,14 @@ def _store_section(name: str, profile: str | None = None) -> dict:
         per_profile = (data.get("profiles") or {}).get(profile) or {}
         override = per_profile.get("cap_rpm")
         if isinstance(override, dict):
-            section = {**section, **override}
+            # un override inválido se ignora (cae al valor global), no lo tapa
+            section = {**section, **{k: v for k, v in override.items()
+                                     if _valid_rpm(v)}}
     gaming = _gaming_cap() if name == "cap_rpm" else None
     out = {}
     for label, key in CAP_KEY.items():
         value = gaming or section.get(key)
-        if isinstance(value, (int, float)) and value > 0:
+        if _valid_rpm(value):
             out[label] = int(value)
     return out
 
@@ -295,14 +321,22 @@ def load_measured_max() -> dict:
 
 
 def load_schema_version() -> int:
-    """Versión del esquema del fan-curves.json del usuario (1 si falta)."""
+    """Versión del esquema del fan-curves.json del usuario.
+
+    Archivo ausente o ilegible/corrupto → FAN_CURVES_SCHEMA_VERSION (2): no
+    hay nada legado que migrar y el primer guardado crea un v2 (así lo
+    espera `meta()` / el stream NDJSON). Archivo válido sin "version"
+    numérica finita (faltante, texto, bool, NaN/inf) → 1 (legado v1)."""
     try:
         with open(FAN_CURVES_FILE) as fh:
             data = json.load(fh) or {}
     except (OSError, ValueError):
         return FAN_CURVES_SCHEMA_VERSION
     version = data.get("version")
-    return int(version) if isinstance(version, (int, float)) else 1
+    if (isinstance(version, bool) or not isinstance(version, (int, float))
+            or not math.isfinite(version)):
+        return 1
+    return int(version)
 
 
 def guardian_status() -> dict:
@@ -321,8 +355,7 @@ def guardian_status() -> dict:
     except (OSError, ValueError):
         return {"mode": None, "running": False}
     updated = data.get("updated")
-    fresh = isinstance(updated, (int, float)) and (time.time() - updated) < GUARDIAN_STATE_MAX_AGE
-    if not fresh:
+    if not _state_is_fresh(updated):
         return {"mode": None, "running": False}
     return {
         "mode": data.get("mode"),
@@ -354,7 +387,11 @@ class FanReader:
                 for dev in paths
                 if any(dev.glob("fan*_input"))
             ]
-        stored = config.get("fan_max_rpm") or {}
+        stored = config.get("fan_max_rpm")
+        # config.json es editable a mano: un valor que no sea dict (lista,
+        # texto, número) o entradas no numéricas se ignoran → defaults.
+        stored = ({k: v for k, v in stored.items() if _valid_rpm(v)}
+                  if isinstance(stored, dict) else {})
         # measured maximums (fan-curves.json) win over observed/defaults
         self.max_rpm = {**DEFAULT_MAX, **stored, **load_measured_max()}
         self._active_profile: str | None = None

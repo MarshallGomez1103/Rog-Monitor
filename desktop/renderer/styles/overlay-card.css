@@ -1,0 +1,109 @@
+/* ROG Monitor — overlay card (S11b + skins). Used by the overlay window (overlay.html) and
+   the editor preview (index.html), with the same nodes (overlay-view.js). Everything sits under .ovc
+   and uses its own variables (--ovc-*) so it does not clash with the app themes.
+   High-contrast MangoHud style: bold, monospaced pure-white values, a fixed-colour
+   label per row (overlay-metrics.js; contrast >= 4.5:1 checked in the test and in
+   scripts/contrast-check.mjs), square corners, no gradients or glow. Everything scales with
+   --scale (S/M/L/XL = 1/1.25/1.5/2). Skins only change layout, background and size. */
+
+.ovc {
+  --ovc-bg: rgba(0, 0, 0, 0.85);
+  --ovc-value: #ffffff;
+  --ovc-unit: #d0d0d0;
+  --ovc-profile: #ffab5c;
+  --ovc-warn: #f1c21b;
+  --ovc-border: rgba(255, 255, 255, 0.22);
+  --ovc-mono: "IBM Plex Mono", "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  --ovc-shadow: 0 0 2px #000, 0 1px 1px #000;
+
+  display: inline-block;
+  width: max-content;
+  margin: 0;
+  border-radius: 0;
+  background: var(--ovc-bg);
+  border: 1px solid var(--ovc-border);
+  padding: calc(5px * var(--scale, 1.25)) calc(10px * var(--scale, 1.25)) calc(6px * var(--scale, 1.25));
+  font-family: "IBM Plex Sans", "Inter", "Noto Sans", system-ui, sans-serif;
+  color: var(--ovc-value);
+  text-shadow: var(--ovc-shadow);
+  text-align: left;
+  user-select: none;
+}
+
+.ovc .header {
+  font-size: calc(12px * var(--scale, 1.25));
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--ovc-profile);
+  margin-bottom: calc(2px * var(--scale, 1.25));
+}
+
+/* one row per component (vertical, like MangoHud) */
+.ovc .row {
+  display: flex;
+  align-items: baseline;
+  gap: calc(9px * var(--scale, 1.25));
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ovc .row-label {
+  width: calc(48px * var(--scale, 1.25));
+  flex-shrink: 0;
+  font-size: calc(14px * var(--scale, 1.25));
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+.ovc .cell { display: inline-flex; align-items: baseline; gap: calc(2px * var(--scale, 1.25)); }
+.ovc .v {
+  min-width: 3ch;
+  text-align: right;
+  font-family: var(--ovc-mono);
+  font-size: calc(22px * var(--scale, 1.25));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ovc-value);
+}
+.ovc .cell[data-metric="gpu_freq"] .v, .ovc .cell[data-metric="fan"] .v, .ovc .cell[data-metric="ram"] .v,
+.ovc .cell[data-metric="disk_read"] .v, .ovc .cell[data-metric="disk_write"] .v { min-width: 4ch; }
+.ovc .u, .ovc .k {
+  font-size: calc(13px * var(--scale, 1.25));
+  font-weight: 600;
+  color: var(--ovc-unit);
+}
+.ovc .k { margin-right: calc(2px * var(--scale, 1.25)); }
+
+.ovc #stale-mark {
+  margin-top: calc(3px * var(--scale, 1.25));
+  font-size: calc(12px * var(--scale, 1.25));
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--ovc-warn);
+  white-space: nowrap;
+}
+
+/* ---- "No background" skin: no panel or border; each glyph has a 1 px black outline (4 hard
+   shadows + a soft one) so it reads over any scene. ---- */
+.ovc.skin-plain {
+  --ovc-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000, 0 0 3px #000;
+  background: transparent;
+  border-color: transparent;
+}
+
+/* ---- "Compact row" skin: everything on one line, smaller numbers, same panel ---- */
+.ovc.skin-compact {
+  display: inline-flex;
+  align-items: baseline;
+  gap: calc(12px * var(--scale, 1.25));
+  padding: calc(3px * var(--scale, 1.25)) calc(8px * var(--scale, 1.25));
+}
+.ovc.skin-compact .header { margin: 0; font-size: calc(11px * var(--scale, 1.25)); }
+.ovc.skin-compact .ovc-rows {
+  display: flex;
+  align-items: baseline;
+  gap: calc(14px * var(--scale, 1.25));
+}
+.ovc.skin-compact .row { gap: calc(6px * var(--scale, 1.25)); }
+.ovc.skin-compact .row-label { width: auto; font-size: calc(12px * var(--scale, 1.25)); }
+.ovc.skin-compact .v { min-width: 2ch; font-size: calc(16px * var(--scale, 1.25)); }
+.ovc.skin-compact .u, .ovc.skin-compact .k { font-size: calc(11px * var(--scale, 1.25)); }
+.ovc.skin-compact #stale-mark { margin: 0; font-size: calc(11px * var(--scale, 1.25)); }

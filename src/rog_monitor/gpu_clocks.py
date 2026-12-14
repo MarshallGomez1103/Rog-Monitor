@@ -70,13 +70,22 @@ def _load_nvml() -> ctypes.CDLL:
         "/usr/lib64/libnvidia-ml.so.1",
         "/usr/local/lib/libnvidia-ml.so.1",
     ]
+    if sys.platform == "win32":
+        # Windows: the driver installs nvml.dll in System32 (recent drivers) or in NVSMI.
+        root = os.environ.get("SystemRoot", r"C:\Windows")
+        pf = os.environ.get("ProgramFiles", r"C:\Program Files")
+        candidates = [
+            "nvml.dll",
+            os.path.join(root, "System32", "nvml.dll"),
+            os.path.join(pf, "NVIDIA Corporation", "NVSMI", "nvml.dll"),
+        ]
     last_err: Exception | None = None
     for name in candidates:
         try:
             return ctypes.CDLL(name)
         except OSError as e:
             last_err = e
-    raise OSError(f"No se encontró libnvidia-ml.so.1: {last_err}")
+    raise OSError(f"No se encontró NVML (libnvidia-ml.so.1 / nvml.dll): {last_err}")
 
 
 def _chk(lib: ctypes.CDLL, ret: int, op: str) -> None:

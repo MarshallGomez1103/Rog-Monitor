@@ -6,11 +6,14 @@
    BENCHMARK CARDS — tarjetas de historial neón clickables
    ========================================================= */
 
-/* La lista SCROLLEA dentro de la tarjeta: con varios benchmarks ya no se
-   "corta" contra el clip-path del bloque — se ven todos sin dar clic. */
+/* La LISTA es la que scrollea (max-height + overflow-y): cada .bench-card conserva
+   su altura natural (flex-shrink:0, ver abajo) y, con varios benchmarks, el excedente
+   se recorre con la rueda en vez de aplastar las tarjetas contra el clip-path del
+   bloque. Única fuente de verdad de .bench-history: style.css ya no la define.
+   El padding deja sitio al glow/hover de las tarjetas (overflow lo recortaría). */
 .bench-history {
   list-style: none;
-  padding: 0 0.2rem 0 0;
+  padding: 6px 0.5rem 6px 6px;
   margin: 0.5rem 0 0;
   display: flex;
   flex-direction: column;
@@ -35,7 +38,12 @@
   cursor: pointer;
   transition: box-shadow 0.15s, border-color 0.15s, transform 0.1s;
   overflow: hidden;
+  /* sin esto, en un contenedor flex con max-height las tarjetas se ENCOGEN
+     (overflow:hidden anula el min-height automático) y se ven recortadas */
+  flex-shrink: 0;
 }
+/* placeholder «sin historial» (el <li class="dim"> inicial del HTML) */
+.bench-history > .dim { color: var(--dim); font-size: 12.5px; }
 
 .bench-card:hover,
 .bench-card:focus-within {
@@ -50,7 +58,7 @@
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.5rem 0.7rem 0.4rem;
+  padding: 0.3rem 0.45rem 0.2rem 0.7rem;
   user-select: none;
 }
 
@@ -80,38 +88,75 @@
   letter-spacing: 0.02em;
 }
 
-/* pista "ampliar ▸" + botón borrar a la derecha */
+/* pista "ampliar ▸" + botón borrar a la derecha.
+   N-A1-02: la pista era .62rem a opacidad .45 (contraste ~2:1) y style.css la
+   pintaba en --dim. Ahora ≥.72rem, opacidad ≥.9 en reposo y el color mezcla
+   acento con --ink para llegar a AA (≥4.5:1) en los 12 temas, oscuro y claro. */
 .bench-card-expand {
   margin-left: auto;
   flex-shrink: 0;
-  font-size: 0.62rem;
+  font-size: 0.72rem;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent);
-  opacity: 0.45;
+  color: color-mix(in srgb, var(--accent) 65%, var(--ink));
+  opacity: 0.9;
   text-shadow: var(--neon-glow-soft, 0 0 5px currentColor);
   transition: opacity 0.15s;
   white-space: nowrap;
+  /* ahora es <button>: reset para conservar el aspecto de la pista de texto */
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
 }
 .bench-card:hover .bench-card-expand,
 .bench-card:focus-within .bench-card-expand { opacity: 1; }
 
+/* Botón borrar: área de toque ≥28×28 px (antes ~20×18). El foco por teclado lo
+   dibuja el anillo global de a11y.css; aquí solo se refuerza el estado. */
 .bench-card-delete {
   flex-shrink: 0;
-  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  font-size: 0.9rem;
   line-height: 1;
-  padding: 0.15em 0.4em;
+  padding: 0;
   color: var(--dim);
   background: none;
   border: 1px solid transparent;
   border-radius: 3px;
   cursor: pointer;
-  transition: color 0.12s, border-color 0.12s;
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
 }
-.bench-card-delete:hover {
-  color: #ff5a3c;
-  border-color: color-mix(in srgb, #ff5a3c 50%, transparent);
+.bench-card-delete:hover,
+.bench-card-delete:focus-visible {
+  color: var(--lvl-crit, #ff5a3c);
+  border-color: color-mix(in srgb, var(--lvl-crit, #ff5a3c) 55%, transparent);
+  background: color-mix(in srgb, var(--lvl-crit, #ff5a3c) 10%, transparent);
 }
+
+/* Botón de acción del toast (Deshacer): cuadrado, acento, ≥28 px de alto */
+#toast .toast-action {
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 0 12px;
+  background: none;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+#toast .toast-action:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 
 /* LÍNEA DE RESUMEN — siempre visible, legible, métrica principal grande */
 .bench-card-statline {
@@ -453,6 +498,12 @@
   padding: 0.15rem 0;
   border-radius: var(--radius);
   transition: background 0.1s;
+}
+
+/* A timeline where no row has a date or version (the to-do groups): no empty date column,
+   the titles start right after the marker instead of 9.5rem further in. */
+.roadmap-timeline:not(:has(.roadmap-item-date:not(:empty))) .roadmap-item-head {
+  grid-template-columns: 0 1fr auto;
 }
 
 .roadmap-item-head:hover {
@@ -1112,47 +1163,20 @@
   border-radius: 3px;
 }
 
-#allprocs { width: 100%; border-collapse: collapse; font-size: 13px; }
+/* #allprocs usa la regla compartida .proc-table (style.css); aquí solo lo propio:
+   cabecera pegajosa dentro del scroll y anchos de columna. */
 #allprocs th {
   position: sticky;
   top: 0;
   z-index: 1;
-  text-align: left;
-  padding: 0.5rem 0.6rem;
   background: var(--panel);
-  color: var(--dim);
-  font-size: 0.66rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
-#allprocs th.r { text-align: right; }
-#allprocs th.sortable { cursor: pointer; user-select: none; transition: color 0.12s; }
-#allprocs th.sortable:hover { color: var(--ink); }
-#allprocs th.sortable.sort-active { color: var(--accent); text-shadow: var(--neon-glow-soft, 0 0 5px currentColor); }
-#allprocs th.sortable.sort-active[data-dir="desc"]::after { content: ' ▼'; font-size: 0.8em; }
-#allprocs th.sortable.sort-active[data-dir="asc"]::after  { content: ' ▲'; font-size: 0.8em; }
-#allprocs td {
-  padding: 4px 6px;
-  border-bottom: 1px dashed var(--hair);
-  font-family: var(--mono);
-}
-#allprocs td.pid { color: var(--dim); width: 11%; font-size: 12px; }
+#allprocs td.pid { width: 11%; }
 #allprocs td.pname { width: 45%; }
-#allprocs td.cpu { text-align: right; width: 14%; }
-#allprocs td.cpu-core { text-align: right; width: 14%; }
-#allprocs td.mem { color: var(--dim); text-align: right; width: 16%; }
-/* neón SOLO en la columna actualmente ordenada (data-sort-col lo fija el JS) */
-#allprocs[data-sort-col="pid"]      td.pid,
-#allprocs[data-sort-col="pname"]    td.pname,
-#allprocs[data-sort-col="cpu"]      td.cpu,
-#allprocs[data-sort-col="cpu-core"] td.cpu-core,
-#allprocs[data-sort-col="mem"]      td.mem {
-  color: var(--accent);
-  text-shadow: var(--neon-glow-soft, 0 0 5px currentColor);
-}
-#allprocs tbody tr { cursor: pointer; }
-#allprocs tbody tr:hover { background: var(--chip); }
+#allprocs td.cpu { width: 14%; }
+#allprocs td.cpu-core { width: 14%; }
+#allprocs td.mem { width: 16%; }
 
 /* =========================================================
    BENCHMARK CARDS — detalle expandible (el header/statline/cuerpo se
@@ -1236,3 +1260,39 @@ html:not([data-edit-mode="on"]) .block {
 
 /* ---------- filtros de eventos: separador entre ejes (fuente | severidad) ---------- */
 .event-chip-sep { width: 1px; align-self: stretch; margin: 0 4px; background: var(--hair); }
+
+/* Per-run verdict (benchmarks.compute_verdict) and the CPU sub-test table.
+   Neutral by default; only THROTTLING uses --hot (amber) or --crit (red). */
+.benchd-verdict {
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  padding: 0.55rem 0.7rem;
+  display: grid;
+  gap: 0.3rem;
+}
+.benchd-verdict-head { display: flex; align-items: baseline; gap: 0.6rem; }
+.benchd-verdict-k {
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  font-weight: 600;
+}
+.benchd-verdict-v { font-family: var(--mono); font-size: 0.95rem; letter-spacing: 0.06em; color: var(--ink); }
+.benchd-verdict-x { margin: 0; font-size: 0.74rem; color: var(--ink); line-height: 1.45; }
+.benchd-verdict-r {
+  margin: 0;
+  padding: 0 0 0 1rem;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.benchd-verdict.is-warn { border-color: var(--hot); }
+.benchd-verdict.is-warn .benchd-verdict-v { color: var(--hot); }
+.benchd-verdict.is-crit { border-color: var(--crit); }
+.benchd-verdict.is-crit .benchd-verdict-v { color: var(--crit); }
+/* the 5th column of .benchd-table highlights p95; in the split it is one more type: neutral */
+.benchd-split td:nth-child(5) { color: var(--ink); text-shadow: none; }
+.benchd-split thead th:nth-child(5) { color: var(--dim); text-shadow: none; }
+.benchd-split td { font-family: var(--mono); }

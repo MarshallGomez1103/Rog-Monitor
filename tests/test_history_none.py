@@ -55,18 +55,15 @@ class SeriesNone(unittest.TestCase):
 
 class GraphNone(unittest.TestCase):
     def test_render_with_gaps_keeps_width_and_marks_gap(self):
-        rows = graph.render([1, None, 3, None], 6, height=3)
+        rows = graph.render([1, None, 3, None], 6, 3, lo=0, hi=4)
         self.assertEqual(len(rows), 3)
         self.assertTrue(all(len(r) == 6 for r in rows))
         self.assertEqual(rows[-1][3], graph.GAP)  # columna del primer hueco (pad=2)
         self.assertEqual(rows[0][3], " ")
 
-    def test_render_all_none_is_blank(self):
-        self.assertEqual(graph.render([None, None], 4, height=2), ["    "] * 2)
-
-    def test_axis_labels_ignore_none(self):
-        self.assertEqual(graph.axis_labels([None, 10, 20, None], 10), ("20", "10"))
-        self.assertEqual(graph.axis_labels([None, None], 10), ("", ""))
+    def test_render_all_none_is_only_gap_markers(self):
+        rows = graph.render([None, None], 4, 2, lo=0, hi=4)
+        self.assertEqual(rows, ["    ", "  " + graph.GAP * 2])
 
 
 class ExportNone(unittest.TestCase):
@@ -85,12 +82,16 @@ class ExportNone(unittest.TestCase):
 
 class TuiRenderNone(unittest.TestCase):
     def test_history_panel_renders_gpu_series_with_gaps(self):
+        from tests.test_history_graph import NOW, timed
         from tests.test_tui_render import fixture_state, render
-        base = render(fixture_state(), 120).count(graph.GAP)
-        state = fixture_state()
-        for v in (None, 41, None, 43, None):
-            state["series"]["gpu_temp"].push(v)
-        self.assertEqual(render(state, 120).count(graph.GAP), base + 3)
+
+        def gaps(values):
+            state = fixture_state()
+            state["series"]["gpu_temp"] = timed(values, now=NOW)
+            with mock.patch("rog_monitor.ui.time.monotonic", return_value=NOW):
+                return render(state, 120).count(graph.GAP)
+
+        self.assertGreater(gaps([None, 41, None, 43, None]), gaps([40, 41, 42, 43, 44]))
 
     def test_history_panel_hides_gpu_graph_when_only_gaps(self):
         from tests.test_tui_render import fixture_state, render

@@ -2,23 +2,14 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost">
   <title>ROG Overlay</title>
+  <!-- S11b + skins: the card's look lives in styles/overlay-card.css (shared with the
+       editor preview). Only the window's own rules are here: transparent background and no scroll.
+       The window fits .card (overlay.js -> overlayFit), so the anchor lands on the real edge. -->
+  <link rel="stylesheet" href="styles/overlay-card.css">
   <style>
-    :root {
-      --ok:    #4cd964;
-      --warn:  #ffcc33;
-      --hot:   #ff8a3d;
-      --crit:  #ff453a;
-      --ink:   #f2f4f8;
-      --dim:   #7a8398;
-      --label: #c4ccda;   /* gris claro legible para etiquetas CPU/GPU */
-      --bg:    rgba(10, 12, 18, 0.88);
-      --border: rgba(255, 255, 255, 0.08);
-      --accent: #c8f;
-      --radius: 10px;
-    }
-
+    :root { --scale: 1.25; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
       background: transparent;
@@ -26,210 +17,17 @@
       user-select: none;
       -webkit-app-region: no-drag;
     }
-    body {
-      font-family: "JetBrains Mono", "DejaVu Sans Mono", "Cascadia Code", monospace;
-      color: var(--ink);
-      padding: 4px;
-      min-width: 170px;
-    }
-
-    /* ---- Tarjeta principal ---- */
-    .card {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-top: 2px solid var(--accent);
-      border-radius: var(--radius);
-      padding: 8px 10px 6px;
-      backdrop-filter: blur(6px);
-      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-    }
-
-    /* ---- Encabezado ---- */
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 6px;
-      padding-bottom: 4px;
-      border-bottom: 1px solid var(--border);
-    }
-    .header-brand {
-      font-size: 8px;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: var(--accent);
-      font-weight: 700;
-      opacity: 0.85;
-    }
-    .header-profile {
-      font-size: 8px;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      color: var(--dim);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* ---- Filas de datos ---- */
-    .row {
-      display: flex;
-      align-items: baseline;
-      gap: 0;
-      margin: 4px 0;
-    }
-    .row-label {
-      font-size: 9px;
-      color: var(--label);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      width: 34px;
-      flex-shrink: 0;
-    }
-    .row-value {
-      font-size: 23px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-      min-width: 44px;
-    }
-    .row-unit {
-      font-size: 9px;
-      color: var(--dim);
-      margin-left: 1px;
-      align-self: flex-end;
-      margin-bottom: 2px;
-    }
-    .row-sub {
-      font-size: 9px;
-      color: var(--dim);
-      margin-left: auto;
-      font-variant-numeric: tabular-nums;
-      text-align: right;
-    }
-
-    /* ---- Fila FPS — ligeramente destacada ---- */
-    #fps-row .row-value {
-      color: var(--ok);
-    }
-    #fps-row .row-label {
-      color: var(--ok);
-      opacity: 0.7;
-    }
-
-    /* ---- Divider entre CPU/GPU y fans ---- */
-    .divider {
-      height: 1px;
-      background: var(--border);
-      margin: 5px 0 4px;
-    }
-
-    /* ---- Fila de ventiladores ---- */
-    .fans-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .fans-label {
-      font-size: 8px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--dim);
-      margin-right: 2px;
-    }
-    .fan-chip {
-      font-size: 9px;
-      font-variant-numeric: tabular-nums;
-      color: var(--ink);
-      display: flex;
-      align-items: center;
-      gap: 2px;
-    }
-    .fan-chip .fan-key {
-      color: var(--dim);
-      font-size: 8px;
-    }
-    .fan-chip .fan-pct {
-      opacity: 0.55;
-      font-size: 8px;
-    }
-    .fans-none {
-      font-size: 9px;
-      color: var(--dim);
-    }
-
-    /* ============ Modo FILA (default): una línea delgada arriba-centro ============
-       Reusa los mismos IDs; solo cambia el layout a horizontal y oculta el
-       encabezado/divisor para estorbar lo mínimo en pantalla. */
-    body.layout-row { padding: 3px; min-width: 0; }
-    body.layout-row .card {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 6px 16px;
-      border-top: 1px solid var(--border);
-      border-left: 3px solid var(--accent);
-      border-radius: 999px;
-    }
-    body.layout-row .header,
-    body.layout-row .divider { display: none; }
-    body.layout-row .row { margin: 0; gap: 4px; align-items: baseline; }
-    body.layout-row .row-label { width: auto; font-size: 10px; }
-    body.layout-row .row-value { font-size: 22px; min-width: 0; }
-    body.layout-row .row-sub { margin-left: 5px; text-align: left; font-size: 10px; }
-    body.layout-row #fans-section { display: flex; align-items: center; }
-    body.layout-row .fans-row { flex-wrap: nowrap; }
-    /* separador sutil entre bloques en modo fila */
-    body.layout-row .row + .row::before,
-    body.layout-row #fans-section::before {
-      content: "";
-      width: 1px;
-      height: 14px;
-      background: var(--border);
-      margin-right: 12px;
-    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <!-- Encabezado: marca + perfil activo -->
-    <div class="header">
-      <span class="header-brand" id="brand-label">ROG MONITOR</span>
-      <span class="header-profile" id="prof">--</span>
-    </div>
-
-    <!-- FPS (MangoHud, solo cuando hay dato) -->
-    <div class="row" id="fps-row" style="display:none">
-      <span class="row-label" id="fps-label">FPS</span>
-      <span class="row-value" id="fps-v">--</span>
-      <span class="row-sub" id="fps-source">MangoHud</span>
-    </div>
-
-    <!-- CPU -->
-    <div class="row" id="cpu-row">
-      <span class="row-label" id="cpu-label">CPU</span>
-      <span class="row-value" id="cpu-t">--</span>
-      <span class="row-unit">°</span>
-      <span class="row-sub" id="cpu-w">-- W</span>
-    </div>
-
-    <!-- GPU -->
-    <div class="row" id="gpu-row">
-      <span class="row-label" id="gpu-label">GPU</span>
-      <span class="row-value" id="gpu-t">--</span>
-      <span class="row-unit">°</span>
-      <span class="row-sub" id="gpu-w">-- W · --%</span>
-    </div>
-
-    <!-- Ventiladores -->
-    <div id="fans-section">
-      <div class="divider"></div>
-      <div class="fans-row" id="fans-row">
-        <span class="fans-label" id="fans-label">Fans</span>
-        <span class="fans-none" id="fans-none">--</span>
-      </div>
-    </div>
+  <div class="card ovc skin-mango">
+    <div class="header"><span id="prof">—</span></div>
+    <div id="rows" class="ovc-rows"></div>
   </div>
 
+  <script src="tauri-bridge.js"></script>
+  <script src="overlay-metrics.js"></script>
+  <script src="overlay-view.js"></script>
   <script src="overlay.js"></script>
 </body>
 </html>

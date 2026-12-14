@@ -3,9 +3,11 @@
 import contextlib
 import os
 import signal
+import threading
 from pathlib import Path
 
-PAGE_KB = os.sysconf("SC_PAGE_SIZE") // 1024
+# os.sysconf does not exist on Windows (winsys.WinProcReader is used there); 4 KiB fallback
+PAGE_KB = (os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096) // 1024
 
 # ponytail: signal.alarm is the zero-dep ceiling — 1 s is plenty for /proc;
 # this entire module runs in the main Python thread so SIGALRM lands here.
@@ -23,7 +25,11 @@ def _alarm_handler(signum, frame):  # noqa: ARG001
 @contextlib.contextmanager
 def _scan_alarm():
     """Hard-cap a /proc scan at _SCAN_TIMEOUT_S. On timeout the body sees
-    _Timeout (catch it to keep whatever was collected). Main-thread only."""
+    _Timeout (catch it to keep whatever was collected). Main-thread only;
+    without SIGALRM (Windows) or outside the main thread there is no cap."""
+    if not hasattr(signal, "SIGALRM") or threading.current_thread() is not threading.main_thread():
+        yield
+        return
     old = signal.signal(signal.SIGALRM, _alarm_handler)
     signal.alarm(_SCAN_TIMEOUT_S)
     try:
@@ -51,6 +57,9 @@ class ProcReader:
         # más reciente. by_core() la reusa para agrupar por núcleo sin volver
         # a recorrer /proc.
         self._last_rows: list[dict] = []
+        # RSS of ALL processes read in the same pass as read(): top_memory()
+        # uses it once instead of walking /proc again in the same tick.
+        self._mem_rows: list[dict] | None = None
 
     def read(self, top: int = 5, include_idle: bool = False) -> list[dict]:
         total = _total_jiffies()
@@ -58,6 +67,7 @@ class ProcReader:
         ncpu = os.cpu_count() or 1
         current: dict[int, int] = {}
         rows = []
+        mem_rows = []
 
         # Scan exceeded 1 s (e.g. a D-state process) — return whatever we
         # managed to collect. State is partial; next cycle re-deltas from here.
@@ -75,8 +85,14 @@ class ProcReader:
                 comm = stat[stat.find("(") + 1 : rparen]
                 fields = stat[rparen + 2 :].split()
                 try:
-                    jiffies = int(fields[11]) + int(fields[12])  # utime + stime
                     rss_pages = int(fields[21])
+                except (IndexError, ValueError):
+                    continue
+                mem_mb = rss_pages * PAGE_KB // 1024
+                if mem_mb > 0:
+                    mem_rows.append({"pid": pid, "name": comm[:24], "mem_mb": mem_mb})
+                try:
+                    jiffies = int(fields[11]) + int(fields[12])  # utime + stime
                     # field 39 (1-based) = processor: last logical CPU this task ran
                     # on. Index 36 here because fields[] starts after "comm) ".
                     last_cpu = int(fields[36]) if len(fields) > 36 else None
@@ -84,7 +100,9 @@ class ProcReader:
                     continue
                 current[pid] = jiffies
                 prev = self._last.get(pid)
-                if prev is None or dt <= 0:
+                # jiffies < prev: PID reutilizado por otro proceso; se trata como
+                # nuevo (current[pid] ya guarda la base del próximo ciclo).
+                if prev is None or dt <= 0 or jiffies < prev:
                     continue
                 # % of the WHOLE CPU (all cores); cpu_core is the top-style
                 # per-core figure (100 = one full core)
@@ -97,13 +115,14 @@ class ProcReader:
                         "name": comm[:24],
                         "cpu": round(cpu, 1),
                         "cpu_core": round(cpu * ncpu, 1),
-                        "mem_mb": rss_pages * PAGE_KB // 1024,
+                        "mem_mb": mem_mb,
                         "last_cpu": last_cpu,
                     }
                 )
 
         self._last = current
         self._last_total = total
+        self._mem_rows = mem_rows
         # cpu desc; mem como desempate para que la lista completa (include_idle)
         # ponga primero lo que más consume y no quede arbitraria entre los idle.
         rows.sort(key=lambda r: (r["cpu"], r["mem_mb"]), reverse=True)
@@ -134,6 +153,13 @@ class ProcReader:
 
     def top_memory(self, top: int = 8) -> list[dict]:
         """Top processes by resident RAM (no deltas needed)."""
+        rows, self._mem_rows = self._mem_rows, None
+        if rows is None:
+            rows = self._scan_memory()
+        rows.sort(key=lambda r: r["mem_mb"], reverse=True)
+        return rows[:top]
+
+    def _scan_memory(self) -> list[dict]:
         rows = []
         with contextlib.suppress(_Timeout), _scan_alarm():
             for entry in Path("/proc").iterdir():
@@ -153,8 +179,7 @@ class ProcReader:
                 mem = rss_pages * PAGE_KB // 1024
                 if mem > 0:
                     rows.append({"pid": int(entry.name), "name": comm[:24], "mem_mb": mem})
-        rows.sort(key=lambda r: r["mem_mb"], reverse=True)
-        return rows[:top]
+        return rows
 
 
 if __name__ == "__main__":

@@ -176,6 +176,49 @@
     });
   }
 
+  /* ---- Per-run verdict and CPU sub-tests by type (same keys and texts as
+     src/rog_monitor/bench_view.py LABELS; tests/test_bench_view.py checks the parity) ---- */
+  if (window.i18n && typeof window.i18n.register === 'function') {
+    window.i18n.register({
+      'bench.v.title': { es: 'Veredicto', en: 'Verdict', fr: 'Verdict', it: 'Verdetto', pt: 'Veredito', zh: '结论', ja: '判定', ko: '판정' },
+      'bench.v.stable': { es: 'ESTABLE', en: 'STABLE', fr: 'STABLE', it: 'STABILE', pt: 'ESTÁVEL', zh: '稳定', ja: '安定', ko: '안정' },
+      'bench.v.throttling': { es: 'THROTTLING', en: 'THROTTLING', fr: 'THROTTLING', it: 'THROTTLING', pt: 'THROTTLING', zh: '降频', ja: 'スロットリング', ko: '스로틀링' },
+      'bench.v.headroom': { es: 'MARGEN', en: 'HEADROOM', fr: 'MARGE', it: 'MARGINE', pt: 'MARGEM', zh: '有余量', ja: '余裕あり', ko: '여유' },
+      'bench.v.none': { es: 'SIN VEREDICTO', en: 'NO VERDICT', fr: 'SANS VERDICT', it: 'NESSUN VERDETTO', pt: 'SEM VEREDITO', zh: '无结论', ja: '判定なし', ko: '판정 없음' },
+      'bench.v.explain_stable': { es: 'Sostuvo la carga sin throttling, pero no cumple todo lo que pide MARGEN (ver razones).', en: 'It sustained the load without throttling, but does not meet everything HEADROOM requires (see reasons).', fr: 'Il a tenu la charge sans throttling, mais ne remplit pas tout ce qu\'exige MARGE (voir les raisons).', it: 'Ha sostenuto il carico senza throttling, ma non soddisfa tutto ciò che richiede MARGINE (vedi motivi).', pt: 'Sustentou a carga sem throttling, mas não cumpre tudo o que MARGEM exige (ver motivos).', zh: '持续负载且无降频，但未满足“有余量”的全部条件（见原因）。', ja: 'スロットリングなしで負荷を維持しましたが、「余裕あり」の条件をすべては満たしていません（理由を参照）。', ko: '스로틀링 없이 부하를 유지했지만 \'여유\' 판정 조건을 모두 충족하지는 않습니다(이유 참고).' },
+      'bench.v.explain_throttling': { es: 'No sostuvo la carga: perdió rendimiento o tocó un límite.', en: 'It did not sustain the load: it lost performance or hit a limit.', fr: 'Il n\'a pas tenu la charge : il a perdu des performances ou atteint une limite.', it: 'Non ha sostenuto il carico: ha perso prestazioni o ha toccato un limite.', pt: 'Não sustentou a carga: perdeu desempenho ou atingiu um limite.', zh: '未能持续负载：性能下降或触及上限。', ja: '負荷を維持できませんでした：性能が落ちたか、上限に達しました。', ko: '부하를 유지하지 못했습니다: 성능이 떨어졌거나 한계에 닿았습니다.' },
+      'bench.v.explain_headroom': { es: 'Sostuvo la carga con margen térmico de sobra: hay espacio para más potencia o menos ruido.', en: 'It sustained the load with thermal margin to spare: there is room for more power or less noise.', fr: 'Il a tenu la charge avec de la marge thermique : il reste de la place pour plus de puissance ou moins de bruit.', it: 'Ha sostenuto il carico con margine termico in abbondanza: c\'è spazio per più potenza o meno rumore.', pt: 'Sustentou a carga com margem térmica de sobra: há espaço para mais potência ou menos ruído.', zh: '持续负载且热余量充足：可以提高功率或降低噪音。', ja: '十分な熱マージンで負荷を維持しました：電力を上げるか騒音を下げる余地があります。', ko: '열 여유가 충분한 상태로 부하를 유지했습니다: 전력을 높이거나 소음을 줄일 여지가 있습니다.' },
+      'bench.v.explain_none': { es: 'No hay datos de temperatura ni de rendimiento suficientes para decidir.', en: 'There is not enough temperature or performance data to decide.', fr: 'Pas assez de données de température ni de performances pour trancher.', it: 'Non ci sono dati di temperatura o prestazioni sufficienti per decidere.', pt: 'Não há dados de temperatura nem de desempenho suficientes para decidir.', zh: '温度或性能数据不足，无法判定。', ja: '判定に十分な温度・性能データがありません。', ko: '판정할 만큼의 온도나 성능 데이터가 없습니다.' },
+      'bench.v.r.temp_at_limit': { es: '{sensor} p95 {value} °C, a {margin} °C del límite de {limit} °C.', en: '{sensor} p95 {value} °C, {margin} °C from the {limit} °C limit.', fr: '{sensor} p95 {value} °C, à {margin} °C de la limite de {limit} °C.', it: '{sensor} p95 {value} °C, a {margin} °C dal limite di {limit} °C.', pt: '{sensor} p95 {value} °C, a {margin} °C do limite de {limit} °C.', zh: '{sensor} p95 {value} °C，距 {limit} °C 上限仅 {margin} °C。', ja: '{sensor} p95 {value} °C、上限 {limit} °C まで {margin} °C。', ko: '{sensor} p95 {value} °C, 한계 {limit} °C까지 {margin} °C.' },
+      'bench.v.r.temp_margin': { es: '{sensor} p95 {value} °C: {margin} °C de margen hasta {limit} °C (MARGEN pide ≥ {need} °C).', en: '{sensor} p95 {value} °C: {margin} °C of margin up to {limit} °C (HEADROOM needs ≥ {need} °C).', fr: '{sensor} p95 {value} °C : {margin} °C de marge jusqu\'à {limit} °C (MARGE exige ≥ {need} °C).', it: '{sensor} p95 {value} °C: {margin} °C di margine fino a {limit} °C (MARGINE richiede ≥ {need} °C).', pt: '{sensor} p95 {value} °C: {margin} °C de margem até {limit} °C (MARGEM pede ≥ {need} °C).', zh: '{sensor} p95 {value} °C：距 {limit} °C 有 {margin} °C 余量（有余量需 ≥ {need} °C）。', ja: '{sensor} p95 {value} °C：{limit} °C まで {margin} °C の余裕（余裕ありは ≥ {need} °C）。', ko: '{sensor} p95 {value} °C: {limit} °C까지 {margin} °C 여유 (여유 판정은 ≥ {need} °C).' },
+      'bench.v.r.throughput_drop': { es: 'El rendimiento cayó {value} % entre el primer y el último tercio (umbral {limit} %).', en: 'Throughput fell {value} % between the first and last third (threshold {limit} %).', fr: 'Le débit a chuté de {value} % entre le premier et le dernier tiers (seuil {limit} %).', it: 'Il throughput è sceso del {value} % tra il primo e l\'ultimo terzo (soglia {limit} %).', pt: 'O desempenho caiu {value} % entre o primeiro e o último terço (limiar {limit} %).', zh: '吞吐量在首三分之一与末三分之一之间下降 {value} %（阈值 {limit} %）。', ja: 'スループットが最初と最後の 3 分の 1 で {value} % 低下（しきい値 {limit} %）。', ko: '처리량이 처음과 마지막 3분의 1 사이에 {value} % 떨어짐 (임계값 {limit} %).' },
+      'bench.v.r.throughput_steady': { es: 'Rendimiento sostenido: {value} % de caída entre tercios (≤ {limit} %).', en: 'Sustained throughput: {value} % drop between thirds (≤ {limit} %).', fr: 'Débit soutenu : {value} % de baisse entre tiers (≤ {limit} %).', it: 'Throughput sostenuto: {value} % di calo tra i terzi (≤ {limit} %).', pt: 'Desempenho sustentado: {value} % de queda entre terços (≤ {limit} %).', zh: '吞吐量稳定：三分段间下降 {value} %（≤ {limit} %）。', ja: 'スループット維持：3 分割間の低下 {value} %（≤ {limit} %）。', ko: '처리량 유지: 3분할 간 하락 {value} % (≤ {limit} %).' },
+      'bench.v.r.throughput_drift': { es: 'El rendimiento bajó {value} % entre tercios: más de {steady} % pero menos de {limit} %.', en: 'Throughput slipped {value} % between thirds: more than {steady} % but less than {limit} %.', fr: 'Le débit a baissé de {value} % entre tiers : plus de {steady} % mais moins de {limit} %.', it: 'Il throughput è calato del {value} % tra i terzi: più del {steady} % ma meno del {limit} %.', pt: 'O desempenho baixou {value} % entre terços: mais de {steady} % mas menos de {limit} %.', zh: '吞吐量在三分段间下降 {value} %：高于 {steady} % 但低于 {limit} %。', ja: 'スループットが 3 分割間で {value} % 低下：{steady} % 超、{limit} % 未満。', ko: '처리량이 3분할 간 {value} % 하락: {steady} % 초과, {limit} % 미만.' },
+      'bench.v.r.gpu_clock_drop': { es: 'El reloj de la GPU cayó {value} % entre el primer y el último tercio (umbral {limit} %).', en: 'GPU clock fell {value} % between the first and last third (threshold {limit} %).', fr: 'La fréquence GPU a chuté de {value} % entre le premier et le dernier tiers (seuil {limit} %).', it: 'Il clock della GPU è sceso del {value} % tra il primo e l\'ultimo terzo (soglia {limit} %).', pt: 'O clock da GPU caiu {value} % entre o primeiro e o último terço (limiar {limit} %).', zh: 'GPU 频率在首三分之一与末三分之一之间下降 {value} %（阈值 {limit} %）。', ja: 'GPU クロックが最初と最後の 3 分の 1 で {value} % 低下（しきい値 {limit} %）。', ko: 'GPU 클럭이 처음과 마지막 3분의 1 사이에 {value} % 떨어짐 (임계값 {limit} %).' },
+      'bench.v.r.gpu_clock_steady': { es: 'Reloj de la GPU sostenido: {value} % de caída entre tercios (≤ {limit} %).', en: 'Sustained GPU clock: {value} % drop between thirds (≤ {limit} %).', fr: 'Fréquence GPU soutenue : {value} % de baisse entre tiers (≤ {limit} %).', it: 'Clock GPU sostenuto: {value} % di calo tra i terzi (≤ {limit} %).', pt: 'Clock da GPU sustentado: {value} % de queda entre terços (≤ {limit} %).', zh: 'GPU 频率稳定：三分段间下降 {value} %（≤ {limit} %）。', ja: 'GPU クロック維持：3 分割間の低下 {value} %（≤ {limit} %）。', ko: 'GPU 클럭 유지: 3분할 간 하락 {value} % (≤ {limit} %).' },
+      'bench.v.r.gpu_clock_drift': { es: 'El reloj de la GPU bajó {value} % entre tercios: más de {steady} % pero menos de {limit} %.', en: 'GPU clock slipped {value} % between thirds: more than {steady} % but less than {limit} %.', fr: 'La fréquence GPU a baissé de {value} % entre tiers : plus de {steady} % mais moins de {limit} %.', it: 'Il clock della GPU è calato del {value} % tra i terzi: più del {steady} % ma meno del {limit} %.', pt: 'O clock da GPU baixou {value} % entre terços: mais de {steady} % mas menos de {limit} %.', zh: 'GPU 频率在三分段间下降 {value} %：高于 {steady} % 但低于 {limit} %。', ja: 'GPU クロックが 3 分割間で {value} % 低下：{steady} % 超、{limit} % 未満。', ko: 'GPU 클럭이 3분할 간 {value} % 하락: {steady} % 초과, {limit} % 미만.' },
+      'bench.v.r.throttle_time': { es: 'Throttling de paquete: {value} ms, {share} % del tiempo medido (umbral {limit} %).', en: 'Package throttling: {value} ms, {share} % of the measured time (threshold {limit} %).', fr: 'Throttling du package : {value} ms, {share} % du temps mesuré (seuil {limit} %).', it: 'Throttling del package: {value} ms, {share} % del tempo misurato (soglia {limit} %).', pt: 'Throttling do pacote: {value} ms, {share} % do tempo medido (limiar {limit} %).', zh: '封装降频：{value} ms，占测量时间的 {share} %（阈值 {limit} %）。', ja: 'パッケージのスロットリング：{value} ms、測定時間の {share} %（しきい値 {limit} %）。', ko: '패키지 스로틀링: {value} ms, 측정 시간의 {share} % (임계값 {limit} %).' },
+      'bench.v.r.clock_low': { es: 'Reloj CPU p50 {value} GHz = {ratio} % del máximo de {max} GHz (umbral {limit} %).', en: 'CPU clock p50 {value} GHz = {ratio} % of the {max} GHz maximum (threshold {limit} %).', fr: 'Fréquence CPU p50 {value} GHz = {ratio} % du maximum de {max} GHz (seuil {limit} %).', it: 'Clock CPU p50 {value} GHz = {ratio} % del massimo di {max} GHz (soglia {limit} %).', pt: 'Clock da CPU p50 {value} GHz = {ratio} % do máximo de {max} GHz (limiar {limit} %).', zh: 'CPU 频率 p50 {value} GHz = 最高 {max} GHz 的 {ratio} %（阈值 {limit} %）。', ja: 'CPU クロック p50 {value} GHz = 最大 {max} GHz の {ratio} %（しきい値 {limit} %）。', ko: 'CPU 클럭 p50 {value} GHz = 최대 {max} GHz의 {ratio} % (임계값 {limit} %).' },
+      'bench.v.r.fan_cap_exceeded': { es: 'El ventilador {fan} llegó a {value} RPM con un tope de {limit}: el margen se logró con más RPM.', en: 'Fan {fan} reached {value} RPM against a {limit} cap: the margin was bought with extra RPM.', fr: 'Le ventilateur {fan} a atteint {value} RPM pour une limite de {limit} : la marge vient de RPM en plus.', it: 'La ventola {fan} è arrivata a {value} RPM con un limite di {limit}: il margine è venuto da RPM in più.', pt: 'A ventoinha {fan} chegou a {value} RPM com um teto de {limit}: a margem veio de RPM a mais.', zh: '风扇 {fan} 达到 {value} RPM（上限 {limit}）：余量来自额外转速。', ja: 'ファン {fan} が上限 {limit} に対し {value} RPM：余裕は追加の回転数によるものです。', ko: '팬 {fan}이(가) 상한 {limit}에 대해 {value} RPM 도달: 여유는 추가 회전수로 얻은 것입니다.' },
+      'bench.v.r.temp_unknown': { es: 'Sin temperatura legible en este run: no se puede afirmar MARGEN.', en: 'No readable temperature in this run: HEADROOM cannot be claimed.', fr: 'Aucune température lisible dans ce test : impossible d\'affirmer MARGE.', it: 'Nessuna temperatura leggibile in questo test: non si può affermare MARGINE.', pt: 'Sem temperatura legível neste teste: não é possível afirmar MARGEM.', zh: '本次运行无可读温度：无法判定“有余量”。', ja: 'この実行では温度が読めないため、「余裕あり」とは言えません。', ko: '이번 실행에서 온도를 읽을 수 없어 \'여유\'라고 할 수 없습니다.' },
+      'bench.v.r.sustain_unknown': { es: 'Pocas muestras para comparar el primer y el último tercio (mínimo {min} por repetición): no se puede afirmar MARGEN.', en: 'Too few samples to compare the first and last third (minimum {min} per repetition): HEADROOM cannot be claimed.', fr: 'Trop peu d\'échantillons pour comparer le premier et le dernier tiers (minimum {min} par répétition) : impossible d\'affirmer MARGE.', it: 'Troppi pochi campioni per confrontare il primo e l\'ultimo terzo (minimo {min} per ripetizione): non si può affermare MARGINE.', pt: 'Poucas amostras para comparar o primeiro e o último terço (mínimo {min} por repetição): não é possível afirmar MARGEM.', zh: '样本太少，无法比较首末三分之一（每次重复至少 {min} 个）：无法判定“有余量”。', ja: '最初と最後の 3 分の 1 を比べるにはサンプルが足りません（反復ごとに最低 {min}）：「余裕あり」とは言えません。', ko: '처음과 마지막 3분의 1을 비교하기에 샘플이 부족합니다(반복당 최소 {min}개): \'여유\'라고 할 수 없습니다.' },
+      'bench.v.r.insufficient_data': { es: 'Sin temperatura ni rendimiento medibles en este run.', en: 'No measurable temperature or throughput in this run.', fr: 'Ni température ni débit mesurables dans ce test.', it: 'Nessuna temperatura né throughput misurabili in questo test.', pt: 'Sem temperatura nem desempenho mensuráveis neste teste.', zh: '本次运行没有可测量的温度或吞吐量。', ja: 'この実行では温度もスループットも測定できませんでした。', ko: '이번 실행에는 측정 가능한 온도나 처리량이 없습니다.' },
+      'bench.v.thresholds_note': { es: 'Umbrales con nombre en docs/BENCHMARKS.md (Veredicto).', en: 'Named thresholds in docs/BENCHMARKS.md (Verdict).', fr: 'Seuils nommés dans docs/BENCHMARKS.md (Verdict).', it: 'Soglie con nome in docs/BENCHMARKS.md (Verdetto).', pt: 'Limiares nomeados em docs/BENCHMARKS.md (Veredito).', zh: '具名阈值见 docs/BENCHMARKS.md（结论）。', ja: '名前付きしきい値は docs/BENCHMARKS.md（判定）。', ko: '이름 있는 임계값은 docs/BENCHMARKS.md (판정).' },
+      'bench.split.title': { es: 'CPU por tipo de operación', en: 'CPU by operation type', fr: 'CPU par type d\'opération', it: 'CPU per tipo di operazione', pt: 'CPU por tipo de operação', zh: '按运算类型的 CPU', ja: '演算タイプ別 CPU', ko: '연산 유형별 CPU' },
+      'bench.split.col_group': { es: 'Núcleos', en: 'Cores', fr: 'Cœurs', it: 'Core', pt: 'Núcleos', zh: '核心', ja: 'コア', ko: '코어' },
+      'bench.split.col_threads': { es: 'Hilos', en: 'Threads', fr: 'Threads', it: 'Thread', pt: 'Threads', zh: '线程', ja: 'スレッド', ko: '스레드' },
+      'bench.split.kind_int': { es: 'Entero', en: 'Integer', fr: 'Entier', it: 'Intero', pt: 'Inteiro', zh: '整数', ja: '整数', ko: '정수' },
+      'bench.split.kind_float': { es: 'Coma flotante', en: 'Floating point', fr: 'Virgule flottante', it: 'Virgola mobile', pt: 'Ponto flutuante', zh: '浮点', ja: '浮動小数点', ko: '부동소수점' },
+      'bench.split.kind_bulk': { es: 'Bulk (C nativo)', en: 'Bulk (native C)', fr: 'Bulk (C natif)', it: 'Bulk (C nativo)', pt: 'Bulk (C nativo)', zh: '批量（原生 C）', ja: 'バルク（ネイティブ C）', ko: '벌크(네이티브 C)' },
+      'bench.split.group_P': { es: 'Núcleos P', en: 'P-cores', fr: 'Cœurs P', it: 'Core P', pt: 'Núcleos P', zh: 'P 核', ja: 'P コア', ko: 'P 코어' },
+      'bench.split.group_E': { es: 'Núcleos E', en: 'E-cores', fr: 'Cœurs E', it: 'Core E', pt: 'Núcleos E', zh: 'E 核', ja: 'E コア', ko: 'E 코어' },
+      'bench.split.group_all': { es: 'Todos', en: 'All cores', fr: 'Tous les cœurs', it: 'Tutti i core', pt: 'Todos', zh: '全部核心', ja: '全コア', ko: '전체 코어' },
+      'bench.split.unpinned': { es: 'sin fijar', en: 'not pinned', fr: 'non épinglé', it: 'non fissato', pt: 'sem fixar', zh: '未绑定', ja: '固定なし', ko: '고정 안 됨' },
+      'bench.split.note': { es: 'Cifras por hilo. Cada sub-prueba: {warmup} s de arranque + {seconds} s medidos; cada grupo corre por separado con un proceso fijado por CPU lógica. Total {elapsed} s.', en: 'Per-thread figures. Each sub-test: {warmup} s start-up + {seconds} s measured; each group runs on its own with one process pinned per logical CPU. Total {elapsed} s.', fr: 'Valeurs par thread. Chaque sous-test : {warmup} s de démarrage + {seconds} s mesurées ; chaque groupe tourne seul avec un processus épinglé par CPU logique. Total {elapsed} s.', it: 'Valori per thread. Ogni sotto-test: {warmup} s di avvio + {seconds} s misurati; ogni gruppo gira da solo con un processo fissato per CPU logica. Totale {elapsed} s.', pt: 'Valores por thread. Cada subteste: {warmup} s de arranque + {seconds} s medidos; cada grupo corre sozinho com um processo fixado por CPU lógica. Total {elapsed} s.', zh: '每线程数值。每个子测试：启动 {warmup} 秒 + 测量 {seconds} 秒；各组单独运行，每个逻辑 CPU 绑定一个进程。共 {elapsed} 秒。', ja: 'スレッドあたりの値。各サブテスト：起動 {warmup} 秒 + 測定 {seconds} 秒。各グループは単独で、論理 CPU ごとに 1 プロセスを固定して実行。合計 {elapsed} 秒。', ko: '스레드당 수치. 각 하위 테스트: 시작 {warmup}초 + 측정 {seconds}초; 각 그룹은 따로 실행되며 논리 CPU마다 프로세스 하나를 고정. 총 {elapsed}초.' },
+      'bench.split.avx_note': { es: 'AVX: no medido. Python no puede emitir instrucciones vectoriales; una medida AVX honesta necesita código nativo. «Bulk» usa zlib.crc32 (C de la biblioteca estándar), que puede o no usar SIMD según cómo se compiló zlib.', en: 'AVX: not measured. Python cannot issue vector instructions; an honest AVX measurement needs native code. "Bulk" uses zlib.crc32 (standard-library C), which may or may not use SIMD depending on how zlib was built.', fr: 'AVX : non mesuré. Python ne peut pas émettre d\'instructions vectorielles ; une mesure AVX honnête exige du code natif. « Bulk » utilise zlib.crc32 (C de la bibliothèque standard), qui peut utiliser ou non le SIMD selon la compilation de zlib.', it: 'AVX: non misurato. Python non può emettere istruzioni vettoriali; una misura AVX onesta richiede codice nativo. «Bulk» usa zlib.crc32 (C della libreria standard), che può usare o meno SIMD a seconda di come è stata compilata zlib.', pt: 'AVX: não medido. Python não consegue emitir instruções vetoriais; uma medição AVX honesta exige código nativo. «Bulk» usa zlib.crc32 (C da biblioteca padrão), que pode ou não usar SIMD conforme a compilação do zlib.', zh: 'AVX：未测量。Python 无法发出向量指令；诚实的 AVX 测量需要原生代码。“批量”使用 zlib.crc32（标准库 C 实现），是否使用 SIMD 取决于 zlib 的编译方式。', ja: 'AVX：未測定。Python はベクトル命令を発行できず、正直な AVX 測定にはネイティブコードが必要です。「バルク」は zlib.crc32（標準ライブラリの C）を使い、SIMD を使うかは zlib のビルド次第です。', ko: 'AVX: 측정 안 함. Python은 벡터 명령을 낼 수 없어 정직한 AVX 측정에는 네이티브 코드가 필요합니다. \'벌크\'는 zlib.crc32(표준 라이브러리 C)를 쓰며, SIMD 사용 여부는 zlib 빌드에 따라 다릅니다.' },
+    });
+  }
+
   /* ---- local t() shim ---- */
   function _t(key, vars) {
     try { return (typeof window.t === 'function') ? window.t(key, vars) : key; }
@@ -193,6 +236,13 @@
   const chartGeom = new Map(); // id canvas -> geometría para el crosshair/hover
 
   /* ---- helpers seguros sobre globales de app.js ---- */
+  // shared canvas helpers (ui-utils.js); a minimal stand-in when it is not loaded
+  function _ui() {
+    return (typeof window !== 'undefined' && window.RogUiUtils && window.RogUiUtils.dot) ? window.RogUiUtils : {
+      dot: (ctx, x, y, r) => ctx.arc(x, y, r, 0, Math.PI * 2),
+      areaFill: (ctx, y0, y1, color, a) => { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, color + a); g.addColorStop(1, color + '00'); return g; },
+    };
+  }
   function _cv(name, fb) {
     try { const v = (typeof cssVar === 'function') ? cssVar(name) : ''; return v || fb; }
     catch (_) { return fb; }
@@ -214,6 +264,9 @@
     modal = document.createElement('div');
     modal.id = 'bench-detail-modal';
     modal.className = 'modal hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'benchd-title');
     modal.innerHTML = `
       <div class="modal-card wide benchd-card">
         <h3 id="benchd-title">Benchmark</h3>
@@ -226,6 +279,8 @@
       </div>
       <div class="benchd-tip hidden" id="benchd-tip"></div>`;
     document.body.appendChild(modal);
+    // the footer buttons carry data-i18n: translate them now (the page-wide apply ran before)
+    if (window.i18n && typeof window.i18n.apply === 'function') window.i18n.apply(modal);
     titleEl = modal.querySelector('#benchd-title');
     subEl = modal.querySelector('#benchd-sub');
     bodyEl = modal.querySelector('#benchd-body');
@@ -332,10 +387,7 @@
         ctx.lineTo(pts[pts.length - 1][0], padT + gh);
         ctx.lineTo(pts[0][0], padT + gh);
         ctx.closePath();
-        const grad = ctx.createLinearGradient(0, padT, 0, padT + gh);
-        grad.addColorStop(0, se.color + '33');
-        grad.addColorStop(1, se.color + '00');
-        ctx.fillStyle = grad;
+        ctx.fillStyle = _ui().areaFill(ctx, padT, padT + gh, se.color, '33');
         ctx.fill();
       }
     });
@@ -370,7 +422,7 @@
     g.series.forEach((se) => {
       const v = s[se.key]; if (v == null) return;
       const cy = g.Y(v);
-      ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      ctx.beginPath(); _ui().dot(ctx, cx, cy, 3.5);
       ctx.fillStyle = se.color; ctx.fill();
       ctx.lineWidth = 1.5; ctx.strokeStyle = _cv('--bg', '#0b0d10'); ctx.stroke();
     });
@@ -421,7 +473,8 @@
   function chartConfigs(isGpu) {
     const accent = _cv('--accent', '#f25c3d');
     const accent2 = _cv('--accent2', '#3da0f2');
-    const green = '#4cc38a';
+    // third series: green, or what the theme puts in --chart-3 (New UI: neutral ink)
+    const green = _cv('--chart-3', '#4cc38a');
     if (isGpu) {
       return [
         { title: _t('bench.detail.chart_gpu_temp'), unit: '°C',
@@ -560,6 +613,80 @@
       `<div class="bench-detail-cell wide"><label>${_esc(l)}</label><b>${_esc(v)}</b></div>`).join('')}</div>`;
   }
 
+  /* ============================================================
+     Verdict (STABLE / THROTTLING / HEADROOM) and CPU sub-tests
+     The verdict is computed by benchmarks.compute_verdict (Python, tested);
+     here it is only presented. Neutral except THROTTLING (amber; red if critical).
+     ============================================================ */
+  const VERDICT_KEYS = { stable: 'stable', throttling: 'throttling', headroom: 'headroom' };
+  const GHZ_PARAMS = { clock_low: ['value', 'max'] };
+
+  function fmtNum(v, d) {
+    if (v == null || Number.isNaN(Number(v))) return '--';
+    if (Number.isInteger(v)) return String(v);
+    const s = Number(v).toFixed(d == null ? 1 : d);
+    return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+  }
+
+  function reasonParams(r) {
+    const ghz = GHZ_PARAMS[r.code] || [];
+    const out = {};
+    Object.keys(r).forEach((k) => {
+      if (k === 'code') return;
+      const v = r[k];
+      if (k === 'sensor') out[k] = String(v).toUpperCase();
+      else if (typeof v === 'number') out[k] = fmtNum(v, ghz.includes(k) ? 2 : 1);
+      else out[k] = String(v);
+    });
+    return out;
+  }
+
+  function reasonText(r) {
+    return _t('bench.v.r.' + r.code, reasonParams(r));
+  }
+
+  function verdictBlock(item) {
+    const v = item && item.verdict;
+    if (!v || typeof v !== 'object') return '';
+    const name = VERDICT_KEYS[v.verdict] || 'none';
+    const cls = v.verdict === 'throttling' ? (v.severity === 'crit' ? ' is-crit' : ' is-warn') : '';
+    const reasons = (Array.isArray(v.reasons) ? v.reasons : []).filter((r) => r && r.code)
+      .map((r) => `<li>${_esc(reasonText(r))}</li>`).join('');
+    return `<section class="benchd-verdict${cls}" data-verdict="${_esc(name)}">
+        <div class="benchd-verdict-head"><span class="benchd-verdict-k">${_esc(_t('bench.v.title'))}</span><b class="benchd-verdict-v">${_esc(_t('bench.v.' + name))}</b></div>
+        <p class="benchd-verdict-x">${_esc(_t('bench.v.explain_' + name))}</p>
+        ${reasons ? `<ul class="benchd-verdict-r">${reasons}</ul>` : ''}
+        <p class="benchd-note">${_esc(_t('bench.v.thresholds_note'))}</p>
+      </section>`;
+  }
+
+  function fmtRate(v, unit) {
+    if (v == null) return '--';
+    if (unit === 'iter/s' && v >= 1e6) return `${fmtNum(v / 1e6, 1)} M ${unit}`;
+    return `${fmtNum(Math.round(v), 0)} ${unit || ''}`.trim();
+  }
+
+  /* Table group (P / E / all) × type (integer / float / bulk), values per thread. */
+  function splitBlock(item) {
+    const sp = item && item.cpu_split;
+    if (!sp || !Array.isArray(sp.groups) || !sp.groups.length) return '';
+    const kinds = Array.isArray(sp.kinds) ? sp.kinds : [];
+    const th = [_t('bench.split.col_group'), _t('bench.split.col_threads')]
+      .concat(kinds.map((k) => _t('bench.split.kind_' + k)))
+      .map((h) => `<th>${_esc(h)}</th>`).join('');
+    const rows = sp.groups.slice(0, 10).map((g) => {
+      const res = g.results || {};
+      const name = _t('bench.split.group_' + g.name) + (g.pinned ? '' : ` (${_t('bench.split.unpinned')})`);
+      const cells = kinds.map((k) => `<td>${_esc(fmtRate((res[k] || {}).per_thread, (res[k] || {}).unit))}</td>`).join('');
+      return `<tr><th scope="row">${_esc(name)}</th><td>${_esc(`${g.threads ?? '--'} · ${g.cpus || ''}`)}</td>${cells}</tr>`;
+    }).join('');
+    const avx = sp.avx && sp.avx.measured ? '' : `<p class="benchd-note">${_esc(_t('bench.split.avx_note'))}</p>`;
+    return `<h4 class="benchd-h4">${_esc(_t('bench.split.title'))}</h4>
+      <div class="benchd-table-wrap"><table class="benchd-table benchd-split"><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="benchd-note">${_esc(_t('bench.split.note', { seconds: sp.seconds ?? '--', warmup: sp.warmup_seconds ?? '--', elapsed: fmtNum(sp.elapsed_s, 1) }))}</p>
+      ${avx}`;
+  }
+
   /* Condiciones del run (hardware, energía, perfiles, térmica de arranque). */
   function conditionsBlock(item) {
     const c = item.conditions;
@@ -672,11 +799,13 @@
     }
 
     bodyEl.innerHTML = `
+      ${verdictBlock(item)}
       ${eventsHtml}
       ${chartsHtml}
       <h4 class="benchd-h4">${_esc(_t('bench.detail.summary_h4'))}</h4>
       ${statsGrid(item, isGpu)}
       ${scoreGrid(item)}
+      ${splitBlock(item)}
       ${statsTable(item, isGpu)}
       ${conditionsBlock(item)}
     `;
@@ -693,5 +822,5 @@
     });
   }
 
-  window.RogBenchDetail = { open, close, buildExport, exportItem };
+  window.RogBenchDetail = { open, close, buildExport, exportItem, verdictBlock, splitBlock, reasonText, fmtNum, fmtRate };
 })();

@@ -44,6 +44,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import gpu, hwmon
+
 # ---------------------------------------------------------------------------
 # Constants / paths
 # ---------------------------------------------------------------------------
@@ -194,9 +196,11 @@ def _load_custom_profile() -> dict | None:
     custom = config_dir / "device.json"
     try:
         with open(custom) as fh:
-            return json.load(fh)
+            data = json.load(fh)
     except (OSError, json.JSONDecodeError):
         return None
+    # Solo un objeto es un perfil; una lista/número/texto hacía fallar `.get` aguas abajo.
+    return data if isinstance(data, dict) else None
 
 
 def _canonical_profile(profile: str | None) -> str | None:
@@ -234,6 +238,15 @@ def _safe_clamp(value: int, lo, hi) -> int:
 _CLOCK_FALLBACK_BOUNDS = {"base_clock_offset": (-200, 200), "mem_clock_offset": (-500, 1000)}
 
 
+def _entry_controls(entry: dict | None) -> list[dict]:
+    """Controles bien formados (dict con 'key') de un perfil; device.json lo edita
+    el usuario, así que lo que no encaje se descarta en vez de romper la lectura."""
+    controls = (entry or {}).get("controls")
+    if not isinstance(controls, list):
+        return []
+    return [c for c in controls if isinstance(c, dict) and c.get("key")]
+
+
 def _validation_bounds(entry: dict | None) -> dict[str, tuple]:
     """Min/max seguro por clave, de la MISMA fuente que usa la UI.
 
@@ -243,7 +256,7 @@ def _validation_bounds(entry: dict | None) -> dict[str, tuple]:
     rango vivo del firmware) sigue siendo la autoridad final.
     """
     bounds: dict[str, tuple] = {}
-    for ctrl in (entry or {}).get("controls", []):
+    for ctrl in _entry_controls(entry):
         key = ctrl.get("key")
         attr = ctrl.get("attr")
         lo = _read_int_attr(attr, "min_value") if attr else None
@@ -346,10 +359,21 @@ def _load_baseline() -> dict:
     try:
         with open(_baseline_path()) as fh:
             data = json.load(fh)
-        vals = data.get("values", {}) if isinstance(data, dict) else {}
-        return {k: int(v) for k, v in vals.items() if isinstance(v, (int, float))}
     except (OSError, json.JSONDecodeError, ValueError):
         return {}
+    # Archivo editable a mano: "values" que no sea objeto, o un número infinito
+    # (1e999 -> inf), no deben tumbar el snapshot; se ignoran.
+    vals = data.get("values") if isinstance(data, dict) else None
+    if not isinstance(vals, dict):
+        return {}
+    out: dict[str, int] = {}
+    for k, v in vals.items():
+        if isinstance(v, (int, float)):
+            try:
+                out[k] = int(v)
+            except (ValueError, OverflowError):
+                pass
+    return out
 
 
 def _save_baseline(values: dict) -> None:
@@ -378,7 +402,7 @@ def _controls_from_profile(entry: dict, wayland: bool,
     controls are now writable:True regardless of session type.
     """
     controls = []
-    for ctrl in entry.get("controls", []):
+    for ctrl in _entry_controls(entry):
         key = ctrl["key"]
         attr = ctrl.get("attr")
 
@@ -401,6 +425,7 @@ def _controls_from_profile(entry: dict, wayland: bool,
             "default": live_default if live_default is not None else ctrl.get("default"),
             "writable": ctrl.get("writable", False),
             "reason": ctrl.get("reason"),
+            "reason_code": None,
         }
 
         # GPU clock offsets: inject NVML-live data and enable writable.
@@ -424,6 +449,7 @@ def _controls_from_profile(entry: dict, wayland: bool,
                 # NVML unavailable: show locked with explanation
                 c["writable"] = False
                 c["nvml_ok"] = False
+                c["reason_code"] = "nvml_unavailable"
                 c["reason"] = (
                     "NVML unavailable (is the NVIDIA driver loaded?). "
                     "Restart the app when the driver is active."
@@ -470,7 +496,8 @@ def _auto_profile(db: dict, wayland: bool) -> dict:
 class PowerControl:
     """Read-only sensor + write-via-script power/clock control backend."""
 
-    def __init__(self):
+    def __init__(self, enabled: bool = True):
+        self.enabled = enabled
         self._cache: dict | None = None
         self._cache_ts: float = 0.0
 
@@ -667,8 +694,13 @@ class PowerControl:
         wayland = _is_wayland()
         product = _dmi_product()
 
-        # Read NVML offsets once (unprivileged; works in Wayland).
-        nvml_data = _read_nvml_offsets()
+        # NVML init can wake a suspended dGPU. Only probe confirmed-active PCI
+        # devices, using the same read-only runtime_status source as GpuReader.
+        nvml_data = None
+        if self.enabled:
+            devices = gpu._nvidia_pci()
+            if devices and all(hwmon.read_str(p / "power/runtime_status") == "active" for p in devices):
+                nvml_data = _read_nvml_offsets()
 
         # Check for custom user override first.
         custom = _load_custom_profile()

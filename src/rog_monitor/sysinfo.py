@@ -7,6 +7,7 @@ import shutil
 import time
 
 from . import hwmon
+from .disk_depth import DiskTemps, TrimReader, normalize_self_test
 
 # ---------------------------------------------------------------------------
 # DMI / motherboard info (root-free, /sys/class/dmi/id/)
@@ -83,7 +84,36 @@ def _diskstats(proc: str = "/proc") -> dict[str, tuple]:
                                      int(fields[7]), int(fields[9]), ticks)
     except (OSError, ValueError, IndexError):
         pass
-    return result
+    return _fold_multipath(result)
+
+
+# Hidden per-path disk of native NVMe multipath: nvme<subsys>c<ctrl>n<ns>. Its namespace
+# head is nvme<subsys>n<ns>, the device that is partitioned and mounted.
+_NVME_PATH_RE = re.compile(r"(nvme\d+)c\d+(n\d+)$")
+
+
+def _fold_multipath(stats: dict[str, tuple]) -> dict[str, tuple]:
+    """Native NVMe multipath (Fedora and Fedora-based images turn it on) accounts I/O on
+    the hidden path disks (nvme0c0n1); the head (nvme0n1) can stay at zero when the
+    kernel keeps iostats off on it. Then the head gets the sum of its paths, so the
+    mounted disk shows its real rates. A head with its own counters is left as is (no
+    double count). The path entries are dropped: they are not separate disks."""
+    paths: dict[str, list[tuple]] = {}
+    for name, values in stats.items():
+        m = _NVME_PATH_RE.match(name)
+        if m:
+            paths.setdefault(m.group(1) + m.group(2), []).append(values)
+    if not paths:
+        return stats
+    out = {name: v for name, v in stats.items() if not _NVME_PATH_RE.match(name)}
+    for head, rows in paths.items():
+        own = out.get(head)
+        if own is not None and any(own[:4]):
+            continue
+        ticks = [r[4] for r in rows if r[4] is not None]
+        out[head] = (*(sum(r[i] for r in rows) for i in range(4)),
+                     max(ticks) if ticks else None)
+    return out
 
 
 def _io_rates(prev: tuple | None, cur: tuple | None, dt: float | None) -> dict:
@@ -118,7 +148,7 @@ def _whole_disks(sys_root: str = "/sys") -> list[str]:
     loop/ram/zram/dm/md/ópticos."""
     try:
         return [n for n in sorted(os.listdir(f"{sys_root}/block"))
-                if not n.startswith(_VIRTUAL_PREFIXES)]
+                if not n.startswith(_VIRTUAL_PREFIXES) and not _NVME_PATH_RE.match(n)]
     except OSError:
         return []
 
@@ -252,6 +282,10 @@ def smart_cached(entry, now: float | None = None) -> dict | None:
         "media_errors": _num_or_none(entry.get("media_errors")),
         "critical_warning": _num_or_none(entry.get("critical_warning")),
         "err": err if isinstance(err, str) else None,
+        # Additive (v22): old caches do not have them -> None
+        "power_cycles": _num_or_none(entry.get("power_cycles")),
+        "self_test": normalize_self_test(entry.get("self_test"),
+                                         _num_or_none(entry.get("power_on_hours"))),
     }
 
 
@@ -265,18 +299,60 @@ def smart_info(block_dev: str, cache: dict, now: float | None = None) -> dict:
     }
 
 
+def _live_temp_fallback(disk: dict) -> None:
+    """`temp` is the live sensor of THIS disk. When the controller map has none, the
+    per-disk hwmon found under /sys/block/<dev>/device (DiskTemps) is used; a SMART-cache
+    value is not live, so it stays only in temp_info."""
+    info = disk.get("temp_info") or {}
+    if disk.get("temp") is None and info.get("source") in ("hwmon", "drivetemp"):
+        disk["temp"] = info.get("c")
+
+
+def _ctrl_temps_for(block_dev: str, temp, temps: dict) -> dict:
+    """Controller temperatures as DiskTemps.info() reads them (by the namespace's name:
+    nvme0n1 -> nvme0) with this disk's own matched sensor in that slot. With native
+    multipath nvme0n1 can hang off controller nvme1, so the name alone would give the
+    other disk's temperature."""
+    m = re.match(r"(nvme\d+)n\d+$", block_dev)
+    if not m or temp is None:
+        return temps
+    return {**temps, m.group(1): temp}
+
+
+def _nvme_hwmon_controllers(dev) -> list[str]:
+    """Controller names (nvme0) an NVMe hwmon chip belongs to, matched by device and
+    never by position. Current kernels hang the chip off the controller (device ->
+    .../nvme/nvme0); older ones hang it off the PCI function (device -> 0000:03:00.0),
+    whose nvme/ directory lists the controller."""
+    target = os.path.realpath(os.path.join(dev, "device"))
+    name = os.path.basename(target)
+    if re.match(r"nvme\d+$", name):
+        return [name]
+    try:
+        return sorted(n for n in os.listdir(os.path.join(target, "nvme"))
+                      if re.match(r"nvme\d+$", n))
+    except OSError:
+        return [name]
+
+
 class SysReader:
     def __init__(self, chips: dict, proc_root: str = "/proc", sys_root: str = "/sys"):
         # proc_root/sys_root se inyectan en los tests (tests/fixtures/proc/...)
         self.proc, self.sys = proc_root, sys_root
         self.nvme_devs = chips.get("nvme", [])
-        self._net_last = self._net_bytes()
+        self.drivetemp_devs = chips.get("drivetemp", [])
+        # None = /proc/net/dev ilegible: sin base no hay tasa (N-DEF-02)
+        self._net_last = self._net_bytes(f"{self.proc}/net/dev")
         self._net_ts = time.monotonic()
         # I/O rate tracking: {block_dev: (reads, sectors_r, writes, sectors_w, io_ticks)}
         self._io_last = _diskstats(self.proc)
         self._io_ts = time.monotonic()
+        # Disk depth: temperature of every disk and TRIM (TTL 10 min)
+        self.disk_temps = DiskTemps(self.sys)
+        self.trim = TrimReader(self.proc, self.sys)
 
-    REAL_FS = {"ext4", "ext3", "btrfs", "xfs", "f2fs", "vfat", "exfat", "ntfs", "ntfs3"}
+    REAL_FS = {"ext4", "ext3", "btrfs", "xfs", "f2fs", "vfat", "exfat", "ntfs", "ntfs3",
+               "bcachefs", "jfs", "reiserfs", "fuseblk"}
 
     # a device can be mounted many times (ostree: /sysroot, /etc, /var, ...);
     # pick the most user-meaningful mountpoint
@@ -298,18 +374,56 @@ class SysReader:
         return prev, io_now, dt
 
     def _nvme_temp_by_ctrl(self) -> dict[str, float]:
-        """{'nvme0': °C} desde hwmon (Composite). Un NVMe sin sensor no aparece."""
+        """{'nvme0': °C, 'sda': °C} from hwmon: NVMe (Composite) per controller and
+        SATA/SAS with the `drivetemp` module per disk. Without a sensor it does not appear."""
         out = {}
         for dev in self.nvme_devs:
             temp = hwmon.temps(dev).get("Composite")
             if temp is not None:
-                out[os.path.basename(os.path.realpath(dev / "device"))] = temp
+                for ctrl in _nvme_hwmon_controllers(dev):
+                    out[ctrl] = temp
+        for dev in self.drivetemp_devs:
+            temp = next(iter(hwmon.temps(dev).values()), None)
+            if temp is None:
+                continue
+            try:  # hwmonN/device -> SCSI device, which contains block/sdX
+                names = os.listdir(os.path.join(os.path.realpath(dev / "device"), "block"))
+            except OSError:
+                continue
+            for name in names:
+                out[name] = temp
         return out
 
-    @staticmethod
-    def _temp_for(block_dev: str, temps: dict[str, float]) -> float | None:
+    def _nvme_controllers(self, block_dev: str) -> list[str]:
+        """NVMe controllers (nvmeN) of a namespace. With native multipath
+        (Fedora and others turn it on) nvme0n1 can hang off nvme1: it is read from sysfs and
+        the name is only the last resort."""
+        base = f"{self.sys}/block/{block_dev}"
+        ctrls = []
+        try:  # multipath head: multipath/nvme<subsys>c<ctrl>n<ns>
+            for entry in sorted(os.listdir(f"{base}/multipath")):
+                m = re.match(r"nvme\d+c(\d+)n\d+$", entry)
+                if m:
+                    ctrls.append(f"nvme{m.group(1)}")
+        except OSError:
+            pass
+        name = os.path.basename(os.path.realpath(f"{base}/device"))
+        if re.match(r"nvme\d+$", name):
+            ctrls.append(name)
         m = re.match(r"(nvme\d+)n\d+$", block_dev)
-        return temps.get(m.group(1)) if m else None
+        if m:
+            ctrls.append(m.group(1))
+        return ctrls
+
+    def _temp_for(self, block_dev: str, temps: dict[str, float]) -> float | None:
+        if block_dev in temps:  # SATA with drivetemp
+            return temps[block_dev]
+        if not block_dev.startswith("nvme"):
+            return None
+        for ctrl in self._nvme_controllers(block_dev):
+            if ctrl in temps:
+                return temps[ctrl]
+        return None
 
     def _removable(self, block_dev: str) -> bool:
         try:
@@ -399,11 +513,18 @@ class SysReader:
             })
         return out
 
+    # Intervalo mínimo para una tasa de red fiable (igual que _io_tick): una lectura
+    # casi inmediata a la anterior (1.er tick de la TUI tras construir) daría picos
+    # absurdos al dividir por ~ms.
+    NET_MIN_DT = 0.05
+
     @staticmethod
-    def _net_bytes() -> tuple[int, int]:
+    def _net_bytes(path: str = "/proc/net/dev") -> tuple[int, int] | None:
+        """(rx, tx) en bytes sumando las interfaces salvo `lo`, o None si no se pudo
+        leer/parsear (N-DEF-02: ilegible no es «0 bytes»)."""
         rx = tx = 0
         try:
-            with open("/proc/net/dev") as fh:
+            with open(path) as fh:
                 for line in fh.readlines()[2:]:
                     iface, _, data = line.partition(":")
                     if iface.strip() == "lo":
@@ -412,28 +533,62 @@ class SysReader:
                     rx += int(fields[0])
                     tx += int(fields[8])
         except (OSError, ValueError, IndexError):
-            pass
+            return None
         return rx, tx
+
+    def _net_rates(self) -> tuple[float | None, float | None]:
+        """(rx, tx) en bytes/s, o (None, None) sin dato fiable: /proc/net/dev ilegible
+        (se conserva la base: al volver se mide sobre el intervalo completo), sin base
+        todavía (la lectura actual pasa a ser la base) o intervalo < NET_MIN_DT (la
+        base no avanza). Un contador que baja (interfaz recreada) da 0, nunca negativo."""
+        now = time.monotonic()
+        cur = self._net_bytes(f"{self.proc}/net/dev")
+        if cur is None:
+            return None, None
+        if self._net_last is None:
+            self._net_last, self._net_ts = cur, now
+            return None, None
+        dt = now - self._net_ts
+        if dt < self.NET_MIN_DT:
+            return None, None
+        rates = (max(0, cur[0] - self._net_last[0]) / dt,
+                 max(0, cur[1] - self._net_last[1]) / dt)
+        self._net_last, self._net_ts = cur, now
+        return rates
 
     def read(self) -> dict:
         mem = _meminfo(self.proc)
-        total = mem.get("MemTotal", 0)
-        buffers = mem.get("Buffers", 0)
-        # igual que `free`: caché = Cached + SReclaimable (Buffers aparte)
-        cached = mem.get("Cached", 0) + mem.get("SReclaimable", 0)
-        # usado = total - DISPONIBLE (no total - libre: la caché es recuperable);
-        # kernels sin MemAvailable: estimación libre+buffers+caché
-        avail = mem.get("MemAvailable", mem.get("MemFree", 0) + buffers + cached)
-        swap_total = mem.get("SwapTotal", 0)
-        swap_free = mem.get("SwapFree", 0)
+        gib = 1024 * 1024  # kB -> GiB
+        total = mem.get("MemTotal")
+        ram = dict.fromkeys(("ram_total_gb", "ram_used_gb", "ram_percent",
+                             "ram_available_gb", "ram_buffers_gb", "ram_cached_gb"))
+        if total:  # sin MemTotal (meminfo ilegible) la RAM es null, no 0 (N-DEF-02)
+            buffers = mem.get("Buffers", 0)
+            # igual que `free`: caché = Cached + SReclaimable (Buffers aparte)
+            cached = mem.get("Cached", 0) + mem.get("SReclaimable", 0)
+            # usado = total - DISPONIBLE (no total - libre: la caché es recuperable);
+            # kernels sin MemAvailable: estimación libre+buffers+caché
+            avail = mem.get("MemAvailable", mem.get("MemFree", 0) + buffers + cached)
+            ram = {
+                "ram_total_gb": total / gib,
+                "ram_used_gb": (total - avail) / gib,
+                "ram_percent": round((total - avail) * 100 / total),
+                "ram_available_gb": avail / gib,
+                "ram_buffers_gb": buffers / gib,
+                "ram_cached_gb": cached / gib,
+            }
+        swap = dict.fromkeys(("swap_used_gb", "swap_total_gb", "swap_percent"))
+        if "SwapTotal" in mem:  # 0 es un valor real (sin swap); ausente = ilegible
+            swap_total = mem["SwapTotal"]
+            swap_used = swap_total - mem.get("SwapFree", 0)
+            swap = {
+                "swap_used_gb": swap_used / gib,
+                "swap_total_gb": swap_total / gib,
+                # None sin swap (0/0 no es un 0 % real)
+                "swap_percent": round(swap_used * 100 / swap_total) if swap_total else None,
+            }
 
-        now = time.monotonic()
-        rx, tx = self._net_bytes()
-        dt = max(now - self._net_ts, 0.001)
-        # contador que baja (interfaz caída/recreada, wrap): 0, nunca una tasa negativa
-        rx_rate = max(0, rx - self._net_last[0]) / dt
-        tx_rate = max(0, tx - self._net_last[1]) / dt
-        self._net_last, self._net_ts = (rx, tx), now
+        rx_rate, tx_rate = self._net_rates()
 
         temps = self._nvme_temp_by_ctrl()
         io = self._io_tick()
@@ -442,12 +597,23 @@ class SysReader:
         smart_cache = _read_smart_file(smart_cache_path())
         for d in disks:
             d.update(smart_info(d["block_dev"], smart_cache))
+            ctrl_temps = _ctrl_temps_for(d["block_dev"], d.get("temp"), temps)
+            d["temp_info"] = self.disk_temps.info(d["block_dev"], ctrl_temps, d["smart_cached"])
+            _live_temp_fallback(d)
         for d in disk_io:
             d.update(smart_info(d["dev"], smart_cache))
+            ctrl_temps = _ctrl_temps_for(d["dev"], d.get("temp"), temps)
+            d["temp_info"] = self.disk_temps.info(d["dev"], ctrl_temps, d["smart_cached"])
+            _live_temp_fallback(d)
+        try:
+            trim = self.trim.read()
+        except Exception:  # noqa: BLE001 - TRIM is informational: it never takes down `sys`
+            trim = None
 
-        nvme_temps = []
+        nvme_temps = []  # old list (NVMe only); the read above is reused
         for dev in self.nvme_devs:
-            temp = hwmon.temps(dev).get("Composite")
+            ctrls = _nvme_hwmon_controllers(dev)
+            temp = temps.get(ctrls[0]) if ctrls else None
             if temp is not None:
                 nvme_temps.append(temp)
 
@@ -455,29 +621,27 @@ class SysReader:
             with open(f"{self.proc}/uptime") as fh:
                 uptime = float(fh.read().split()[0])
         except (OSError, ValueError):
-            uptime = 0.0
+            uptime = None  # ilegible: null, no «recién arrancado» (N-DEF-02)
+
+        try:
+            load = os.getloadavg()
+        except OSError:  # N-DEF-11: solo `load` queda sin dato, no cae todo `sys`
+            load = None
 
         return {
-            "ram_total_gb": total / 1024 / 1024,
-            "ram_used_gb": (total - avail) / 1024 / 1024,
-            "ram_percent": round((total - avail) * 100 / total) if total else 0,
-            "ram_available_gb": avail / 1024 / 1024,
-            "ram_buffers_gb": buffers / 1024 / 1024,
-            "ram_cached_gb": cached / 1024 / 1024,
-            "swap_used_gb": (swap_total - swap_free) / 1024 / 1024,
-            "swap_total_gb": swap_total / 1024 / 1024,
-            # None sin swap (0/0 no es un 0 % real)
-            "swap_percent": (round((swap_total - swap_free) * 100 / swap_total)
-                             if swap_total else None),
-            "rx_mbps": rx_rate * 8 / 1_000_000,
-            "tx_mbps": tx_rate * 8 / 1_000_000,
+            **ram,
+            **swap,
+            # Mbit/s; None sin tasa fiable (ver _net_rates)
+            "rx_mbps": None if rx_rate is None else rx_rate * 8 / 1_000_000,
+            "tx_mbps": None if tx_rate is None else tx_rate * 8 / 1_000_000,
             "disks": disks,
             "disk_io": disk_io,
             "nvme_temps": nvme_temps,
             "smart_block_devices": _smart_block_devices(self.sys),
-            "load": os.getloadavg(),
+            "trim": trim,
+            "load": load,
             "uptime_s": uptime,
-            "uptime_h": uptime / 3600,
+            "uptime_h": None if uptime is None else uptime / 3600,
             "dmi": get_dmi(),
         }
 

@@ -17,6 +17,9 @@ from .config import CONFIG_DIR, backup_corrupt, write_atomic
 
 AURA_FILE = CONFIG_DIR / "aura.json"
 HEX_RE = re.compile(r"^[0-9a-fA-F]{6}$")
+# Zona de asusctl (--zone): alfanumérica, sin espacios ni «-» inicial para que
+# nunca se interprete como otra opción del CLI.
+ZONE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
 BRIGHTNESS_LEVELS = ["off", "low", "med", "high"]
 SPEED_LEVELS = ["low", "med", "high"]
 DIRECTIONS = ["up", "down", "left", "right"]
@@ -135,6 +138,54 @@ DEFAULTS = {
 # only visible in its text output. These markers mean "it did not apply".
 FAILURE_MARKERS = ("not supported", "error:", "failed", "no such")
 
+# Basic keyboard zones according to asusd (AuraZone, D-Bus property
+# SupportedBasicZones): 0=None (whole keyboard), 1..4=Key1..Key4 (left to
+# right), 5=Logo, 6/7=light bar. Music mode by zones ONLY uses Key1..Key4
+# and only if asusctl also accepts `--zone` in `aura effect static`. The token
+# passed to `--zone` is the zone number ("1".."4"), the form documented by
+# the asusctl help ("e.g, 0, 1, one, logo"). Any other value is ignored:
+# a zone that asusd did not announce is never sent.
+KEY_ZONE_NUMS = (1, 2, 3, 4)
+
+
+def _parse_dbus_uint_array(out: str) -> list[int] | None:
+    """Parse `busctl get-property` output of type `au` ("au 3 1 2 3").
+
+    Returns the list of numbers, or None if the output does not have that shape (different
+    type, count that does not add up): when in doubt, nothing.
+    """
+    toks = (out or "").split()
+    if len(toks) < 2 or toks[0] != "au" or not all(t.isdigit() for t in toks[1:]):
+        return None
+    nums = [int(t) for t in toks[1:]]
+    if nums[0] != len(nums) - 1:
+        return None
+    return nums[1:]
+
+
+def zone_support(zone_nums: list[int] | None, static_help: str | None) -> dict:
+    """Decides whether music mode can address zones (pure function).
+
+    - zone_nums: numbers from SupportedBasicZones (None = asusd did not answer).
+    - static_help: output of `asusctl aura effect static --help` (None = not available).
+    Needs >= 2 zones Key1..Key4 AND `--zone` in the help; otherwise a single zone
+    (the usual behaviour) with a reason_code for the UI.
+    """
+    keys = sorted({n for n in (zone_nums or []) if n in KEY_ZONE_NUMS})
+    if zone_nums is None:
+        reason = "zones_unknown"
+    elif static_help is None or "--zone" not in static_help.lower():
+        reason = "zone_flag_missing"
+    elif len(keys) < 2:
+        reason = "single_zone"
+    else:
+        reason = None
+    if reason:
+        return {"supported": False, "count": 1, "ids": [], "reason_code": reason}
+    return {"supported": True, "count": len(keys), "ids": [str(n) for n in keys],
+            "reason_code": None}
+
+
 # asusctl `aura effect` subcommands listed in AuraModeNum order (9 is unused).
 MODE_NUM_TO_ID = {
     0: "static", 1: "breathe", 2: "rainbow-cycle", 3: "rainbow-wave",
@@ -237,13 +288,33 @@ def _find_binary(candidates: list[str]) -> str | None:
 def _load_store() -> dict:
     try:
         with open(AURA_FILE) as fh:
-            return _merge(DEFAULTS, json.load(fh))
+            loaded = json.load(fh)
     except OSError:
         return copy.deepcopy(DEFAULTS)
     except ValueError:
         # JSON ilegible: respaldar antes de que un guardado lo pise con defaults
         backup_corrupt(AURA_FILE)
         return copy.deepcopy(DEFAULTS)
+    if not isinstance(loaded, dict):
+        # JSON válido pero de otra forma ([], null, 3...): igual que ilegible
+        backup_corrupt(AURA_FILE)
+        return copy.deepcopy(DEFAULTS)
+    store = _merge(DEFAULTS, loaded)
+    # aura.json se edita a mano: lo que no tenga la forma esperada se descarta
+    # para que perfiles/arranque no revienten iterando basura.
+    profiles = store.get("profiles")
+    store["profiles"] = [
+        p for p in profiles if isinstance(p, dict) and isinstance(p.get("name"), str)
+    ] if isinstance(profiles, list) else []
+    unsupported = store.get("unsupported_effects")
+    store["unsupported_effects"] = (
+        [e for e in unsupported if isinstance(e, str)] if isinstance(unsupported, list) else []
+    )
+    if not isinstance(store.get("startup_profile"), str):
+        store["startup_profile"] = None
+    if not isinstance(store.get("last_applied"), dict):
+        store["last_applied"] = {}
+    return store
 
 
 def _save_store(data: dict) -> bool:
@@ -255,33 +326,48 @@ def _save_store(data: dict) -> bool:
         return False
 
 
+def _text_field(raw: dict, key: str, default: str, label: str) -> str:
+    """Campo de texto del payload; un valor que no sea str es un ValueError, no un AttributeError."""
+    value = raw.get(key) or default
+    if not isinstance(value, str):
+        raise ValueError(f"{label}: {value!r}")
+    return value.strip()
+
+
 def _normalize_colour(value: str | None, fallback: str = "ff5500") -> str:
-    text = (value or fallback).strip().lstrip("#").lower()
+    value = value or fallback
+    if not isinstance(value, str):
+        raise ValueError(f"invalid color: {value!r}")
+    text = value.strip().lstrip("#").lower()
     if not HEX_RE.fullmatch(text):
         raise ValueError(f"invalid color: {value!r}")
     return text
 
 
 def _normalize_state(raw: dict) -> dict:
-    effect = (raw.get("effect") or "static").strip()
+    if not isinstance(raw, dict):
+        raise ValueError(f"state must be an object, got {type(raw).__name__}")
+    effect = _text_field(raw, "effect", "static", "unsupported effect")
     if effect not in EFFECT_META:
         raise ValueError(f"unsupported effect: {effect}")
 
     meta = EFFECT_META[effect]
-    brightness = (raw.get("brightness") or "high").strip().lower()
+    brightness = _text_field(raw, "brightness", "high", "invalid brightness").lower()
     if brightness not in BRIGHTNESS_LEVELS:
         raise ValueError(f"invalid brightness: {brightness}")
 
     state = {
-        "driver": (raw.get("driver") or "asus").strip().lower(),
+        "driver": _text_field(raw, "driver", "asus", "unsupported driver").lower(),
         "effect": effect,
         "brightness": brightness,
         "colour": _normalize_colour(raw.get("colour")),
         "colour2": _normalize_colour(raw.get("colour2"), "000000"),
-        "speed": (raw.get("speed") or "med").strip().lower(),
-        "direction": (raw.get("direction") or "right").strip().lower(),
-        "zone": (raw.get("zone") or "").strip() or None,
+        "speed": _text_field(raw, "speed", "med", "invalid speed").lower(),
+        "direction": _text_field(raw, "direction", "right", "invalid direction").lower(),
+        "zone": _text_field(raw, "zone", "", "invalid zone") or None,
     }
+    if state["zone"] is not None and not ZONE_RE.fullmatch(state["zone"]):
+        raise ValueError(f"invalid zone: {state['zone']!r}")
 
     if state["driver"] not in ("asus", "openrgb"):
         raise ValueError(f"unsupported driver: {state['driver']}")
@@ -400,22 +486,50 @@ class AuraManager:
             caps = dict(caps, **override)
         return caps
 
+    @staticmethod
+    def _aura_dbus_path() -> str | None:
+        """D-Bus path of the Aura keyboard in asusd (read-only, no root)."""
+        ok, out = _run(
+            ["busctl", "--system", "tree", "xyz.ljones.Asusd"], timeout=2.0)
+        if not ok:
+            return None
+        for line in out.splitlines():
+            match = re.search(r"/xyz/ljones/aura/[A-Za-z0-9_]+", line)
+            if match:
+                return match.group(0)
+        return None
+
+    def _zone_support(self) -> dict:
+        """Zones that music mode can address (reads only).
+
+        busctl get-property SupportedBasicZones + `asusctl aura effect static
+        --help`; writes nothing to the keyboard.
+        """
+        if not self.asusctl:
+            return zone_support(None, None)
+        path = self._aura_dbus_path()
+        nums = None
+        if path:
+            ok, out = _run([
+                "busctl", "--system", "get-property", "xyz.ljones.Asusd", path,
+                "xyz.ljones.Aura", "SupportedBasicZones",
+            ], timeout=2.0)
+            nums = _parse_dbus_uint_array(out) if ok else None
+        if nums is None:
+            return zone_support(None, None)
+        # The asusctl help does not change while the app runs: it is read once.
+        if getattr(self, "_static_help", False) is False:
+            ok, help_text = _run([self.asusctl, "aura", "effect", "static", "--help"], timeout=3.0)
+            self._static_help = help_text if ok else None
+        return zone_support(nums, self._static_help)
+
     def _supported_effect_ids(self) -> set[str] | None:
         """Effect ids the keyboard firmware actually accepts, via asusd D-Bus.
 
         Returns None when asusd can't be queried, so callers keep the full
         list and fall back to learn-on-failure.
         """
-        ok, out = _run(
-            ["busctl", "--system", "tree", "xyz.ljones.Asusd"], timeout=2.0)
-        if not ok:
-            return None
-        path = None
-        for line in out.splitlines():
-            match = re.search(r"/xyz/ljones/aura/[A-Za-z0-9_]+", line)
-            if match:
-                path = match.group(0)
-                break
+        path = self._aura_dbus_path()
         if not path:
             return None
         ok, out = _run([
@@ -517,11 +631,15 @@ class AuraManager:
         mode_grid = []
         for tile in MODE_GRID_DEFINITION:
             tile_id = tile["id"]
+            reason_code = None
             if tile["kind"] == "hardware":
                 hw = tile["hw_id"]
                 # supported when hw_id appears in the hardware's available effects
                 tile_supported = hw is not None and hw in hw_ids_available
                 reason = tile["reason"] if not tile_supported else None
+                if not tile_supported:
+                    reason_code = ("asusctl_unavailable" if supported is None and reason is None
+                                   else "internal_keyboard_unsupported")
                 # If hw_id is not in SupportedBasicModes, refine the message.
                 if not tile_supported and reason is None:
                     if supported is not None:
@@ -531,9 +649,11 @@ class AuraManager:
             elif tile["kind"] == "software":
                 tile_supported = bool(self.music_source)
                 reason = None if tile_supported else "PipeWire / pw-record unavailable"
+                reason_code = None if tile_supported else "pipewire_unavailable"
             else:  # future
                 tile_supported = False
                 reason = tile["reason"]
+                reason_code = "external_keyboard_required"
 
             mode_grid.append({
                 "id": tile_id,
@@ -542,6 +662,7 @@ class AuraManager:
                 "kind": tile["kind"],
                 "supported": tile_supported,
                 "reason": reason,
+                "reason_code": reason_code,
             })
 
         result = {
@@ -571,6 +692,8 @@ class AuraManager:
             "music": {
                 "available": bool(self.music_source),
                 "source": os.path.basename(self.music_source) if self.music_source else None,
+                # Zones for music mode by bands (1 = the usual behaviour).
+                "zones": self._zone_support(),
             },
             "peripherals": self._detect_peripherals(),
             "profiles": store.get("profiles", []),
@@ -584,8 +707,11 @@ class AuraManager:
 
 
 def apply_state(raw: dict) -> dict:
+    try:
+        state = _normalize_state(raw)
+    except ValueError as exc:
+        return {"ok": False, "err": str(exc)}
     mgr = AuraManager()
-    state = _normalize_state(raw)
     if state["driver"] != "asus":
         return {
             "ok": False,
@@ -625,6 +751,12 @@ def apply_state(raw: dict) -> dict:
         low = out.lower()
         failed = (not ok) or any(marker in low for marker in FAILURE_MARKERS)
         if failed:
+            if state["zone"]:
+                # A failure with --zone is about the ZONE, not the effect: "static" is not
+                # marked as unsupported (that would leave the keyboard without basic mode).
+                # Music mode goes back to a single zone when it gets zone_failed.
+                return {"ok": False, "err": _clean_error(out) or "Falló el comando Aura.",
+                        "command": command, "raw": out, "zone_failed": True}
             # asusctl may accept the syntax but the keyboard rejects the mode;
             # remember it so we stop offering it, and report a clear message.
             if "not supported" in low or "not support" in low:
@@ -639,9 +771,12 @@ def apply_state(raw: dict) -> dict:
         if out:
             outputs.append(out)
 
-    store = _load_store()
-    store["last_applied"] = state
-    _save_store(store)
+    # persist=False: music-mode frames (transient). They do not overwrite
+    # last_applied, so start-up restores what the user picked.
+    if raw.get("persist", True) is not False:
+        store = _load_store()
+        store["last_applied"] = state
+        _save_store(store)
     return {"ok": True, "state": state, "out": "\n".join(outputs).strip()}
 
 
@@ -669,7 +804,10 @@ def save_profile(name: str, raw_state: dict, apply_on_startup: bool | None = Non
     title = (name or "").strip()
     if not title:
         return {"ok": False, "err": "El perfil necesita un nombre."}
-    state = _normalize_state(raw_state)
+    try:
+        state = _normalize_state(raw_state)
+    except ValueError as exc:
+        return {"ok": False, "err": str(exc)}
     store = _load_store()
     profiles = [p for p in store.get("profiles", []) if p.get("name", "").lower() != title.lower()]
     profiles.append({"name": title, "state": state})
@@ -736,6 +874,14 @@ def apply_startup_profile() -> dict:
     return {"ok": True, "skipped": True}
 
 
+def zone_info() -> dict:
+    """Zones for music mode, read on the spot (CLI `zones`)."""
+    mgr = AuraManager.__new__(AuraManager)
+    # No _discover_effects: only asusctl and the two zone reads are needed.
+    mgr.asusctl = _find_binary(ASUSCTL_CANDIDATES)
+    return mgr._zone_support()
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m rog_monitor.aura")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -757,16 +903,25 @@ def main(argv=None) -> int:
     start_p.add_argument("--enabled", action="store_true")
 
     sub.add_parser("apply-startup")
+    sub.add_parser("zones")
 
     args = parser.parse_args(argv)
+    payload = None
+    if args.cmd in ("apply", "save-profile"):
+        try:
+            payload = json.loads(args.json)
+        except ValueError as exc:
+            # el renderer espera siempre JSON en stdout, nunca un traceback
+            print(json.dumps({"ok": False, "err": f"invalid JSON: {exc}"}))
+            return 0
     if args.cmd == "state":
         print(json.dumps(AuraManager().snapshot(force=True)))
         return 0
     if args.cmd == "apply":
-        print(json.dumps(apply_state(json.loads(args.json))))
+        print(json.dumps(apply_state(payload)))
         return 0
     if args.cmd == "save-profile":
-        print(json.dumps(save_profile(args.name, json.loads(args.json))))
+        print(json.dumps(save_profile(args.name, payload)))
         return 0
     if args.cmd == "delete-profile":
         print(json.dumps(delete_profile(args.name)))
@@ -776,6 +931,9 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "apply-startup":
         print(json.dumps(apply_startup_profile()))
+        return 0
+    if args.cmd == "zones":
+        print(json.dumps(zone_info()))
         return 0
     return 1
 

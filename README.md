@@ -2,12 +2,14 @@
 
 Real-time hardware monitor and control center for ASUS ROG laptops on Linux,
 available as a terminal UI and an Electron desktop app. No telemetry, no
-background network calls, and no root access for the main monitoring path.
+background internet calls, and no root access for the main monitoring path.
 
 > ⚠️ **Early release — actively improving.** ROG Monitor is used daily and works,
 > but it is still evolving: expect bugs, rough edges, and fast-moving features.
-> **Linux only for now**. A Windows companion app is listed in the
-> [roadmap](docs/roadmap.md). The project is tested mostly on ASUS ROG hardware;
+> **Linux first**. The terminal UI also runs read-only on Windows (see
+> [Windows (terminal UI)](#windows-terminal-ui)) and macOS (see
+> [macOS (terminal UI)](#macos-terminal-ui)); desktop apps for both are listed
+> in the [roadmap](docs/roadmap.md). The project is tested mostly on ASUS ROG hardware;
 > unsupported machines degrade to read-only instead of guessing. Privileged
 > actions for power, fans, and firmware are designed to be reversible, but use
 > them with care. Bug reports and pull requests are welcome.
@@ -21,11 +23,12 @@ background network calls, and no root access for the main monitoring path.
 | | |
 | --- | --- |
 | 🌡️ **Everything at a glance** | CPU usage % and temperature, GPU usage / power / VRAM, fans in RPM, RAM and swap in GiB, disks with IOPS and % busy, network, battery health. |
-| 🌀 **Fans that behave** | Per-profile 8-point curves calibrated to real RPM. If the firmware leaves fans stuck at full speed after the machine cools down, ROG Monitor notices and re-applies the curve: cold means quiet, hot means loud. |
-| ⚡ **Power Center** | PL1 / PL2 / Dynamic Boost / thermal target per profile, clamped to firmware limits, with a one-click factory reset. |
+| 🌀 **Fans that behave** | Reactive curves in all three profiles (quiet, balanced, performance): 8-point curves that start at 50 °C and map to real RPM once you run the fan calibration. If the firmware leaves a fan stuck high after the machine cools down, a watchdog notices and re-applies the curves ([details](#fans-and-the-stuck-fan-watchdog)). |
+| ⚡ **Power Center** | PL1 / PL2 / Dynamic Boost / thermal target per profile, clamped to firmware limits, with a one-click factory reset. Needs `asus-armoury` or a device profile. |
 | 🛡️ **Safe by design** | No telemetry. Monitoring needs no root. Privileged actions go through an allowlist and root only runs root-owned copies. Every change can be undone ([RECOVERY.md](docs/RECOVERY.md)). |
 | 🔔 **Useful alerts** | CPU/GPU heat, throttling, stopped fans, power spikes, RAM / swap pressure and nearly-full disks — with cooldown and hysteresis, no spam. |
-| 🖥️ **Desktop + terminal** | Electron app with 12 themes in 8 languages, and a lightweight TUI for SSH or a TTY. |
+| 📈 **Honest data** | Every panel has one of six states, and a `NO DATA` notice appears if the backend stops sending samples, so stale numbers are never shown as live ([details](#widget-states-and-no-data)). |
+| 🖥️ **Desktop + terminal** | Electron 45 app with 13 themes in 8 languages, and a lightweight TUI (3 color themes) for SSH or a TTY. |
 
 What changed recently: [CHANGELOG.md](CHANGELOG.md) · what is next: [roadmap](docs/roadmap.md).
 
@@ -37,7 +40,10 @@ What changed recently: [CHANGELOG.md](CHANGELOG.md) · what is next: [roadmap](d
 
 ## Screenshots
 
-Current desktop screenshots:
+The top screenshot (`00-dashboard.png`) was refreshed on 2026-10-12. The
+gallery below (`01`-`07`) and the demo GIF date from June 2026 (v20 era) and have not been
+refreshed since, so some details (for example the history chart editor,
+benchmark cards and the `NO DATA` notice) look different in the current app.
 
 <table>
   <tr>
@@ -55,10 +61,80 @@ Current desktop screenshots:
   </tr>
 </table>
 
+## Requirements
+
+- **Linux.** Tested mostly on ASUS ROG laptops; other machines degrade to
+  read-only sensors (see [Supported hardware](#supported-hardware)).
+- **Python 3** with [`rich`](https://pypi.org/project/rich/) (`rich>=13`, see
+  `requirements.txt`). CI runs Python 3.12; the installer does not enforce a
+  minimum version. `install.sh` creates the virtual environment for you.
+- **Desktop app (optional):** Node.js 22 and npm to install and run it from a
+  clone (CI uses Node 22). The app uses Electron 45. The terminal UI does not
+  need Node.
+- **Optional extras**, each degrading quietly when missing: `asusctl` / `asusd`
+  and `asus-armoury` sysfs (power limits, Aura), `supergfxctl` (GPU mode),
+  `smartmontools` (SMART), NVIDIA driver / NVML (NVIDIA telemetry), PipeWire
+  (Music Mode), MangoHud (FPS), OpenRGB (third-party RGB detection).
+- **Root** is only needed for the optional system integration
+  (`scripts/install-system.sh`); monitoring itself needs none.
+
+## Windows (terminal UI)
+
+The terminal UI runs on Windows 10 and 11 as a **read-only** monitor. It reads
+Windows itself through `ctypes` (no extra Python packages besides `rich`), and it
+never changes power, fans or the GPU there: `p` and `g` only show a notice.
+
+```powershell
+py -m pip install rich
+$env:PYTHONPATH = "src"    # from the root of a clone
+py -m rog_monitor
+```
+
+Use Windows Terminal for full color and box drawing. Without any extra tool you get
+CPU usage and clocks (total and per core), RAM, page file, disks, network,
+battery, processes, uptime and NVIDIA GPU telemetry through NVML. Windows has no
+public API for CPU temperature or fan speed, so for **temperatures, CPU watts and
+fan RPM** run [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
+with *Options -> Remote Web Server* turned on (default `http://127.0.0.1:8085`).
+ROG Monitor reads its `data.json` on localhost only; set `ROG_LHM_URL` to change
+the address, or to an empty value to turn it off. Config and history go under
+`%APPDATA%\rog-monitor` and `%LOCALAPPDATA%\rog-monitor`.
+
+## macOS (terminal UI)
+
+The terminal UI runs on macOS (Apple Silicon and Intel) as a **read-only** monitor.
+It reads macOS itself through `ctypes` on `libSystem` and the IOKit registry (no
+extra Python packages besides `rich`, no root), and it never changes anything:
+`p` and `g` only show a notice, and `--desktop` says the desktop app is Linux-only.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+PYTHONPATH=src .venv/bin/python -m rog_monitor          # or --once / --json
+```
+
+What you get: CPU usage (total and per core; the clock speed only on Intel Macs),
+RAM as Activity Monitor counts it (app + wired + compressed), swap, load average,
+uptime, local volumes (`/` is the whole APFS container, like "Macintosh HD" in
+Finder), network (Wi-Fi and Ethernet), battery (charge, watts, cycle count and
+health), processes (other users' processes, such as `WindowServer` and
+`kernel_task`, come from `ps` every 3 s) and GPU usage (Apple Silicon, AMD or Intel).
+
+**Not exposed**: CPU and GPU temperatures, fan RPM and CPU/GPU watts. macOS only
+gives them to root (`powermetrics`) or through the private SMC interface, so the
+TUI says "not exposed by macOS without root" and never runs `sudo`. Config and
+history use the same paths as on Linux, `~/.config/rog-monitor` and
+`~/.local/share/rog-monitor` (or `$XDG_CONFIG_HOME` / `$XDG_DATA_HOME`). Covered by
+mocked tests and by the `tui-macos` CI job on GitHub's macOS runners; not yet tried
+on a real Mac.
+
 ## Security at a glance
 
-- **No telemetry, no background network.** The app opens no outgoing sockets.
-  The only intended internet use is `git fetch` when you press **UPDATE**.
+- **No telemetry, no background internet traffic.** The only intended internet
+  use is `git fetch` when you press **UPDATE** (the report button just opens
+  GitHub in your browser). The one other socket is a loopback probe: the Aura
+  code checks whether an OpenRGB server answers on `127.0.0.1:6742`, which
+  never leaves your machine.
 - **No root required for monitoring.** Sensors are read from sysfs/hwmon as a
   normal user.
 - **Allowlisted privileged actions.** Power, fan, SMART, and service changes go
@@ -78,38 +154,149 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
 
 ### Sensors (no root)
 
-- **CPU**: total usage %, per-core usage and temperature (P/E cores), average/max,
+- **CPU**: total usage %, per-core usage and temperature (P and E cores on
+  hybrid CPUs), average/max,
   package temperature, frequency, count of cores over 90 °C, and thermal-throttling counter.
 - **GPU**: NVIDIA (NVML, with `nvidia-smi` as fallback) and AMD (`hwmon/amdgpu`) telemetry:
   temperature, utilization, power, VRAM, core clock, and memory clock. Detects
   Hybrid / Integrated / AsusMuxDgpu (MUX) through `supergfxctl` and handles the
   dGPU being powered down.
-- **Fans**: RPM, proportional bars, real PWM-to-RPM calibration, and runtime RPM
-  caps applied by the root service.
+- **Fans**: RPM, proportional bars, PWM-to-RPM calibration (measured by the
+  first-run wizard or on demand), and runtime RPM caps applied by the root
+  service. Fan control is ASUS-specific (see
+  [Fans and the stuck-fan watchdog](#fans-and-the-stuck-fan-watchdog)).
 - **System**: RAM and swap (GiB and %), real disks with NVMe temperature, IOPS and
   % busy, network, load, uptime, and battery charge limit.
-- **Processes**: as many top consumers as fit, with CPU %, cores used and RAM, and
-  confirmation before closing a process.
-- **SMART health**: `smartctl` through one explicit `pkexec` prompt.
+- **Processes**: as many top consumers as fit in the block (up to 25 in the desktop
+  app; the TUI shows 5), with CPU %,
+  cores used (for example `2.35` instead of `235 %`) and RAM, and confirmation
+  before closing a process.
+- **SMART health**: `smartctl` through one explicit `pkexec` prompt. Without root the
+  disks area also shows every disk's temperature, last/next TRIM and the last saved
+  SMART self-test.
+- **My system**: provenance report (manufacturer, BIOS, install estimate, disk and
+  battery usage) where every value shows its source and confidence; values Linux does
+  not expose, such as CPU/GPU lifetime hours, are labelled as not exposed.
+- **Disk space view** (desktop app): on-demand, read-only treemap of a folder you pick,
+  with drill-down, largest files and per-extension totals. It never deletes files.
 - **FPS overlay**: MangoHud log integration, opt-in.
 
 ### Desktop app (Electron + Python)
 
 - Numbered blocks: CPU, GPU, Fans, Lighting, History, Benchmarks, System, Events,
   and Processes.
-- **Power Center**: calibrated CPU/GPU power limit control with firmware clamps.
-- **12 palettes** x light/dark mode: Magma, Nebula, Ocean, Glacier, Reactor,
-  Graphite, Neon, Sunset, Neon Nights, Cyberpunk, Aurora, and Dawn.
+- **Power Center**: CPU/GPU power limit control with firmware clamps (ASUS
+  hardware; see below).
+- **13 palettes** x light/dark mode: New UI (default: cool graphite with one accent,
+  square indicators, no glow), Magma, Nebula, Ocean, Glacier, Reactor, Graphite, Neon,
+  Sunset, Neon Nights, Cyberpunk, Aurora, and Dawn. Every palette stays selectable in
+  Settings; the New UI design system is documented in
+  [docs/design/newui](docs/design/newui/README.md).
 - **Interactive history charts**: temperature/power or usage mode (CPU % and GPU % on
   0–100, RAM and swap in GiB on 0..total); hover shows the exact value and how many
   seconds ago it was recorded.
-- **Gaming overlay** (opt-in): transparent, frameless, always-on-top, click-through
-  window; pick the monitor, one of 7 positions and which metrics to show. Not yet
-  verified over fullscreen games on KDE Wayland (see roadmap).
+- **Chart editor** (the **Charts** button in the History block): choose which charts
+  are shown, reorder them with the arrow buttons, **Up/Down** or
+  **Alt+Up/Down**, or drag a row by its handle, and apply quick presets.
+  The selection is saved by the app. Dragging uses Pointer Events (Escape cancels).
+- **Gaming overlay** (opt-in, **partial**): transparent, frameless, always-on-top,
+  click-through panel in a high-contrast MangoHud style (near-black background,
+  bold white numbers, one coloured label per row). The **OVERLAY** button in the
+  top bar (or `Ctrl+Shift+O`, or the tray menu) turns it on; the button next to
+  it opens the settings, with a **live preview** of the same card at the top:
+  monitor (Monitor 1 = left-most), one of 7 positions plus an X/Y offset from it
+  (bounded to what fits on that monitor; **Back to the anchor** resets it), size
+  **S/M/L/XL** (100–200 %, applied live), look (**Classic**, the default;
+  **Plain**, text only with a black outline; **Compact row**, everything on one
+  line), the **row order** (↑ ↓ buttons) and each metric on its own (CPU/GPU
+  usage, temperature, watts and clock; RAM; VRAM; FPS and its 1% low, off by
+  default; fan RPM; disk read/write; battery % and W; a missing reading shows
+  `—`). On KDE Wayland the compositor
+  ignores the position and the offset, so the settings offer an **overlay
+  compatibility mode (XWayland)** that restarts the app and then honours monitor,
+  corner and offset (measured on 2 monitors). A **game mode** writes its own
+  marked block to `~/.config/MangoHud/MangoHud.conf` so MangoHud draws the same
+  metrics inside the game (`mangohud %command%`; no fans, disk, battery or 1% low, and
+  MangoHud keeps its own row order). It dims and shows `NO DATA` when samples
+  stop for 6 s. Not yet verified over real fullscreen games (see roadmap and
+  ADR-0007).
 - **First-run wizard**: detects fans, calibrates with `pkexec`, runs CPU/GPU
   benchmarks, and tours the app.
-- **Four widget states**: data, loading, empty, and error.
+- **Six widget states** per panel (below) and a `NO DATA` notice when the
+  backend goes quiet.
+- **Benchmarks** (**partial**, see roadmap): CPU/GPU runs with recorded
+  conditions and p50/p95/p99. Deleting a result is no longer immediate: a 6 s
+  toast offers **Undo** and puts it back where it was.
 - Draggable modals, full JSON export/import, and configurable text size.
+
+#### Tauri shell (default when built) and Electron fallback
+
+`desktop/src-tauri/` is a desktop shell built with Tauri 2 and the system WebKitGTK
+instead of a bundled Chromium. It loads the **same renderer** and the same Python
+backend, and answers the same 67 IPC channels as `desktop/main.js`
+(`renderer/tauri-bridge.js` defines `window.rog` with the exact preload API;
+`desktop/test/tauri-bridge.test.js` checks that).
+
+- `desktop/start.sh` (and the app-menu entry) runs the Tauri shell when
+  `desktop/src-tauri/target/release/rog-monitor` is built, and Electron otherwise.
+  `ROG_SHELL=electron` forces Electron; `ROG_SHELL=tauri` fails with a hint when the
+  Tauri shell is not built.
+- `scripts/install-desktop.sh` builds it when `cargo` and the WebKitGTK 4.1 headers are
+  installed (`--electron` skips it); if they are missing or the build fails, the app
+  uses Electron and the installer says what to install.
+- Measured under Xvfb (1600x1000, no GPU), PSS of the whole process tree: **249 MB** for
+  Tauri vs **427 MB** for Electron. On a real GPU both numbers change; re-measure with
+  `scripts/measure.py --pid`.
+- Manual build: `cd desktop/src-tauri && cargo build --release` (needs `webkit2gtk-4.1`
+  and `libayatana-appindicator3`; see `desktop/src-tauri/README.md`).
+
+#### Widget states and NO DATA
+
+Each dashboard panel resolves to one of six states, so a blank value has a
+reason:
+
+| State | Meaning |
+| --- | --- |
+| `loading` | No sample has arrived yet (skeleton shimmer). |
+| `ok` | Data present and valid. `0` is a legitimate value. |
+| `empty` | A sample arrived but this block has no useful data (reader failed, no sensor, empty list). The hardware is not blamed. |
+| `unsupported` | The hardware or configuration explains it, for example dGPU off by mode or a machine without battery. |
+| `error` | The backend is down (explicit red chip). |
+| `stale` | The backend is alive but sent nothing for more than **6 s** while the window is visible. |
+
+When data goes `stale`, panels dim and the top bar shows **`NO DATA · N s`**
+(`SIN DATOS · N s` in Spanish) instead of old numbers pretending to be live.
+The state model is `desktop/renderer/widget-states.js`; the `unsupported`
+state is currently drawn like `empty`.
+
+### Fans and the stuck-fan watchdog
+
+On ASUS laptops that expose the `asus-wmi` custom fan curve interface, ROG
+Monitor manages one 8-point curve per fan for each of the three profiles
+(quiet, balanced, performance). The default curves start at 50 °C, and the
+`rog-profile-sync` service follows the system power profile to pick the
+matching fan profile. Curves are applied by the installed root service.
+
+Some firmware keeps fans spinning fast after a heavy load, and only rewriting
+the curve brings them down. The maintainer saw this on one ROG laptop and the
+same symptom is reported for another model under Windows; it has not been
+checked on other models. The watchdog in `scripts/rog-profile-sync.sh`
+handles it:
+
+- Every loop (at most 30 s) it checks each fan that spins at **3000 rpm or
+  more** against what its own curve asks for at the **hottest** of the CPU
+  package temperature and the dGPU temperature (read without waking the dGPU).
+- The expected RPM comes from your fan calibration, or from a default maximum
+  RPM if you have not calibrated.
+- A fan counts as stuck when it is above that expectation by more than
+  `max(900 rpm, 25 %)`.
+- If that lasts **60 s**, it rewrites all the curves of the active profile.
+  After a re-apply it waits at least **180 s** before it can act again, and it
+  logs whether the fans came back (`journalctl -u rog-profile-sync`).
+
+This needs the root service (`sudo bash scripts/install-system.sh`). The logic
+is covered by tests with a fake sysfs; a real thermal test on hardware is still
+pending (see the changelog).
 
 ### RGB lighting (Aura + peripherals)
 
@@ -139,8 +326,10 @@ Safety guarantees:
 2. The Power Center shows current values before changing anything and requires
    explicit consent before applying.
 3. **RESET TO FACTORY** restores firmware stock values.
-4. Startup is read-only by default; the app does not change power or GPU mode on
-   its own.
+4. Startup is read-only by default; ROG Monitor does not change power or GPU
+   mode on its own. The exceptions are the per-profile limits you saved
+   yourself (applied when the profile changes) and the opt-in thermal guardian
+   below, which you must enable.
 
 GPU Base Clock Offset and Memory Clock Offset use NVML when the driver supports
 them. They require an extra confirmation because unstable offsets can crash the
@@ -149,11 +338,32 @@ session.
 To add your own machine or tune ranges, see
 [docs/supported-devices.md](docs/supported-devices.md).
 
+### Thermal guardian (opt-in)
+
+The thermal guardian is a root service that is installed but **not enabled**;
+you turn it on from the app. In **Protection** mode it raises fan aggression
+first and, if the excess is sustained, trims `nv_dynamic_boost` and, if needed,
+`ppt_pl2_sppt` (PL2) in small steps, then restores them gradually. **Gaming**
+mode only touches fans and never trims power. It never applies GPU clock
+offsets or changes the GPU mode.
+
+Design rule ([ADR-0005](docs/adr/0005-guardian-simulation-first.md)):
+**simulation first**. Every write goes through one function; in simulation
+mode (on by default the first time you enable it) the guardian logs
+`[SIM] would write ...` and writes nothing, so you can read its
+`decision=... reason=...` journal lines before letting it act. Further
+"Guardian 2.0" work (one owner per fan/power attribute, a scheduled silent
+mode, configurable response curves) is future work. A polkit policy now keeps the
+administrator password for a few minutes in the active session, so several settings in a
+row ask once (see SECURITY.md); a single resident helper is still future work.
+
 ### TUI (terminal)
 
 - Rich charts without flicker, refreshed once per second.
 - Semantic colors shared with the desktop app: blue = cold, green = normal,
   orange = near limit, red = critical.
+- **Three color themes** (`rog`, `ice`, `matrix`; cycle with `t`). The 12
+  palettes listed above belong to the desktop app only.
 - No mouse capture, so terminal selection and scrolling work normally
   ([why](docs/adr/0003-tui-mouse-off.md)).
 
@@ -182,6 +392,29 @@ privileged actions are refused, and the app offers **REINSTALL / REPAIR** under
 **System -> Maintenance**. Why root only runs installed copies:
 [docs/adr/0001-privilege-boundary.md](docs/adr/0001-privilege-boundary.md).
 
+**Passwordless helpers (opt-in).** `sudo bash scripts/install-system.sh --passwordless`
+(or answering yes to its one question) creates the `rog-monitor` group, adds you to it and
+installs `/etc/polkit-1/rules.d/49-rog-monitor.rules`, so power limits, GPU clock offsets and
+system settings (`rog-ctl.sh`) stop asking for the password in your local active session.
+In that list, `rog-ctl.sh` covers reapplying the saved fan curves (`fans-restart`), the thermal guardian (on/off, mode and limits), the battery charge limit and SMART reads of any disk.
+The risk: any program running as a member of that group in the local active session can call
+those three root helpers without a password. They still validate their arguments and only
+accept the allowlisted values and limits, they are root-owned copies in
+`/usr/local/libexec/rog-monitor/`, and fan calibration and asusd setup still ask. Undo it
+with `sudo bash scripts/install-system.sh --no-passwordless` or the safe-mode uninstall.
+Details: [SECURITY.md](SECURITY.md).
+
+**Updating to v22:** several root-side scripts changed in v22 (for example
+`rog-profile-sync.sh`, which holds the fan watchdog). During development they changed
+without a `VERSION` bump and the app could not tell your installed copies were old; v22.0.0
+bumps `VERSION`, so the app now asks you to reinstall them. After updating, run
+`sudo bash scripts/install-system.sh` once; otherwise the root service keeps the
+previous behavior.
+
+**Updating to v24:** `VERSION` is now 24.0.0, so the app asks once more for
+`sudo bash scripts/install-system.sh`; it also installs the new polkit policy for the
+root-owned helpers. The terminal UI on Windows and macOS needs none of this.
+
 Run it with:
 
 ```bash
@@ -207,6 +440,13 @@ npm run dist
 ```
 
 The output lands in `desktop/dist/`.
+
+### Flatpak and Plasma widget (experimental)
+
+* **Flatpak** (monitoring only, not built or hardware-tested yet):
+  [docs/FLATPAK.md](docs/FLATPAK.md) has the build steps and what works inside the sandbox.
+* **KDE Plasma 6 widget** (CPU/GPU temperature, usage and profile):
+  [packaging/plasma/README.md](packaging/plasma/README.md).
 
 ## Uninstall
 
@@ -241,18 +481,24 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 | `g` | Change GPU mode (`Hybrid` <-> `Integrated`); press again while pending to cancel |
 | `t` | Cycle color theme |
 | `v` | View full event log |
+| `f` | Cycle event severity filter (all -> warn and above -> critical only) |
 | `e` | Export history as JSON + CSV |
+| `s` | My system (provenance: source and confidence of every value; `[` / `]` page) |
 | `h` | Help |
+| `d` | Driver inventory (read-only; shows the update command to copy, never runs it) |
+| `c` | Settings: power profile, GPU mode, fan caps, Gaming cap, charge limit, theme, language and refresh. System changes are confirmed first and show the exact command; Windows and macOS are read-only |
 
 ## CLI
 
 ```text
-monitor [--once] [--json] [--json-stream] [--desktop] [--interval S]
-        [--no-gpu] [--theme THEME] [--lang en|es] [--version]
+monitor [--once] [--json] [--json-stream] [--json-summary] [--desktop] [--interval S]
+        [--no-gpu] [--theme THEME] [--lang es|en|fr|it|pt|zh|ja|ko] [--version]
 ```
 
 `--json` and `--json-stream` emit NDJSON with all sensors. The desktop app uses
-that stream, and external widgets/scripts can consume it too.
+that stream, and external widgets/scripts can consume it too. `--json-summary`
+prints one small object (CPU/GPU temperature, usage, threshold level and the
+active profile) for panel widgets such as the Plasma widget.
 
 ## Configuration
 
@@ -260,18 +506,26 @@ that stream, and external widgets/scripts can consume it too.
 
 ```json
 {
-  "lang": "auto",
+  "lang": "en",
   "theme": "rog",
   "interval": 1.0,
   "history_seconds": 900,
+  "history": { "enabled": true, "retention_days": 30 },
   "notifications": true,
+  "close_action": "quit",
+  "appearance": { "theme": "magma", "mode": "dark", "zoom_level": 0 },
   "alerts": {
     "cpu_temp_warn": 92,
     "gpu_temp_warn": 85,
     "cpu_power_warn": 140,
     "fan_stopped_cpu_temp": 60,
     "cooldown_seconds": 60,
-    "throttle_min_ms": 100
+    "hysteresis_temp": 3,
+    "hysteresis_pct": 5,
+    "throttle_min_ms": 100,
+    "ram_percent_warn": 90,
+    "swap_percent_warn": 80,
+    "disk_percent_warn": 95
   },
   "temp_colors": {
     "cpu": [70, 85, 92],
@@ -280,31 +534,60 @@ that stream, and external widgets/scripts can consume it too.
 }
 ```
 
+These are the defaults. `lang` is `"en"` by default; `"auto"` (follow `$LANG`)
+and `es`, `fr`, `it`, `pt`, `zh`, `ja`, `ko` are also accepted. `theme` is the
+TUI theme (`rog`, `ice` or `matrix`); `appearance.theme` is the desktop palette
+(one of the 12 above) and `appearance.mode` is `light`, `dark` or `system`.
+`history` controls the persistent long-term history (one row per minute in
+`~/.local/share/rog-monitor/history.sqlite`, kept `retention_days` days, 1-365); see it
+with **Long-term** in the app's History block or `l` in the TUI.
+`close_action` is `quit`, `tray` or `ask`. The alert `*_percent_warn` values are
+percentages and `hysteresis_temp` is in °C.
+
 `temp_colors` defines personal temperature bands: `[green_before,
 yellow_before, orange_before]`. Above the last value, the UI turns red.
+
+The file also holds state the desktop app maintains for itself (dashboard
+layout, Aura draft, measured fan maximums); you normally do
+not edit those by hand.
 
 These values are editable from the desktop app's **ALERTS** modal.
 
 ## Supported hardware
 
-### Calibrated profiles
+### Device profiles
 
-The repo includes community-calibrated profiles and can also read live firmware
-ranges from sysfs. Public profiles must avoid personal data and use only the
-technical identifiers needed to detect the device.
+The repo includes community device profiles (`src/rog_monitor/device_profiles.json`)
+and can also read live firmware ranges from sysfs. Which models are covered, and
+how well each has been tested, is listed in
+[docs/supported-devices.md](docs/supported-devices.md); do not assume your model
+is covered. Public profiles must avoid personal data and use only the technical
+identifiers needed to detect the device.
 
-### Generic sensors
+### Generic sensors (read-only, any Linux machine that exposes them)
 
-The sensor layer enumerates hwmon directly. Any machine exposing standard chips
-works without extra configuration:
+The sensor layer enumerates hwmon directly, so a machine exposing standard chips
+can show these without extra configuration. Not every machine exposes every
+sensor, and this path has been tested mostly on ASUS ROG hardware:
 
-- **CPU**: `coretemp` (Intel), `k10temp` / `zenpower` (AMD)
-- **GPU**: NVIDIA through `nvidia-smi`; AMD through `amdgpu` hwmon
-- **Fans**: any chip exposing `fan*_input`
-- **Power profiles**: `asus-wmi` / `asus-armoury`, with a generic
-  `platform_profile` fallback
+- **CPU**: `coretemp` (Intel), `k10temp` / `zenpower` (AMD); `x86_pkg_temp`,
+  `cpu_thermal` or `soc_thermal` as a fallback on other machines
+- **GPU**: NVIDIA through NVML (`nvidia-smi` as fallback); AMD through `amdgpu`
+  hwmon (with an iGPU and a dGPU, the one with more VRAM is shown)
+- **Disk temperature**: NVMe (`Composite`, also with native NVMe multipath as on
+  Fedora) and SATA drives with the `drivetemp` kernel module
+- **Fans (read)**: any chip exposing `fan*_input`
+- **Power profile (read)**: `platform_profile` / power-profiles-daemon
 
 Missing sensors degrade quietly to `N/A`.
+
+### ASUS-only features
+
+These need ASUS-specific interfaces and do nothing on other machines: fan curves
+and the stuck-fan watchdog (`asus-wmi` custom fan curves), PL1 / PL2 / Dynamic
+Boost / thermal target (`asus-armoury`, or a device profile), Aura lighting
+(`asusctl`) and the thermal guardian. Several also need the optional root
+integration.
 
 ### Add your machine
 
@@ -319,7 +602,24 @@ See [docs/supported-devices.md](docs/supported-devices.md) for:
 
 No data is sent to any server. The only allowed network actions are the update
 button (`git fetch` on your own clone) and the report button, which opens GitHub
-with system information pre-filled. ROG Monitor never runs `git push`.
+with system information pre-filled. ROG Monitor never runs `git push`. The only
+other socket is the loopback probe to a local OpenRGB server
+(`127.0.0.1:6742`) described under Security.
+
+## Quality gates
+
+CI (GitHub Actions) fails if Python line coverage drops below **80 %** (the
+`unittest` suites run under `coverage`) or if Node line coverage drops below
+**90 %** (`node --test` with coverage). It also runs the i18n validator and an
+Electron end-to-end smoke test. Run the same checks locally:
+
+```bash
+python -m coverage run --source=src/rog_monitor -m unittest discover -s tests
+python -m coverage report --fail-under=80
+node --test --experimental-test-coverage --test-coverage-lines=90 desktop/test/*.test.js
+node scripts/validate-i18n.mjs
+node scripts/check-docs.mjs   # README / CHANGELOG still say what the code does
+```
 
 ## Documentation
 

@@ -42,7 +42,7 @@ log() {
 }
 
 get_ppd_profile() {
-    busctl --system get-property \
+    busctl --system --timeout=2s get-property \
         "$PPD_SERVICE" \
         "$PPD_PATH" \
         "$PPD_INTERFACE" \
@@ -129,6 +129,9 @@ POWER_TRIES=0
 sync_power() {
     local target="$1"
     [[ "${LAST_POWER_PROFILE:-}" != "$target" ]] || return 0
+    local now="${POWER_NOW:-$(date +%s)}"
+    (( now - ${POWER_LAST_TRY:-0} >= ${POWER_RETRY_S:-30} )) || return 0
+    POWER_LAST_TRY="$now"
     if apply_profile_power "$target"; then
         LAST_POWER_PROFILE="$target"
         POWER_TRIES=0
@@ -184,7 +187,7 @@ json_curve() {
     local def_pwms="$5"
 
     [[ -n "$file" && -r "$file" ]] || return 1
-    /usr/bin/python3 -I - "$file" "$profile" "$fan" "$def_temps" "$def_pwms" <<'PY'
+    /usr/bin/python3 -I - "$file" "$profile" "$fan" "$def_temps" "$def_pwms" "${6:-}" "${7:-}" <<'PY'
 import json, os, stat, sys
 path, profile, fan = sys.argv[1], sys.argv[2], sys.argv[3]
 temps = [int(x) for x in sys.argv[4].split()]
@@ -281,7 +284,7 @@ FALLBACK_MAX = {"cpu": 7000, "gpu": 6900, "mid": 7500}
 gaming_cap = None
 try:
     gc = data.get("gaming_cap_rpm")
-    if gc and float(gc) > 0:
+    if gc and not isinstance(gc, bool) and float(gc) > 0:
         import glob, time
         for sp in (glob.glob("/var/home/*/.local/share/rog-monitor/thermal-guardian-state.json")
                    + glob.glob("/home/*/.local/share/rog-monitor/thermal-guardian-state.json")):
@@ -297,20 +300,44 @@ try:
 except Exception:
     gaming_cap = None
 
+limit = None
+max_rpm = (data.get("max_rpm") or {}).get(fan) or FALLBACK_MAX.get(fan, 7000)
 profile_cap = (((data.get("profiles") or {}).get(profile) or {}).get("cap_rpm") or {}).get(fan)
 cap = gaming_cap or profile_cap or (data.get("cap_rpm") or {}).get(fan)
-if isinstance(cap, (int, float)) and cap > 0:
+# a JSON bool is an int in Python; at most 5 digits so the shell side can bound them too
+good_cap = isinstance(cap, (int, float)) and not isinstance(cap, bool) and 0 < cap < 100000
+if good_cap:
     limit = cap_to_pwm(
         cap,
         (data.get("calibration") or {}).get(fan),
-        (data.get("max_rpm") or {}).get(fan) or FALLBACK_MAX.get(fan, 7000),
+        max_rpm,
     )
     if limit is not None:
         limit = max(0, min(255, limit))
         pwms = [min(v, limit) for v in pwms]
 
-print(" ".join(map(str, temps)) + "|" + " ".join(map(str, pwms)))
+if sys.argv[6:7] == ["boost"]:   # boost step: the pwm of the rpm in argv[7] through this fan's calibration, whatever the caps
+    try:
+        boost = cap_to_pwm(int(sys.argv[7]), (data.get("calibration") or {}).get(fan), max_rpm)
+    except ValueError:
+        boost = None
+    print("" if boost is None else max(0, min(255, boost)))
+elif sys.argv[6:7] == ["cap"]:   # interlock: just the cap as pwm (empty: no cap configured)
+    print("" if limit is None else limit)
+elif sys.argv[6:7] == ["caprpm"]:   # interlock: the cap in rpm, to tell a fan at its cap from a stuck one
+    print(int(cap) if good_cap else "")
+else:
+    print(" ".join(map(str, temps)) + "|" + " ".join(map(str, pwms)))
 PY
+}
+
+# PWM (or, with "caprpm", rpm) of the cap (profile, global or gaming override) for one fan; prints nothing without a cap.
+# With "boost": the pwm of FAN_BOOST_RPM through the fan's calibration, ignoring every cap.
+cap_pwm_for() {   # <profile> <fan index> <json|""> [cap|caprpm|boost]
+    local key def
+    key="$(fan_key "$2")"
+    def="$(default_curve_for "$1" "$key" || default_curve_for "$1" cpu)"
+    json_curve "$1" "$key" "$3" "${def%%|*}" "${def##*|}" "${4:-cap}" "$FAN_BOOST_RPM"
 }
 
 set_curve() {
@@ -369,6 +396,17 @@ curves_match() {
     done
 }
 
+# One fan's user curve: profile defaults + the app's JSON + the rpm cap.
+curve_for() {   # <profile> <fan index> <json|""> -> "temps|pwms" (0-255)
+    local profile="$1" key def out
+    key="$(fan_key "$2")"
+    def="$(default_curve_for "$profile" "$key" || default_curve_for "$profile" cpu)"
+    if [[ -n "$3" ]] && out="$(json_curve "$profile" "$key" "$3" "${def%%|*}" "${def##*|}")"; then
+        def="$out"
+    fi
+    printf '%s\n' "$def"
+}
+
 # apply_curves <profile> <hwmon> [check-only]
 # En modo check-only no escribe: devuelve 0 si el hardware ya tiene las
 # curvas esperadas (tope del punto 8) y 1 si alguien las pisó.
@@ -376,8 +414,8 @@ apply_curves() {
     local profile="$1"
     local hwmon="$2"
     local mode="${3:-write}"
-    local json fan key def temps pwms out
-    local applied=0
+    local json fan def temps pwms
+    local applied=0 failed=0
 
     case "$profile" in
         performance|balanced|quiet) ;;
@@ -390,25 +428,22 @@ apply_curves() {
     json="$(find_curves_json || true)"
     for fan in $(seq 1 "$MAX_FAN_ID"); do
         [[ -w "$hwmon/pwm${fan}_auto_point1_pwm" ]] || continue
-        key="$(fan_key "$fan")"
-        def="$(default_curve_for "$profile" "$key" \
-            || default_curve_for "$profile" cpu)"
+        def="$(curve_for "$profile" "$fan" "$json")"
         temps="${def%%|*}"
         pwms="${def##*|}"
-        if [[ -n "$json" ]] \
-            && out="$(json_curve "$profile" "$key" "$json" "$temps" "$pwms")"; then
-            temps="${out%%|*}"
-            pwms="${out##*|}"
-        fi
         if [[ "$mode" == "check-only" ]]; then
             curves_match "$hwmon" "$fan" "$temps" "$pwms" || return 1
             applied=$((applied + 1))
             continue
         fi
-        set_curve "$hwmon" "$fan" "$temps" "$pwms" && applied=$((applied + 1))
+        if set_curve "$hwmon" "$fan" "$temps" "$pwms"; then
+            applied=$((applied + 1))
+        else
+            failed=$((failed + 1))
+        fi
     done
 
-    [[ "$applied" -gt 0 ]] || return 1
+    [[ "$applied" -gt 0 && "$failed" -eq 0 ]] || return 1
     [[ "$mode" == "check-only" ]] ||
         log "Applied $profile fan curves to $applied fans${json:+ (override/cap: $json)}"
 }
@@ -449,6 +484,7 @@ STUCK_COOLDOWN_S=180
 STUCK_VERIFY=0   # 1 = la vuelta siguiente a un re-aplicado comprueba si bajaron
 STUCK_SINCE=""   # vacío = sin atasco en curso
 STUCK_LAST_FIX=0
+GPU_TEMP_LOST=0  # 1 = nvidia-smi unreadable: logged once, not every loop
 
 hwmon_by_name() {            # <nombre> [raíz sysfs] -> dir del hwmon
     local dir name
@@ -460,24 +496,36 @@ hwmon_by_name() {            # <nombre> [raíz sysfs] -> dir del hwmon
     return 1
 }
 
-gpu_smi_temp() {
-    timeout 3 nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1
+gpu_smi_temp() {   # "<°C>, <utilization %>": one query for both
+    timeout -k 1 3 nvidia-smi --query-gpu=temperature.gpu,utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1
 }
 
-# Temperatura de la dGPU NVIDIA en °C sin despertarla: suspendida (runtime PM) = 0 (fría).
-gpu_temp() {
-    local dev vendor class st t
+# NVIDIA dGPU without waking it: "<°C> <utilization %>"; suspended (runtime PM) = "0 0" (cold,
+# idle). Unreadable utilization = "-" (temperature readable). No temperature: return 1.
+gpu_temp_util() {
+    local dev vendor class st raw t u
     for dev in "${ROG_SYSFS_ROOT:-}"/sys/bus/pci/devices/*; do
         IFS= read -r vendor < "$dev/vendor" 2>/dev/null || continue
         IFS= read -r class < "$dev/class" 2>/dev/null || continue
         [[ "$vendor" == 0x10de && "$class" == 0x03* ]] || continue
         IFS= read -r st < "$dev/power/runtime_status" 2>/dev/null || st=active
-        [[ "$st" == suspended ]] && { printf '0\n'; return 0; }
-        t="$(gpu_smi_temp)"
-        [[ "$t" =~ ^[0-9]+$ ]] && { printf '%s\n' "$t"; return 0; }
-        return 1
+        [[ "$st" == suspended ]] && { printf '0 0\n'; return 0; }
+        raw="$(gpu_smi_temp)"
+        raw="${raw// /}"
+        t="${raw%%,*}"; t="${t%%.*}"   # driver 620+ prints decimals ("48.82")
+        u=""; [[ "$raw" == *,* ]] && u="${raw#*,}"; u="${u%%.*}"
+        [[ "$t" =~ ^[0-9]+$ ]] || return 1
+        [[ "$u" =~ ^[0-9]+$ ]] || u="-"
+        printf '%s %s\n' "$t" "$u"
+        return 0
     done
-    printf '0\n'   # sin dGPU NVIDIA: nada que la caliente
+    printf '0 0\n'   # no NVIDIA dGPU: nothing to heat it
+}
+
+gpu_temp() {   # dGPU temperature in °C (see gpu_temp_util)
+    local out
+    out="$(gpu_temp_util)" || return 1
+    printf '%s\n' "${out%% *}"
 }
 
 # PWM que pide la curva aplicada en <hwmon> para el ventilador <fan> a <temp> °C (interpolado).
@@ -488,7 +536,11 @@ curve_pwm_at() {
         IFS= read -r p < "$hwmon/pwm${fan}_auto_point${i}_pwm" || return 1
         pts+="$t $p "
     done
-    awk -v T="$temp" -v pts="$pts" 'BEGIN{n=split(pts,a," ");
+    interp_pwm "$pts" "$temp"
+}
+
+interp_pwm() {   # "<t1 p1 ... t8 p8>" <°C> -> pwm interpolated, clamped at both ends
+    awk -v T="$2" -v pts="$1" 'BEGIN{n=split(pts,a," ");
         if (T<=a[1]) {print a[2]; exit} for(i=1;i<n-1;i+=2){t0=a[i];p0=a[i+1];t1=a[i+2];p1=a[i+3];
         if (T<=t1) {print int(p0+(p1-p0)*(T-t0)/(t1>t0?t1-t0:1)); exit}} print a[n]}'
 }
@@ -560,7 +612,14 @@ check_stuck_fans() {
     asus="$(hwmon_by_name asus "${ROG_SYSFS_ROOT:-}")" || return 0
     IFS= read -r cpu_t < "$pkg/temp1_input" 2>/dev/null || return 0
     cpu_t=$((cpu_t / 1000))
-    gpu_t="$(gpu_temp)" || gpu_t=100   # sin lectura de GPU: no acusar a su ventilador
+    if gpu_t="$(gpu_temp)"; then
+        (( GPU_TEMP_LOST )) && log "GPU temperature readable again: stuck-fan check resumed"
+        GPU_TEMP_LOST=0
+    else
+        gpu_t=100   # sin lectura de GPU: no acusar a su ventilador
+        (( GPU_TEMP_LOST )) || log "GPU temperature unreadable: stuck-fan check paused"
+        GPU_TEMP_LOST=1
+    fi
     if ! fans_stuck_now "$CURVE_HWMON" "$asus" "$cpu_t" "$gpu_t" "$(find_curves_json || true)"; then
         (( STUCK_VERIFY )) && log "Fans back on their curve after re-apply"
         STUCK_VERIFY=0
@@ -586,6 +645,352 @@ check_stuck_fans() {
     STUCK_SINCE=""
     STUCK_LAST_FIX="$now"
     STUCK_VERIFY=1
+}
+
+# --- Software fan control (bug 2026-12-01) ---------------------------------------------
+# The EC runs the shaped custom curve against a hotter internal temperature: with the CPU
+# package at 75 °C it held 6,000 rpm where the curve asks ~4,300, and only a profile switch
+# reset it. Flat curves are obeyed within ~4 s (flat 120/150/210 gave the calibrated rpm).
+# So every FAN_TICK_S the service takes each fan's user curve at its own sensor (cpu fan:
+# package, gpu fan: dGPU and also the CPU from 88 °C, mid and extra fans: the hotter) and
+# writes it as a flat curve: up at once, down only after FAN_DOWN_HOLD_S. The curve is read
+# at the mean of the last FAN_SMOOTH_SAMPLES readings, so the fans settle at a thermal
+# balance instead of chasing the package sensor, which jumps 10 °C within seconds at idle.
+# Every failure path hands the fans back to the shaped curve, which runs them high: loud,
+# never too quiet.
+# The constants below are the software equivalent of the EC fan hysteresis, which Linux
+# cannot set: how fast the fans react, how long they stay up and when they must not wait.
+FAN_TICK_S=2
+FAN_DOWN_HOLD_S=12
+FAN_SMOOTH_SAMPLES=8  # readings in the mean the curve is read at (16 s)
+FAN_HOT_C=93          # interlock: a fan whose own sensor is this hot ...
+FAN_HOT_MIN_RPM=5000  # ... while that fan stays below this (or 90 % of its rpm cap, if lower) ...
+FAN_HOT_HOLD_S=20     # ... for this long (a fan needs ~16 s to ramp 3200 -> 5000 rpm) -> every fan up to its rpm cap
+FAN_LATCH_FAST_S=30   # the latch is released when no hot fan has been slow for this long, or 5 °C below
+FAN_LATCH_MIN_PWM=150 # interlock pwm when a cap's pwm is unusable (0); a usable cap, even below this, wins as in json_curve
+# Policy (2026-12-05): 94-96 °C in a game is normal and the rpm cap (6000) holds there; above 96 °C
+# 6500 rpm is accepted (boost); only about 99 °C gets the full 7000 rpm (emergency). Every release is NARROW
+# (1 °C), so a spike never pins the fans for a session; FAN_TIER_MIN_S stops on/off flapping instead.
+FAN_BOOST_C=97         # boost: the median of any fan's own sensor this hot ...
+FAN_BOOST_HOLD_S=6     # ... for this long -> every fan at least at the pwm of FAN_BOOST_RPM, over the rpm cap
+FAN_BOOST_RELEASE_C=96 # released below this, once FAN_TIER_MIN_S have passed
+FAN_BOOST_RPM=6500
+FAN_TIER_MIN_S=20      # a boost or emergency step lasts at least this long
+FAN_EMERGENCY_C=99     # emergency: the median of any fan's sensor this hot ...
+FAN_EMERGENCY_HOLD_S=6 # ... for this long -> every fan to 255, cap or not ...
+FAN_EMERGENCY_RELEASE_C=98 # ... released below this, once FAN_TIER_MIN_S have passed
+# Idle rule: while CPU and dGPU usage are both low the fans never go above a quiet pwm,
+# unless their sensor is hot. Usage = mean of the last 5 ticks (~10 s).
+FAN_IDLE_USAGE_PCT=20 # idle only below this CPU usage and dGPU utilization (20 logical CPUs: 4 busy threads are not idle)
+FAN_IDLE_CAP_PWM=110  # idle pwm ceiling (~4100 rpm on this laptop)
+FAN_IDLE_SAMPLES=5    # usage readings averaged (FAN_TICK_S apart)
+FAN_IDLE_RELEASE_C=90 # the idle cap is also released when the mean temperature reaches this
+FC_RELOAD_S=30        # re-read the user curves (app edits, gaming cap) like the old loop
+FC_PROFILE=""         # profile whose user curves are cached in FC_CURVE
+FC_LOADED_AT=0
+FC_HOT_LATCH=0
+FC_EMERGENCY=0        # 1 = emergency step latched (logged on and off)
+FC_EMERGENCY_SINCE="" # instant the median first reached FAN_EMERGENCY_C
+FC_EMERGENCY_ON_AT=0  # instant the emergency step latched
+FC_BOOST=0            # 1 = boost step latched (logged on and off)
+FC_BOOST_SINCE=""     # instant the median first reached FAN_BOOST_C
+FC_BOOST_ON_AT=0      # instant the boost step latched
+FC_GPU_LOST=0         # 1 = dGPU temperature unreadable (logged once)
+FC_HANDBACK_FAILED=0  # 1 = shaped curves could not be written (logged once)
+FC_FALLBACK=0         # 1 = handed back to firmware (logged once)
+FC_HOT_SINCE=""
+FC_FAST_SINCE=""      # instant no hot fan was slow any more while latched
+FC_IDLE=0             # 1 = idle cap active (logged on every change)
+FC_STAT_PREV=""       # "<total> <idle>" jiffies of the previous tick
+FC_USAGE=()           # last CPU busy % readings
+declare -A FC_CURVE=() FC_LAST=() FC_LOWER_SINCE=() FC_CAP=() FC_CAP_RPM=() FC_BOOST_PWM=()
+# Last 3 readings per sensor: the emergency and boost steps use their median (one reading, an
+# idle spike to 87-98 °C seen live, must not send every fan to 255). The interlock and the
+# hot bypass of the idle cap use the instantaneous value.
+FC_CPU_TEMPS=() FC_GPU_TEMPS=()
+# Last FAN_SMOOTH_SAMPLES readings per own sensor: their integer mean is the control temperature.
+FC_CPU_WIN=() FC_GPU_WIN=()
+FC_MEAN=0
+
+write_flat() {   # <fan> <pwm 0-255>: the same pwm on all 8 points, curve enabled
+    local fan="$1" pwm="$2" point
+    for point in 1 2 3 4 5 6 7 8; do
+        printf '%s\n' "$pwm" > "$CURVE_HWMON/pwm${fan}_auto_point${point}_pwm" || return 1
+    done
+    printf '1\n' > "$CURVE_HWMON/pwm${fan}_enable" 2>/dev/null && return 0
+    sleep "${CURVE_RETRY_S:-0.5}"
+    printf '1\n' > "$CURVE_HWMON/pwm${fan}_enable"
+}
+
+load_fan_curves() {   # <profile> <now>: cache each fan's user curve as "t1 p1 ... t8 p8"
+    local fan def i json
+    local -a ts ps
+    FC_CURVE=() FC_CAP=() FC_CAP_RPM=() FC_BOOST_PWM=()
+    json="$(find_curves_json || true)"
+    for fan in $(seq 1 "$MAX_FAN_ID"); do
+        [[ -w "$CURVE_HWMON/pwm${fan}_auto_point1_pwm" ]] || continue
+        def="$(curve_for "$1" "$fan" "$json")" || continue
+        read -r -a ts <<< "${def%%|*}"
+        read -r -a ps <<< "${def##*|}"
+        (( ${#ts[@]} == 8 && ${#ps[@]} == 8 )) || continue
+        FC_CURVE[$fan]=""
+        for i in 0 1 2 3 4 5 6 7; do FC_CURVE[$fan]+="${ts[$i]} ${ps[$i]} "; done
+        FC_CAP[$fan]="$(cap_pwm_for "$1" "$fan" "$json" || true)"   # "" = no cap: interlock uses 255
+        FC_CAP_RPM[$fan]="$(cap_pwm_for "$1" "$fan" "$json" caprpm || true)"
+        # shortcut: no readable fan-curves.json -> no boost pwm (the 99 °C emergency still covers it); one python call per fan every 30 s
+        FC_BOOST_PWM[$fan]="$(cap_pwm_for "$1" "$fan" "$json" boost || true)"
+    done
+    FC_PROFILE="$1"
+    FC_LOADED_AT="${2:-0}"
+}
+
+reset_fan_tiers() {   # a profile change or a lost sensor: both steps start over (a fresh hold is needed)
+    FC_EMERGENCY=0 FC_EMERGENCY_SINCE="" FC_EMERGENCY_ON_AT=0 FC_BOOST=0 FC_BOOST_SINCE="" FC_BOOST_ON_AT=0
+}
+
+restore_firmware_curves() {   # <profile> <reason>: shaped curves back, logged once
+    local fan
+    # CPU sensor lost: the usage and temperature windows no longer describe the machine.
+    FC_USAGE=() FC_STAT_PREV="" FC_CPU_WIN=() FC_GPU_WIN=()
+    reset_fan_tiers
+    (( FC_FALLBACK )) && return 0
+    if apply_curves "$1" "$CURVE_HWMON"; then
+        log "$2: shaped fan curves back to firmware control (fans run high)"
+        FC_LAST=() FC_LOWER_SINCE=()
+        FC_HANDBACK_FAILED=0
+        FC_FALLBACK=1
+        return 0
+    fi
+    (( FC_HANDBACK_FAILED )) || log "$2 and the shaped curves could not be written: fans to full speed (retrying)"
+    FC_HANDBACK_FAILED=1
+    for fan in "${!FC_CURVE[@]}"; do write_flat "$fan" 255 && FC_LAST[$fan]=255; done
+}
+
+# On exit (stop, restart, crash with a trap) the firmware gets the shaped curve back.
+exit_to_firmware() {
+    local profile
+    IFS= read -r profile < "$PROFILE_FILE" 2>/dev/null || profile=performance
+    apply_curves "$profile" "$CURVE_HWMON"
+}
+
+fan_sensor_temp() {   # <fan> <cpu °C> <gpu °C>: each fan follows its own sensor
+    case "$(fan_key "$1")" in
+        cpu) printf '%s\n' "$2" ;;
+        # The gpu fan also helps a CPU near its limit (dGPU asleep, CPU-only load).
+        gpu) if (( $2 >= FAN_HOT_C - 5 && $2 > $3 )); then printf '%s\n' "$2"; else printf '%s\n' "$3"; fi ;;
+        *)   printf '%s\n' "$(( $2 > $3 ? $2 : $3 ))" ;;   # mid and extra fans: the hotter one
+    esac
+}
+
+fan_usage_sample() {   # appends the CPU busy % since the previous tick; unreadable resets
+    local line cpu u n s i io irq sirq st total idle
+    if ! IFS= read -r line 2>/dev/null < "${ROG_SYSFS_ROOT:-}/proc/stat"; then
+        FC_USAGE=() FC_STAT_PREV=""
+        return 1
+    fi
+    read -r cpu u n s i io irq sirq st _ <<< "$line"
+    if [[ "$cpu" != cpu || ! "$u$n$s$i$io$irq$sirq${st:-0}" =~ ^[0-9]+$ ]]; then
+        FC_USAGE=() FC_STAT_PREV=""
+        return 1
+    fi
+    total=$((u + n + s + i + io + irq + sirq + ${st:-0})) idle=$((i + io))
+    if [[ -n "$FC_STAT_PREV" ]] && (( total > ${FC_STAT_PREV% *} )); then
+        FC_USAGE+=("$(( 100 * ((total - ${FC_STAT_PREV% *}) - (idle - ${FC_STAT_PREV#* })) / (total - ${FC_STAT_PREV% *}) ))")
+        (( ${#FC_USAGE[@]} <= FAN_IDLE_SAMPLES )) || FC_USAGE=("${FC_USAGE[@]: -FAN_IDLE_SAMPLES}")
+    fi
+    FC_STAT_PREV="$total $idle"
+}
+
+smooth_push() {   # <window array name> <reading>: keeps the last FAN_SMOOTH_SAMPLES, sets FC_MEAN
+    local -n win="$1"
+    local v sum=0
+    win+=("$2")
+    (( ${#win[@]} <= FAN_SMOOTH_SAMPLES )) || win=("${win[@]: -FAN_SMOOTH_SAMPLES}")
+    for v in "${win[@]}"; do sum=$((sum + v)); done
+    FC_MEAN=$((sum / ${#win[@]}))
+}
+
+latch_pwm() {   # <fan>: what the interlock writes: the rpm cap as pwm (255 without one; 0 is no cap pwm: the floor)
+    local lim="${FC_CAP[$1]:-255}"
+    [[ "$lim" =~ ^[0-9]{1,3}$ ]] && lim=$((10#$lim)) || lim=255
+    (( lim > 0 )) || lim="$FAN_LATCH_MIN_PWM"
+    printf '%s\n' "$lim"
+}
+
+slow_rpm_limit() {   # <fan>: below this rpm a hot fan counts as slow: 5000, or 90 % of its cap when that is lower
+    local cap="${FC_CAP_RPM[$1]:-}" lim="$FAN_HOT_MIN_RPM"
+    [[ "$cap" =~ ^[0-9]{1,5}$ ]] && cap=$((10#$cap)) && (( cap > 0 && cap * 9 / 10 < lim )) && lim=$(( cap * 9 / 10 ))
+    printf '%s\n' "$lim"
+}
+
+fan_is_idle() {   # <dGPU utilization %|-> ; fail safe: any missing reading is not idle
+    local sum=0 v
+    [[ "$1" =~ ^[0-9]+$ ]] && (( $1 < FAN_IDLE_USAGE_PCT )) || return 1
+    (( ${#FC_USAGE[@]} == FAN_IDLE_SAMPLES )) || return 1
+    for v in "${FC_USAGE[@]}"; do sum=$((sum + v)); done
+    (( sum < FAN_IDLE_USAGE_PCT * FAN_IDLE_SAMPLES ))
+}
+
+fan_tick() {   # <profile>: one control step
+    local profile="${1:-}" now pkg asus cpu_t gpu_t gpu_u temp cpu_m gpu_m cpu_c gpu_c fan want last p1 p8 en rpm slow gpu_out was_idle
+    local lim hot_m em_max hot_read bp released=0
+    now="${FAN_NOW:-$(date +%s)}"
+    # PPD not up yet, SIGHUP or calibration end: the firmware profile is still known.
+    [[ -n "$profile" ]] || IFS= read -r profile < "$PROFILE_FILE" 2>/dev/null || profile=""
+    case "$profile" in performance|balanced|quiet) ;; *) return 0 ;; esac
+    if calibration_running; then
+        FC_USAGE=() FC_STAT_PREV=""   # a long pause: the old window would be stale
+        return 0
+    fi
+    if [[ "$FC_PROFILE" != "$profile" ]]; then
+        FC_LAST=() FC_LOWER_SINCE=() FC_CPU_WIN=() FC_GPU_WIN=()
+        reset_fan_tiers
+        load_fan_curves "$profile" "$now"
+    elif (( now - FC_LOADED_AT >= FC_RELOAD_S )); then
+        load_fan_curves "$profile" "$now"
+    fi
+    if ! pkg="$(hwmon_by_name coretemp "${ROG_SYSFS_ROOT:-}")" \
+        || ! IFS= read -r cpu_t < "$pkg/temp1_input" 2>/dev/null || [[ ! "$cpu_t" =~ ^[0-9]+$ ]] \
+        || (( cpu_t < 20000 )); then
+        restore_firmware_curves "$profile" "CPU temperature unreadable"
+        return 1
+    fi
+    (( FC_FALLBACK )) && log "CPU temperature readable again: software fan control resumed"
+    FC_FALLBACK=0
+    cpu_t=$((cpu_t / 1000))
+    if gpu_out="$(gpu_temp_util)"; then
+        gpu_t="${gpu_out%% *}" gpu_u="${gpu_out##* }"
+        (( FC_GPU_LOST )) && log "GPU temperature readable again"
+        FC_GPU_LOST=0
+    else
+        gpu_t=100 gpu_u="-"   # dGPU unreadable: top of the curve (loud, never too quiet)
+        (( FC_GPU_LOST )) || log "GPU temperature unreadable: fans follow the top of the curve"
+        FC_GPU_LOST=1
+    fi
+    temp=$(( cpu_t > gpu_t ? cpu_t : gpu_t ))
+    was_idle="$FC_IDLE"
+    fan_usage_sample || true
+    if fan_is_idle "$gpu_u"; then FC_IDLE=1; else FC_IDLE=0; fi
+    if [[ "$was_idle" != "$FC_IDLE" ]]; then
+        (( FC_IDLE )) && log "Idle fan cap on: CPU and GPU usage under ${FAN_IDLE_USAGE_PCT} %, fans limited to pwm ${FAN_IDLE_CAP_PWM} (until ${FAN_HOT_C} °C, or a mean of ${FAN_IDLE_RELEASE_C} °C)" \
+            || log "Idle fan cap off: usage is no longer low, fans follow the full curve"
+    fi
+    FC_CPU_TEMPS+=("$cpu_t") FC_GPU_TEMPS+=("$gpu_t")
+    (( ${#FC_CPU_TEMPS[@]} <= 3 )) || FC_CPU_TEMPS=("${FC_CPU_TEMPS[@]: -3}")
+    (( ${#FC_GPU_TEMPS[@]} <= 3 )) || FC_GPU_TEMPS=("${FC_GPU_TEMPS[@]: -3}")
+    smooth_push FC_CPU_WIN "$cpu_t"; cpu_c="$FC_MEAN"
+    if (( FC_GPU_LOST )); then
+        FC_GPU_WIN=() FC_GPU_TEMPS=() gpu_c=100   # no reading: the top of the curve at once; the 100 stand-in never reaches a median
+    else
+        smooth_push FC_GPU_WIN "$gpu_t"; gpu_c="$FC_MEAN"
+    fi
+    cpu_m="$(printf '%s\n' "${FC_CPU_TEMPS[@]}" | sort -n | awk '{a[NR]=$1} END{print a[int((NR+1)/2)]}')"
+    gpu_m="$(printf '%s\n' "${FC_GPU_TEMPS[@]}" | sort -n | awk '{a[NR]=$1} END{print a[int((NR+1)/2)]}')"
+    # Boost step: the median of any fan's own sensor at FAN_BOOST_C or more for FAN_BOOST_HOLD_S -> every fan
+    # at least at the pwm of FAN_BOOST_RPM (over the rpm cap). Emergency step: FAN_EMERGENCY_C for
+    # FAN_EMERGENCY_HOLD_S -> every fan to 255, cap or not. Each step lasts at least FAN_TIER_MIN_S and is
+    # released by a narrow margin below its own threshold; the emergency also meets every boost condition.
+    em_max=0
+    for fan in "${!FC_CURVE[@]}"; do
+        # an unreadable dGPU is reported as 100 °C (top of the curve): that is not an emergency
+        hot_m="$(fan_sensor_temp "$fan" "$cpu_m" "$(( FC_GPU_LOST ? 0 : gpu_m ))")"
+        (( hot_m > em_max )) && em_max="$hot_m"
+    done
+    if (( FC_EMERGENCY )); then
+        if (( em_max < FAN_EMERGENCY_RELEASE_C && now - FC_EMERGENCY_ON_AT >= FAN_TIER_MIN_S )); then
+            FC_EMERGENCY=0 FC_EMERGENCY_SINCE="" released=1
+            log "Emergency fan step off: ${em_max} °C, fans follow the curve again"
+        fi
+    elif (( em_max >= FAN_EMERGENCY_C )); then
+        [[ -n "$FC_EMERGENCY_SINCE" ]] || FC_EMERGENCY_SINCE="$now"
+        if (( now - FC_EMERGENCY_SINCE >= FAN_EMERGENCY_HOLD_S )); then
+            FC_EMERGENCY=1 FC_EMERGENCY_ON_AT="$now"
+            log "Emergency fan step on: ${em_max} °C for ${FAN_EMERGENCY_HOLD_S} s, every fan to 255 (rpm cap ignored)"
+        fi
+    else
+        FC_EMERGENCY_SINCE=""
+    fi
+    if (( FC_BOOST )); then
+        if (( em_max < FAN_BOOST_RELEASE_C && now - FC_BOOST_ON_AT >= FAN_TIER_MIN_S )); then
+            FC_BOOST=0 FC_BOOST_SINCE="" released=1
+            log "Boost fan step off: ${em_max} °C, fans follow the curve again"
+        fi
+    elif (( em_max >= FAN_BOOST_C )); then
+        [[ -n "$FC_BOOST_SINCE" ]] || FC_BOOST_SINCE="$now"
+        if (( now - FC_BOOST_SINCE >= FAN_BOOST_HOLD_S )); then
+            FC_BOOST=1 FC_BOOST_ON_AT="$now"
+            log "Boost fan step on: ${em_max} °C for ${FAN_BOOST_HOLD_S} s, every fan at least at its ${FAN_BOOST_RPM} rpm pwm (rpm cap overridden)"
+        fi
+    else
+        FC_BOOST_SINCE=""
+    fi
+    # Interlock against today's failure: a fan whose own sensor is hot stays slow (or its
+    # rpm is unreadable) -> every fan up to its rpm cap, latched until 5 °C below the threshold
+    # (readable sensors only) or until no hot fan has been slow for FAN_LATCH_FAST_S.
+    rpm="" slow=""
+    asus="$(hwmon_by_name asus "${ROG_SYSFS_ROOT:-}")" || asus=""
+    for fan in "${!FC_CURVE[@]}"; do
+        # latched: every fan counts, each is commanded its cap pwm, so a slow one is not responding
+        (( FC_HOT_LATCH )) || (( $(fan_sensor_temp "$fan" "$cpu_t" "$gpu_t") >= FAN_HOT_C )) || continue
+        rpm=""
+        [[ -n "$asus" ]] && { IFS= read -r rpm < "$asus/fan${fan}_input"; } 2>/dev/null
+        [[ "$rpm" =~ ^[0-9]+$ ]] && (( rpm >= $(slow_rpm_limit "$fan") )) && continue
+        slow="$fan"
+        break
+    done
+    if (( FC_HOT_LATCH )); then
+        hot_read=$(( FC_GPU_LOST ? cpu_t : temp ))   # the 100 °C stand-in must not hold the latch
+        if [[ -z "$slow" ]]; then [[ -n "$FC_FAST_SINCE" ]] || FC_FAST_SINCE="$now"; else FC_FAST_SINCE=""; fi
+        if (( hot_read < FAN_HOT_C - 5 )) || { [[ -n "$FC_FAST_SINCE" ]] && (( now - FC_FAST_SINCE >= FAN_LATCH_FAST_S )); }; then
+            FC_HOT_LATCH=0 FC_FAST_SINCE=""
+            log "Interlock released at ${hot_read} °C: fans follow the curve again"
+        fi
+    elif [[ -n "$slow" ]]; then
+        [[ -n "$FC_HOT_SINCE" ]] || FC_HOT_SINCE="$now"
+        if (( now - FC_HOT_SINCE >= FAN_HOT_HOLD_S )); then
+            FC_HOT_LATCH=1 FC_FAST_SINCE=""
+            log "${temp} °C with the $(fan_key "$slow") fan at ${rpm:-?} rpm for ${FAN_HOT_HOLD_S} s: interlock: each fan raised to its cap pwm (this fan: pwm $(latch_pwm "$slow"), 255 without a cap) until $((FAN_HOT_C - 5)) °C or ${FAN_LATCH_FAST_S} s without a slow fan"
+        fi
+    else
+        FC_HOT_SINCE=""
+    fi
+    (( FC_HOT_LATCH )) && FC_HOT_SINCE=""
+    for fan in "${!FC_CURVE[@]}"; do
+        want="$(interp_pwm "${FC_CURVE[$fan]}" "$(fan_sensor_temp "$fan" "$cpu_c" "$gpu_c")")" || continue
+        # The idle cap yields to an instantaneous reading >= FAN_HOT_C or to a mean >= FAN_IDLE_RELEASE_C.
+        if (( FC_IDLE && want > FAN_IDLE_CAP_PWM )) \
+            && (( $(fan_sensor_temp "$fan" "$cpu_t" "$gpu_t") < FAN_HOT_C )) \
+            && (( $(fan_sensor_temp "$fan" "$cpu_c" "$gpu_c") < FAN_IDLE_RELEASE_C )); then
+            want="$FAN_IDLE_CAP_PWM"
+        fi
+        # Interlock: never below the curve value (see latch_pwm).
+        if (( FC_HOT_LATCH )); then
+            lim="$(latch_pwm "$fan")"
+            (( want >= lim )) || want="$lim"
+        fi
+        # Boost only raises: the curve, the idle cap and the latch keep whatever is higher.
+        if (( FC_BOOST )); then
+            bp="${FC_BOOST_PWM[$fan]:-}"
+            [[ "$bp" =~ ^[0-9]{1,3}$ ]] && (( 10#$bp > want && 10#$bp <= 255 )) && want=$((10#$bp))
+        fi
+        (( FC_EMERGENCY )) && want=255
+        last="${FC_LAST[$fan]:-}"
+        # A step that just ended already lasted FAN_TIER_MIN_S: the drop to the curve is not held again.
+        if (( ! released )) && [[ -n "$last" ]] && (( want < last )); then
+            [[ -n "${FC_LOWER_SINCE[$fan]:-}" ]] || FC_LOWER_SINCE[$fan]="$now"
+            (( now - FC_LOWER_SINCE[$fan] >= FAN_DOWN_HOLD_S )) || want="$last"
+        else
+            unset 'FC_LOWER_SINCE[$fan]'
+        fi
+        # asusd rewrites the curves on profile changes: check what the hardware holds.
+        IFS= read -r p1 < "$CURVE_HWMON/pwm${fan}_auto_point1_pwm" || p1=""
+        IFS= read -r p8 < "$CURVE_HWMON/pwm${fan}_auto_point8_pwm" || p8=""
+        IFS= read -r en < "$CURVE_HWMON/pwm${fan}_enable" || en=""
+        [[ "$want" == "$last" && "$p1" == "$want" && "$p8" == "$want" && "$en" == 1 ]] && continue
+        write_flat "$fan" "$want" || continue
+        [[ "$want" == "$last" ]] || unset 'FC_LOWER_SINCE[$fan]'
+        FC_LAST[$fan]="$want"
+    done
 }
 
 sync_once() {
@@ -622,16 +1027,11 @@ sync_once() {
 
     sync_power "$target"
 
-    # Reaplica si cambió el perfil, si las curvas quedaron deshabilitadas o si
-    # alguien (firmware/asusd al cambiar de perfil) pisó los valores — esto
-    # protege el cap durante el juego, en ≤30 s por iteración del loop.
-    if [[ "$profile_changed" -eq 1 ]] ||
-        [[ "${LAST_PROFILE:-}" != "$target" ]] ||
-        ! curves_enabled "$CURVE_HWMON" ||
-        ! apply_curves "$target" "$CURVE_HWMON" check-only; then
-        apply_curves "$target" "$CURVE_HWMON" || return 1
-    else
-        check_stuck_fans "$target"
+    # Profile change, SIGHUP or calibration end: the next fan tick reloads this profile's
+    # user curves and writes them (software control, see fan_tick).
+    if [[ "$profile_changed" -eq 1 || "${LAST_PROFILE:-}" != "$target" ]]; then
+        FC_PROFILE=""
+        POWER_LAST_TRY=0
     fi
 
     LAST_PROFILE="$target"
@@ -659,6 +1059,12 @@ fi
 
 CURVE_HWMON="$(get_curve_hwmon)"
 
+# --restore: shaped curves back to the firmware (ExecStopPost: also after a SIGKILL).
+if [[ "${1:-}" == "--restore" ]]; then
+    exit_to_firmware
+    exit $?
+fi
+
 if [[ "${1:-}" == "--once" ]]; then
     sync_once
     exit $?
@@ -670,14 +1076,15 @@ trap 'REAPPLY=1' HUP
 
 LAST_PROFILE=""
 LAST_POWER_PROFILE=""
+trap exit_to_firmware EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 while true; do
     if [[ "$REAPPLY" -eq 1 ]]; then
         LAST_PROFILE=""
         REAPPLY=0
     fi
+    fan_tick "$LAST_PROFILE" || true   # first: a slow D-Bus or power call must not delay it
     sync_once || true
-    busctl --system --timeout=30s wait \
-        "$PPD_PATH" \
-        org.freedesktop.DBus.Properties \
-        PropertiesChanged >/dev/null 2>&1 || true
+    sleep "$FAN_TICK_S"
 done

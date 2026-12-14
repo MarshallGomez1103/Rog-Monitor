@@ -111,7 +111,9 @@ uninstall_system() {
         "$P/etc/tmpfiles.d/rog-monitor-rapl.conf" \
         "$P/etc/profile.d/rog-aura-only.sh" \
         "$P/usr/local/bin/asusd" \
-        "$P/usr/local/share/dbus-1/system.d/asusd.conf"
+        "$P/usr/local/share/dbus-1/system.d/asusd.conf" \
+        "$P/usr/share/polkit-1/actions/org.rogmonitor.helpers.policy" \
+        "$P/etc/polkit-1/rules.d/49-rog-monitor.rules"
     act rm -rf -- "$P/etc/systemd/system/rog-thermal-guardian.service.d"
     act rm -rf -- "$P/usr/local/share/asusd"
     act rm -rf -- "$P/run/rog-monitor"   # marcador de calibración (tmpfs)
@@ -131,6 +133,10 @@ uninstall_system() {
         act rmdir -- "$P/etc/asusd" 2>/dev/null || true
     else
         printf 'Kept config: /etc/rog-monitor/ (battery.conf) and /etc/asusd/ (use --purge to delete).\n'
+    fi
+    # The optional passwordless rule is gone above; its group is left in place.
+    if getent group rog-monitor >/dev/null 2>&1; then
+        printf 'Kept the rog-monitor group (remove it with: sudo groupdel rog-monitor).\n'
     fi
     sysact udevadm control --reload-rules 2>/dev/null || true
     sysact systemctl daemon-reload

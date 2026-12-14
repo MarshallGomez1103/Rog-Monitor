@@ -2,7 +2,7 @@
 <html lang="en" data-theme="magma" data-mode="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost" />
   <title>ROG Monitor</title>
   <link rel="stylesheet" href="styles/tokens.css" />
   <link rel="stylesheet" href="style.css" />
@@ -14,10 +14,19 @@
   <link rel="stylesheet" href="styles/extras.css" />
   <link rel="stylesheet" href="styles/game-session.css" />
   <link rel="stylesheet" href="styles/cores.css" />
+  <link rel="stylesheet" href="styles/gpu-info.css" />
+  <link rel="stylesheet" href="styles/history-longterm.css" />
+  <link rel="stylesheet" href="styles/drivers-info.css" />
   <link rel="stylesheet" href="styles/battery.css" />
   <link rel="stylesheet" href="styles/disks.css" />
+  <link rel="stylesheet" href="styles/sysinfo.css" />
+  <link rel="stylesheet" href="styles/disk-usage.css" />
   <link rel="stylesheet" href="styles/diagnostics.css" />
   <link rel="stylesheet" href="styles/a11y.css" />
+  <link rel="stylesheet" href="styles/overlay-ui.css" />
+  <link rel="stylesheet" href="styles/overlay-card.css" />
+  <!-- New UI design system overrides: last, so they win over the shared component layer -->
+  <link rel="stylesheet" href="styles/newui.css" />
 </head>
 <body>
   <header id="topbar">
@@ -53,9 +62,15 @@
         </div>
       </div>
 
+      <!-- OVERLAY (S11): encender/apagar a 1 clic (Ctrl+Shift+O) + ajustes -->
+      <div class="overlay-quick" role="group" data-i18n-attr="aria-label:modal.overlay" aria-label="Overlay">
+        <button id="overlay-toggle" class="ghost overlay-toggle" type="button" aria-pressed="false" data-i18n-attr="title:overlay.toggle_tip" title="Mostrar u ocultar el overlay (Ctrl+Shift+O)"><span class="ov-lamp" aria-hidden="true"></span><span data-i18n="topbar.overlay">OVERLAY</span></button>
+        <button id="overlay-settings" class="ghost overlay-gear" type="button" data-i18n-attr="title:overlay.settings,aria-label:overlay.settings" title="Ajustes del overlay" aria-label="Ajustes del overlay"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 4h7M13 4h1M2 8h2M8 8h6M2 12h9M15 12h-1" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="9" y="2.5" width="3" height="3" fill="none" stroke="currentColor"/><rect x="4.5" y="6.5" width="3" height="3" fill="none" stroke="currentColor"/><rect x="11" y="10.5" width="3" height="3" fill="none" stroke="currentColor"/></svg></button>
+      </div>
+
       <!-- TOOLS dropdown: POWER, OVERLAY, ALERTS, DIAGNÓSTICO -->
       <div class="control-menu">
-        <button class="ghost control-menu-toggle primary-action" type="button" data-menu-toggle="tools" data-i18n="topbar.tools">HERRAMIENTAS</button>
+        <button class="ghost control-menu-toggle primary-action" type="button" aria-expanded="false" data-menu-toggle="tools" data-i18n="topbar.tools">HERRAMIENTAS</button>
         <div class="control-menu-panel hidden" data-menu-panel="tools">
           <button id="power-btn" class="ghost primary-action" data-i18n="topbar.power" data-i18n-attr="title:tip.power" title="Power Center: CPU/GPU power limits (password required to apply)">PODER</button>
           <button id="alerts-btn" class="ghost" data-i18n="topbar.alerts" data-i18n-attr="title:topbar.alerts_title" title="Alertas / Umbrales: avisos y colores por temperatura y potencia">ALERTAS</button>
@@ -68,20 +83,23 @@
       <button id="config-btn" class="ghost control-menu-toggle" type="button" data-i18n="topbar.config" data-i18n-attr="title:topbar.config_title" title="Configuración: idioma, apariencia, autoarranque y notificaciones">CONFIGURACIÓN</button>
 
       <div class="control-menu">
-        <button class="ghost control-menu-toggle" type="button" data-menu-toggle="system" data-i18n="topbar.system">SISTEMA</button>
+        <button class="ghost control-menu-toggle" type="button" aria-expanded="false" data-menu-toggle="system" data-i18n="topbar.system">SISTEMA</button>
         <div class="control-menu-panel hidden" data-menu-panel="system">
+          <button id="sysinfo-btn" class="ghost" type="button" data-i18n="prov.menu" data-i18n-attr="title:prov.menu_tip" title="Procedencia del equipo: fabricante, señales de edad y horas de uso, cada una con su fuente">MI SISTEMA</button>
           <button id="maintenance-btn" class="ghost" data-i18n-attr="title:tip.maintenance" title="Actualizar, reinstalar/reparar o desinstalar ROG Monitor" data-i18n="topbar.maintenance">MANTENIMIENTO</button>
+          <button id="drivers-btn" class="ghost" data-i18n="topbar.drivers" data-i18n-attr="title:drivers.tip" title="Inventario de drivers de solo lectura y la orden para actualizarlos con tu gestor de paquetes">DRIVERS</button>
           <button id="report-btn" class="ghost" data-i18n="topbar.report" data-i18n-attr="title:tip.report" title="Abre un issue en el repositorio de GitHub con la información del sistema ya escrita">REPORTAR ERROR</button>
           <button id="quit-btn" class="ghost" data-i18n="topbar.quit" data-i18n-attr="title:topbar.quit_title" title="Cerrar ROG Monitor por completo (sale de la bandeja y detiene el monitor)">SALIR</button>
         </div>
       </div>
 
       <div class="control-menu">
-        <button class="ghost control-menu-toggle" type="button" data-menu-toggle="help" data-i18n="topbar.help">AYUDA</button>
+        <button class="ghost control-menu-toggle" type="button" aria-expanded="false" data-menu-toggle="help" data-i18n="topbar.help">AYUDA</button>
         <div class="control-menu-panel hidden" data-menu-panel="help">
           <button id="wizard-btn" class="ghost" data-i18n="topbar.wizard" data-i18n-attr="title:tip.wizard" title="Volver a ver el asistente de primera vez">VER TUTORIAL</button>
           <button id="roadmap-btn" class="ghost" data-i18n="topbar.roadmap" data-i18n-attr="title:tip.roadmap" title="Roadmap: lo hecho y lo que viene">ROADMAP</button>
           <button id="commands-btn" class="ghost" data-i18n="topbar.commands" data-i18n-attr="title:tip.commands" title="Lista transparente de cada comando que la app ejecuta con permisos de administrador">COMANDOS DEL SISTEMA</button>
+          <button id="about-btn" class="ghost" data-i18n="topbar.about" data-i18n-attr="title:tip.about" title="Versión instalada y carpeta de la app">ACERCA DE</button>
         </div>
       </div>
 
@@ -89,7 +107,7 @@
       <button id="lang-btn" class="ghost topbar-globe" type="button" data-i18n-attr="title:topbar.lang,aria-label:topbar.lang" title="Idioma / Language" aria-label="Idioma / Language">🌐</button>
 
       <!-- Colapsar/expandir controles de la barra -->
-      <button id="nav-collapse-btn" class="ghost topbar-collapse" type="button" aria-label="Toggle nav" title="Toggle nav bar">&#x2303;</button>
+      <button id="nav-collapse-btn" class="ghost topbar-collapse" type="button" data-i18n-attr="title:topbar.nav_toggle,aria-label:topbar.nav_toggle" aria-label="Mostrar u ocultar los controles" title="Mostrar u ocultar los controles">&#x2303;</button>
     </div>
   </header>
 
@@ -110,9 +128,11 @@
             <div class="skel-line xshort"></div><div class="skel-line"></div>
           </div>
         </div>
-        <div class="widget-empty-msg" aria-hidden="true">
+        <div class="widget-empty-msg" role="note" aria-hidden="true">
           <span class="empty-icon">&#x1F321;</span>
-          <span data-i18n="widget.no_cpu">Sin datos de CPU</span>
+          <span class="empty-title" data-i18n="widget.no_cpu">Sin datos de CPU</span>
+          <span class="empty-hint" data-i18n="widget.cpu_reader_hint">El monitor no pudo leer la CPU; reintenta solo</span>
+          <button type="button" class="widget-why ghost" data-i18n="widget.why" data-i18n-attr="title:widget.why_title">Ver diagnóstico</button>
         </div>
         <div class="widget-error-chip" aria-hidden="true">
           <div class="error-badge">&#x26A0; <span data-i18n="widget.backend_down">BACKEND CAÍDO</span></div>
@@ -149,10 +169,11 @@
             <div class="skel-line xshort"></div><div class="skel-line"></div>
           </div>
         </div>
-        <div class="widget-empty-msg" aria-hidden="true">
+        <div class="widget-empty-msg" role="note" aria-hidden="true">
           <span class="empty-icon">&#x1F4A4;</span>
-          <span data-i18n="widget.gpu_off">dGPU apagada (modo Integrated)</span>
-          <span style="font-size:11px;color:var(--dim)" data-i18n="widget.gpu_switch_hint">Cambia a Hybrid o dGPU para ver datos</span>
+          <span class="empty-title" data-i18n="widget.gpu_nodata">Sin datos de GPU</span>
+          <span class="empty-hint" data-i18n="widget.gpu_nodata_hint">La GPU no está reportando lecturas ahora mismo</span>
+          <button type="button" class="widget-why ghost" data-i18n="widget.why" data-i18n-attr="title:widget.why_title">Ver diagnóstico</button>
         </div>
         <div class="widget-error-chip" aria-hidden="true">
           <div class="error-badge">&#x26A0; <span data-i18n="widget.backend_down">BACKEND CAÍDO</span></div>
@@ -168,7 +189,7 @@
           <div><label>VRAM MHz</label><b id="gpu-vram-clock" class="small" data-i18n-attr="title:tip.gpu_vram_clock" title="Frecuencia actual de la memoria de video">--</b></div>
           <div id="gpu-mode-stat" class="hidden" data-i18n-attr="title:tip.gpu_mode" title="Modo de gráficos (supergfxctl): Integrated = solo la gráfica integrada, Hybrid = integrada + NVIDIA bajo demanda, dGPU = solo NVIDIA"><label data-i18n="gpu.mode_label">Modo GPU</label><b id="gpu-mode" class="small">--</b></div>
         </div>
-        <p id="gpu-off-note" class="note hidden" data-i18n="widget.gpu_off">dGPU apagada (modo Integrated)</p>
+        <p id="gpu-off-note" class="note hidden" data-i18n="widget.gpu_nodata">Sin datos de GPU</p>
       </article>
 
       <article class="block clickable" id="fans-block" data-block="fans" data-i18n-attr="title:tip.fans_block" title="Clic para configurar caps y curvas de ventilación">
@@ -185,6 +206,12 @@
           <div class="error-detail" data-i18n="widget.reconnecting">Reconectando con los sensores…</div>
         </div>
         <h2><i class="dash-num"></i> <span data-i18n="block.fans">Ventiladores</span> <small data-i18n="block.fans_sub">clic para configurar</small></h2>
+        <div class="widget-empty-msg inline" role="note" aria-hidden="true">
+          <span class="empty-icon" aria-hidden="true">&#x25CC;</span>
+          <span class="empty-title" data-i18n="widget.fans_none">Sin ventiladores detectados</span>
+          <span class="empty-hint" data-i18n="widget.fans_none_hint">Este equipo no expone ventiladores controlables</span>
+          <button type="button" class="widget-why ghost" data-i18n="widget.why" data-i18n-attr="title:widget.why_title">Ver diagnóstico</button>
+        </div>
         <div class="fans" id="fans"></div>
       </article>
 
@@ -195,10 +222,10 @@
              Nota: div, no <label> — ver .aura-effect-box en style.css (el label
              reenvía clics al primer elemento labelable descendiente, lo que
              hacía que todo clic volviera al primer chip). -->
-        <div id="aura-mode-grid" class="aura-mode-grid" aria-label="Modos de iluminación"></div>
+        <div id="aura-mode-grid" class="aura-mode-grid" role="group" data-i18n-attr="aria-label:aura.modes_group" aria-label="Modos de iluminación"></div>
 
         <!-- Selector oculto: fuente de verdad para el flujo APLICAR y syncAuraFields. -->
-        <select id="aura-effect" class="hidden"></select>
+        <select id="aura-effect" class="hidden" aria-hidden="true" tabindex="-1"></select>
 
         <div class="aura-grid">
           <label><span data-i18n="aura.color">Color</span><input type="color" id="aura-colour" value="#ff5500"></label>
@@ -228,13 +255,41 @@
           <button class="ghost" id="aura-music" data-i18n="aura.music">MODO MÚSICA</button>
         </div>
 
+        <!-- Music-mode options: zones (bass→treble bands, left→right),
+             rainbow and sensitivity. Read when MUSIC MODE is turned on. -->
+        <div class="aura-music-opts" id="aura-music-opts">
+          <span class="aura-subhead" data-i18n="aura.music_opts_head">Modo música</span>
+          <div class="aura-music-row">
+            <label class="check-row" for="aura-music-zones">
+              <input type="checkbox" id="aura-music-zones">
+              <span data-i18n="aura.music_zones">Por zonas</span>
+            </label>
+            <label class="check-row" for="aura-music-rainbow">
+              <input type="checkbox" id="aura-music-rainbow">
+              <span data-i18n="aura.music_rainbow">Arcoíris</span>
+            </label>
+            <label class="aura-music-sens" for="aura-music-sens"><span data-i18n="aura.music_sensitivity">Sensibilidad</span>
+              <select id="aura-music-sens">
+                <option value="50">50%</option>
+                <option value="75">75%</option>
+                <option value="100" selected>100%</option>
+                <option value="125">125%</option>
+                <option value="150">150%</option>
+                <option value="200">200%</option>
+              </select>
+            </label>
+          </div>
+          <div class="zone-preview" id="aura-zone-preview" role="img" data-i18n-attr="aria-label:aura.zone_preview" aria-label="Vista previa de zonas"></div>
+          <p id="aura-zone-note" class="note" data-i18n="aura.music_zones_hint">Graves a la izquierda, agudos a la derecha.</p>
+        </div>
+
         <div class="aura-profiles">
           <span class="aura-subhead" data-i18n="aura.profiles_head">Perfiles guardados</span>
           <div class="aura-profile-row">
-            <input type="text" id="aura-profile-name" data-i18n-attr="placeholder:aura.profile_name" placeholder="Nombre para guardar">
+            <input type="text" id="aura-profile-name" data-i18n-attr="placeholder:aura.profile_name,aria-label:aura.profile_name" placeholder="Nombre para guardar" aria-label="Nombre para guardar">
             <button class="ghost" id="aura-save-profile" data-i18n="aura.save_profile">GUARDAR</button>
           </div>
-          <select id="aura-profile-select" class="hidden"></select>
+          <select id="aura-profile-select" class="hidden" aria-hidden="true" tabindex="-1"></select>
           <ul id="aura-profile-list" class="profile-list"></ul>
           <p id="aura-profile-empty" class="dim profile-empty" data-i18n="aura.profile_empty">Aún no has guardado perfiles. Ajusta la iluminación y oprime GUARDAR.</p>
           <label class="check-row" for="aura-startup">
@@ -254,7 +309,8 @@
       <article class="block charts" id="history-block" data-block="history">
         <h2><i class="dash-num"></i> <span data-i18n="block.history">Historial</span> <small data-i18n="block.history_sub">pasa el cursor por una gráfica para ver cada punto</small>
           <button id="hist-mode" class="ghost hist-toggle" type="button" data-i18n="chart.mode_usage">Uso CPU/RAM</button>
-          <button id="hist-edit" class="ghost hist-toggle" type="button" aria-expanded="false" aria-controls="hist-editor" data-i18n="chart.edit" data-i18n-attr="title:chart.edit_title" title="Elegir qué gráficas ver y en qué orden">Gráficas</button></h2>
+          <button id="hist-edit" class="ghost hist-toggle" type="button" aria-expanded="false" aria-controls="hist-editor" data-i18n="chart.edit" data-i18n-attr="title:chart.edit_title" title="Elegir qué gráficas ver y en qué orden">Gráficas</button>
+          <button id="hist-longterm" class="ghost hist-toggle" type="button" data-i18n="lt.open" data-i18n-attr="title:lt.open_title" title="Historial a largo plazo (24 h / 7 d / 30 d)">Largo plazo</button></h2>
         <div id="hist-editor" class="hist-editor hidden" role="group" data-i18n-attr="aria-label:chart.edit_title" aria-label="Elegir qué gráficas ver y en qué orden"></div>
         <div class="chart-row grid2"></div>
       </article>
@@ -288,6 +344,12 @@
           <div class="error-detail" data-i18n="widget.reconnecting">Reconectando con los sensores…</div>
         </div>
         <h2><i class="dash-num"></i> <span data-i18n="block.system">Sistema</span></h2>
+        <div class="widget-empty-msg inline" role="note" aria-hidden="true">
+          <span class="empty-icon" aria-hidden="true">&#x25CC;</span>
+          <span class="empty-title" data-i18n="widget.sys_reader">Lector del sistema no disponible</span>
+          <span class="empty-hint" data-i18n="widget.sys_reader_hint">No se pudo leer RAM ni carga; reintenta solo</span>
+          <button type="button" class="widget-why ghost" data-i18n="widget.why" data-i18n-attr="title:widget.why_title">Ver diagnóstico</button>
+        </div>
         <div class="sysrow">
           <div class="sys-meters">
             <div class="meter clickable" id="ram-meter" role="button" tabindex="0" data-i18n-attr="title:tip.ram_meter" title="Clic para ver qué está consumiendo la RAM"><label>RAM <span id="ram-label"></span></label><div class="track"><div id="ram-bar"></div></div></div>
@@ -297,7 +359,7 @@
             <div><label data-i18n="common.network">Red</label><b id="net">--</b></div>
             <div data-i18n-attr="title:tip.load" title="Load average: tareas activas o esperando CPU/IO en los últimos 1, 5 y 15 minutos. En este equipo, cerca de 20 equivale a todos los hilos ocupados."><label data-i18n="common.load">Carga</label><b id="load">--</b></div>
             <div><label data-i18n="common.battery">Batería</label><b id="battery">--</b></div>
-            <div><label data-i18n="common.asus_profile">Perfil ASUS</label><b id="asus-profile">--</b></div>
+            <div id="asus-profile-cell"><label id="asus-profile-label" data-i18n="common.asus_profile">Perfil ASUS</label><b id="asus-profile">--</b><small id="platform-profile-choices" class="profile-choices hidden"></small></div>
           </div>
         </div>
       </article>
@@ -346,7 +408,8 @@
       </article>
 
       <article class="block" id="disks-block" data-block="disks">
-        <h2><i class="dash-num"></i> <span data-i18n="disks.title">Discos</span></h2>
+        <h2><i class="dash-num"></i> <span data-i18n="disks.title">Discos</span>
+          <button id="disk-usage-open" class="ghost" type="button" data-i18n="du.open">USO DE ESPACIO</button></h2>
         <div id="disks-live"></div>
       </article>
 
@@ -355,7 +418,8 @@
           <h2><i class="dash-num"></i> <span data-i18n="block.events">Eventos</span>
             <button id="export-events" class="ghost" data-i18n="common.export" data-i18n-attr="title:tip.export_events" title="Guardar el registro de eventos como .txt">EXPORTAR</button>
           </h2>
-          <ul id="events"><li class="dim" data-i18n="events.none">sin eventos</li></ul>
+          <ul id="events" role="log" aria-live="off" aria-relevant="additions" data-i18n-attr="aria-label:block.events" aria-label="Eventos"><li class="dim" data-i18n="events.none">sin eventos</li></ul>
+          <button type="button" id="events-more" class="ghost list-more" hidden></button>
           <p class="note dim" id="events-help" data-i18n="events.help">🌡 <b>Thermal throttling</b> = la CPU
             baja su frecuencia un instante para no pasar de su temperatura límite
             (~100 °C). Es una protección normal del procesador bajo carga fuerte.
@@ -378,11 +442,17 @@
           </div>
           <h2><i class="dash-num"></i> <span data-i18n="block.procs">Procesos</span>
             <small data-i18n="block.procs_sub2">los que más usan · clic en una fila para cerrarla</small></h2>
+        <div class="widget-empty-msg inline" role="note" aria-hidden="true">
+          <span class="empty-icon" aria-hidden="true">&#x25CC;</span>
+          <span class="empty-title" data-i18n="widget.procs_none">Sin datos de procesos</span>
+          <span class="empty-hint" data-i18n="widget.procs_none_hint">La lista de procesos llegó vacía</span>
+          <button type="button" class="widget-why ghost" data-i18n="widget.why" data-i18n-attr="title:widget.why_title">Ver diagnóstico</button>
+        </div>
           <div class="procs-toolbar">
             <button id="procs-all-btn" class="ghost procs-tool-btn" data-i18n="procs.view_all" data-i18n-attr="title:tip.procs_all" title="Ver TODOS los procesos en una ventana ampliada">VER TODOS</button>
             <button id="procs-cores-btn" class="ghost procs-tool-btn" data-i18n="cores.btn" data-i18n-attr="title:tip.procs_cores" title="Ver uso por núcleo individual">NÚCLEOS</button>
           </div>
-          <table id="procs">
+          <table id="procs" class="proc-table">
             <thead>
               <tr><th class="sortable" data-sort="pid">PID</th>
                   <th class="sortable" data-sort="name" data-i18n="procs.col_name">proceso</th>
@@ -392,17 +462,18 @@
             </thead>
             <tbody id="procs-body"></tbody>
           </table>
+          <button type="button" id="procs-more" class="ghost list-more" hidden></button>
         </article>
       </div>
     </section>
   </main>
 
   <footer id="statusbar">
-    <span id="backend-state" data-i18n="status.connecting">conectando con sensores…</span>
-    <span id="versions"></span>
+    <span id="backend-state" role="status" aria-live="polite" aria-atomic="true" data-level="info"><span id="backend-state-text" data-i18n="status.connecting">conectando con sensores…</span></span>
+    <span id="backend-meta"></span>
   </footer>
 
-  <div id="toast" class="hidden"></div>
+  <div id="toast" class="hidden" role="status" aria-live="polite"></div>
   <div id="chart-tip" class="hidden"></div>
 
   <div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
@@ -431,6 +502,15 @@
       <button class="ghost modal-close" id="lang-close" data-i18n="common.close">Cerrar</button>
     </div>
   </div>
+  <!-- Ayuda > Acerca de: único sitio de la UI donde se ve la versión (V22-D10) -->
+  <div id="about-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+    <div class="modal-card about-card">
+      <h3 data-i18n="about.title" id="about-modal-title">Acerca de ROG Monitor</h3>
+      <p class="note dim" id="about-version"></p>
+      <p class="note dim" id="about-folder"></p>
+      <button class="ghost modal-close" id="about-close" data-i18n="common.close">Cerrar</button>
+    </div>
+  </div>
   <div id="roadmap-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="roadmap-modal-title">
     <div class="modal-card roadmap-card">
       <!-- Contenido inyectado por roadmap.js en tiempo de carga -->
@@ -446,7 +526,7 @@
       <h3 data-i18n="modal.ram" id="ram-modal-title">¿Qué está usando la RAM?</h3>
       <p class="sub" data-i18n="modal.ram_sub">Memoria residente real por proceso (clic para cerrar uno).</p>
       <!-- v17-D: sortable headers (reuses CPU proc sort pattern) -->
-      <table id="ram-procs" data-sort-col="mem">
+      <table id="ram-procs" class="proc-table" data-sort-col="mem">
         <thead><tr>
           <th class="sortable pid" data-sort="pid" data-i18n="modal.ram_sort_pid">PID</th>
           <th class="sortable pname" data-sort="name" data-i18n="modal.ram_sort_name">proceso</th>
@@ -462,6 +542,7 @@
     <div class="modal-card">
       <h3 data-i18n="modal.vram" id="vram-modal-title">¿Qué está usando la VRAM?</h3>
       <p class="sub" id="vram-procs-note" data-i18n="modal.vram_sub">Memoria de video por proceso cuando el driver la expone (clic para cerrar uno).</p>
+      <button type="button" class="ghost hidden" id="vram-retry" data-i18n="vram.retry">Reintentar</button>
       <table id="vram-procs">
         <!-- v17-D: (i) icon explains C/G/CG mode values -->
         <thead><tr><th>PID</th><th data-i18n="procs.col_name">proceso</th><th class="r">VRAM</th><th class="r"><span data-i18n="common.mode">Modo</span> <span class="vram-mode-info" data-i18n-attr="title:tip.vram_modes" title="C=cómputo, G=gráficos, CG=ambos">(i)</span></th></tr></thead>
@@ -476,11 +557,11 @@
       <h3 data-i18n="procs.all_title" id="allprocs-modal-title">Todos los procesos</h3>
       <p class="sub"><span data-i18n="procs.all_sub">Lista completa ordenada por uso de CPU. Clic en una fila para cerrar el proceso.</span></p>
       <div class="allprocs-toolbar">
-        <input type="text" id="allprocs-filter" data-i18n-attr="placeholder:procs.all_filter" placeholder="Filtrar por nombre o PID…" autocomplete="off" spellcheck="false">
+        <input type="text" id="allprocs-filter" data-i18n-attr="placeholder:procs.all_filter,aria-label:procs.all_filter" placeholder="Filtrar por nombre o PID…" aria-label="Filtrar por nombre o PID…" autocomplete="off" spellcheck="false">
         <span class="allprocs-count" id="allprocs-count"></span>
       </div>
       <div class="allprocs-scroll">
-        <table id="allprocs">
+        <table id="allprocs" class="proc-table">
           <thead>
             <tr><th class="sortable" data-sort="pid">PID</th>
                 <th class="sortable" data-sort="name" data-i18n="procs.col_name">proceso</th>
@@ -491,6 +572,7 @@
           <tbody id="allprocs-body"></tbody>
         </table>
       </div>
+      <button type="button" id="allprocs-more" class="ghost list-more" hidden></button>
       <button class="ghost modal-close" id="allprocs-close" data-i18n="common.close">Cerrar</button>
     </div>
   </div>
@@ -548,7 +630,7 @@
           </div>
         </div>
         <div class="fan-cap-editor hidden" id="fan-cap-editor">
-          <label><span data-i18n="fan.cap_for">Cap para todos los ventiladores de</span> <span id="fan-cap-label">AHORRO</span></label>
+          <label for="fan-cap"><span data-i18n="fan.cap_for">Cap para todos los ventiladores de</span> <span id="fan-cap-label">AHORRO</span></label>
           <input type="number" id="fan-cap" min="2000" max="8000" step="100" placeholder="sin tope">
           <div class="fan-cap-per-fan" id="fan-cap-per-fan"></div>
         </div>
@@ -578,7 +660,7 @@
   <div id="config-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="config-modal-title">
     <div class="modal-card">
       <h3 data-i18n="config.title" id="config-modal-title">Configuración</h3>
-      <p class="sub" data-i18n="config.sub">Apariencia, autoarranque y notificaciones. Todo se guarda automáticamente. Cambia el idioma con el botón 🌐 de la barra.</p>
+      <p class="sub" data-i18n="config.sub">Apariencia, autoarranque y notificaciones. Todo se guarda automáticamente. Cambia el idioma con el botón de idioma de la barra.</p>
 
       <h3 class="size-title" data-i18n="modal.theme">Apariencia</h3>
       <p class="sub" data-i18n="modal.theme_sub">Elige el modo de color y la paleta. Se guarda automáticamente.</p>
@@ -591,7 +673,7 @@
       <h3 class="size-title" data-i18n="modal.theme_size">Tamaño</h3>
       <div class="mode-row segment" id="size-seg">
         <button data-zoom="-0.5">A−</button>
-        <button data-zoom="0">Normal</button>
+        <button data-zoom="0" data-i18n="theme.size_normal">Normal</button>
         <button data-zoom="0.5">A+</button>
         <button data-zoom="1">A++</button>
       </div>
@@ -623,59 +705,94 @@
   </div>
 
   <div id="overlay-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="overlay-modal-title">
-    <div class="modal-card">
+    <div class="modal-card overlay-card">
       <h3 data-i18n="modal.overlay" id="overlay-modal-title">Overlay para juegos</h3>
-      <p class="sub" data-i18n="modal.overlay_sub">Una ventanita siempre encima con temperaturas, vatios y RPM.
-        No roba el foco del juego (es click-through) y aparece sobre pantalla completa.</p>
+      <p class="sub" data-i18n="modal.overlay_sub">Una franja siempre encima con temperaturas, vatios y RPM. No recibe clics ni teclado: el juego sigue con el foco.</p>
+      <p class="sub ov-shortcut" data-i18n="overlay.shortcut">Atajo: Ctrl+Shift+O con la app en primer plano, o el menú del icono de la bandeja mientras juegas.</p>
+
+      <!-- preview: the same nodes and CSS as the overlay window (overlay-view.js + overlay-card.css) -->
+      <div class="ov-preview">
+        <div class="ov-preview-head"><span data-i18n="overlay.preview">Vista previa</span> · <span id="ov-preview-src"></span></div>
+        <div class="ov-preview-stage">
+          <div id="ov-preview-card" class="card ovc skin-mango">
+            <div class="header"><span id="ov-preview-prof">—</span></div>
+            <div id="ov-preview-rows" class="ovc-rows"></div>
+          </div>
+        </div>
+      </div>
+
+      <h4 class="ov-section" data-i18n="overlay.section_window">Ventana encima del escritorio y los juegos</h4>
+      <div id="overlay-notice" class="ov-notice hidden" role="status" aria-live="polite">
+        <span id="overlay-notice-text"></span>
+        <button id="overlay-notice-action" class="ghost hidden" type="button"></button>
+      </div>
       <label class="check-row" for="overlay-enabled">
         <input type="checkbox" id="overlay-enabled">
         <span data-i18n="overlay.show">Mostrar overlay</span>
       </label>
-      <label><span data-i18n="overlay.format">Formato</span>
-        <select id="overlay-layout">
-          <option value="row" data-i18n="overlay.layout_row">Fila delgada (estorba menos)</option>
-          <option value="box" data-i18n="overlay.layout_box">Cuadro (más detalle)</option>
-        </select>
-      </label>
-      <label><span data-i18n="overlay.monitor">Monitor</span>
-        <select id="overlay-display"></select>
-      </label>
-      <label><span data-i18n="overlay.position">Posición</span>
-        <select id="overlay-corner">
-          <option value="top-left" data-i18n="overlay.pos_tl">Arriba izquierda</option>
-          <option value="top-center" data-i18n="overlay.pos_tc">Arriba centro</option>
-          <option value="top-right" data-i18n="overlay.pos_tr">Arriba derecha</option>
-          <option value="center" data-i18n="overlay.pos_c">Centro</option>
-          <option value="bottom-left" data-i18n="overlay.pos_bl">Abajo izquierda</option>
-          <option value="bottom-center" data-i18n="overlay.pos_bc">Abajo centro</option>
-          <option value="bottom-right" data-i18n="overlay.pos_br">Abajo derecha</option>
-        </select>
-      </label>
-      <h3 class="size-title" data-i18n="overlay.show_label">¿Qué quieres ver en el overlay?</h3>
-      <label class="check-row" for="ov-show-cpu">
-        <input type="checkbox" id="ov-show-cpu" checked>
-        <span data-i18n="overlay.show_cpu">CPU — temperatura promedio de los núcleos y vatios del paquete</span>
-      </label>
-      <label class="check-row" for="ov-show-gpu">
-        <input type="checkbox" id="ov-show-gpu" checked>
-        <span data-i18n="overlay.show_gpu">GPU — temperatura, vatios y % de uso</span>
-      </label>
-      <label class="check-row" for="ov-show-fans">
-        <input type="checkbox" id="ov-show-fans" checked>
-        <span data-i18n="overlay.show_fans">Ventiladores — RPM en vivo</span>
-      </label>
+      <div class="ov-grid">
+        <label><span data-i18n="overlay.monitor">Monitor</span>
+          <select id="overlay-display"></select>
+        </label>
+        <label><span data-i18n="overlay.position">Posición</span>
+          <select id="overlay-corner">
+            <option value="top-left" data-i18n="overlay.pos_tl">Arriba izquierda</option>
+            <option value="top-center" data-i18n="overlay.pos_tc">Arriba centro</option>
+            <option value="top-right" data-i18n="overlay.pos_tr">Arriba derecha</option>
+            <option value="center" data-i18n="overlay.pos_c">Centro</option>
+            <option value="bottom-left" data-i18n="overlay.pos_bl">Abajo izquierda</option>
+            <option value="bottom-center" data-i18n="overlay.pos_bc">Abajo centro</option>
+            <option value="bottom-right" data-i18n="overlay.pos_br">Abajo derecha</option>
+          </select>
+        </label>
+        <label><span data-i18n="overlay.offset_x">Desplazamiento horizontal (px)</span>
+          <input type="number" id="overlay-offset-x" min="-2000" max="2000" step="1" value="0">
+        </label>
+        <label><span data-i18n="overlay.offset_y">Desplazamiento vertical (px)</span>
+          <input type="number" id="overlay-offset-y" min="-2000" max="2000" step="1" value="0">
+        </label>
+      </div>
+      <div class="ov-offset-foot">
+        <p class="sub" id="overlay-offset-range"></p>
+        <button id="overlay-offset-reset" class="ghost" type="button" data-i18n="overlay.offset_reset">Volver al anclaje</button>
+      </div>
+      <div class="ov-size" role="group" aria-labelledby="ov-size-label">
+        <span id="ov-size-label" data-i18n="overlay.size">Tamaño</span>
+        <div id="ov-scale" class="ov-seg"></div>
+      </div>
+      <div class="ov-size" role="group" aria-labelledby="ov-skin-label">
+        <span id="ov-skin-label" data-i18n="overlay.skin">Aspecto</span>
+        <div id="ov-skin" class="ov-seg"></div>
+      </div>
+      <p class="sub" data-i18n="overlay.skin_hint">Clásico: panel negro, una fila por componente. Sin fondo: solo texto con contorno negro. Fila compacta: todo en una línea, números más pequeños.</p>
+      <div id="overlay-compat-row" class="ov-compat hidden">
+        <label class="check-row" for="overlay-compat">
+          <input type="checkbox" id="overlay-compat">
+          <span data-i18n="overlay.compat">Modo compatibilidad del overlay (XWayland)</span>
+        </label>
+        <p class="sub" data-i18n="overlay.compat_hint">Toda la app pasa a XWayland para poder poner el overlay en el monitor y la esquina elegidos sin robar el foco. Requiere reiniciar la app.</p>
+      </div>
+
+      <h4 class="ov-section" data-i18n="overlay.show_label">¿Qué quieres ver en el overlay?</h4>
+      <p class="sub" data-i18n="overlay.metrics_hint">Activa cada dato por separado. Una fila sin datos activos no se muestra; si un dato no está disponible se ve «—».</p>
+      <p class="sub" data-i18n="overlay.order_hint">Los botones ↑ ↓ cambian el orden de las filas en el overlay (y en la vista previa).</p>
+      <div id="ov-metrics" class="ov-metrics"></div>
       <label class="check-row" for="fps-logging">
         <input type="checkbox" id="fps-logging">
-        <span data-i18n="overlay.show_fps">FPS del juego</span>
+        <span data-i18n="overlay.fps_logging">Registrar FPS con MangoHud (necesario para ver los FPS)</span>
       </label>
       <p class="sub" id="fps-note" data-i18n="overlay.fps_note">Los FPS solo puede medirlos algo que corre
-        <b>dentro</b> del juego; en Linux eso es <b>MangoHud</b> (incluido en
-        Bazzite, instalable en cualquier distro). Al activar esta casilla la app
-        lo configura sola; tú solo lanza el juego con MangoHud (en Steam:
-        clic derecho → Propiedades → Opciones de lanzamiento →
-        <code>mangohud %command%</code>) y los FPS aparecen en el overlay.</p>
+        <b>dentro</b> del juego; en Linux eso es <b>MangoHud</b>.</p>
+
+      <h4 class="ov-section" data-i18n="overlay.section_game">Modo juego (MangoHud, dibujado dentro del juego)</h4>
+      <label class="check-row" for="game-mode">
+        <input type="checkbox" id="game-mode">
+        <span data-i18n="overlay.game_mode">Activar modo juego</span>
+      </label>
+      <p class="sub" data-i18n="overlay.game_hint">Añade un bloque propio al final de tu MangoHud.conf con las mismas métricas y posición. En Steam: <code>mangohud %command%</code>.</p>
+      <p class="sub ov-missing" id="game-mode-missing"></p>
       <p class="sub" data-i18n="overlay.hide_capture">Para esconderlo durante una captura, desactiva «Mostrar overlay».</p>
-      <button class="ghost modal-close" id="overlay-close" data-i18n="common.close">Cerrar</button>
+      <button class="ghost modal-close" id="overlay-close" type="button" data-i18n="common.close">Cerrar</button>
     </div>
   </div>
 
@@ -844,13 +961,38 @@
     </div>
   </div>
 
+  <script src="tauri-bridge.js"></script>
   <script src="i18n.js"></script>
+  <script src="ui-utils.js"></script>
+  <script src="modal-focus.js"></script>
+  <script src="cpu-info.js"></script>
+  <script src="gpu-info.js"></script>
+  <script src="drivers-info.js"></script>
+  <script src="capability-reasons.js"></script>
+  <script src="process-action-view.js"></script>
   <script src="battery.js"></script>
+  <script src="sysinfo-view.js"></script>
+  <script src="disk-depth.js"></script>
   <script src="disks.js"></script>
+  <script src="disk-usage.js"></script>
+  <script src="procs-table.js"></script>
+  <script src="paged-list.js"></script>
+  <script src="widget-status-view.js"></script>
+  <script src="chart-editor-model.js"></script>
+  <script src="charts-catalog.js"></script>
+  <script src="fan-curve-model.js"></script>
+  <script src="aura-zones-model.js"></script>
+  <script src="overlay-metrics.js"></script>
+  <script src="overlay-view.js"></script>
+  <script src="overlay-prefs.js"></script>
   <script src="app.js"></script>
+  <script src="history-longterm.js"></script>
+  <script src="overlay-editor.js"></script>
+  <script src="chart-editor-ui.js"></script>
   <script src="power.js"></script>
   <script src="widget-states.js"></script>
   <script src="wizard.js"></script>
+  <script src="layout-pack.js"></script>
   <script src="dashboard.js"></script>
   <script src="roadmap.js"></script>
   <script src="game-session.js"></script>

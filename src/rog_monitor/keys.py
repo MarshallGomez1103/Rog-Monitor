@@ -1,4 +1,4 @@
-"""Non-blocking single-key reader for the terminal (POSIX)."""
+"""Non-blocking single-key reader for the terminal (POSIX termios or Windows msvcrt)."""
 
 import os
 import select
@@ -11,8 +11,17 @@ try:
 except ImportError:  # non-POSIX fallback
     termios = None
 
+try:
+    import msvcrt  # Windows: console without termios
+except ImportError:
+    msvcrt = None
+
 ESC = "\x1b"  # tecla Esc (ESC solitario) tal como la entrega KeyReader.get()
 _ESC_BYTE = 0x1B
+# Named keys the settings mode uses. Arrows come as CSI (ESC [ A) or, in application
+# cursor mode, SS3 (ESC O A); any other sequence (mouse, F-keys, modifiers) is dropped.
+ENTER, UP, DOWN, RIGHT, LEFT = "ENTER", "UP", "DOWN", "RIGHT", "LEFT"
+_ARROWS = {ord("A"): UP, ord("B"): DOWN, ord("C"): RIGHT, ord("D"): LEFT}
 
 
 def _parse(buf: bytes) -> tuple[list[str], bytes]:
@@ -26,6 +35,8 @@ def _parse(buf: bytes) -> tuple[list[str], bytes]:
         if b != _ESC_BYTE:
             if 0x20 <= b < 0x7F:  # sólo ASCII imprimible; el resto se ignora
                 keys.append(chr(b))
+            elif b in (0x0A, 0x0D):  # Enter (cbreak turns CR into LF; msvcrt gives CR)
+                keys.append(ENTER)
             i += 1
             continue
         if i + 1 >= n:
@@ -44,10 +55,14 @@ def _parse(buf: bytes) -> tuple[list[str], bytes]:
                 j += 1
             if j >= n:
                 return keys, buf[i:]
+            if j == i + 2 and buf[j] in _ARROWS:  # bare arrow: ESC [ A..D, no parameters
+                keys.append(_ARROWS[buf[j]])
             i = j + 1 if 0x40 <= buf[j] <= 0x7E else j  # malformada: tirar sólo el prefijo
         elif nxt == ord("O"):  # SS3: ESC O x
             if i + 3 > n:
                 return keys, buf[i:]
+            if buf[i + 2] in _ARROWS:
+                keys.append(_ARROWS[buf[i + 2]])
             i += 3
         elif nxt == _ESC_BYTE:
             i += 1  # ESC suelto seguido de otra secuencia
@@ -56,13 +71,41 @@ def _parse(buf: bytes) -> tuple[list[str], bytes]:
     return keys, b""
 
 
+_WIN_SPECIAL = ("\x00", "\xe0")  # prefix of arrows/F1-F12 in msvcrt.getwch()
+
+
+def _win_bytes(chars: str) -> bytes:
+    """Characters read with msvcrt -> bytes for _parse(). Special keys
+    (prefix \\x00 or \\xe0 + code) are dropped whole; Ctrl-C comes out as
+    KeyboardInterrupt just like on POSIX; non-ASCII input is ignored."""
+    out = bytearray()
+    i = 0
+    while i < len(chars):
+        ch = chars[i]
+        if ch in _WIN_SPECIAL:  # the settings mode also takes j/k and -/+ for these
+            i += 2
+            continue
+        if ch == "\x03":
+            raise KeyboardInterrupt
+        if ord(ch) < 0x80:
+            out.append(ord(ch))
+        i += 1
+    return bytes(out)
+
+
 class KeyReader:
     def __init__(self, fd: int | None = None):
         self.fd = fd  # None -> stdin; se resuelve en __enter__
         self._saved = None
         self._queue: list[str] = []
+        self._win = False  # True: reading through msvcrt (Windows)
 
     def __enter__(self):
+        if msvcrt is not None and termios is None:
+            # Windows: msvcrt reads the console without echo or Enter; there is no mode to restore
+            self._win = sys.stdin is not None and sys.stdin.isatty()
+            self.fd = None
+            return self
         if termios is not None:
             fd = sys.stdin.fileno() if self.fd is None else self.fd
             if os.isatty(fd):
@@ -85,14 +128,38 @@ class KeyReader:
 
     def _read(self, timeout: float) -> bytes:
         # os.read sobre el fd: sin el buffer de sys.stdin que escondía bytes a select()
-        if not select.select([self.fd], [], [], timeout)[0]:
-            return b""
         try:
+            if not select.select([self.fd], [], [], timeout)[0]:
+                return b""
             return os.read(self.fd, 1024)
-        except OSError:
+        except (OSError, ValueError):  # closed or invalid fd (TUI-11): no key
             return b""
 
+    def _win_read(self, timeout: float) -> bytes:
+        """Waits up to `timeout` s for keys and reads them all (without blocking)."""
+        end = time.monotonic() + timeout
+        while not msvcrt.kbhit():
+            left = end - time.monotonic()
+            if left <= 0:
+                return b""
+            time.sleep(min(0.02, left))
+        chars = []
+        while msvcrt.kbhit() and len(chars) < 1024:
+            chars.append(msvcrt.getwch())
+        return _win_bytes("".join(chars))
+
     def get(self, timeout: float = 0.0) -> str | None:
+        if self._win:
+            if not self._queue:
+                keys, rest = _parse(self._win_read(timeout))
+                if rest:  # lone ESC or split VT sequence: wait a moment longer
+                    more = self._win_read(0.05)
+                    more_keys, rest = _parse(rest + more)
+                    keys += more_keys
+                    if rest == b"\x1b":
+                        keys.append(ESC)
+                self._queue = keys
+            return self._queue.pop(0) if self._queue else None
         if self.fd is None:
             # sin TTY no hay teclas: respetar el timeout (si no, el bucle de la TUI gira al 100 %)
             time.sleep(timeout)

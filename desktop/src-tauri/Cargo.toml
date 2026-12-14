@@ -1,0 +1,33 @@
+[package]
+name = "rog-monitor"
+version = "24.0.0"
+description = "ROG Monitor desktop app (Tauri shell over the Python sensor core)"
+license = "MIT"
+edition = "2021"
+rust-version = "1.77"
+
+[[bin]]
+name = "rog-monitor"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+# preserve_order: objects keep insertion order like JavaScript (fan-curves.json, IPC replies)
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["process", "time", "io-util", "sync", "macros", "rt-multi-thread"] }
+libc = "0.2"
+url = "2"
+
+[profile.release]
+# Small binary with little resident RAM: no symbols, LTO and a single codegen unit.
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

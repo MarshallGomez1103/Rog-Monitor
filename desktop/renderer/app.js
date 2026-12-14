@@ -161,9 +161,7 @@ if (window.i18n && window.i18n.register) {
     'confirm.fan_calibrate': { es: 'Calibrar ventiladores (medir máximos reales):\n\nLos ventiladores pasarán por 7 velocidades (1-3 min: espera a que\nestabilicen en cada una, va a sonar fuerte) midiendo sus RPM reales.\nCon esa tabla el tope de RPM cae exacto. Al terminar se restaura solo.\nPedirá tu contraseña.\n\n¿Continuar?', en: 'Calibrate fans (measure real maxima):\n\nThe fans will run through 7 speeds (1-3 min: wait for them to\nsettle at each one, it will get loud) measuring their real RPM.\nWith that table the RPM cap lands exact. It restores itself when done.\nIt will ask for your password.\n\nContinue?', fr: 'Calibrer les ventilateurs (mesurer les maxima réels) :\n\nLes ventilateurs passeront par 7 vitesses (1-3 min : attendez qu\'ils\nse stabilisent à chacune, ce sera bruyant) en mesurant leurs RPM réels.\nAvec cette table, la limite RPM est exacte. Tout se restaure à la fin.\nVotre mot de passe sera demandé.\n\nContinuer ?', it: 'Calibrare le ventole (misurare i massimi reali):\n\nLe ventole passeranno per 7 velocità (1-3 min: attendi che\nsi stabilizzino su ciascuna, sarà rumoroso) misurando gli RPM reali.\nCon quella tabella il limite RPM è esatto. Al termine si ripristina da solo.\nVerrà richiesta la password.\n\nContinuare?', pt: 'Calibrar ventoinhas (medir máximos reais):\n\nAs ventoinhas passarão por 7 velocidades (1-3 min: espera que\nestabilizem em cada uma, vai ficar barulhento) medindo as RPM reais.\nCom essa tabela o cap de RPM fica exato. No fim restaura-se sozinho.\nPedirá a tua senha.\n\nContinuar?', zh: '校准风扇（测量真实最大值）：\n\n风扇将经过 7 个速度（1-3 分钟：请等待每个速度\n稳定，声音会很大）测量其真实 RPM。\n有了该表格，RPM 上限将非常精确。完成后会自动恢复。\n将要求输入密码。\n\n是否继续？', ja: 'ファンを校正（実際の最大値を測定）：\n\nファンが 7 段階の速度を通過し（1〜3 分：各段階で安定するまで\n待ってください、大きな音がします）、実際の RPM を測定します。\nその表で RPM 上限が正確になります。終了時に自動で元に戻ります。\nパスワードが要求されます。\n\n続行しますか？', ko: '팬 보정 (실제 최대값 측정):\n\n팬이 7가지 속도를 거치며 (1-3분: 각 속도에서 안정될 때까지\n기다리세요, 소리가 커집니다) 실제 RPM을 측정합니다.\n그 표로 RPM 상한이 정확해집니다. 완료되면 자동으로 복원됩니다.\n비밀번호를 요청합니다.\n\n계속하시겠습니까?' },
     'confirm.fan_risk': { es: 'ADVERTENCIA: dejaste los ventiladores por debajo del 60% en los puntos más calientes en: {labels}.\n\nEsto puede sobrecalentar y dañar tu equipo bajo carga.\n\n¿Entiendes el riesgo y quieres continuar?', en: 'WARNING: you left the fans below 60% at the hottest points in: {labels}.\n\nThis can overheat and damage your machine under load.\n\nDo you understand the risk and want to continue?', fr: 'AVERTISSEMENT : vous avez laissé les ventilateurs sous 60 % aux points les plus chauds dans : {labels}.\n\nCela peut surchauffer et endommager votre machine sous charge.\n\nComprenez-vous le risque et voulez-vous continuer ?', it: 'ATTENZIONE: hai lasciato le ventole sotto il 60% nei punti più caldi in: {labels}.\n\nQuesto può surriscaldare e danneggiare il tuo computer sotto carico.\n\nCapisci il rischio e vuoi continuare?', pt: 'AVISO: deixaste as ventoinhas abaixo de 60% nos pontos mais quentes em: {labels}.\n\nIsto pode sobreaquecer e danificar o teu equipamento sob carga.\n\nCompreendes o risco e queres continuar?', zh: '警告：您在以下配置的最热点将风扇设置低于 60%：{labels}。\n\n这可能在高负载下导致过热并损坏您的设备。\n\n您是否了解风险并希望继续？', ja: '警告：最も高温になる箇所でファンを 60% 未満にしました：{labels}。\n\n高負荷時に過熱し、機器を損傷する可能性があります。\n\nリスクを理解した上で続行しますか？', ko: '경고: 가장 뜨거운 지점에서 팬을 60% 미만으로 설정했습니다: {labels}.\n\n부하 시 과열되어 장비가 손상될 수 있습니다.\n\n위험을 이해하고 계속하시겠습니까?' },
     'confirm.import_config': { es: 'Importar una configuración reemplaza tus curvas, cap, calibración, perfiles Aura y umbrales actuales (se guarda un respaldo .pre-import).\n\n¿Continuar?', en: 'Importing a configuration replaces your current curves, cap, calibration, Aura profiles and thresholds (a .pre-import backup is saved).\n\nContinue?', fr: 'Importer une configuration remplace vos courbes, limite, calibration, profils Aura et seuils actuels (une sauvegarde .pre-import est créée).\n\nContinuer ?', it: 'Importare una configurazione sostituisce le tue curve, cap, calibrazione, profili Aura e soglie attuali (viene salvato un backup .pre-import).\n\nContinuare?', pt: 'Importar uma configuração substitui as tuas curvas, cap, calibração, perfis Aura e limiares atuais (é guardado um backup .pre-import).\n\nContinuar?', zh: '导入配置将替换您当前的曲线、上限、校准、Aura 配置和阈值（会保存 .pre-import 备份）。\n\n是否继续？', ja: '設定をインポートすると、現在のカーブ、上限、校正、Aura プロファイル、しきい値が置き換わります（.pre-import バックアップが保存されます）。\n\n続行しますか？', ko: '구성을 가져오면 현재 커브, 상한, 보정, Aura 프로파일 및 임계값이 대체됩니다 (.pre-import 백업이 저장됩니다).\n\n계속하시겠습니까?' },
-    'confirm.kill_proc': { es: '¿Cerrar el proceso "{name}" (PID {pid})?\n\nSe le pedirá terminar de forma ordenada (SIGTERM). Si es una app, perderás lo que no hayas guardado en ella.', en: 'Close the process "{name}" (PID {pid})?\n\nIt will be asked to terminate gracefully (SIGTERM). If it is an app, you will lose anything unsaved in it.', fr: 'Fermer le processus « {name} » (PID {pid}) ?\n\nIl recevra une demande d\'arrêt propre (SIGTERM). Si c\'est une appli, vous perdrez tout ce qui n\'y est pas enregistré.', it: 'Chiudere il processo "{name}" (PID {pid})?\n\nGli verrà chiesto di terminare in modo ordinato (SIGTERM). Se è un\'app, perderai ciò che non hai salvato.', pt: 'Fechar o processo "{name}" (PID {pid})?\n\nSerá pedido para terminar de forma ordenada (SIGTERM). Se for uma app, perderás o que não tiveres guardado nela.', zh: '关闭进程“{name}”（PID {pid}）？\n\n将请求其正常终止（SIGTERM）。如果是应用程序，您将丢失其中未保存的内容。', ja: 'プロセス「{name}」（PID {pid}）を終了しますか？\n\n正常終了（SIGTERM）が要求されます。アプリの場合、保存していない内容が失われます。', ko: '프로세스 "{name}"(PID {pid})을(를) 종료하시겠습니까?\n\n정상 종료(SIGTERM)를 요청합니다. 앱인 경우 저장하지 않은 내용을 잃게 됩니다.' },
-    'confirm.kill_proc_short': { es: '¿Cerrar "{name}" (PID {pid})? Perderás lo no guardado en esa app.', en: 'Close "{name}" (PID {pid})? You will lose anything unsaved in that app.', fr: 'Fermer « {name} » (PID {pid}) ? Vous perdrez tout ce qui n\'est pas enregistré dans cette appli.', it: 'Chiudere "{name}" (PID {pid})? Perderai ciò che non hai salvato in quell\'app.', pt: 'Fechar "{name}" (PID {pid})? Perderás o que não tiveres guardado nessa app.', zh: '关闭“{name}”（PID {pid}）？您将丢失该应用中未保存的内容。', ja: '「{name}」（PID {pid}）を終了しますか？そのアプリの未保存の内容が失われます。', ko: '"{name}"(PID {pid})을(를) 종료하시겠습니까? 해당 앱의 저장하지 않은 내용을 잃게 됩니다.' },
-    'confirm.bench_cpu': { es: 'La CPU se irá al 100% durante 45 segundos. Puede subir bastante la temperatura. ¿Continuar?', en: 'The CPU will hit 100% for 45 seconds. The temperature may rise quite a bit. Continue?', fr: 'Le CPU passera à 100 % pendant 45 secondes. La température peut beaucoup monter. Continuer ?', it: 'La CPU andrà al 100% per 45 secondi. La temperatura può salire parecchio. Continuare?', pt: 'A CPU irá a 100% durante 45 segundos. A temperatura pode subir bastante. Continuar?', zh: 'CPU 将在 45 秒内达到 100%。温度可能会大幅上升。是否继续？', ja: 'CPU が 45 秒間 100% になります。温度がかなり上昇する可能性があります。続行しますか？', ko: 'CPU가 45초 동안 100%로 작동합니다. 온도가 상당히 오를 수 있습니다. 계속하시겠습니까?' },
+    'confirm.bench_cpu': { es: 'La CPU se irá al 100% durante 45 segundos y luego hasta ~30 s más en sub-pruebas (entero, coma flotante, bulk; por núcleos P/E si los hay). Puede subir bastante la temperatura. ¿Continuar?', en: 'The CPU will hit 100% for 45 seconds, then up to ~30 s more of sub-tests (integer, floating point, bulk; per P/E cores if present). The temperature may rise quite a bit. Continue?', fr: 'Le CPU passera à 100 % pendant 45 secondes, puis jusqu\'à ~30 s de plus de sous-tests (entier, virgule flottante, bulk ; par cœurs P/E s\'il y en a). La température peut beaucoup monter. Continuer ?', it: 'La CPU andrà al 100% per 45 secondi, poi fino a ~30 s in più di sotto-test (intero, virgola mobile, bulk; per core P/E se presenti). La temperatura può salire parecchio. Continuare?', pt: 'A CPU irá a 100% durante 45 segundos e depois até ~30 s a mais de subtestes (inteiro, ponto flutuante, bulk; por núcleos P/E se houver). A temperatura pode subir bastante. Continuar?', zh: 'CPU 将在 45 秒内达到 100%，随后还有最多约 30 秒的子测试（整数、浮点、批量；如有则按 P/E 核）。温度可能会大幅上升。是否继续？', ja: 'CPU が 45 秒間 100% になり、その後最大約 30 秒のサブテスト（整数・浮動小数点・バルク、P/E コアがあればコア別）を行います。温度がかなり上昇する可能性があります。続行しますか？', ko: 'CPU가 45초 동안 100%로 작동한 뒤 최대 약 30초 동안 하위 테스트(정수, 부동소수점, 벌크; P/E 코어가 있으면 코어별)를 진행합니다. 온도가 상당히 오를 수 있습니다. 계속하시겠습니까?' },
     'confirm.bench_gpu': { es: 'La GPU se pondrá al máximo durante 45 segundos (se abrirán varias ventanas de carga que se cierran al terminar). Va a subir la temperatura. ¿Continuar?', en: 'The GPU will run at maximum for 45 seconds (several load windows will open and close when done). The temperature will rise. Continue?', fr: 'Le GPU tournera au maximum pendant 45 secondes (plusieurs fenêtres de charge s\'ouvriront et se fermeront à la fin). La température va monter. Continuer ?', it: 'La GPU andrà al massimo per 45 secondi (si apriranno varie finestre di carico che si chiudono alla fine). La temperatura salirà. Continuare?', pt: 'A GPU irá ao máximo durante 45 segundos (abrir-se-ão várias janelas de carga que fecham no fim). A temperatura vai subir. Continuar?', zh: 'GPU 将在 45 秒内全力运行（会打开多个负载窗口，结束时关闭）。温度将会上升。是否继续？', ja: 'GPU が 45 秒間最大で動作します（複数の負荷ウィンドウが開き、終了時に閉じます）。温度が上昇します。続行しますか？', ko: 'GPU가 45초 동안 최대로 작동합니다 (여러 부하 창이 열렸다가 완료 시 닫힙니다). 온도가 오릅니다. 계속하시겠습니까?' },
 
     /* ---- gpuSwitchWarning (texto del confirm de cambio de GPU) ---- */
@@ -193,6 +191,14 @@ if (window.i18n && window.i18n.register) {
     'aura.openrgb_ready': { es: 'OpenRGB detectado con SDK local activo.', en: 'OpenRGB detected with the local SDK active.', fr: 'OpenRGB détecté avec le SDK local actif.', it: 'OpenRGB rilevato con SDK locale attivo.', pt: 'OpenRGB detectado com o SDK local ativo.', zh: '检测到 OpenRGB，本地 SDK 已启用。', ja: 'OpenRGB を検出し、ローカル SDK が有効です。', ko: 'OpenRGB가 감지되었고 로컬 SDK가 활성화되었습니다.' },
     'aura.openrgb_no_sdk': { es: 'OpenRGB detectado, pero su SDK local no responde aún.', en: 'OpenRGB detected, but its local SDK is not responding yet.', fr: 'OpenRGB détecté, mais son SDK local ne répond pas encore.', it: 'OpenRGB rilevato, ma il suo SDK locale non risponde ancora.', pt: 'OpenRGB detectado, mas o SDK local ainda não responde.', zh: '检测到 OpenRGB，但其本地 SDK 尚未响应。', ja: 'OpenRGB を検出しましたが、ローカル SDK はまだ応答していません。', ko: 'OpenRGB가 감지되었지만 로컬 SDK가 아직 응답하지 않습니다.' },
     'aura.music_stop_failed': { es: 'No se pudo apagar música: {err}', en: 'Could not turn Music Mode off: {err}', fr: 'Impossible de désactiver le mode musique : {err}', it: 'Impossibile disattivare la modalità musica: {err}', pt: 'Não foi possível desligar o modo música: {err}', zh: '无法关闭音乐模式：{err}', ja: 'ミュージックモードをオフにできませんでした: {err}', ko: '뮤직 모드를 끌 수 없습니다: {err}' },
+    'aura.profile_startup_tip': { es: 'Se aplica al abrir la app', en: 'Applied when the app opens', fr: 'Appliqué à l\'ouverture de l\'app', it: 'Applicato all\'apertura dell\'app', pt: 'Aplicado ao abrir a app', zh: '打开应用时应用', ja: 'アプリ起動時に適用', ko: '앱을 열 때 적용' },
+    'aura.profile_apply_tip': { es: 'Cargar y aplicar ya', en: 'Load and apply now', fr: 'Charger et appliquer', it: 'Carica e applica ora', pt: 'Carregar e aplicar já', zh: '立即加载并应用', ja: '読み込んで今すぐ適用', ko: '불러와서 바로 적용' },
+    'aura.profile_delete_tip': { es: 'Borrar este perfil', en: 'Delete this profile', fr: 'Supprimer ce profil', it: 'Elimina questo profilo', pt: 'Apagar este perfil', zh: '删除此配置', ja: 'このプロファイルを削除', ko: '이 프로필 삭제' },
+    'gpu.already_in': { es: 'Ya estás en modo {mode}', en: 'Already in {mode} mode', fr: 'Déjà en mode {mode}', it: 'Già in modalità {mode}', pt: 'Já está no modo {mode}', zh: '已处于 {mode} 模式', ja: 'すでに {mode} モードです', ko: '이미 {mode} 모드입니다' },
+    'gpu.requesting': { es: 'Solicitando modo {mode}… (puede tardar)', en: 'Requesting {mode} mode… (may take a while)', fr: 'Demande du mode {mode}… (peut prendre du temps)', it: 'Richiesta modalità {mode}… (può richiedere tempo)', pt: 'A pedir o modo {mode}… (pode demorar)', zh: '正在请求 {mode} 模式…（可能需要一些时间）', ja: '{mode} モードを要求中…（時間がかかる場合があります）', ko: '{mode} 모드 요청 중… (시간이 걸릴 수 있음)' },
+    'gpu.request_failed': { es: 'No se pudo: {err}', en: 'Could not do it: {err}', fr: 'Échec : {err}', it: 'Non riuscito: {err}', pt: 'Não foi possível: {err}', zh: '无法完成：{err}', ja: '実行できませんでした：{err}', ko: '실패: {err}' },
+    'report.opening': { es: 'Abriendo GitHub… registro completo guardado en: {path}', en: 'Opening GitHub… full log saved to: {path}', fr: 'Ouverture de GitHub… journal complet enregistré dans : {path}', it: 'Apertura di GitHub… log completo salvato in: {path}', pt: 'A abrir o GitHub… registo completo guardado em: {path}', zh: '正在打开 GitHub… 完整日志已保存到：{path}', ja: 'GitHub を開いています… 完全なログの保存先：{path}', ko: 'GitHub 여는 중… 전체 로그 저장 위치: {path}' },
+    'report.failed': { es: 'No se pudo abrir: {err}', en: 'Could not open: {err}', fr: 'Impossible d\'ouvrir : {err}', it: 'Impossibile aprire: {err}', pt: 'Não foi possível abrir: {err}', zh: '无法打开：{err}', ja: '開けませんでした：{err}', ko: '열 수 없음: {err}' },
     'aura.profile_save_failed': { es: 'No se guardó: {err}', en: 'Could not save: {err}', fr: 'Impossible d\'enregistrer : {err}', it: 'Impossibile salvare: {err}', pt: 'Não foi possível guardar: {err}', zh: '无法保存：{err}', ja: '保存できませんでした: {err}', ko: '저장할 수 없습니다: {err}' },
     'aura.profile_saved': { es: 'Perfil "{name}" guardado ✓', en: 'Profile "{name}" saved ✓', fr: 'Profil « {name} » enregistré ✓', it: 'Profilo "{name}" salvato ✓', pt: 'Perfil "{name}" guardado ✓', zh: '配置“{name}”已保存 ✓', ja: 'プロファイル「{name}」を保存しました ✓', ko: '프로파일 "{name}" 저장됨 ✓' },
     'aura.profile_delete_failed': { es: 'No se borró: {err}', en: 'Could not delete: {err}', fr: 'Impossible de supprimer : {err}', it: 'Impossibile eliminare: {err}', pt: 'Não foi possível apagar: {err}', zh: '无法删除：{err}', ja: '削除できませんでした: {err}', ko: '삭제할 수 없습니다: {err}' },
@@ -218,6 +224,10 @@ if (window.i18n && window.i18n.register) {
     'bench.summary_gpu_max': { es: 'GPU máx: {temp}°C · {watts} W · uso {util}%', en: 'GPU max: {temp}°C · {watts} W · usage {util}%', fr: 'GPU max : {temp}°C · {watts} W · utilisation {util}%', it: 'GPU max: {temp}°C · {watts} W · utilizzo {util}%', pt: 'GPU máx: {temp}°C · {watts} W · uso {util}%', zh: 'GPU 最高：{temp}°C · {watts} W · 使用率 {util}%', ja: 'GPU 最大：{temp}°C · {watts} W · 使用率 {util}%', ko: 'GPU 최대: {temp}°C · {watts} W · 사용률 {util}%' },
     'bench.summary_throttle': { es: 'Throttling: {events} eventos · {ms} ms', en: 'Throttling: {events} events · {ms} ms', fr: 'Throttling : {events} événements · {ms} ms', it: 'Throttling: {events} eventi · {ms} ms', pt: 'Throttling: {events} eventos · {ms} ms', zh: '降频：{events} 次事件 · {ms} ms', ja: 'スロットリング：{events} 回 · {ms} ms', ko: '스로틀링: {events}회 · {ms} ms' },
     'bench.summary_fans': { es: 'Ventiladores: {fans}', en: 'Fans: {fans}', fr: 'Ventilateurs : {fans}', it: 'Ventole: {fans}', pt: 'Ventoinhas: {fans}', zh: '风扇：{fans}', ja: 'ファン：{fans}', ko: '팬: {fans}' },
+    'bench.card.max': { es: 'máx', en: 'max', fr: 'max', it: 'max', pt: 'máx', zh: '最高', ja: '最大', ko: '최대' },
+    'bench.card.util': { es: '% uso', en: '% use', fr: '% util.', it: '% uso', pt: '% uso', zh: '% 占用', ja: '% 使用率', ko: '% 사용률' },
+    'bench.card.no_curve': { es: 'sin curva registrada', en: 'no curve recorded', fr: 'aucune courbe enregistrée', it: 'nessuna curva registrata', pt: 'sem curva registada', zh: '未记录曲线', ja: '曲線の記録なし', ko: '기록된 곡선 없음' },
+    'bench.card.cap': { es: 'Tope: {caps}', en: 'Cap: {caps}', fr: 'Limite : {caps}', it: 'Limite: {caps}', pt: 'Limite: {caps}', zh: '上限：{caps}', ja: '上限：{caps}', ko: '상한: {caps}' },
     'bench.summary_cap': { es: 'Tope RPM: {caps} → {result}', en: 'RPM cap: {caps} → {result}', fr: 'Limite RPM : {caps} → {result}', it: 'Limite RPM: {caps} → {result}', pt: 'Cap RPM: {caps} → {result}', zh: 'RPM 上限：{caps} → {result}', ja: 'RPM 上限：{caps} → {result}', ko: 'RPM 상한: {caps} → {result}' },
     'bench.cap_respected': { es: 'respetado ✓', en: 'respected ✓', fr: 'respecté ✓', it: 'rispettato ✓', pt: 'respeitado ✓', zh: '已遵守 ✓', ja: '遵守 ✓', ko: '준수됨 ✓' },
     'bench.cap_exceeded': { es: 'EXCEDIDO ✗', en: 'EXCEEDED ✗', fr: 'DÉPASSÉ ✗', it: 'SUPERATO ✗', pt: 'EXCEDIDO ✗', zh: '已超出 ✗', ja: '超過 ✗', ko: '초과됨 ✗' },
@@ -285,6 +295,8 @@ if (window.i18n && window.i18n.register) {
     'maint.status_error': { es: 'Error: {err}', en: 'Error: {err}', fr: 'Erreur : {err}', it: 'Errore: {err}', pt: 'Erro: {err}', zh: '错误：{err}', ja: 'エラー: {err}', ko: '오류: {err}' },
 
     /* ---- theme picker ---- */
+    'theme.newui.name': { es: 'New UI', en: 'New UI', fr: 'New UI', it: 'New UI', pt: 'New UI', zh: 'New UI', ja: 'New UI', ko: 'New UI' },
+    'theme.newui.desc': { es: 'Grafito frío y un solo acento', en: 'Cool graphite, one signal accent', fr: 'Graphite froid, un seul accent', it: 'Grafite fredda, un solo accento', pt: 'Grafite frio, um só destaque', zh: '冷灰石墨，单一强调色', ja: '冷たいグラファイトと一つのアクセント', ko: '차가운 그래파이트, 하나의 강조색' },
     'theme.magma.name': { es: 'Magma', en: 'Magma', fr: 'Magma', it: 'Magma', pt: 'Magma', zh: '岩浆', ja: 'マグマ', ko: '마그마' },
     'theme.magma.desc': { es: 'Rojo volcánico — firma ROG', en: 'Volcanic red — ROG signature', fr: 'Rouge volcanique — signature ROG', it: 'Rosso vulcanico — firma ROG', pt: 'Vermelho vulcânico — assinatura ROG', zh: '火山红 — ROG 标志色', ja: '火山の赤 — ROG の象徴', ko: '화산 레드 — ROG 시그니처' },
     'theme.nebula.name': { es: 'Nébula', en: 'Nebula', fr: 'Nébuleuse', it: 'Nebulosa', pt: 'Nébula', zh: '星云', ja: 'ネビュラ', ko: '성운' },
@@ -335,6 +347,13 @@ const PENDING_PROFILE_MS = 8000;
 function normalizeProfile(p) {
   return p === 'quiet' ? 'power-saver' : p;
 }
+// a11y: the selected item of a segment is not shown by colour alone: .active + aria-pressed.
+// Touches the DOM only when it changes (update() runs every second).
+function setSegActive(btn, on) {
+  btn.classList.toggle('active', on);
+  const v = on ? 'true' : 'false';
+  if (btn.getAttribute('aria-pressed') !== v) btn.setAttribute('aria-pressed', v);
+}
 let auraState = null;
 let auraBootstrapped = false;
 let auraProfileSelection = '';
@@ -383,6 +402,7 @@ const AURA_PRIMARY_EFFECTS = ['static', 'breathe', 'rainbow-cycle', 'rainbow-wav
 
 const THEMES = [
   // id, name, description, [dark bg, dark accent], [light bg, light accent]
+  ['newui',     'New UI',      'Cool graphite, one signal accent', ['#0e1011', '#4fb8c6'], ['#eff1f2', '#136e7b']],
   ['magma',      'Magma',       'Volcanic red — ROG signature',     ['#140d0b', '#f25c3d'], ['#f5e0d6', '#c2401f']],
   ['nebula',     'Nebula',      'Space violet with magenta',        ['#120c1c', '#b07af5'], ['#e8ddf7', '#6f2fd0']],
   ['oceano',     'Ocean',       'Deep, calm teal',                  ['#0a1416', '#2fbfb0'], ['#cde8e4', '#0c7f72']],
@@ -401,7 +421,7 @@ const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
 
 function appearance() {
   return {
-    theme: localStorage.getItem('theme') || 'magma',
+    theme: localStorage.getItem('theme') || 'newui',
     mode: localStorage.getItem('mode') || 'dark',
   };
 }
@@ -412,9 +432,9 @@ function applyAppearance() {
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.mode = real;
   document.querySelectorAll('#mode-seg button').forEach((b) =>
-    b.classList.toggle('active', b.dataset.mode === mode));
+    setSegActive(b, b.dataset.mode === mode));
   document.querySelectorAll('.theme-card').forEach((c) => {
-    c.classList.toggle('active', c.dataset.theme === theme);
+    setSegActive(c, c.dataset.theme === theme);
     const def = THEMES.find(([id]) => id === c.dataset.theme);
     if (def) {
       const [bg, accent] = def[real === 'dark' ? 3 : 4];
@@ -432,11 +452,11 @@ let persistedSettings = null;
 let settingsLangHydrating = false;
 
 function lsGet(key) {
-  try { return localStorage.getItem(key); } catch (_) { return null; }
+  return window.RogUiUtils.lsGet(key);
 }
 
 function lsSet(key, value) {
-  try { localStorage.setItem(key, value); } catch (_) {}
+  return window.RogUiUtils.lsSet(key, value);
 }
 
 function lsJson(key) {
@@ -551,11 +571,9 @@ function cssVar(name) {
 
 /* ---------- helpers ---------- */
 
-function fmt(value, digits = 0, fallback = '--') {
-  return (value === null || value === undefined || Number.isNaN(value))
-    ? fallback
-    : Number(value).toFixed(digits);
-}
+// Formatos puros en widget-status-view.js (null/'' /NaN => '--', nunca un 0 falso)
+const SV = window.RogStatusView;
+const { fmtNum: fmt, fmtUptime, clampPct } = SV;
 
 function fmtGbFromMb(value, digits = 1) {
   return value === null || value === undefined || Number.isNaN(value)
@@ -566,24 +584,13 @@ function fmtGbFromMb(value, digits = 1) {
 function fmtGbPairFromMb(used, total, digits = 1) {
   return total === null || total === undefined || Number.isNaN(total)
     ? '--'
-    : `${fmt(Number(used || 0) / 1024, digits)}/${fmt(Number(total) / 1024, 0)} GiB`;
+    : `${used == null ? '--' : fmt(Number(used) / 1024, digits)}/${fmt(Number(total) / 1024, 0)} GiB`;
 }
 
 function fmtMb(value) {
   return value === null || value === undefined || Number.isNaN(value)
     ? '--'
     : `${Math.round(Number(value))} MiB`;
-}
-
-function fmtUptime(seconds) {
-  const total = Math.max(0, Math.floor(Number(seconds) || 0));
-  if (!total) return '--';
-  const days = Math.floor(total / 86400);
-  const hours = Math.floor((total % 86400) / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
-  return `${minutes}m`;
 }
 
 // Contrato con CSS (Agente A2): #cpu-temp/#gpu-temp SIEMPRE deben llevar
@@ -594,17 +601,13 @@ function fmtUptime(seconds) {
 //   t-hot       mid <= temp < hi
 //   t-critical  temp >= hi
 function tempClass(temp, limits) {
-  if (temp == null) return '';
-  const [lo, mid, hi] = limits || [70, 85, 92];
-  if (temp < lo) return 't-cold';
-  if (temp < mid) return 't-normal';
-  if (temp < hi) return 't-hot';
-  return 't-critical';
+  return window.RogUiUtils.tempClass(temp, limits);
 }
 
 let toastTimer = null;
-// kind: 'ok' (default) | 'warn' | 'err'
-function toast(message, kind) {
+// kind: 'ok' (default) | 'warn' | 'err'. action opcional {label, onClick}: botón
+// (p. ej. Deshacer) y el toast dura 6 s en vez de 5.
+function toast(message, kind, action) {
   const el = $('toast');
   const k = kind || 'ok';
   // rebuild inner HTML for icon + message slots
@@ -612,8 +615,16 @@ function toast(message, kind) {
   el.querySelector('.toast-msg').textContent = message;
   el.classList.remove('hidden', 'toast-ok', 'toast-warn', 'toast-err');
   el.classList.add('toast-' + k);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-action';
+    b.textContent = action.label;
+    b.addEventListener('click', () => { clearTimeout(toastTimer); el.classList.add('hidden'); action.onClick(); });
+    el.appendChild(b);
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), action ? 6000 : 5000);
 }
 
 /* ---------- charts ---------- */
@@ -625,44 +636,22 @@ const chartState = new Map();
 /* Historial configurable (F4-04..06): catálogo de gráficas y lista elegida por el
    usuario (cuáles y en qué orden), guardada en localStorage 'histCharts'. Cada entrada:
    key de la serie del snapshot -> [color CSS, opts de drawChart, clave i18n].
-   opts.max fija el techo del eje (% → 100); opts.maxKey lo toma de stats.sys
-   (RAM/swap en GiB → 0..total). Puro: lo prueba charts.test.js. */
-const CHART_CATALOG = {
-  cpu_temp: ['--cold', { unit: '°C' }, 'chart.cpu_temp'],
-  cpu_power: ['--accent', { fromZero: true, unit: 'W' }, 'chart.cpu_power'],
-  gpu_temp: ['--okstate', { unit: '°C' }, 'chart.gpu_temp'],
-  gpu_power: ['--hot', { fromZero: true, unit: 'W' }, 'chart.gpu_power'],
-  cpu_usage: ['--cold', { max: 100, unit: '%' }, 'chart.cpu_usage'],
-  ram_gb: ['--accent', { maxKey: 'ram_total_gb', unit: 'GiB' }, 'chart.ram_gib'],
-  swap_gb: ['--ink', { maxKey: 'swap_total_gb', unit: 'GiB' }, 'chart.swap_gib'],
-  gpu_util: ['--hot', { max: 100, unit: '%' }, 'chart.gpu_usage'],
-};
-const HIST_PRESETS = {
-  temp: ['cpu_temp', 'cpu_power', 'gpu_temp', 'gpu_power'],
-  usage: ['cpu_usage', 'ram_gb', 'swap_gb', 'gpu_util'],
-};
+   Catálogo y helpers puros: charts-catalog.js (con tests). */
+const { CHART_CATALOG, HIST_PRESETS, chartTail, chartRange, chartRuns, chartIndexAt, agoText } = window.RogChartsCatalog;
 
-/* Lista válida de gráficas: solo claves del catálogo, sin repetidas, ≥1. Un valor
-   guardado corrupto o vacío vuelve al conjunto de temperatura. */
-function histCharts(saved) {
-  let list = saved;
-  if (typeof saved === 'string') { try { list = JSON.parse(saved); } catch (_) { list = null; } }
-  if (!Array.isArray(list)) return [...HIST_PRESETS.temp];
-  const out = [];
-  for (const k of list) if (CHART_CATALOG[k] && !out.includes(k)) out.push(k);
-  return out.length ? out : [...HIST_PRESETS.temp];
-}
+const CE = window.RogChartEditor;   // lista/orden/toggle/presets: chart-editor-model.js (puro, con tests)
+const CHART_KEYS = Object.keys(CHART_CATALOG);
 
-/* Mueve la gráfica `key` una posición (dir -1 arriba / +1 abajo). Puro. */
-function moveChart(list, key, dir) {
-  const i = list.indexOf(key), j = i + dir;
-  if (i < 0 || j < 0 || j >= list.length) return list;
-  const out = [...list];
-  [out[i], out[j]] = [out[j], out[i]];
-  return out;
-}
+/* Lista válida guardada: solo claves PROPIAS del catálogo, sin repetidas, ≥1; corrupta → temperatura. */
+function histCharts(saved) { return CE.normalizeChartList(saved, CHART_KEYS, HIST_PRESETS.temp); }
 
 let histList = histCharts(lsGet('histCharts') || (lsGet('histMode') === 'usage' ? HIST_PRESETS.usage : null));
+
+/* Dibuja la serie `key` en `canvas` (tarjeta del historial). */
+function drawHistChart(canvas, key, series, sys) {
+  const [color, opts] = CHART_CATALOG[key];
+  drawChart(canvas, series[key], cssVar(color), opts.maxKey ? { ...opts, max: sys[opts.maxKey] } : opts);
+}
 
 function setHistCharts(list) {
   histList = histCharts(list);
@@ -672,73 +661,11 @@ function setHistCharts(list) {
     `<div class="chart"><label data-i18n="${CHART_CATALOG[k][2]}">${escapeHtml(t(CHART_CATALOG[k][2]))}</label><canvas id="chart-${k}"></canvas></div>`).join('');
   histList.forEach((k) => wireChartHover(`chart-${k}`, CHART_CATALOG[k][1].unit));
   // el botón rápido alterna entre los dos conjuntos predefinidos
-  const isUsage = histList.join() === HIST_PRESETS.usage.join();
   const btn = $('hist-mode');
-  btn.dataset.i18n = isUsage ? 'chart.mode_temp' : 'chart.mode_usage';
+  btn.dataset.i18n = CE.presetOf(histList, HIST_PRESETS) === 'usage' ? 'chart.mode_temp' : 'chart.mode_usage';
   btn.textContent = t(btn.dataset.i18n);
-  renderHistEditor();
+  window.RogChartEditorUI?.sync();   // repinta el editor (chart-editor-ui.js)
   if (lastStats) update(lastStats);
-}
-
-function renderHistEditor() {
-  const box = $('hist-editor');
-  if (!box || box.classList.contains('hidden')) return;
-  const keys = [...histList, ...Object.keys(CHART_CATALOG).filter((k) => !histList.includes(k))];
-  box.innerHTML = `<p class="note">${escapeHtml(t('chart.editor_hint'))}</p>` + keys.map((k) => {
-    const on = histList.includes(k), i = histList.indexOf(k);
-    return `<div class="hist-edit-row${on ? '' : ' off'}" data-key="${k}">
-      <label><input type="checkbox" ${on ? 'checked' : ''} data-act="toggle"> ${escapeHtml(t(CHART_CATALOG[k][2]))}</label>
-      <span class="hist-edit-btns">
-        <button class="ghost" data-act="up" ${!on || i === 0 ? 'disabled' : ''} aria-label="${escapeHtml(t('chart.move_up'))}">↑</button>
-        <button class="ghost" data-act="down" ${!on || i === histList.length - 1 ? 'disabled' : ''} aria-label="${escapeHtml(t('chart.move_down'))}">↓</button>
-      </span></div>`;
-  }).join('') + `<div class="hist-edit-presets"><button class="ghost" data-act="preset" data-preset="temp">${escapeHtml(t('chart.mode_temp'))}</button><button class="ghost" data-act="preset" data-preset="usage">${escapeHtml(t('chart.mode_usage'))}</button></div>`;
-}
-
-/* Helpers puros de las gráficas (sin DOM; los prueba desktop/test/charts.test.js).
-   La serie puede traer null = hueco (dGPU dormida): no es 0, no entra en
-   min/max y corta la línea. */
-const CHART_MAX_POINTS = 1200; // tope duro del búfer dibujado (el backend manda ≤900)
-
-function chartTail(values, n) {
-  return values.slice(-Math.min(CHART_MAX_POINTS, Math.max(2, n)));
-}
-
-function chartRange(data, fromZero, ceil) {
-  let min = Infinity, max = -Infinity;
-  for (const v of data) {
-    if (!Number.isFinite(v)) continue;
-    if (v < min) min = v;
-    if (v > max) max = v;
-  }
-  if (min === Infinity) return null;      // todo huecos: nada que escalar
-  // techo fijo (% → 100, GiB → total): la escala no salta con los datos
-  if (Number.isFinite(ceil) && ceil > 0) return { lo: 0, hi: ceil };
-  // snap the axis to steps of 5 so min/max don't jitter every second
-  // fromZero: los watts arrancan en 0 — si no, una bajada de 10→3 W llena
-  // toda la altura de la gráfica y parece un desplome dramático
-  const lo = fromZero ? 0 : Math.floor(min / 5) * 5;
-  let hi = Math.ceil(max / 5) * 5;
-  if (hi - lo < 10) hi = lo + 10;
-  return { lo, hi };
-}
-
-/* Tramos contiguos de datos válidos: [[i0, i1], ...] (inclusive). */
-function chartRuns(data) {
-  const runs = [];
-  let start = -1;
-  for (let i = 0; i <= data.length; i++) {
-    const ok = i < data.length && Number.isFinite(data[i]);
-    if (ok && start < 0) start = i;
-    else if (!ok && start >= 0) { runs.push([start, i - 1]); start = -1; }
-  }
-  return runs;
-}
-
-/* Porcentaje siempre en 0-100 (null/NaN → 0) para barras y textos. */
-function clampPct(v) {
-  const n = Number(v);
-  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
 }
 
 function drawChart(canvas, values, color, opts = {}) {
@@ -762,7 +689,8 @@ function drawChart(canvas, values, color, opts = {}) {
   }
 
   if (!values || values.length < 2) { chartState.delete(canvas.id); return; }
-  const data = chartTail(values, Math.max(60, Math.floor(w / 4)));
+  // opts.keepAll: serie ya submuestreada (historial a largo plazo, ≤300 cubos): no recortar
+  const data = opts.keepAll ? chartTail(values, values.length) : chartTail(values, Math.max(60, Math.floor(w / 4)));
   const range = chartRange(data, opts.fromZero, opts.max);
   if (!range) { chartState.delete(canvas.id); return; }  // solo huecos (dGPU dormida)
   const { lo, hi } = range;
@@ -771,11 +699,8 @@ function drawChart(canvas, values, color, opts = {}) {
   const y = (v) => (h - 12) - pad - ((v - lo) / (hi - lo)) * ((h - 12) - pad * 2);
   chartState.set(canvas.id, { data, color, opts, w, h, lo, hi });
 
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, color + '55');
-  grad.addColorStop(1, color + '00');
   const runs = chartRuns(data);
-  ctx.fillStyle = grad;
+  ctx.fillStyle = window.RogUiUtils.areaFill(ctx, 0, h, color, '55');
   for (const [a, b] of runs) {
     if (b === a) continue;
     ctx.beginPath();
@@ -792,7 +717,7 @@ function drawChart(canvas, values, color, opts = {}) {
     if (b === a) {                      // muestra aislada entre huecos: punto
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(x(a), y(data[a]), 1.6, 0, Math.PI * 2);
+      window.RogUiUtils.dot(ctx, x(a), y(data[a]), 1.6);
       ctx.fill();
       continue;
     }
@@ -806,10 +731,10 @@ function drawChart(canvas, values, color, opts = {}) {
   ctx.textAlign = 'right';
   ctx.fillText(hi.toFixed(0), 22, 11);
   ctx.fillText(lo.toFixed(0), 22, h - 14);
-  // time axis: one sample per second
+  // time axis: one sample per second (opts.axisLeft sets it for buckets of another length)
   const mins = Math.round(data.length / 60);
   ctx.textAlign = 'left';
-  ctx.fillText(mins >= 1 ? t('chart.ago_minutes', { m: mins }) : t('chart.ago_lt_min'), 2, h - 2);
+  ctx.fillText(opts.axisLeft || (mins >= 1 ? t('chart.ago_minutes', { m: mins }) : t('chart.ago_lt_min')), 2, h - 2);
   ctx.textAlign = 'right';
   ctx.fillText(t('chart.now'), w - 2, h - 2);
   // último valor: si la muestra más reciente es un hueco, "--" en gris (no un dato viejo)
@@ -825,11 +750,6 @@ function drawChart(canvas, values, color, opts = {}) {
 /* hover sobre las gráficas: crosshair + valor y hace cuántos segundos */
 
 const chartHover = { canvasId: null, px: 0 };
-
-function chartIndexAt(state, px) {
-  return Math.max(0, Math.min(state.data.length - 1,
-    Math.round((px / state.w) * (state.data.length - 1))));
-}
 
 function drawChartCrosshair(canvas) {
   const state = chartState.get(canvas.id);
@@ -853,21 +773,12 @@ function drawChartCrosshair(canvas) {
   if (!hasVal) { ctx.restore(); return; }
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+  window.RogUiUtils.dot(ctx, cx, cy, 3.5);
   ctx.fill();
   ctx.strokeStyle = cssVar('--bg');
   ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.restore();
-}
-
-function agoText(secondsAgo) {
-  if (secondsAgo < 1) return t('chart.now');
-  if (secondsAgo < 60) return t('chart.ago_seconds', { s: secondsAgo });
-  return t('chart.ago_minutes_seconds', {
-    m: Math.floor(secondsAgo / 60),
-    s: secondsAgo % 60,
-  });
 }
 
 function wireChartHover(canvasId, unit) {
@@ -882,7 +793,8 @@ function wireChartHover(canvasId, unit) {
     const i = chartIndexAt(state, chartHover.px);
     // una muestra por segundo: la distancia al final ES la antigüedad
     const v = state.data[i];
-    tip.textContent = `${Number.isFinite(v) ? `${v.toFixed(1)} ${state.opts.unit || unit}` : t('chart.no_sample')} · ${agoText(state.data.length - 1 - i)}`;
+    const back = state.data.length - 1 - i;
+    tip.textContent = `${Number.isFinite(v) ? `${v.toFixed(1)} ${state.opts.unit || unit}` : t('chart.no_sample')} · ${state.opts.agoFn ? state.opts.agoFn(back) : agoText(back)}`;
     tip.classList.remove('hidden');
     const tw = tip.offsetWidth;
     const left = Math.min(Math.max(e.clientX - tw / 2, 6), window.innerWidth - tw - 6);
@@ -969,14 +881,16 @@ function renderFans(fans) {
   }
   fans.forEach((fan, i) => {
     const el = $(`fan-${i}`);
-    el.dataset.fanRpm = fan.rpm;  // v17-D: store rpm for resume logic
-    el.querySelector('.rpm').textContent = fan.rpm ?? '--';
-    el.querySelector('label').textContent = fan.label.replace('_fan', '').toUpperCase();
-    el.querySelector('.pct').textContent = fan.percent + '%';
+    const fv = SV.fanView(fan);   // rpm null = sin lectura (no PARADO); rpm 0 = parado
+    el.dataset.fanRpm = fan.rpm ?? '';  // v17-D: store rpm for resume logic
+    el.classList.toggle('fan-no-reading', fv.state === 'nodata');
+    el.querySelector('.rpm').textContent = fv.rpm;
+    el.querySelector('label').textContent = String(fan.label || '').replace('_fan', '').toUpperCase();
+    el.querySelector('.pct').textContent = fv.pct;
     const g = el.querySelector('.fan-blades');
     // Don't override animationPlayState if the user is currently grabbing this fan
     if (!_fanGrabbed.has(i)) {
-      if (fan.rpm > 0) {
+      if (fv.state === 'spinning') {
         g.style.animationDuration = Math.max(fanEco() ? 0.8 : 0.15, 60 / (fan.rpm / 25)).toFixed(2) + 's';
         g.style.animationPlayState = 'running';
       } else {
@@ -1068,12 +982,14 @@ function renderModeGrid(selectedValue) {
     } else {
       stateClass = 'mode-idle';
     }
-    const title = tile.reason ? escapeHtml(tile.reason) : escapeHtml(tile.label);
+    const reason = window.RogCapabilityReasons.reasonText(tile);
+    const title = escapeHtml(reason || tile.label);
     const ariaDisabled = (!tile.supported) ? ' aria-disabled="true"' : '';
-    return `<button class="mode-tile ${stateClass}" data-mode="${escapeHtml(tile.id)}" data-kind="${escapeHtml(tile.kind)}" title="${title}"${ariaDisabled}>
+    // a11y: the active mode also via aria-pressed (not only the .mode-active colour).
+    return `<button type="button" class="mode-tile ${stateClass}" data-mode="${escapeHtml(tile.id)}" data-kind="${escapeHtml(tile.kind)}" title="${title}" aria-pressed="${isActive}"${ariaDisabled}>
       <span class="mode-icon">${escapeHtml(tile.icon)}</span>
       <span class="mode-label">${escapeHtml(tile.label)}</span>
-      ${tile.reason && !tile.supported ? `<span class="mode-reason">${escapeHtml(tile.reason)}</span>` : ''}
+      ${reason && !tile.supported ? `<span class="mode-reason">${escapeHtml(reason)}</span>` : ''}
     </button>`;
   }).join('');
 }
@@ -1094,7 +1010,38 @@ function currentAuraFormState() {
     speed: $('aura-speed').value || 'med',
     direction: $('aura-direction').value || 'right',
     brightness: $('aura-brightness').value || 'high',
+    // Music-mode options (Python ignores them when applying; they travel in the draft).
+    music_zones: $('aura-music-zones').checked,
+    music_rainbow: $('aura-music-rainbow').checked,
+    music_sensitivity: Number($('aura-music-sens').value) || 100,
   };
+}
+
+function currentMusicOptions() {
+  return window.RogAuraZones.normalizeMusicOptions({
+    zones: $('aura-music-zones').checked,
+    rainbow: $('aura-music-rainbow').checked,
+    sensitivity: Number($('aura-music-sens').value) || 100,
+  });
+}
+
+// Square cells of the preview + zone-support note. The colours
+// are the effect's (base or rainbow), not the app chrome's.
+function renderMusicOptions() {
+  const Zm = window.RogAuraZones;
+  const view = Zm.zoneView(auraState?.music?.zones);
+  const zonesBox = $('aura-music-zones');
+  zonesBox.disabled = !view.supported;
+  const zonesOn = zonesBox.checked && view.supported;
+  const cells = Zm.previewCells({
+    view, zonesOn, rainbow: $('aura-music-rainbow').checked, baseColour: normalizeHex($('aura-colour').value),
+  });
+  const host = $('aura-zone-preview');
+  host.classList.toggle('is-off', !musicModeActive);
+  host.innerHTML = cells.map((c) => `<span class="zone-cell" style="background:#${escapeHtml(c)}"></span>`).join('');
+  $('aura-zone-note').textContent = view.supported
+    ? `${t('aura.zones_count', { n: view.count })} · ${t('aura.music_zones_hint')}`
+    : `${t('aura.zones_unsupported')} ${t(view.reasonKey)}`;
 }
 
 function setAuraStatus(message, kind = '') {
@@ -1130,6 +1077,12 @@ function setAuraForm(state) {
   if (state.speed) $('aura-speed').value = state.speed;
   if (state.direction) $('aura-direction').value = state.direction;
   if (state.brightness) $('aura-brightness').value = state.brightness;
+  if (typeof state.music_zones === 'boolean') $('aura-music-zones').checked = state.music_zones;
+  if (typeof state.music_rainbow === 'boolean') $('aura-music-rainbow').checked = state.music_rainbow;
+  if (state.music_sensitivity) {
+    const sens = String(Math.round(window.RogAuraZones.normalizeSensitivity(state.music_sensitivity) * 100));
+    if ([...$('aura-music-sens').options].some((o) => o.value === sens)) $('aura-music-sens').value = sens;
+  }
   renderAuraEffectControls($('aura-effect').value);
   saveAuraDraft(currentAuraFormState());
   syncAuraFields();
@@ -1161,6 +1114,7 @@ function auraSignature(aura) {
     setup: aura?.setup?.needsSetup,
     openrgb: [aura?.openrgb?.available, aura?.openrgb?.sdk_reachable],
     music: aura?.music?.available,
+    zones: [aura?.music?.zones?.supported, (aura?.music?.zones?.ids || []).join(','), aura?.music?.zones?.reason_code],
     periph: (aura?.peripherals || []).map((p) => [p.name, p.link, p.supported]),
     grid: (aura?.mode_grid || []).map((t) => [t.id, t.supported]),
   });
@@ -1183,6 +1137,13 @@ function renderAura(aura, resetForm = false) {
   // Solo reconstruir el DOM cuando cambió algo real: el stream manda un
   // snapshot por segundo y rehacer los chips destruía el botón a mitad de
   // clic (por eso "elegía Rainbow y quedaba Static").
+  if (SV.auraView(aura) === 'reader') {
+    $('aura-note').textContent = t('aura.reader_error');
+    $('aura-apply').disabled = true;
+    $('aura-music').disabled = true;
+    lastAuraSig = null;
+    return;
+  }
   const sig = auraSignature(aura);
   auraState = aura;
   if (!resetForm && sig === lastAuraSig) return;
@@ -1197,6 +1158,7 @@ function renderAura(aura, resetForm = false) {
     $('aura-apply').disabled = true;
     $('aura-music').disabled = true;
     fillSelect(effectSel, [], '', t('aura.no_effects'));
+    renderMusicOptions();
     return;
   }
 
@@ -1255,6 +1217,7 @@ function renderAura(aura, resetForm = false) {
 
   $('aura-apply').disabled = !aura.asus?.available;
   $('aura-music').disabled = !(aura.music?.available && aura.asus?.available);
+  renderMusicOptions();
   syncAuraFields();
   if (!musicModeActive && !auraDirty) {
     setAuraStatus(aura.current ? t('aura.status_ready') : '', aura.current ? 'status-ok' : '');
@@ -1288,10 +1251,10 @@ function renderAuraProfileList(profiles, selected, startupProfile) {
       <li class="profile-item${active ? ' active' : ''}" data-name="${escapeHtml(p.name)}">
         <span class="pswatch" style="background:${colour}"></span>
         <span class="pname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
-        ${isStartup ? '<span class="pstar" title="Se aplica al abrir la app">★</span>' : ''}
+        ${isStartup ? `<span class="pstar" title="${escapeHtml(t('aura.profile_startup_tip'))}">★</span>` : ''}
         <span class="ptag">${escapeHtml(effectLabel(p.state?.effect))}</span>
-        <button class="pbtn papply" data-act="apply" title="Cargar y aplicar ya">APLICAR</button>
-        <button class="pbtn pdelete" data-act="delete" title="Borrar este perfil">🗑</button>
+        <button class="pbtn papply" data-act="apply" title="${escapeHtml(t('aura.profile_apply_tip'))}">${escapeHtml(t('aura.apply'))}</button>
+        <button class="pbtn pdelete" data-act="delete" title="${escapeHtml(t('aura.profile_delete_tip'))}" aria-label="${escapeHtml(t('aura.profile_delete_tip'))}">&#10005;</button>
       </li>`;
   }).join('');
 }
@@ -1299,8 +1262,7 @@ function renderAuraProfileList(profiles, selected, startupProfile) {
 /* Global compartido (disks.js también lo usa en runtime): escapa todo valor
    que viene del sistema antes de interpolarlo en innerHTML / atributos. */
 function escapeHtml(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return window.RogUiUtils.escapeHtml(s);
 }
 
 async function applyAuraState(state, successMessage) {
@@ -1318,6 +1280,7 @@ async function applyAuraState(state, successMessage) {
     }
     musicModeActive = false;
     $('aura-music').textContent = t('aura.music');
+    renderMusicOptions();
   }
   const res = await window.rog.applyAura(state);
   if (!res.ok) {
@@ -1426,10 +1389,7 @@ function _drawSparkline(canvas, samples, key, color) {
   ctx.lineTo(padL + (vals.length - 1) * xStep, padT + gh);
   ctx.lineTo(padL, padT + gh);
   ctx.closePath();
-  const grad = ctx.createLinearGradient(0, padT, 0, padT + gh);
-  grad.addColorStop(0, col + '44');
-  grad.addColorStop(1, col + '00');
-  ctx.fillStyle = grad;
+  ctx.fillStyle = window.RogUiUtils.areaFill(ctx, padT, padT + gh, col, '44');
   ctx.fill();
 }
 
@@ -1450,10 +1410,10 @@ function _benchStatLine(item, s, isCpu, label) {
   const parts = [];
   const tMax = isCpu ? s.cpu_temp_max : s.gpu_temp_max;
   if (tMax != null) {
-    parts.push(`<b class="bench-stat-main ${_tempLvl(tMax)}">${fmt(tMax, 1)}°C</b><span class="bench-stat-unit">máx</span>`);
+    parts.push(`<b class="bench-stat-main ${_tempLvl(tMax)}">${fmt(tMax, 1)}°C</b><span class="bench-stat-unit">${escapeHtml(t('bench.card.max'))}</span>`);
   }
   if (isCpu && s.cpu_package_max != null) parts.push(val(fmt(s.cpu_package_max, 1), '°C pkg'));
-  if (!isCpu && s.gpu_util_max != null) parts.push(val(fmt(s.gpu_util_max, 0), '% uso'));
+  if (!isCpu && s.gpu_util_max != null) parts.push(val(fmt(s.gpu_util_max, 0), t('bench.card.util')));
   const w = isCpu ? s.cpu_watts_max : s.gpu_watts_max;
   if (w != null) parts.push(val(fmt(w, 1), 'W'));
   const thr = s.throttle_events;
@@ -1482,14 +1442,14 @@ function _benchCardHtml(item) {
   let detailGrid = '';
   if (item.summary) {
     const cells = [
-      { l: 'CPU máx', v: s.cpu_temp_max != null ? `${fmt(s.cpu_temp_max, 1)} °C` : '--', accent: s.cpu_temp_max >= 90 },
-      { l: 'CPU pkg', v: s.cpu_package_max != null ? `${fmt(s.cpu_package_max, 1)} °C` : '--' },
-      { l: 'CPU W máx', v: s.cpu_watts_max != null ? `${fmt(s.cpu_watts_max, 1)} W` : '--' },
-      { l: 'GPU máx', v: s.gpu_temp_max != null ? `${fmt(s.gpu_temp_max, 1)} °C` : '--', accent: s.gpu_temp_max >= 85 },
-      { l: 'GPU W máx', v: s.gpu_watts_max != null ? `${fmt(s.gpu_watts_max, 1)} W` : '--' },
-      { l: 'GPU uso', v: s.gpu_util_max != null ? `${fmt(s.gpu_util_max, 0)} %` : '--' },
-      { l: 'Throttle', v: `${s.throttle_events ?? 0} ev · ${s.throttle_ms ?? 0} ms`, accent: (s.throttle_events ?? 0) > 10 },
-      { l: 'Duración', v: item.seconds != null ? `${item.seconds} s` : '--' },
+      { l: dialogText('bench.detail.stat_cpu_temp_max', 'CPU max'), v: s.cpu_temp_max != null ? `${fmt(s.cpu_temp_max, 1)} °C` : '--', accent: s.cpu_temp_max >= 90 },
+      { l: dialogText('bench.detail.stat_cpu_package', 'CPU package'), v: s.cpu_package_max != null ? `${fmt(s.cpu_package_max, 1)} °C` : '--' },
+      { l: dialogText('bench.detail.stat_cpu_watts_max', 'CPU W max'), v: s.cpu_watts_max != null ? `${fmt(s.cpu_watts_max, 1)} W` : '--' },
+      { l: dialogText('bench.detail.stat_gpu_temp_max', 'GPU max'), v: s.gpu_temp_max != null ? `${fmt(s.gpu_temp_max, 1)} °C` : '--', accent: s.gpu_temp_max >= 85 },
+      { l: dialogText('bench.detail.stat_gpu_watts_max', 'GPU W max'), v: s.gpu_watts_max != null ? `${fmt(s.gpu_watts_max, 1)} W` : '--' },
+      { l: dialogText('bench.detail.stat_gpu_util_max', 'GPU usage max'), v: s.gpu_util_max != null ? `${fmt(s.gpu_util_max, 0)} %` : '--' },
+      { l: dialogText('bench.detail.stat_throttle', 'Throttle'), v: `${s.throttle_events ?? 0} ev · ${s.throttle_ms ?? 0} ms`, accent: (s.throttle_events ?? 0) > 10 },
+      { l: dialogText('bench.detail.stat_duration', 'Duration'), v: item.seconds != null ? `${item.seconds} s` : '--' },
     ];
     detailGrid = `<div class="bench-detail-grid">${cells.map((c) =>
       `<div class="bench-detail-cell">
@@ -1500,15 +1460,16 @@ function _benchCardHtml(item) {
     // fan rpms
     const fanEntries = Object.entries(s.fan_rpm_max || {});
     if (fanEntries.length) {
-      detailGrid += `<div class="bench-detail-fans">Ventiladores: ${
-        fanEntries.map(([k, v]) => `<b>${escapeHtml(k)}: ${v} RPM</b>`).join(' · ')
-      }</div>`;
+      // translated frame around the fan list; both parts are escaped, the list carries <b>
+      const [pre, post = ''] = t('bench.summary_fans', { fans: '\u0001' }).split('\u0001');
+      const fanList = fanEntries.map(([k, v]) => `<b>${escapeHtml(k)}: ${v} RPM</b>`).join(' · ');
+      detailGrid += `<div class="bench-detail-fans">${escapeHtml(pre)}${fanList}${escapeHtml(post)}</div>`;
     }
     // cap verdict
     if (s.fan_cap) {
       const capText = Object.entries(s.fan_cap).map(([k, c]) =>
         `${k.replace('_fan', '').toUpperCase()} ${c.max ?? '--'}/${c.cap}`).join(' · ');
-      detailGrid += `<div class="bench-detail-fans">Tope: ${escapeHtml(capText)}</div>`;
+      detailGrid += `<div class="bench-detail-fans">${escapeHtml(t('bench.card.cap', { caps: capText }))}</div>`;
     }
   } else if (item._legacyText) {
     detailGrid = `<div class="bench-detail-fans">${escapeHtml(item._legacyText)}</div>`;
@@ -1527,19 +1488,20 @@ function _benchCardHtml(item) {
   const miniSparkId = `mspark-${item.id}`;
   const miniBody = hasSparkline
     ? `<canvas class="bench-mini-spark" id="${miniSparkId}" height="56"></canvas>`
-    : `<div class="bench-mini-empty">${escapeHtml(item._legacyText || 'sin curva registrada')}</div>`;
+    : `<div class="bench-mini-empty">${escapeHtml(item._legacyText || t('bench.card.no_curve'))}</div>`;
 
   // tool info
   const toolHtml = item.tool
     ? `<div class="bench-detail-tool">${escapeHtml(t('bench.detail.tool_label'))}: ${escapeHtml(item.kind === 'gpu' ? t('bench.tool_gpu') : t('bench.tool_cpu'))}</div>`
     : '';
 
+  const who = { kind, when: item.when || '' };   // para los aria-label (distintos por tarjeta)
   return `
     <div class="bench-card-header">
       <span class="bench-card-kind kind-${escapeHtml((item.kind || 'cpu'))}">${escapeHtml(kind)}</span>
       <span class="bench-card-when">${escapeHtml(item.when || '')}</span>
-      <span class="bench-card-expand">${escapeHtml(t('bench.expand'))}</span>
-      <button type="button" class="bench-card-delete" data-bid-del="${escapeHtml(item.id || '')}" title="${escapeHtml(t('bench.delete_one'))}">&#10005;</button>
+      <button type="button" class="bench-card-expand" aria-label="${escapeHtml(t('bench.expand_aria', who))}">${escapeHtml(t('bench.expand'))}</button>
+      <button type="button" class="bench-card-delete" data-bid-del="${escapeHtml(item.id || '')}" title="${escapeHtml(t('bench.delete_one'))}" aria-label="${escapeHtml(t('bench.delete_aria', who))}">&#10005;</button>
     </div>
     <div class="bench-card-statline">${statLine}</div>
     <div class="bench-card-body">
@@ -1581,10 +1543,7 @@ function _drawMiniSparkline(canvas, samples, key, color) {
   ctx.lineTo(padX + (vals.length - 1) * xStep, padT + gh);
   ctx.lineTo(padX, padT + gh);
   ctx.closePath();
-  const grad = ctx.createLinearGradient(0, padT, 0, padT + gh);
-  grad.addColorStop(0, col + '55');
-  grad.addColorStop(1, col + '00');
-  ctx.fillStyle = grad;
+  ctx.fillStyle = window.RogUiUtils.areaFill(ctx, padT, padT + gh, col, '55');
   ctx.fill();
   // línea neón con glow
   ctx.beginPath();
@@ -1593,13 +1552,13 @@ function _drawMiniSparkline(canvas, samples, key, color) {
   ctx.lineWidth = 1.8;
   ctx.lineJoin = 'round';
   ctx.shadowColor = col;
-  ctx.shadowBlur = 6;
+  ctx.shadowBlur = window.RogUiUtils.lineGlow(6);
   ctx.stroke();
   ctx.shadowBlur = 0;
   // punto final
   const [ex, ey] = pt(vals.length - 1, vals[vals.length - 1]);
   ctx.beginPath();
-  ctx.arc(ex, ey, 2.6, 0, Math.PI * 2);
+  window.RogUiUtils.dot(ctx, ex, ey, 2.6);
   ctx.fillStyle = col;
   ctx.fill();
 }
@@ -1635,7 +1594,7 @@ function renderBenchmarkHistory() {
   host.querySelectorAll('.bench-card-delete').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      deleteBenchmarkItem(btn.dataset.bidDel);
+      deleteBenchmarkItem(btn.dataset.bidDel, e.detail === 0);   // detail 0 = teclado
     });
   });
 
@@ -1712,14 +1671,21 @@ function _saveBenchmarkHistory() {
   try { localStorage.setItem('benchmarkHistoryV2', JSON.stringify(benchmarkHistory)); } catch (_) { /* lleno o bloqueado */ }
 }
 
-function deleteBenchmarkItem(id) {
-  if (!id) return;
-  const before = benchmarkHistory.length;
-  benchmarkHistory = benchmarkHistory.filter((i) => i.id !== id);
-  if (benchmarkHistory.length === before) return;
+/* Borrar un resultado no es inmediato-definitivo: toast con Deshacer (6 s) que lo
+   devuelve a su posición. Por teclado el foco pasa al botón Deshacer. */
+function deleteBenchmarkItem(id, byKeyboard) {
+  const idx = id ? benchmarkHistory.findIndex((i) => i.id === id) : -1;
+  if (idx < 0) return;
+  const [item] = benchmarkHistory.splice(idx, 1);
   _saveBenchmarkHistory();
   renderBenchmarkHistory();
-  toast(t('toast.bench_cleared'));
+  toast(t('toast.bench_cleared'), 'ok', { label: t('toast.undo'), onClick: () => {
+    if (benchmarkHistory.some((i) => i.id === id)) return;
+    benchmarkHistory.splice(Math.min(idx, benchmarkHistory.length), 0, item);
+    _saveBenchmarkHistory();
+    renderBenchmarkHistory();
+  } });
+  if (byKeyboard) $('toast').querySelector('.toast-action')?.focus();
 }
 
 async function clearAllBenchmarkHistory() {
@@ -1845,74 +1811,44 @@ function procCoresHtml(p) {
   return `<span class="procs-core" title="${escapeHtml(t('tip.proc_cores', { n: cores.toFixed(2) }))}">${cores.toFixed(cores < 10 ? 2 : 1)}</span>`;
 }
 
-/* Tantos procesos como quepan en el bloque (antes siempre 5 y quedaba un hueco).
-   Se mide el espacio libre bajo la tabla y se ajusta el nº de filas; converge en
-   1-2 pintadas y se recalcula al redimensionar la ventana. */
-let procsFit = 5;
-function fitProcsRows() {
-  const block = $('procs-block'), table = $('procs');
-  const row = table && table.tBodies[0] && table.tBodies[0].rows[0];
-  if (!block || !row) return;
-  const free = block.getBoundingClientRect().bottom - table.getBoundingClientRect().bottom
-    - parseFloat(getComputedStyle(block).paddingBottom || 0);
-  const rowH = row.getBoundingClientRect().height || 30;
-  const want = Math.max(3, Math.min(25, procsFit + Math.floor(free / rowH)));
-  if (want !== procsFit) {
-    procsFit = want;
-    lastProcsSig = '';                       // repintar con el nuevo número de filas
-    if (lastStats) requestAnimationFrame(() => update(lastStats));
-  }
-}
-window.addEventListener('resize', () => { procsFit = 5; lastProcsSig = ''; });
+/* Dashboard Processes card: 10 rows and "Show 10 more" (RogPagedList, paged-list.js), like the
+   event list and "All processes". The limit survives the live refresh and goes back to 10 when
+   the sort changes. Without paged-list.js every row is shown. */
+const procsPaged = window.RogPagedList || {
+  createPager: () => null, reset: (p) => p, more: (p) => p,
+  visible: (_p, items) => items, syncButton: () => {},
+};
+let procsPager = procsPaged.createPager();
 
-const PROC_COL_CLASS = { pid: 'pid', name: 'pname', cpu: 'cpu', cpu_core: 'cpu-core', mem_mb: 'mem' };
+/* Orden de las 3 tablas de procesos (#procs, #ram-procs, #allprocs): el modelo
+   (estado, orden, aria-sort, formato) vive en procs-table.js; aquí solo se pinta. */
+const { createSortState, toggleSort, sortRows, colClass, headerState, formatMem, padRowsHtml } = window.RogProcsTable;
+/* Rows the dashboard card always takes (one page): with fewer live processes the rest are
+   empty ruled rows, so the card height (and the dashboard layout) does not depend on them. */
+const PROCS_RESERVED_ROWS = procsPager ? procsPager.step : 10;
+if ($('procs-body')) $('procs-body').innerHTML = padRowsHtml(0, PROCS_RESERVED_ROWS);
 
-function sortProcRows(rows, sortKey, sortDir) {
-  const dir = sortDir === 'asc' ? 1 : -1;
-  return rows.slice().sort((a, b) => {
-    let av = a[sortKey], bv = b[sortKey];
-    if (sortKey === 'name') return String(av).localeCompare(String(bv)) * dir;
-    av = av == null ? -Infinity : av;
-    bv = bv == null ? -Infinity : bv;
-    if (av === bv) return (b.cpu || 0) - (a.cpu || 0);
-    return (av - bv) * dir;
+/* th.sortable de `table`: clase sort-active, data-dir y aria-sort según el estado */
+function applySortIndicators(table, state) {
+  table.querySelectorAll('th.sortable').forEach((th) => {
+    const h = headerState(state, th.dataset.sort);
+    th.classList.toggle('sort-active', h.active);
+    th.dataset.dir = h.dir;
+    th.setAttribute('aria-sort', h.ariaSort);
   });
 }
 
-/* estado de orden de la tabla #procs (top-5 del dashboard) */
-let procsSortKey = 'cpu';
-let procsSortDir = 'desc';
-
-function updateProcsSortIndicators() {
-  document.querySelectorAll('#procs th.sortable').forEach((th) => {
-    const active = th.dataset.sort === procsSortKey;
-    th.classList.toggle('sort-active', active);
-    th.dataset.dir = active ? procsSortDir : '';
-  });
-}
-
-/* v17-D: estado de orden de la tabla RAM modal (reusa sortProcRows) */
-let ramSortKey = 'mem_mb';
-let ramSortDir = 'desc';
-
-function updateRamSortIndicators() {
-  document.querySelectorAll('#ram-procs th.sortable').forEach((th) => {
-    const active = th.dataset.sort === ramSortKey;
-    th.classList.toggle('sort-active', active);
-    th.dataset.dir = active ? ramSortDir : '';
-  });
-}
+let procsSort = createSortState('cpu', 'desc');   // #procs (dashboard card)
+let ramSort = createSortState('mem_mb', 'desc');  // #ram-procs (modal RAM)
 
 function renderRamProcs(procs) {
-  const sorted = sortProcRows(procs, ramSortKey, ramSortDir);
+  const sorted = sortRows(procs, ramSort);
   $('ram-procs-body').innerHTML = sorted.map((p) => `
     <tr data-pid="${escapeHtml(p.pid)}" data-name="${escapeHtml(p.name)}" title="${escapeHtml(t('procs.kill', { name: p.name }))}">
       <td class="pid">${escapeHtml(p.pid)}</td><td class="pname">${escapeHtml(p.name)}</td>
-      <td class="mem r">${(p.mem_mb / 1024).toFixed(2)} GiB</td></tr>`).join('');
-  // El neón sigue a la columna seleccionada: mapear la clave de orden a la clase
-  // de columna (pid/pname/mem) que usa el CSS — antes se ponía 'mem_mb' y no casaba.
-  $('ram-procs').dataset.sortCol = ({ pid: 'pid', name: 'pname', mem_mb: 'mem' })[ramSortKey] || '';
-  updateRamSortIndicators();
+      <td class="mem r">${formatMem(p.mem_mb, 'GiB')}</td></tr>`).join('');
+  $('ram-procs').dataset.sortCol = colClass(ramSort.key);
+  applySortIndicators($('ram-procs'), ramSort);
 }
 
 /* Firmas baratas de lo último pintado en bloques grandes: si la firma no cambia
@@ -1922,24 +1858,39 @@ let lastProcsSig = null;
 
 // F2-08: sin muestras en STALE_MS (backend colgado o reiniciando) → lámpara gris
 // "SIN DATOS · N s" y paneles atenuados: nunca mostrar números viejos como en vivo.
-// Oculta, el backend está pausado a propósito: no cuenta.
-const STALE_MS = 6000;
+// Oculta, el backend está pausado a propósito: no cuenta. Umbral ÚNICO: RogWidgetStates.STALE_MS.
 let lastStatsAt = Date.now();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) lastStatsAt = Date.now(); });
-setInterval(() => {
+let lastResumeAt = 0;
+let backendDown = false;
+let backendReconnecting = false;
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { lastStatsAt = Date.now(); lastResumeAt = lastStatsAt; }
+});
+
+/* Cabecera de estado de sensores desde el modelo de estados (lógica y textos en widget-status-view.js; vacía si todo va bien). */
+const headerView = SV.createHeaderView({ $, t, ws: () => window.RogWidgetStates });
+function renderHeader(stats) {
+  headerView(stats, { now: Date.now(), lastRxAt: lastStatsAt, resumedAt: lastResumeAt, backendDown, backendReconnecting, hidden: document.hidden });
+}
+
+function staleTick() {
   const age = Date.now() - lastStatsAt;
-  const stale = !document.hidden && age > STALE_MS;
+  const stale = !document.hidden && age > (window.RogWidgetStates?.STALE_MS ?? 6000);
   document.body.classList.toggle('stale', stale);
-  if (!stale) return;
-  $('thermal-lamp').className = 'lamp';
-  const label = $('thermal-label');
-  label.className = 'lamp-label';
-  label.textContent = t('thermal.stale', { v: Math.round(age / 1000) });
-}, 1000);
+  if (stale) {
+    $('thermal-lamp').className = 'lamp';
+    const label = $('thermal-label');
+    label.className = 'lamp-label';
+    label.textContent = t('thermal.stale', { v: Math.round(age / 1000) });
+  }
+  renderHeader(lastStats);
+}
+setInterval(staleTick, 1000);
 
 function update(stats) {
   lastStats = stats;
   lastStatsAt = Date.now();
+  backendDown = backendReconnecting = false;
   document.body.classList.remove('stale');
   const cpu = stats.cpu || {};
   const sys = stats.sys || {};
@@ -1966,15 +1917,16 @@ function update(stats) {
   cpuTemp.textContent = fmt(cpu.avg, 1);
   cpuTemp.className = tempClass(cpu.avg, limits.cpu);
   // Uso total (None en la 1ª muestra → '--', nunca un 0 falso)
-  $('cpu-util').textContent = cpu.usage == null ? '--' : fmt(clampPct(cpu.usage), 0) + '%';
+  $('cpu-util').textContent = SV.fmtPct(cpu.usage);
   const cpuMax = $('cpu-max');
-  cpuMax.textContent = fmt(cpu.max, 0) + '°';
-  cpuMax.title = `${t('common.min')} ${fmt(cpu.min, 0)}°`;
-  $('cpu-pkg').textContent = fmt(cpu.package, 0) + '°';
+  cpuMax.textContent = SV.fmtDeg(cpu.max);
+  cpuMax.title = `${t('common.min')} ${SV.fmtDeg(cpu.min)}`;
+  $('cpu-pkg').textContent = SV.fmtDeg(cpu.package);
   $('cpu-hot').textContent = cpu.hot90 ?? '--';
   $('cpu-freq').textContent = fmt(cpu.freq_ghz, 2);
   const cpuWatts = $('cpu-watts');
-  cpuWatts.textContent = stats.rapl_available ? fmt(stats.cpu_watts, 1) : 'root';
+  // without RAPL access the value is unknown like any other: '--' (the note under the grid says why)
+  cpuWatts.textContent = stats.rapl_available ? fmt(stats.cpu_watts, 1) : '--';
   // only flag power that is actually abnormal, not just "is a number"
   cpuWatts.className = (stats.cpu_watts ?? 0) >= 140 ? 'accent' : '';
   $('cpu-throttle').textContent = cpu.throttle_count ?? '--';
@@ -1982,7 +1934,7 @@ function update(stats) {
   const epp = $('cpu-epp');
   epp.textContent = EPP_SHORT[cpu.epp] || cpu.epp || '--';
   epp.title = cpu.epp ? `EPP (energy_performance_preference): ${cpu.epp}` : '';
-  $('cpu-uptime').textContent = fmtUptime(sys.uptime_s ?? (sys.uptime_h ? sys.uptime_h * 3600 : 0));
+  $('cpu-uptime').textContent = fmtUptime(SV.uptimeSeconds(sys));
 
   /* gpu */
   const gpu = stats.gpu || {};
@@ -1997,7 +1949,7 @@ function update(stats) {
     const gt = $('gpu-temp');
     gt.textContent = fmt(active.temp, 0);
     gt.className = tempClass(active.temp, limits.gpu);
-    $('gpu-util').textContent = fmt(active.util == null ? null : clampPct(active.util), 0) + '%';
+    $('gpu-util').textContent = SV.fmtPct(active.util);
     $('gpu-watts').textContent = fmt(active.power, 1);
     $('gpu-clock').textContent = fmt(active.clock_mhz, 0);
     $('gpu-vram-clock').textContent = fmt(active.vram_clock_mhz, 0);
@@ -2038,26 +1990,25 @@ function update(stats) {
     }
   }
   document.querySelectorAll('#profile-seg button').forEach((b) =>
-    b.classList.toggle('active', b.dataset.profile === shownProfile));
+    setSegActive(b, b.dataset.profile === shownProfile));
   document.querySelectorAll('#gpu-seg button').forEach((b) => {
-    b.classList.toggle('active', b.dataset.gpu === gpu.mode);
+    setSegActive(b, b.dataset.gpu === gpu.mode);
     b.classList.toggle('busy', gpuBusy);
   });
 
   /* fans */
   renderFans(stats.fans || []);
-  if (stats.aura && !musicModeActive && !auraDirty && !auraFocused) renderAura(stats.aura);
+  // aura null = el lector falló (no es «falta asusctl»): solo se muestra si aún no hay estado previo
+  if ((stats.aura || !auraState) && !musicModeActive && !auraDirty && !auraFocused) renderAura(stats.aura);
 
   /* charts — con la ventana oculta/minimizada no se pinta (visibilitychange repinta al volver) */
   const visible = !document.hidden;
   if (visible) {
     const series = stats.series || {};
     histList.forEach((key) => {
-      const [color, opts] = CHART_CATALOG[key];
       const id = `chart-${key}`;
       if (!$(id)) return;
-      const o = opts.maxKey ? { ...opts, max: sys[opts.maxKey] } : opts;
-      drawChart($(id), series[key], cssVar(color), o);
+      drawHistChart($(id), key, series, sys);
       if (key === 'swap_gb') {           // sin swap: decirlo, no dibujar un 0 falso
         const lbl = $(id).parentElement.querySelector('label');
         const k = sys.swap_total_gb > 0 ? 'chart.swap_gib' : 'chart.no_swap';
@@ -2069,39 +2020,55 @@ function update(stats) {
   $('rapl-note').classList.toggle('hidden', !!stats.rapl_available);
 
   /* system */
-  $('ram-label').textContent = `${fmt(sys.ram_used_gb, 1)}/${fmt(sys.ram_total_gb, 0)} GiB`;
+  $('ram-label').textContent = SV.fmtRam(sys);
   $('ram-bar').style.width = clampPct(sys.ram_percent) + '%';
   const vramTotal = active?.vram_total;
   const vramUsed = active?.vram_used;
-  const vramPercent = vramTotal ? Math.round(clampPct((vramUsed || 0) * 100 / vramTotal)) : 0;
+  const vramPercent = vramTotal && vramUsed != null ? Math.round(clampPct(vramUsed * 100 / vramTotal)) : 0;
   $('vram-label').textContent = vramTotal ? fmtGbPairFromMb(vramUsed, vramTotal) : '--';
   $('vram-bar').style.width = `${vramPercent}%`;
   $('vram-meter').classList.toggle('disabled', !vramTotal);
 
   // Disk panel (dedicated "Discos" block — disks.js renders into #disks-live)
   if (window.disksModule) {
-    window.disksModule.render(sys.disks || [], sys.nvme_temps || []);
+    window.disksModule.render(sys.disks || [], sys.nvme_temps || [], sys);
   }
 
-  $('net').textContent = `↓${fmt(sys.rx_mbps, 1)} ↑${fmt(sys.tx_mbps, 1)} Mb/s`;
-  $('load').textContent = (sys.load || []).map((l) => l.toFixed(2)).join(' ');
+  $('net').textContent = SV.fmtNet(sys);
+  $('load').textContent = SV.fmtLoad(sys.load);
   const bat = stats.battery;
   $('battery').textContent = bat && bat.capacity != null
     ? `${bat.capacity}%${bat.charge_limit ? ' (' + t('battery.charge_limit_inline', { pct: bat.charge_limit }) + ')' : ''}`
     : '--';
   if (window.RogBattery) window.RogBattery.render(bat);
-  $('asus-profile').textContent = stats.asus_profile || '--';
+  // Profile: "ASUS profile" with asus-wmi; on other vendors, generic platform_profile + options
+  // (read-only: changing it needs root and the privileged helper, which does not exist yet).
+  const pv = window.RogDrivers ? window.RogDrivers.profileView(stats) : { value: stats.asus_profile || '--', labelKey: 'common.asus_profile', choices: '', title: '' };
+  $('asus-profile').textContent = pv.value;
+  const profileLabel = $('asus-profile-label');
+  if (profileLabel && profileLabel.dataset.i18n !== pv.labelKey) {
+    profileLabel.dataset.i18n = pv.labelKey;
+    profileLabel.textContent = t(pv.labelKey);
+  }
+  const choicesEl = $('platform-profile-choices');
+  if (choicesEl) {
+    choicesEl.textContent = pv.choices;
+    choicesEl.classList.toggle('hidden', !pv.choices);
+  }
+  $('asus-profile-cell')?.setAttribute('title', pv.title);
 
   /* power source */
   const src = $('power-source');
-  if (bat) {
-    const pct = bat.capacity != null ? bat.capacity : '--';
-    src.textContent = bat.on_ac ? t('topbar.ac') : t('topbar.battery');
-    src.title = bat.on_ac
+  const ps = SV.powerSource(bat);   // on_ac null (sin adaptador legible) NO es «batería»
+  if (bat && ps.kind !== 'unknown') {
+    const pct = ps.pct;
+    const onAc = ps.kind === 'ac';
+    src.textContent = onAc ? t('topbar.ac') : t('topbar.battery');
+    src.title = onAc
       ? t('topbar.power_source_ac_title', { pct })
       : t('topbar.power_source_battery_title', { pct });
     src.setAttribute('aria-label', src.title);
-    src.className = 'power-source ' + (bat.on_ac ? 'ac' : 'bat');
+    src.className = 'power-source ' + (onAc ? 'ac' : 'bat');
   } else {
     src.textContent = '—';
     src.title = t('topbar.power_source_unknown_title');
@@ -2110,7 +2077,9 @@ function update(stats) {
   }
 
   /* events — [hora, nivel, msg, categoría, ctx]; 4º y 5º opcionales (aditivos) */
-  const events = (stats.events || []).slice(-30).reverse();
+  // Every event the backend keeps (up to 60), newest first; the list
+  // shows 10 and "Show 10 more" (event-detail.js + paged-list.js).
+  const events = (stats.events || []).slice(-60).reverse();
   const eventsSig = (window.i18n ? window.i18n.get() : '') + '\n' + events.map((e) => `${e[0]}|${e[1]}|${e[2]}`).join('\n');
   if (eventsSig === lastEventsSig) { /* sin cambios: no tocar el DOM */ }
   else if (window.RogEventDetail) { lastEventsSig = eventsSig; window.RogEventDetail.renderList(events); }
@@ -2129,25 +2098,27 @@ function update(stats) {
      % NÚCLEO (uso de un solo núcleo, estilo `top`). Antes iban pegados. */
   const procsTable = $('procs');
   const procRows = stats.procs || [];
-  const procsSig = `${procsSortKey}|${procsSortDir}|${window.i18n ? window.i18n.get() : ''}|`
+  const procsSig = `${procsSort.key}|${procsSort.dir}|${procsPager ? procsPager.limit : ''}|${window.i18n ? window.i18n.get() : ''}|`
     + procRows.map((p) => `${p.pid}:${p.name}:${p.cpu}:${p.cpu_core}:${p.mem_mb}`).join(',');
   if (visible && procsSig !== lastProcsSig) {
   lastProcsSig = procsSig;
-  if (procsTable) procsTable.dataset.sortCol = PROC_COL_CLASS[procsSortKey] || '';
-  $('procs-body').innerHTML = sortProcRows(procRows, procsSortKey, procsSortDir).slice(0, procsFit).map((p) => {
+  if (procsTable) procsTable.dataset.sortCol = colClass(procsSort.key);
+  const sortedProcs = sortRows(procRows, procsSort);
+  const shownProcs = procsPaged.visible(procsPager, sortedProcs);
+  $('procs-body').innerHTML = shownProcs.map((p) => {
     const core = procCoresHtml(p);
     return `<tr data-pid="${escapeHtml(p.pid)}" data-name="${escapeHtml(p.name)}" title="${escapeHtml(t('procs.kill', { name: p.name }))}">
         <td class="pid">${escapeHtml(p.pid)}</td><td class="pname">${escapeHtml(p.name)}</td>
         <td class="cpu r">${p.cpu.toFixed(1)}%</td>
         <td class="cpu-core r">${core}</td>
-        <td class="mem r">${p.mem_mb} MiB</td></tr>`;
-  }).join('');
-  updateProcsSortIndicators();
-  fitProcsRows();
+        <td class="mem r">${formatMem(p.mem_mb, 'MiB')}</td></tr>`;
+  }).join('') + padRowsHtml(shownProcs.length, PROCS_RESERVED_ROWS);
+  applySortIndicators(procsTable, procsSort);
+  procsPaged.syncButton($('procs-more'), procsPager, sortedProcs.length, t);
   }
 
-  $('backend-state').textContent =
-    `sensores OK · core v${stats.version || '?'} · ${new Date().toLocaleTimeString()}`;
+  renderHeader(stats);
+  if (!$('vram-modal').classList.contains('hidden')) fillVramModal();   // «reintenta solo»: el modal se refresca
 
   /* v18: diagnóstico hub — actualizar cards si el modal está abierto */
   try { if (typeof window.diagUpdateInfo === 'function') window.diagUpdateInfo(stats); } catch (_) {}
@@ -2161,7 +2132,9 @@ function closeControlMenus(except = '') {
     panel.classList.toggle('hidden', name !== except);
   });
   document.querySelectorAll('[data-menu-toggle]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.menuToggle === except);
+    const open = btn.dataset.menuToggle === except;
+    btn.classList.toggle('active', open);
+    btn.setAttribute('aria-expanded', String(open));
   });
 }
 
@@ -2228,7 +2201,7 @@ document.querySelectorAll('#profile-seg button').forEach((btn) => {
     pendingProfileTs = Date.now();
     pendingProfileConfirmed = false;
     document.querySelectorAll('#profile-seg button').forEach((b) =>
-      b.classList.toggle('active', b === btn));
+      setSegActive(b, b === btn));
     const label = t(PROFILE_KEY[profile] || 'profile.balanced');
     const res = await window.rog.setProfile(profile);
     if (!res.ok) {
@@ -2251,15 +2224,15 @@ document.querySelectorAll('#gpu-seg button').forEach((btn) => {
     if (gpuBusy) return;
     const mode = btn.dataset.gpu;
     if (lastStats?.gpu?.mode === mode && !lastStats?.gpu?.pending) {
-      toast(`Ya estás en modo ${mode}`);
+      toast(t('gpu.already_in', { mode }));
       return;
     }
     if (!(await rogConfirm(gpuSwitchWarning(mode), { title: t('topbar.gpu_seg') }))) return;
     gpuBusy = true;
-    toast(`Solicitando modo ${mode}… (puede tardar)`);
+    toast(t('gpu.requesting', { mode }));
     const res = await window.rog.setGpuMode(mode);
     gpuBusy = false;
-    toast(res.ok ? gpuRequestToast(mode, res) : `No se pudo: ${res.err || res.out}`);
+    toast(res.ok ? gpuRequestToast(mode, res) : t('gpu.request_failed', { err: res.err || res.out }));
   });
 });
 
@@ -2342,59 +2315,54 @@ $('maint-uninstall')?.addEventListener('click', async () => {
 
 /* ---------- wiring ---------- */
 
-$('hist-mode').addEventListener('click', () =>
-  setHistCharts(histList.join() === HIST_PRESETS.usage.join() ? HIST_PRESETS.temp : HIST_PRESETS.usage));
-$('hist-edit').addEventListener('click', () => {
-  const box = $('hist-editor');
-  box.classList.toggle('hidden');
-  $('hist-edit').setAttribute('aria-expanded', String(!box.classList.contains('hidden')));
-  renderHistEditor();
-});
-$('hist-editor').addEventListener('click', (e) => {
-  const el = e.target.closest('[data-act]');
-  if (!el || el.disabled) return;
-  const key = el.closest('[data-key]')?.dataset.key;
-  const act = el.dataset.act;
-  if (act === 'preset') return setHistCharts(HIST_PRESETS[el.dataset.preset]);
-  if (act === 'toggle') {
-    const on = histList.includes(key);
-    if (on && histList.length === 1) { el.checked = true; return; }   // siempre al menos una
-    return setHistCharts(on ? histList.filter((k) => k !== key) : [...histList, key]);
-  }
-  setHistCharts(moveChart(histList, key, act === 'up' ? -1 : 1));
-  $('hist-editor').querySelector(`[data-key="${key}"] [data-act="${act}"]`)?.focus();
-});
+$('hist-mode').addEventListener('click', () => setHistCharts(CE.nextPresetList(histList, HIST_PRESETS)));
 setHistCharts(histList);
 
 window.rog.onStats(update);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && lastStats) update(lastStats);
 });
-window.rog.onBackendDown(() => {
-  $('backend-state').textContent = t('status.backend_down');
+window.rog.onBackendDown(onBackendDown);
+function onBackendDown() {
+  backendDown = true;
+  renderHeader(lastStats);
   recordLocalError('backend-down', { message: 'backend down — restarting' });
-});
+}
 // Watchdog / exit handler emits this before auto-recover fires so the pill
 // shows feedback immediately instead of freezing silently.
 if (window.rog.onBackendReconnecting) {
   window.rog.onBackendReconnecting(() => {
-    $('backend-state').textContent = t('status.reconnecting') || 'reconectando…';
+    backendReconnecting = true;
+    renderHeader(lastStats);
   });
 }
 window.rog.onMusicStopped(() => {
   musicModeActive = false;
   $('aura-music').textContent = t('aura.music');
+  renderMusicOptions();
   markAuraDirty(false);
   refreshAuraState();
 });
-window.rog.appInfo().then((info) => {
-  $('versions').textContent = `ROG Monitor v${info.appVersion} · ${info.repo}`;
+/* Ayuda > Acerca de: la versión solo se muestra aquí (V22-D10). */
+let aboutInfo = null;
+function renderAbout() {
+  if (!aboutInfo) return;
+  $('about-version').textContent = t('about.version', { app: aboutInfo.appVersion, core: aboutInfo.coreVersion });
+  $('about-folder').textContent = t('about.folder', { repo: aboutInfo.repo });
+}
+window.rog.appInfo().then((info) => { aboutInfo = info; renderAbout(); });
+$('about-btn').addEventListener('click', () => { closeControlMenus(); renderAbout(); $('about-modal').classList.remove('hidden'); });
+$('about-close').addEventListener('click', () => $('about-modal').classList.add('hidden'));
+$('about-modal').addEventListener('click', (e) => { if (e.target === $('about-modal')) $('about-modal').classList.add('hidden'); });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('about-modal').classList.contains('hidden')) $('about-modal').classList.add('hidden');
 });
 window.addEventListener('resize', () => lastStats && update(lastStats));
 
 /* ---------- zoom (ctrl+wheel, ctrl +/-/0) ---------- */
 let zoomSaveTimer = null;
 function persistCurrentZoom() {
+  if (typeof syncSizeSeg === 'function') syncSizeSeg();
   clearTimeout(zoomSaveTimer);
   zoomSaveTimer = setTimeout(() => {
     const level = parseFloat(lsGet('zoomLevel') || '0');
@@ -2439,7 +2407,7 @@ function buildLangGrid() {
   const active = window.i18n ? window.i18n.get() : 'es';
   const langs = (window.i18n && window.i18n.LANG_META) || LANG_FALLBACK;
   grid.innerHTML = langs.map((l) => `
-    <button class="lang-option${l.code === active ? ' active' : ''}" data-lang="${l.code}" type="button">
+    <button class="lang-option${l.code === active ? ' active' : ''}" data-lang="${l.code}" type="button" aria-pressed="${l.code === active}">
       <span class="lang-flag">${l.code.toUpperCase()}</span>
       <span class="lang-name">${l.native || l.label}</span>
     </button>`).join('');
@@ -2448,7 +2416,7 @@ function buildLangGrid() {
       if (window.i18n) window.i18n.set(btn.dataset.lang);
       // Actualizar estado activo en el grid sin reconstruir
       grid.querySelectorAll('.lang-option').forEach((b) =>
-        b.classList.toggle('active', b.dataset.lang === btn.dataset.lang));
+        setSegActive(b, b.dataset.lang === btn.dataset.lang));
     });
   });
 }
@@ -2472,11 +2440,13 @@ if (window.i18n) {
   let langSaveTimer = null;
   window.i18n.onChange((lang) => {
     window.i18n.apply();
+    renderAbout();
     buildLangGrid();
     renderThemeGrid();
     // Re-pintar contenido dinámico ya visible (estados que no son data-i18n).
     // Cada llamada va protegida: un elemento/estado ausente nunca debe lanzar.
     try { if (typeof auraState !== 'undefined' && auraState) renderAura(auraState); } catch (_) {}
+    try { renderMusicOptions(); } catch (_) {} // zones note: renderAura may not repaint
     try { if (typeof renderBenchmarkHistory === 'function') renderBenchmarkHistory(); } catch (_) {}
     try {
       // Modal de benchmark abierto: re-pinta resumen y estado del último resultado.
@@ -2584,6 +2554,7 @@ $('alerts-btn').addEventListener('click', openAlertsModal);
 // window al cargar diagnostics.js (después de app.js); el callback lo resuelve tarde.
 $('diag-btn').addEventListener('click', () => { closeControlMenus(); if (window.openDiag) window.openDiag(); });
 $('commands-btn').addEventListener('click', () => { closeControlMenus(); if (window.openCommands) window.openCommands(); });
+$('drivers-btn')?.addEventListener('click', (event) => { closeControlMenus(); if (window.RogDrivers) window.RogDrivers.open(event.currentTarget); });
 $('alerts-close').addEventListener('click', () => $('alerts-modal').classList.add('hidden'));
 $('alerts-modal').addEventListener('click', (e) => {
   if (e.target === $('alerts-modal')) $('alerts-modal').classList.add('hidden');
@@ -2627,7 +2598,7 @@ $('alerts-save').addEventListener('click', async () => {
       'topbar.quit':          { es:'SALIR', en:'QUIT', fr:'QUITTER', it:'ESCI', pt:'SAIR', zh:'退出', ja:'終了', ko:'종료' },
       'topbar.quit_title':    { es:'Cerrar ROG Monitor por completo (sale de la bandeja y detiene el monitor)', en:'Quit ROG Monitor completely (leaves the tray and stops the monitor)', fr:'Quitter complètement ROG Monitor (quitte la zone de notification et arrête le moniteur)', it:'Chiudi completamente ROG Monitor (esce dalla tray e ferma il monitor)', pt:'Fechar o ROG Monitor por completo (sai da bandeja e para o monitor)', zh:'完全退出 ROG Monitor（离开托盘并停止监控）', ja:'ROG Monitor を完全に終了（トレイから抜けてモニターを停止）', ko:'ROG Monitor 완전히 종료 (트레이에서 나가고 모니터 중지)' },
       'config.title':         { es:'Configuración', en:'Configuration', fr:'Configuration', it:'Configurazione', pt:'Configuração', zh:'配置', ja:'設定', ko:'구성' },
-      'config.sub':           { es:'Apariencia, autoarranque y notificaciones. Todo se guarda automáticamente. Cambia el idioma con el botón 🌐 de la barra.', en:'Appearance, autostart and notifications. Everything is saved automatically. Change language with the 🌐 button in the toolbar.', fr:'Apparence, démarrage automatique et notifications. Tout est enregistré automatiquement. Changez la langue avec le bouton 🌐 de la barre.', it:'Aspetto, avvio automatico e notifiche. Tutto viene salvato automaticamente. Cambia lingua con il pulsante 🌐 nella barra.', pt:'Aparência, início automático e notificações. Tudo é salvo automaticamente. Muda o idioma com o botão 🌐 na barra.', zh:'外观、开机启动和通知。所有内容都会自动保存。通过工具栏的 🌐 按钮更改语言。', ja:'外観、自動起動、通知。すべて自動的に保存されます。ツールバーの 🌐 ボタンで言語を変更。', ko:'모양, 자동 시작 및 알림. 모든 것이 자동으로 저장됩니다. 도구 모음의 🌐 버튼으로 언어를 변경하세요.' },
+      'config.sub':           { es:'Apariencia, autoarranque y notificaciones. Todo se guarda automáticamente. Cambia el idioma con el botón de idioma de la barra.', en:'Appearance, autostart and notifications. Everything is saved automatically. Change the language with the language button in the toolbar.', fr:'Apparence, démarrage automatique et notifications. Tout est enregistré automatiquement. Changez la langue avec le bouton de langue de la barre.', it:'Aspetto, avvio automatico e notifiche. Tutto viene salvato automaticamente. Cambia lingua con il pulsante della lingua nella barra.', pt:'Aparência, início automático e notificações. Tudo é salvo automaticamente. Muda o idioma com o botão de idioma na barra.', zh:'外观、开机启动和通知。所有内容都会自动保存。通过工具栏的语言按钮更改语言。', ja:'外観、自動起動、通知。すべて自動的に保存されます。ツールバーの言語ボタンで言語を変更。', ko:'모양, 자동 시작 및 알림. 모든 것이 자동으로 저장됩니다. 도구 모음의 언어 버튼으로 언어를 변경하세요.' },
       'config.lang_title':    { es:'Idioma', en:'Language', fr:'Langue', it:'Lingua', pt:'Idioma', zh:'语言', ja:'言語', ko:'언어' },
       'config.system_title':  { es:'Sistema', en:'System', fr:'Système', it:'Sistema', pt:'Sistema', zh:'系统', ja:'システム', ko:'시스템' },
       'config.fan_eco':       { es:'Animación de ventiladores en modo ahorro (menos CPU)', en:'Fan animation in saver mode (less CPU)', fr:'Animation des ventilateurs en mode économie (moins de CPU)', it:'Animazione ventole in modalità risparmio (meno CPU)', pt:'Animação das ventoinhas no modo economia (menos CPU)', zh:'风扇动画节能模式（更少 CPU）', ja:'ファンのアニメーションを省電力モードに（CPU 削減）', ko:'팬 애니메이션 절약 모드(CPU 절감)' },
@@ -2759,6 +2730,7 @@ $('aura-effect').addEventListener('change', () => {
 // La cuadrícula #aura-mode-grid es el único selector de efectos.
 $('aura-colour').addEventListener('input', () => {
   saveAuraDraft(currentAuraFormState());
+  renderMusicOptions();
   markAuraDirty(true, 'Color cambiado. Falta aplicar.');
 });
 $('aura-colour2').addEventListener('input', () => {
@@ -2870,23 +2842,42 @@ $('aura-startup').addEventListener('change', async (e) => {
   await refreshAuraState();
 });
 
+async function startMusicFromForm() {
+  const res = await window.rog.setMusicMode({
+    enabled: true, state: currentAuraFormState(), options: currentMusicOptions(),
+  });
+  if (!res.ok) { toast(t('aura.music_start_failed', { err: res.err })); return false; }
+  musicModeActive = true;
+  $('aura-music').textContent = t('aura.music_stop');
+  markAuraDirty(false);
+  renderMusicOptions();
+  toast(res.zones >= 2 ? t('aura.music_on_zones', { n: res.zones }) : t('toast.music_on'));
+  return true;
+}
+
 $('aura-music').addEventListener('click', async () => {
   if (musicModeActive) {
     const res = await window.rog.setMusicMode({ enabled: false, state: currentAuraFormState() });
-  if (!res.ok) { toast(t('aura.music_stop_failed', { err: res.err })); return; }
-  musicModeActive = false;
-  $('aura-music').textContent = t('aura.music');
-  markAuraDirty(false);
-  toast(t('toast.music_off'));
-  await refreshAuraState();
-  return;
+    if (!res.ok) { toast(t('aura.music_stop_failed', { err: res.err })); return; }
+    musicModeActive = false;
+    $('aura-music').textContent = t('aura.music');
+    markAuraDirty(false);
+    renderMusicOptions();
+    toast(t('toast.music_off'));
+    await refreshAuraState();
+    return;
   }
-  const res = await window.rog.setMusicMode({ enabled: true, state: currentAuraFormState() });
-  if (!res.ok) { toast(`No se pudo activar: ${res.err}`); return; }
-  musicModeActive = true;
-  $('aura-music').textContent = 'PARAR MÚSICA';
-  markAuraDirty(false);
-  toast(t('toast.music_on'));
+  await startMusicFromForm();
+});
+
+// Changing zones/rainbow/sensitivity: saved in the draft and, if the
+// music is already playing, the engine restarts with the new options.
+['aura-music-zones', 'aura-music-rainbow', 'aura-music-sens'].forEach((id) => {
+  $(id).addEventListener('change', async () => {
+    saveAuraDraft(currentAuraFormState());
+    renderMusicOptions();
+    if (musicModeActive) await startMusicFromForm();
+  });
 });
 
 /* ---------- kill process ---------- */
@@ -2895,15 +2886,11 @@ $('procs-body').addEventListener('click', async (e) => {
   const row = e.target.closest('tr[data-pid]');
   if (!row) return;
   const { pid, name } = row.dataset;
-  if (!(await confirmT('confirm.kill_proc', { name, pid }))) return;
-  const res = await window.rog.killProcess(pid);
-  toast(res.ok ? t('proc.kill_sent', { name }) : t('proc.kill_failed', { err: res.err }));
+  const res = await window.RogProcessActionView.request(pid, name);
 });
 
 /* ---------- fan control center — con selector de perfil (Task 1 / C3) ---------- */
 
-const FAN_NAMES = { cpu: 'fan.name.cpu', gpu: 'fan.name.gpu', mid: 'fan.name.mid' };
-const FAN_MAX_DEFAULT = { cpu: 7000, gpu: 6900, mid: 7500 };
 // fanCfgByProfile: caché de los 3 perfiles cargados (carga bajo demanda)
 let fanCfg = null;          // perfil actualmente en el formulario
 let fanActiveProfile = '';  // perfil de energia activo (ppd_profile -> quiet/balanced/performance)
@@ -2917,16 +2904,6 @@ const FAN_PROFILE_RECOMMENDED_CAP = {
   balanced: 5500,
   performance: 6500,
 };
-const FAN_GRAPH = {
-  tempMin: 40,
-  tempMax: 105,
-  x0: 42,
-  x1: 520,
-  yTop: 36,
-  yBottom: 204,
-  ticks: [40, 50, 60, 70, 80, 90, 100],
-};
-
 localStorage.removeItem('fanMax'); // legado: vivía aquí y nunca era real
 
 function fanName(fan) {
@@ -2949,94 +2926,19 @@ function fanProfileLabel(profile) {
   return t(PROFILE_KEY[key] || 'profile.power_saver');
 }
 
-function fanKeys(cfg = fanCfg) {
-  return Object.keys(cfg?.curves || FAN_NAMES);
-}
-
-function fanCalibrated(fan) {
-  return (fanCfg?.calibration?.[fan] || []).length >= 2;
-}
-
-function fanMaxRpm(fan) {
-  return fanCfg?.max_rpm?.[fan] || FAN_MAX_DEFAULT[fan] || 6000;
-}
-
-// PWM límite para un cap en RPM: interpola la calibración medida (igual que
-// el servicio root); sin calibración, regla de tres con el máximo estimado.
-function capToPwm(cap, fan) {
-  const target = cap * 0.985;
-  const pts = (fanCfg?.calibration?.[fan] || [])
-    .filter(([p, r]) => r > 0).sort((a, b) => a[0] - b[0]);
-  if (pts.length >= 2) {
-    if (target >= pts[pts.length - 1][1]) return 255;
-    let prev = [0, 0];
-    for (const [p, r] of pts) {
-      if (r >= target) {
-        if (r === prev[1]) return p;
-        return Math.round(prev[0] + ((target - prev[1]) / (r - prev[1])) * (p - prev[0]));
-      }
-      prev = [p, r];
-    }
-  }
-  return Math.min(255, Math.round(target * 255 / fanMaxRpm(fan)));
-}
-
-function pwmToRpm(pwm, fan) {
-  const pts = (fanCfg?.calibration?.[fan] || [])
-    .filter(([p, r]) => r > 0).sort((a, b) => a[0] - b[0]);
-  if (pts.length >= 2) {
-    if (pwm <= pts[0][0]) return Math.round(pts[0][1] * (pwm / Math.max(1, pts[0][0])));
-    let prev = pts[0];
-    for (const point of pts.slice(1)) {
-      const [p, r] = point;
-      if (pwm <= p) {
-        const frac = (pwm - prev[0]) / Math.max(1, p - prev[0]);
-        return Math.round(prev[1] + frac * (r - prev[1]));
-      }
-      prev = point;
-    }
-    return pts[pts.length - 1][1];
-  }
-  return Math.round((pwm / 255) * fanMaxRpm(fan));
-}
-
-function estimateFanDba(fan, rpm) {
-  const max = Math.max(1, fanMaxRpm(fan));
-  const ratio = Math.max(0, Math.min(1, rpm / max));
-  return 24 + 24 * Math.pow(ratio, 2.15);
-}
-
-function combinedDba(values) {
-  const valid = values.filter((v) => Number.isFinite(v) && v > 0);
-  if (!valid.length) return null;
-  const power = valid.reduce((sum, db) => sum + Math.pow(10, db / 10), 0);
-  return 10 * Math.log10(power);
-}
-
-function capMapFromSource(caps, keys = fanKeys()) {
-  const out = {};
-  for (const fan of keys) {
-    const raw = caps?.[fan];
-    const cap = Math.round(+raw);
-    if (Number.isFinite(cap) && cap >= 2000) out[fan] = cap;
-  }
-  return out;
-}
-
-function capValues(caps = fanCapDraft) {
-  return Object.values(caps || {}).filter((v) => Number.isFinite(+v) && +v >= 2000).map((v) => Math.round(+v));
-}
-
-function fanCapDisplay(caps = fanCapDraft) {
-  const values = capValues(caps);
-  if (!values.length) return t('fan.no_cap');
-  const unique = [...new Set(values)];
-  if (unique.length === 1) return `${unique[0]} RPM`;
-  return Object.entries(caps)
-    .filter(([, v]) => Number.isFinite(+v) && +v >= 2000)
-    .map(([fan, v]) => `${fanName(fan)} ${Math.round(+v)}`)
-    .join(' · ');
-}
+const FM = window.RogFanCurveModel;   // matemática pura del editor de curvas (fan-curve-model.js, con tests)
+const { FAN_NAMES, FAN_GRAPH, combinedDba, tempToGraphX, pwmToGraphY, graphXToTemp, graphYToPercent } = FM;
+const fanKeys = (cfg = fanCfg) => FM.fanKeys(cfg);
+const fanCalibrated = (fan) => FM.fanCalibrated(fanCfg, fan);
+const fanMaxRpm = (fan) => FM.fanMaxRpm(fanCfg, fan);
+const capToPwm = (cap, fan) => FM.capToPwm(fanCfg, cap, fan);
+const pwmToRpm = (pwm, fan) => FM.pwmToRpm(fanCfg, pwm, fan);
+// Real rpm of a curve % on this laptop ("~" interpolated, "<2700" under the floor, "" uncalibrated).
+const pctRpmLabel = (pct, fan) => FM.pctRpmLabel(fanCfg, fan, pct);
+const estimateFanDba = (fan, rpm) => FM.estimateFanDba(fanCfg, fan, rpm);
+const capMapFromSource = (caps, keys = fanKeys()) => FM.capMapFromSource(caps, keys);
+const capValues = (caps = fanCapDraft) => FM.capValues(caps);
+const fanCapDisplay = (caps = fanCapDraft) => FM.fanCapDisplay(caps, fanName, t('fan.no_cap'));
 
 function syncFanCapInput() {
   const input = $('fan-cap');
@@ -3168,6 +3070,8 @@ function renderCurves() {
           ${c.temps.map((v, i) => `<input type="number" min="0" max="105" data-kind="temps" data-i="${i}" value="${Math.min(105, v)}">`).join('')}
           <span title="${escapeHtml(t('fan.speed_hint'))}">${escapeHtml(t('fan.speed_short'))}</span>
           ${c.pwms.map((v, i) => `<input type="number" min="0" max="100" data-kind="pwms" data-i="${i}" value="${Math.round(v / 255 * 100)}">`).join('')}
+          <span>≈RPM</span>
+          ${c.pwms.map((v, i) => `<span class="fan-rpm-cell" data-i="${i}">${pctRpmLabel(Math.round(v / 255 * 100), fan)}</span>`).join('')}
         </div>
       </div>`;
   }).join('');
@@ -3221,29 +3125,6 @@ function renderFanCurveSvg(fan, curve) {
     </svg>`;
 }
 
-function tempToGraphX(temp) {
-  const t = Math.max(FAN_GRAPH.tempMin, Math.min(FAN_GRAPH.tempMax, Number(temp) || FAN_GRAPH.tempMin));
-  return FAN_GRAPH.x0 + ((t - FAN_GRAPH.tempMin) / (FAN_GRAPH.tempMax - FAN_GRAPH.tempMin)) * (FAN_GRAPH.x1 - FAN_GRAPH.x0);
-}
-
-function pwmToGraphY(pwm) {
-  const p = Math.max(0, Math.min(255, Number(pwm) || 0));
-  return FAN_GRAPH.yBottom - (p / 255) * (FAN_GRAPH.yBottom - FAN_GRAPH.yTop);
-}
-
-function graphXToTemp(x, pointIndex, tempInputs) {
-  const ratio = (x - FAN_GRAPH.x0) / (FAN_GRAPH.x1 - FAN_GRAPH.x0);
-  let temp = Math.round(FAN_GRAPH.tempMin + ratio * (FAN_GRAPH.tempMax - FAN_GRAPH.tempMin));
-  const prev = pointIndex > 0 ? Math.round(+tempInputs[pointIndex - 1].value) + 1 : FAN_GRAPH.tempMin;
-  const next = pointIndex < tempInputs.length - 1 ? Math.round(+tempInputs[pointIndex + 1].value) - 1 : FAN_GRAPH.tempMax;
-  return Math.max(prev, Math.min(next, temp));
-}
-
-function graphYToPercent(y) {
-  const ratio = (FAN_GRAPH.yBottom - y) / (FAN_GRAPH.yBottom - FAN_GRAPH.yTop);
-  return Math.max(0, Math.min(100, Math.round(ratio * 100)));
-}
-
 // Tooltip singleton para los puntos de las curvas (mismo gesto que el resto de
 // la app: pasas el mouse y ves el valor). Muestra "°C / %vel" sobre el punto.
 let fanPointTip = null;
@@ -3255,9 +3136,10 @@ function fanTooltipEl() {
   }
   return fanPointTip;
 }
-function showFanPointTip(clientX, clientY, temp, pct) {
+function showFanPointTip(clientX, clientY, temp, pct, fan) {
   const el = fanTooltipEl();
-  el.textContent = `${temp}°C · ${pct}%`;
+  const rpm = pctRpmLabel(pct, fan);
+  el.textContent = `${temp}°C · ${pct}%` + (rpm ? ` · ${rpm} rpm` : '');
   el.style.left = `${clientX}px`;
   el.style.top = `${clientY - 34}px`;
   el.classList.remove('hidden');
@@ -3279,7 +3161,7 @@ function attachFanGraphDrag(box) {
     const temps = [...box.querySelectorAll('input[data-kind="temps"]')];
     const pwms = [...box.querySelectorAll('input[data-kind="pwms"]')];
     showFanPointTip(event.clientX, event.clientY,
-      Math.round(+temps[i].value), Math.round(+pwms[i].value));
+      Math.round(+temps[i].value), Math.round(+pwms[i].value), box.dataset.fan);
   });
   graph.addEventListener('pointerleave', hideFanPointTip);
 
@@ -3304,7 +3186,7 @@ function attachFanGraphDrag(box) {
       // Tooltip vivo mientras arrastras: ves el °C/% exacto del punto.
       showFanPointTip(moveEvent.clientX, moveEvent.clientY,
         Math.round(+tempInputs[pointIndex].value),
-        Math.round(+pwmInputs[pointIndex].value));
+        Math.round(+pwmInputs[pointIndex].value), box.dataset.fan);
       markFanDirty();
     };
     const up = () => {
@@ -3366,6 +3248,9 @@ function updateFanCurveCard(box) {
   const rpm = box.querySelector('.fan-curve-rpm');
   const noise = box.querySelector('.fan-curve-dba');
   if (rpm) rpm.textContent = `${maxRpm} RPM`;
+  box.querySelectorAll('.fan-rpm-cell').forEach((el, i) => {
+    el.textContent = pctRpmLabel(Math.round(curve.pwms[i] / 255 * 100), fan);
+  });
   if (noise) noise.textContent = t('fan.dba_est', { v: dba.toFixed(1) });
   updateFanAcousticNote();
 }
@@ -3614,102 +3499,7 @@ $('config-import').addEventListener('click', async () => {
   await refreshAuraState(true);
 });
 
-/* ---------- gaming overlay ---------- */
-
-const overlayPrefs = JSON.parse(localStorage.getItem('overlayPrefs') || 'null')
-  || { enabled: false, displayId: null, corner: 'top-center', layout: 'row' };
-// qué muestra el overlay (personalizable desde el modal)
-overlayPrefs.show = { cpu: true, gpu: true, fans: true, ...(overlayPrefs.show || {}) };
-if (!overlayPrefs.layout) overlayPrefs.layout = 'row';
-if (!overlayPrefs.corner) overlayPrefs.corner = 'top-center';
-
-function saveOverlayPrefs() {
-  try { localStorage.setItem('overlayPrefs', JSON.stringify(overlayPrefs)); } catch (_) {}
-}
-
-async function pushOverlay() {
-  // El overlay sigue el acento del tema activo.
-  overlayPrefs.accent = cssVar('--accent');
-  const res = await window.rog.setOverlay(overlayPrefs);
-  if (!res.ok) toast(t('toast.overlay_failed'));
-}
-
-async function openOverlayModal() {
-  const res = await window.rog.listDisplays();
-  const sel = $('overlay-display');
-  if (res.ok) {
-    sel.innerHTML = res.displays.map((d) =>
-      `<option value="${d.id}">${d.label}</option>`).join('');
-    // default to the primary display the first time
-    if (overlayPrefs.displayId == null) {
-      overlayPrefs.displayId = (res.displays.find((d) => d.primary) || res.displays[0])?.id ?? null;
-    }
-    if (overlayPrefs.displayId != null) sel.value = String(overlayPrefs.displayId);
-  }
-  $('overlay-enabled').checked = !!overlayPrefs.enabled;
-  $('overlay-corner').value = overlayPrefs.corner;
-  if ($('overlay-layout')) $('overlay-layout').value = overlayPrefs.layout || 'row';
-  $('ov-show-cpu').checked = overlayPrefs.show.cpu !== false;
-  $('ov-show-gpu').checked = overlayPrefs.show.gpu !== false;
-  $('ov-show-fans').checked = overlayPrefs.show.fans !== false;
-  const fps = await window.rog.getFpsLogging();
-  $('fps-logging').checked = !!fps.enabled;
-  $('fps-logging').disabled = !fps.mangohud;
-  if (!fps.mangohud) {
-    $('fps-note').textContent = 'MangoHud no está instalado, así que no hay FPS disponibles.';
-  }
-  $('overlay-modal').classList.remove('hidden');
-}
-
-$('overlay-btn').addEventListener('click', openOverlayModal);
-$('overlay-close').addEventListener('click', () => $('overlay-modal').classList.add('hidden'));
-$('overlay-modal').addEventListener('click', (e) => {
-  if (e.target === $('overlay-modal')) $('overlay-modal').classList.add('hidden');
-});
-$('overlay-enabled').addEventListener('change', (e) => {
-  overlayPrefs.enabled = e.target.checked;
-  saveOverlayPrefs();
-  pushOverlay();
-});
-$('overlay-display').addEventListener('change', (e) => {
-  overlayPrefs.displayId = Number(e.target.value);
-  saveOverlayPrefs();
-  pushOverlay();
-});
-$('overlay-corner').addEventListener('change', (e) => {
-  overlayPrefs.corner = e.target.value;
-  saveOverlayPrefs();
-  pushOverlay();
-});
-$('overlay-layout').addEventListener('change', (e) => {
-  overlayPrefs.layout = e.target.value;
-  saveOverlayPrefs();
-  pushOverlay();
-});
-['cpu', 'gpu', 'fans'].forEach((part) => {
-  $(`ov-show-${part}`).addEventListener('change', (e) => {
-    overlayPrefs.show[part] = e.target.checked;
-    saveOverlayPrefs();
-    pushOverlay();
-  });
-});
-$('fps-logging').addEventListener('change', async (e) => {
-  const res = await window.rog.setFpsLogging(e.target.checked);
-  if (!res.ok) {
-    e.target.checked = !e.target.checked;
-    toast(`FPS: ${res.err}`);
-    return;
-  }
-  toast(res.enabled
-    ? 'Registro de FPS activado: lanza el juego con MangoHud y el overlay los mostrará.'
-    : 'Registro de FPS desactivado.');
-});
-
-// restore the overlay on launch if it was on
-if (overlayPrefs.enabled) {
-  window.addEventListener('DOMContentLoaded', pushOverlay);
-  pushOverlay();
-}
+/* ---------- overlay para juegos: cableado en overlay-editor.js (S11) ---------- */
 
 // game session (v11): game-session.js loads after app.js, so init on DOMContentLoaded
 window.addEventListener('DOMContentLoaded', () => {
@@ -3738,8 +3528,8 @@ $('report-btn').addEventListener('click', async () => {
   ].join('\n');
   const res = await window.rog.reportIssue(body);
   toast(res.ok
-    ? `Opening GitHub… full log saved to: ${res.logPath || '(generated)'}`
-    : `Could not open: ${res.err}`);
+    ? t('report.opening', { path: res.logPath || '—' })
+    : t('report.failed', { err: res.err }));
 });
 
 /* ---------- RAM detail ---------- */
@@ -3756,29 +3546,35 @@ $('ram-procs-body').addEventListener('click', async (e) => {
   const row = e.target.closest('tr[data-pid]');
   if (!row) return;
   const { pid, name } = row.dataset;
-  if (!(await confirmT('confirm.kill_proc_short', { name, pid }))) return;
-  const res = await window.rog.killProcess(pid);
-  toast(res.ok ? t('proc.kill_sent', { name }) : t('proc.kill_failed', { err: res.err }));
+  const res = await window.RogProcessActionView.request(pid, name);
 });
 
 /* ---------- VRAM detail ---------- */
 
-function openVramModal() {
+// procs_vram.reason_code -> texto traducido (el `reason` en español del backend es solo respaldo)
+function fillVramModal() {
   const info = lastStats?.procs_vram || {};
   const procs = info.procs || [];
+  const v = SV.vramView(info);
+  const why = v.key ? t(v.key) : (v.fallback || t('modal.vram_none'));
+  const hint = v.hintKey ? t(v.hintKey) : why;
   const note = $('vram-procs-note');
-  note.textContent = info.available === false
-    ? (info.reason || t('modal.vram_none'))
-    : t('modal.vram_sub');
+  note.textContent = v.state === 'ok' ? t('modal.vram_sub') : why;
+  $('vram-retry').classList.toggle('hidden', v.action !== 'retry');
   $('vram-procs-body').innerHTML = procs.length
     ? procs.map((p) => `
       <tr data-pid="${escapeHtml(p.pid)}" data-name="${escapeHtml(p.name)}" title="${escapeHtml(t('procs.kill', { name: p.name }))}">
         <td class="pid">${escapeHtml(p.pid)}</td><td>${escapeHtml(p.name)}</td>
         <td class="mem r">${fmtMb(p.vram_mb)}</td>
         <td class="r">${escapeHtml(p.type || '—')}</td></tr>`).join('')
-    : `<tr><td colspan="4" class="dim">${escapeHtml(info.reason || t('modal.vram_none'))}</td></tr>`;
+    : `<tr><td colspan="4" class="dim">${escapeHtml(v.state === 'ok' ? t('modal.vram_none') : hint)}</td></tr>`;
+}
+
+function openVramModal() {
+  fillVramModal();
   $('vram-modal').classList.remove('hidden');
 }
+$('vram-retry').addEventListener('click', fillVramModal);   // acción «reintentar»: relee la última muestra
 
 $('vram-meter')?.addEventListener('click', openVramModal);
 $('gpu-vram-stat')?.addEventListener('click', openVramModal);
@@ -3790,9 +3586,7 @@ $('vram-procs-body').addEventListener('click', async (e) => {
   const row = e.target.closest('tr[data-pid]');
   if (!row) return;
   const { pid, name } = row.dataset;
-  if (!(await confirmT('confirm.kill_proc_short', { name, pid }))) return;
-  const res = await window.rog.killProcess(pid);
-  toast(res.ok ? t('proc.kill_sent', { name }) : t('proc.kill_failed', { err: res.err }));
+  const res = await window.RogProcessActionView.request(pid, name);
 });
 
 /* ---------- disk health ----------
@@ -3907,16 +3701,24 @@ $('bench-export').addEventListener('click', async () => {
 
 const savedZoom = parseFloat(localStorage.getItem('zoomLevel') || '0');
 if (savedZoom) window.rog.zoomTo(savedZoom);
+// The size segment marks the current zoom (none when Ctrl+wheel left it between two steps).
+function syncSizeSeg() {
+  const level = parseFloat(lsGet('zoomLevel') || '0') || 0;
+  document.querySelectorAll('#size-seg button').forEach((b) =>
+    setSegActive(b, Math.abs(parseFloat(b.dataset.zoom) - level) < 0.01));
+}
 document.querySelectorAll('#size-seg button').forEach((btn) => {
   btn.addEventListener('click', () => {
     const level = parseFloat(btn.dataset.zoom);
     window.rog.zoomTo(level);
+    syncSizeSeg();
     saveUiSettings({
       appearance: currentAppearanceForSettings({ zoom_level: Number.isFinite(level) ? level : 0 }),
     }).catch(() => {});
     toast(t('toast.size_applied'));
   });
 });
+syncSizeSeg();
 
 /* ---------- sesión de juego integrada en bench-block (Task 4) ---------- */
 // game-session.js añade su botón a la topbar (#game-session-btn). Ocultamos ese
@@ -3970,37 +3772,21 @@ document.querySelectorAll('#size-seg button').forEach((btn) => {
   }
 })();
 
-/* ---------- ordenar la tabla #procs (top-5) al clic en su cabecera ---------- */
-(function wireProcsSort() {
-  document.querySelectorAll('#procs th.sortable').forEach((th) => {
-    th.addEventListener('click', () => {
-      const key = th.dataset.sort;
-      if (procsSortKey === key) {
-        procsSortDir = procsSortDir === 'desc' ? 'asc' : 'desc';
-      } else {
-        procsSortKey = key;
-        procsSortDir = key === 'name' ? 'asc' : 'desc';
-      }
-      if (lastStats) update(lastStats);
-    });
-  });
-})();
-
-/* v17-D: ordenar la tabla #ram-procs al clic en su cabecera (reusa sortProcRows) */
-(function wireRamSort() {
-  document.querySelectorAll('#ram-procs th.sortable').forEach((th) => {
-    th.addEventListener('click', () => {
-      const key = th.dataset.sort;
-      if (ramSortKey === key) {
-        ramSortDir = ramSortDir === 'desc' ? 'asc' : 'desc';
-      } else {
-        ramSortKey = key;
-        ramSortDir = key === 'name' ? 'asc' : 'desc';
-      }
-      renderRamProcs(lastStats?.procs_mem || []);
-    });
-  });
-})();
+/* ---------- sort #procs (dashboard) and #ram-procs on a click on their header ---------- */
+document.querySelectorAll('#procs th.sortable').forEach((th) => th.addEventListener('click', () => {
+  procsSort = toggleSort(procsSort, th.dataset.sort);
+  procsPager = procsPaged.reset(procsPager);   // another order: the first 10 of that order
+  if (lastStats) update(lastStats);
+}));
+if ($('procs-more')) $('procs-more').addEventListener('click', (e) => {
+  e.stopPropagation();
+  procsPager = procsPaged.more(procsPager);
+  if (lastStats) update(lastStats);
+});
+document.querySelectorAll('#ram-procs th.sortable').forEach((th) => th.addEventListener('click', () => {
+  ramSort = toggleSort(ramSort, th.dataset.sort);
+  renderRamProcs(lastStats?.procs_mem || []);
+}));
 
 /* ---------- VER TODOS los procesos (modal ampliado) ---------- */
 (function wireAllProcs() {
@@ -4011,16 +3797,15 @@ document.querySelectorAll('#size-seg button').forEach((btn) => {
   const countEl = $('allprocs-count');
   let allRows = [];
   let timer = null;
-  let sortKey = 'cpu';   // por defecto: mayor uso de CPU primero
-  let sortDir = 'desc';
-
-  function updateSortIndicators() {
-    modal.querySelectorAll('#allprocs th.sortable').forEach((th) => {
-      const active = th.dataset.sort === sortKey;
-      th.classList.toggle('sort-active', active);
-      th.dataset.dir = active ? sortDir : '';
-    });
-  }
+  let sort = createSortState('cpu', 'desc');   // por defecto: mayor uso de CPU primero
+  // 10 rows and "Show 10 more"; the limit is kept across the 3 s refresh.
+  // Without paged-list.js (or without the button) every row is shown, as before.
+  const paged = window.RogPagedList || {
+    createPager: () => null, reset: (p) => p, more: (p) => p,
+    visible: (_p, items) => items, syncButton: () => {},
+  };
+  const moreBtn = $('allprocs-more');
+  let pager = paged.createPager();
 
   function rowHtml(p) {
     const core = procCoresHtml(p);
@@ -4028,7 +3813,7 @@ document.querySelectorAll('#size-seg button').forEach((btn) => {
         <td class="pid">${escapeHtml(p.pid)}</td><td class="pname">${escapeHtml(p.name)}</td>
         <td class="cpu r">${p.cpu.toFixed(1)}%</td>
         <td class="cpu-core r">${core}</td>
-        <td class="mem r">${p.mem_mb} MiB</td></tr>`;
+        <td class="mem r">${formatMem(p.mem_mb, 'MiB')}</td></tr>`;
   }
 
   function render() {
@@ -4036,14 +3821,15 @@ document.querySelectorAll('#size-seg button').forEach((btn) => {
     let rows = q
       ? allRows.filter((p) => p.name.toLowerCase().includes(q) || String(p.pid).includes(q))
       : allRows;
-    rows = sortProcRows(rows, sortKey, sortDir);
+    rows = sortRows(rows, sort);
     const table = $('allprocs');
-    if (table) table.dataset.sortCol = PROC_COL_CLASS[sortKey] || '';
+    if (table) table.dataset.sortCol = colClass(sort.key);
     body.innerHTML = rows.length
-      ? rows.map(rowHtml).join('')
+      ? paged.visible(pager, rows).map(rowHtml).join('')
       : `<tr><td colspan="5" class="dim">${t('procs.all_none')}</td></tr>`;
+    paged.syncButton(moreBtn, pager, rows.length, t);
     countEl.textContent = t('procs.all_count', { shown: rows.length, total: allRows.length });
-    updateSortIndicators();
+    if (table) applySortIndicators(table, sort);
   }
 
   async function refresh() {
@@ -4057,6 +3843,7 @@ document.querySelectorAll('#size-seg button').forEach((btn) => {
   }
 
   function open() {
+    pager = paged.reset(pager);
     modal.classList.remove('hidden');
     body.innerHTML = `<tr><td colspan="5" class="dim">${t('procs.all_loading')}</td></tr>`;
     countEl.textContent = '';
@@ -4081,30 +3868,21 @@ document.querySelectorAll('#size-seg button').forEach((btn) => {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
   });
-  filterEl.addEventListener('input', render);
+  filterEl.addEventListener('input', () => { pager = paged.reset(pager); render(); });
+  if (moreBtn) moreBtn.addEventListener('click', () => { pager = paged.more(pager); render(); });
 
-  // Ordenar al hacer clic en la cabecera: 1er clic = mayor→menor (texto: A→Z),
-  // 2º clic en la misma columna invierte el sentido.
-  modal.querySelectorAll('#allprocs th.sortable').forEach((th) => {
-    th.addEventListener('click', () => {
-      const key = th.dataset.sort;
-      if (sortKey === key) {
-        sortDir = sortDir === 'desc' ? 'asc' : 'desc';
-      } else {
-        sortKey = key;
-        sortDir = key === 'name' ? 'asc' : 'desc';
-      }
-      render();
-    });
-  });
+  // Ordenar al hacer clic en la cabecera (1er clic mayor→menor, texto A→Z; 2º invierte)
+  modal.querySelectorAll('#allprocs th.sortable').forEach((th) => th.addEventListener('click', () => {
+    sort = toggleSort(sort, th.dataset.sort);
+    pager = paged.reset(pager);   // another order: the first 10 of that order
+    render();
+  }));
 
   body.addEventListener('click', async (e) => {
     const row = e.target.closest('tr[data-pid]');
     if (!row) return;
     const { pid, name } = row.dataset;
-    if (!(await confirmT('confirm.kill_proc', { name, pid }))) return;
-    const res = await window.rog.killProcess(pid);
-    toast(res.ok ? t('proc.kill_sent', { name }) : t('proc.kill_failed', { err: res.err }));
+    const res = await window.RogProcessActionView.request(pid, name);
     if (res.ok) { allRows = allRows.filter((p) => String(p.pid) !== String(pid)); render(); }
   });
 })();
@@ -4125,4 +3903,25 @@ $('export-events').addEventListener('click', async (e) => {
     + events.map((e) => { const [ts, level, msg, key, ctx] = e; return `${ts}  [${level.toUpperCase()}]  [${key || 'info'}]${ctx && ctx.source ? `  [${ctx.source}/${ctx.type}]` : ''}  ${msg}`; }).join('\n') + '\n';
   const res = await window.rog.exportEvents(text);
   toast(res.ok ? t('events.exported', { path: res.path }) : t('events.export_failed', { err: res.err }));
+});
+
+/* La tarjeta comparte el detalle CPU existente. */
+$('cpu-block').setAttribute('tabindex', '0');
+$('cpu-block').addEventListener('click', (event) => {
+  if (!event.target.closest('button,a,input')) window.RogCores.open();
+});
+$('cpu-block').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault(); window.RogCores.open(event.currentTarget);
+  }
+});
+
+$('gpu-block').setAttribute('tabindex', '0');
+$('gpu-block').addEventListener('click', (event) => {
+  if (!event.target.closest('button,a,input,[role="button"]')) window.RogGpuInfo.open(event.currentTarget);
+});
+$('gpu-block').addEventListener('keydown', (event) => {
+  if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault(); window.RogGpuInfo.open(event.currentTarget);
+  }
 });

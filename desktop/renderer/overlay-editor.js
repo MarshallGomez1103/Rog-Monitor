@@ -1,0 +1,285 @@
+/* ROG Monitor — editor y acceso rápido del overlay (S11 / ADR-0007).
+ * Only wires the DOM: OVERLAY button in the bar (1 click, Ctrl+Shift+O), settings modal,
+ * size S/M/L/XL and metrics chosen one by one (S11b), skin, row order (up/down buttons,
+ * keyboard accessible), free offset bounded to the monitor, live preview (the same
+ * nodes as the overlay, overlay-view.js), compatibility mode (XWayland, asks for a restart) and game mode
+ * (MangoHud). The logic lives in overlay-metrics.js / overlay-prefs.js (renderer) and
+ * overlay-window.js / mangohud-block.js (main).
+ * Se carga después de app.js: usa sus globales $, t, toast, rogChoiceDialog y closeControlMenus. */
+(function () {
+  'use strict';
+
+  const OV = window.RogOverlayPrefs;
+  const OM = window.RogOverlayMetrics;
+  const VIEW = window.RogOverlayView;
+  const overlayPrefs = OV.parse(localStorage.getItem('overlayPrefs'));
+  let overlayReturnFocus = null;
+  let offsetRange = null;      // offset limits computed by main (list-displays)
+  let previewUnsub = null;     // stats listener only while the modal is open (no extra IPC)
+
+  /* ---- preview: the same card as the overlay, with the samples the window already receives ---- */
+  function currentStats() {
+    // lastStats is app.js's global (latest sample); no samples yet -> sample data
+    return typeof lastStats !== 'undefined' && lastStats ? lastStats : null;
+  }
+
+  function paintPreview(stats) {
+    const live = stats || currentStats();
+    const s = live || OM.SAMPLE_STATS;
+    const card = $('ov-preview-card');
+    card.className = VIEW.cardClass(overlayPrefs.skin);
+    card.style.setProperty('--scale', String(OM.scaleFactor(overlayPrefs.scale)));
+    $('ov-preview-prof').textContent = VIEW.profileText(s);
+    const limits = s.limits || s.temp_colors || OM.DEFAULT_LIMITS;
+    VIEW.paint($('ov-preview-rows'), OM.rows(s, overlayPrefs.metrics, limits, overlayPrefs.order), document);
+    $('ov-preview-src').textContent = t(live ? 'overlay.preview_live' : 'overlay.preview_sample');
+  }
+
+  function saveOverlayPrefs() {
+    try { localStorage.setItem('overlayPrefs', JSON.stringify(overlayPrefs)); } catch (_) {}
+  }
+
+  function paintOverlayToggle() {
+    $('overlay-toggle').setAttribute('aria-pressed', String(overlayPrefs.enabled));
+    $('overlay-toggle').classList.toggle('active', overlayPrefs.enabled);
+    $('overlay-enabled').checked = overlayPrefs.enabled;
+  }
+
+  // Se manda siempre (también apagado) para que la bandeja encienda con las prefs del usuario.
+  async function pushOverlay() {
+    const res = await window.rog.setOverlay(overlayPrefs);
+    if (!res.ok) toast(t('toast.overlay_failed'));
+    paintOverlayToggle();
+  }
+
+  function setOverlayEnabled(on) {
+    overlayPrefs.enabled = on;
+    saveOverlayPrefs();
+    pushOverlay();
+  }
+
+  async function refreshOverlayModal() {
+    const res = await window.rog.listDisplays();
+    if (!res.ok) return;
+    $('overlay-display').replaceChildren(...OV.monitorOptions(res.displays, t).map((o) => new Option(o.label, o.value)));
+    if (res.active != null) $('overlay-display').value = String(res.active);
+    const v = OV.noticeView(res, t);
+    $('overlay-notice').classList.toggle('hidden', !v.text);
+    $('overlay-notice').dataset.level = v.level;
+    $('overlay-notice-text').textContent = v.text;
+    $('overlay-notice-action').classList.toggle('hidden', !v.action);
+    $('overlay-notice-action').dataset.action = v.action;
+    $('overlay-notice-action').textContent = v.actionLabel;
+    $('overlay-compat-row').classList.toggle('hidden', !v.offerCompat);
+    $('overlay-compat').checked = !!res.mode.compat;
+    offsetRange = res.offsetRange || null;
+    const lim = OV.offsetLimits(offsetRange);
+    for (const [k, id] of [['x', 'overlay-offset-x'], ['y', 'overlay-offset-y']]) {
+      $(id).min = String(lim[k].min);
+      $(id).max = String(lim[k].max);
+    }
+    $('overlay-offset-range').textContent = OV.offsetRangeText(offsetRange, t);
+  }
+
+  function paintSeg(host, attr, value) {
+    $(host).querySelectorAll(`[data-${attr}]`).forEach((b) => {
+      const on = b.dataset[attr] === value;
+      b.setAttribute('aria-pressed', String(on));
+      b.classList.toggle('active', on);
+    });
+  }
+  const paintScale = () => paintSeg('ov-scale', 'scale', overlayPrefs.scale);
+  const paintSkin = () => paintSeg('ov-skin', 'skin', overlayPrefs.skin);
+
+  function segButton(attr, id, text, tip) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ghost';
+    b.dataset[attr] = id;
+    b.textContent = text;
+    if (tip) { b.title = tip; b.setAttribute('aria-label', tip); }
+    return b;
+  }
+
+  function moveButton(r, delta, index, count) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ghost ov-move';
+    b.id = `ov-mv-${r.id}-${delta < 0 ? 'up' : 'down'}`;
+    b.dataset.row = r.id;
+    b.dataset.move = String(delta);
+    b.textContent = delta < 0 ? '↑' : '↓';
+    b.title = t(delta < 0 ? 'overlay.order_up' : 'overlay.order_down', { row: r.label });
+    b.setAttribute('aria-label', b.title);
+    b.disabled = delta < 0 ? index === 0 : index === count - 1;
+    return b;
+  }
+
+  // S/M/L/XL buttons, skin and one checkbox per metric, grouped by row with the overlay's colour
+  // label, in the chosen order and with up/down at the end. Rebuilt when the modal opens (current
+  // language) and on reorder; changes arrive by delegation.
+  function buildOverlayControls() {
+    $('ov-scale').replaceChildren(...OM.scaleOptions().map((o) => segButton('scale', o.id, o.id, t('overlay.size_tip', { pct: o.pct }))));
+    paintScale();
+    $('ov-skin').replaceChildren(...OM.SKIN_IDS.map((id) => segButton('skin', id, t(`overlay.skin_${id}`))));
+    paintSkin();
+    const order = OM.normalizeOrder(overlayPrefs.order);
+    const byId = Object.fromEntries(OM.ROWS.map((r) => [r.id, r]));
+    $('ov-metrics').replaceChildren(...order.map((id, index) => {
+      const r = byId[id];
+      const row = document.createElement('div');
+      row.className = 'ov-mrow';
+      row.dataset.row = r.id;
+      const tag = document.createElement('span');
+      tag.className = 'ov-mtag';
+      tag.textContent = r.label;
+      tag.style.color = r.color;
+      row.appendChild(tag);
+      const checks = document.createElement('div');
+      checks.className = 'ov-mchecks';
+      for (const m of r.metrics) {
+        const label = document.createElement('label');
+        label.className = 'check-row';
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.id = `ov-m-${m}`;
+        box.dataset.metric = m;
+        box.checked = overlayPrefs.metrics.includes(m);
+        box.setAttribute('aria-label', `${r.label} · ${t(OM.metricKey(m))}`);
+        const text = document.createElement('span');
+        text.textContent = t(OM.metricKey(m));
+        label.append(box, text);
+        checks.appendChild(label);
+      }
+      row.appendChild(checks);
+      const moves = document.createElement('div');
+      moves.className = 'ov-moves';
+      moves.append(moveButton(r, -1, index, order.length), moveButton(r, 1, index, order.length));
+      row.appendChild(moves);
+      return row;
+    }));
+  }
+
+  async function refreshGameMissing() {
+    const game = await window.rog.getGameMode();
+    $('game-mode-missing').textContent = OV.missingText(game.missing, t);
+    return game;
+  }
+
+  async function openOverlayModal() {
+    closeControlMenus();
+    overlayReturnFocus = document.activeElement;
+    await refreshOverlayModal();
+    paintOverlayToggle();
+    $('overlay-corner').value = overlayPrefs.corner;
+    $('overlay-offset-x').value = overlayPrefs.offsetX;
+    $('overlay-offset-y').value = overlayPrefs.offsetY;
+    buildOverlayControls();
+    paintPreview();
+    if (!previewUnsub && window.rog.onStats) previewUnsub = window.rog.onStats((st) => paintPreview(st));
+    const [fps, game] = await Promise.all([window.rog.getFpsLogging(), refreshGameMissing()]);
+    $('fps-logging').checked = !!fps.enabled;
+    $('fps-logging').disabled = !fps.mangohud;
+    if (!fps.mangohud) $('fps-note').textContent = t('overlay.no_mangohud');
+    $('game-mode').checked = !!game.enabled;
+    $('game-mode').disabled = !game.mangohud;
+    $('overlay-modal').classList.remove('hidden');
+  }
+
+  function closeOverlayModal() {
+    $('overlay-modal').classList.add('hidden');
+    if (previewUnsub) { previewUnsub(); previewUnsub = null; }
+    if (overlayReturnFocus && overlayReturnFocus.focus) overlayReturnFocus.focus();
+  }
+
+  async function askOverlayRestart() {
+    const res = await rogChoiceDialog({ title: t('overlay.compat'), message: t('overlay.restart_msg'),
+      okLabel: t('overlay.restart_now'), cancelLabel: t('overlay.restart_later') });
+    if (res.choice === 'ok') window.rog.relaunchApp();
+  }
+
+  async function setOverlayCompat(on) {
+    const res = await window.rog.setOverlayCompat(on);
+    if (!res.ok) toast(t('overlay.compat_failed'));
+    await refreshOverlayModal();
+    if (res.ok && res.restart) await askOverlayRestart();
+  }
+
+  // Escritura de un bloque de MangoHud (FPS o modo juego): revierte la casilla si falla.
+  async function toggleMangoBlock(el, call, onKey, offKey) {
+    const res = await call(el.checked);
+    if (!res.ok) { el.checked = !el.checked; toast(t('overlay.mango_failed')); return; }
+    toast(t(res.enabled ? onKey : offKey));
+  }
+
+  $('overlay-toggle').addEventListener('click', () => setOverlayEnabled(!overlayPrefs.enabled));
+  $('overlay-settings').addEventListener('click', openOverlayModal);
+  $('overlay-btn').addEventListener('click', openOverlayModal);
+  $('overlay-close').addEventListener('click', closeOverlayModal);
+  $('overlay-modal').addEventListener('click', (e) => { if (e.target === $('overlay-modal')) closeOverlayModal(); });
+  window.addEventListener('keydown', (e) => {
+    if (OV.isToggleShortcut(e)) { e.preventDefault(); setOverlayEnabled(!overlayPrefs.enabled); }
+    else if (e.key === 'Escape' && !$('overlay-modal').classList.contains('hidden')
+      && $('confirm-modal').classList.contains('hidden')) closeOverlayModal();
+  });
+  window.rog.onOverlayState(({ enabled }) => { overlayPrefs.enabled = !!enabled; saveOverlayPrefs(); paintOverlayToggle(); });
+  $('overlay-enabled').addEventListener('change', (e) => setOverlayEnabled(e.target.checked));
+  async function patchOverlay(patch) {
+    Object.assign(overlayPrefs, OV.normalize({ ...overlayPrefs, ...patch }));
+    saveOverlayPrefs();
+    paintPreview();
+    await pushOverlay();
+    refreshOverlayModal();
+  }
+  const overlayField = (id, apply) => $(id).addEventListener('change', (e) => patchOverlay(apply(e.target)));
+  overlayField('overlay-display', (el) => ({ monitor: Number(el.value), displayId: null }));
+  overlayField('overlay-corner', (el) => ({ corner: el.value }));
+  // free offset: bounded to what fits on the monitor and the field shows the real value
+  const offsetField = (id, key, axis) => overlayField(id, (el) => {
+    const v = OV.clampOffset(el.value, offsetRange, axis);
+    el.value = v;
+    return { [key]: v };
+  });
+  offsetField('overlay-offset-x', 'offsetX', 'x');
+  offsetField('overlay-offset-y', 'offsetY', 'y');
+  $('overlay-offset-reset').addEventListener('click', () => {
+    $('overlay-offset-x').value = 0;
+    $('overlay-offset-y').value = 0;
+    patchOverlay({ offsetX: 0, offsetY: 0 });
+  });
+  // size and skin: applied live (the overlay window refits to its card)
+  $('ov-scale').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-scale]');
+    if (b) { patchOverlay({ scale: b.dataset.scale }); paintScale(); }
+  });
+  $('ov-skin').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-skin]');
+    if (b) { patchOverlay({ skin: b.dataset.skin }); paintSkin(); }
+  });
+  // order: up/down; focus stays on the pressed button (or on the other one if it reached the edge)
+  $('ov-metrics').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-move]');
+    if (!b || b.disabled) return;
+    const { row, move } = b.dataset;
+    patchOverlay({ order: OM.moveRow(overlayPrefs.order, row, Number(move)) });
+    buildOverlayControls();
+    const same = $(b.id);
+    const other = $(`ov-mv-${row}-${move === '-1' ? 'down' : 'up'}`);
+    (same && !same.disabled ? same : other).focus();
+  });
+  $('ov-metrics').addEventListener('change', async (e) => {
+    const m = e.target.dataset && e.target.dataset.metric;
+    if (!m) return;
+    await patchOverlay({ metrics: OM.toggleMetric(overlayPrefs.metrics, m, e.target.checked) });
+    refreshGameMissing(); // FAN no existe en MangoHud: el aviso sigue a la elección
+  });
+  $('overlay-compat').addEventListener('change', (e) => setOverlayCompat(e.target.checked));
+  $('overlay-notice-action').addEventListener('click', (e) => {
+    if (e.currentTarget.dataset.action === 'enable') setOverlayCompat(true);
+    else if (e.currentTarget.dataset.action === 'restart') askOverlayRestart();
+  });
+  $('fps-logging').addEventListener('change', (e) => toggleMangoBlock(e.target, window.rog.setFpsLogging, 'overlay.fps_on', 'overlay.fps_off'));
+  $('game-mode').addEventListener('change', (e) => toggleMangoBlock(e.target, window.rog.setGameMode, 'overlay.game_on', 'overlay.game_off'));
+
+  pushOverlay();
+})();

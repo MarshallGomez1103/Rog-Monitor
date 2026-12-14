@@ -1,6 +1,7 @@
 """GPU sensors: NVIDIA via NVML (nvidia-smi de respaldo), AMD via hwmon, supergfx."""
 
 import glob
+import os
 import re
 import shutil
 import subprocess
@@ -19,6 +20,26 @@ NVIDIA_QUERY = (
 # "desplomándose". power.draw.average es el valor estable; se usa si el driver
 # lo soporta (se detecta una sola vez, sin despertar la GPU).
 NVIDIA_QUERY_AVG = NVIDIA_QUERY + ",power.draw.average"
+
+
+# Razones de «sin lista de procesos de VRAM» (`procs_vram`), N-DEF-02: el código es
+# estable y lo traduce el renderer; `reason` (texto en español) se conserva por
+# compatibilidad y sale de esta misma tabla. `reader_unavailable` lo añade app.py
+# cuando el lector entero lanza. Disponible => reason "" y reason_code None.
+VRAM_REASONS = {
+    "warming_up": "sin datos todavía",              # 1.er tick: el hilo aún no leyó
+    "no_nvidia": "nvidia-smi no está disponible",   # sin nvidia-smi ni dGPU NVIDIA en PCI
+    "dgpu_asleep": "la dGPU NVIDIA no está activa",  # runtime-suspend: no se despierta
+    "dgpu_inactive": "la dGPU NVIDIA no está activa",  # hay otra GPU activa (iGPU/AMD)
+    "nvml_error": "el driver NVIDIA no expuso la lista de procesos",  # NVML falló (y smi tampoco)
+    "smi_error": "el driver NVIDIA no expuso la lista de procesos",   # nvidia-smi sin respuesta
+    "no_nvidia_tools": "el driver NVIDIA no expuso la lista de procesos",  # PCI sí, NVML y smi no
+}
+
+
+def _vram_off(code: str, vendor: str | None) -> dict:
+    return {"available": False, "reason": VRAM_REASONS[code], "reason_code": code,
+            "vendor": vendor, "procs": []}
 
 
 def _run(cmd: list[str], timeout: float = 4.0) -> str | None:
@@ -49,6 +70,25 @@ def _nvidia_pci() -> list[Path]:
     return out
 
 
+def _amd_pci_dir(dev: Path) -> Path:
+    """PCI directory of the card for an amdgpu hwmon chip: the hwmonN/device link
+    (real sysfs) or, if it does not exist, the resolved path .../<pci>/hwmon/hwmonN."""
+    link = dev / "device"
+    return link if link.exists() else Path(os.path.realpath(dev)).parent.parent
+
+
+def _amd_vram_total(dev: Path) -> int:
+    return hwmon.read_int(_amd_pci_dir(dev) / "mem_info_vram_total") or 0
+
+
+def _pick_amdgpu(devs: list[Path]) -> Path | None:
+    """With an AMD iGPU + dGPU there are two `amdgpu` chips: the one with more dedicated
+    VRAM is shown (the discrete one). With only one, that one."""
+    if not devs:
+        return None
+    return max(devs, key=_amd_vram_total)
+
+
 class GpuReader:
     def __init__(self, chips: dict, enabled: bool = True):
         self.enabled = enabled
@@ -57,16 +97,12 @@ class GpuReader:
         self._nvml_ok = True  # False si no hay libnvidia-ml: todo vía nvidia-smi
         self._nvidia_pci = _nvidia_pci()
         self.has_supergfx = shutil.which("supergfxctl") is not None
-        self.amd = hwmon.find(chips, "amdgpu")
+        self.amd = _pick_amdgpu(chips.get("amdgpu", []))
         self._nvidia_dead_until = 0.0
         # NVML o, sin él, hasta 3 llamadas a nvidia-smi (≤6.5 s): siempre en segundo
         # plano; el tick devuelve la última lista (F3-06).
-        self._vram = Cached(self._read_vram_procs, ttl=5.0, sync_first=False, initial={
-            "available": False,
-            "reason": "sin datos todavía",
-            "vendor": "nvidia" if self.has_nvidia_smi or self._nvidia_pci else None,
-            "procs": [],
-        })
+        self._vram = Cached(self._read_vram_procs, ttl=5.0, sync_first=False, initial=_vram_off(
+            "warming_up", "nvidia" if self.has_nvidia_smi or self._nvidia_pci else None))
         self.supported: list[str] = self._supported_modes()
         # supergfxctl tarda hasta 4 s por llamada: TTL 10 s en segundo plano y
         # backoff exponencial (hasta 120 s) si falla; el tick lee el último valor.
@@ -252,24 +288,17 @@ class GpuReader:
 
     def vram_processes(self, active: dict | None = None, top: int = 12) -> dict:
         if not self.has_nvidia_smi and not self._nvidia_pci:
-            return {
-                "available": False,
-                "reason": "nvidia-smi no está disponible",
-                "vendor": None,
-                "procs": [],
-            }
-        if self._dgpu_asleep() or (active is not None and active.get("vendor") != "nvidia"):
-            return {
-                "available": False,
-                "reason": "la dGPU NVIDIA no está activa",
-                "vendor": "nvidia",
-                "procs": [],
-            }
+            return _vram_off("no_nvidia", None)
+        if self._dgpu_asleep():
+            return _vram_off("dgpu_asleep", "nvidia")
+        if active is not None and active.get("vendor") != "nvidia":
+            return _vram_off("dgpu_inactive", "nvidia")
         procs = self._vram.get()
         return {**procs, "procs": procs["procs"][:top]}
 
     def _read_vram_procs(self) -> dict:
         query_rows = table_rows = None
+        nvml_failed = False
         if self._nvml_ok:
             try:
                 query_rows = [
@@ -278,38 +307,42 @@ class GpuReader:
                 ]
             except (OSError, AttributeError):
                 self._nvml_ok = False
+                nvml_failed = True
             except gpu_clocks.NvmlError:
-                pass
+                nvml_failed = True
         if query_rows is None and self.has_nvidia_smi:
             query_rows = self._read_nvidia_vram_query()
             table_rows = self._read_nvidia_vram_table()
         if query_rows is None and table_rows is None:
-            return {
-                "available": False,
-                "reason": "el driver NVIDIA no expuso la lista de procesos",
-                "vendor": "nvidia",
-                "procs": [],
-            }
+            code = ("nvml_error" if nvml_failed
+                    else "smi_error" if self.has_nvidia_smi else "no_nvidia_tools")
+            return _vram_off(code, "nvidia")
         rows = (query_rows or []) + (table_rows or [])
-        return {"available": True, "reason": "", "vendor": "nvidia",
+        return {"available": True, "reason": "", "reason_code": None, "vendor": "nvidia",
                 "procs": self._merge_vram_rows(rows)}
 
     def _read_amd(self) -> dict | None:
         if self.amd is None:
             return None
         temps = hwmon.temps(self.amd)
-        power = hwmon.read_int(self.amd / "power1_average")
-        busy = hwmon.read_int(self.amd.parent.parent / "gpu_busy_percent")
+        # power1_average on old kernels; power1_input on new ones (RDNA3+)
+        power = hwmon.read_int(self.amd / "power1_average") or hwmon.read_int(self.amd / "power1_input")
+        # The card's attributes live in the PCI device (hwmonN/device), not
+        # two levels above /sys/class/hwmon/hwmonN (that is /sys/class).
+        pci = _amd_pci_dir(self.amd)
+        busy = hwmon.read_int(pci / "gpu_busy_percent")
         sclk = hwmon.read_int(self.amd / "freq1_input")
         mclk = hwmon.read_int(self.amd / "freq2_input")
+        used = hwmon.read_int(pci / "mem_info_vram_used")
+        total = hwmon.read_int(pci / "mem_info_vram_total")
         return {
             "vendor": "amd",
-            "name": "AMD GPU",
+            "name": hwmon.read_str(pci / "product_name") or "AMD GPU",
             "temp": temps.get("edge") or next(iter(temps.values()), None),
             "util": busy,
             "power": round(power / 1_000_000, 1) if power else None,
-            "vram_used": None,
-            "vram_total": None,
+            "vram_used": round(used / 1048576) if used is not None and total else None,
+            "vram_total": round(total / 1048576) if total else None,
             "clock_mhz": round(sclk / 1_000_000) if sclk else None,
             "vram_clock_mhz": round(mclk / 1_000_000) if mclk else None,
         }

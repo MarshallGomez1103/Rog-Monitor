@@ -1,11 +1,11 @@
 # ADR-0006: Host safety rules for v22 work
 
 - Status: accepted
-- Applies to: all v22 work (`PLAN_MAESTRO_ROG_MONITOR.md`), tests, CI, agents
+- Applies to: all v22 work (`docs/agent-work/v22/PLAN_MAESTRO_ROG_MONITOR.md`), tests, CI, agents
 
 ## Context
 
-The post-90 audit (`docs/audits/post90/`) found no confirmed P0, but several
+The post-90 audit (`docs/audits/2026-10-11_post90/`) found no confirmed P0, but several
 privileged paths were never exercised for real:
 
 - the installer and TTY recovery were never run in a VM;

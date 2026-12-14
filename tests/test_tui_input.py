@@ -11,7 +11,9 @@ import tempfile
 import threading
 import time
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
+from unittest import mock
 
 try:
     import termios
@@ -31,18 +33,25 @@ ARROW = b"\x1b[A\x1bOP"
 LAUNCHER = """
 import sys
 sys.path.insert(0, {src!r})
-from rog_monitor import app as app_mod, cli
+sys.path.insert(0, {tests!r})
+from pathlib import Path
+from fixture_backend import tui_backend
 calls = [0]
-orig = app_mod.App.sample
-def counted(self):
-    calls[0] += 1
-    return orig(self)
-app_mod.App.sample = counted
-try:
-    cli.main(["--interval", "1.0", "--no-gpu"])
-finally:
-    open({out!r}, "w").write(str(calls[0]))
+with tui_backend() as app:
+    orig = app.sample
+    def counted():
+        calls[0] += 1
+        return orig()
+    app.sample = counted
+    try:
+        app.run()
+    finally:
+        Path({out!r}).write_text(str(calls[0]))
 """
+
+
+def _launcher(out):
+    return LAUNCHER.format(src=str(SRC), tests=str(ROOT / "tests"), out=str(out))
 
 
 def _pump(master, out, seconds, until=None):
@@ -67,6 +76,42 @@ class KeyReaderNoTty(unittest.TestCase):
         self.assertGreaterEqual(time.monotonic() - t0, 0.18)
 
 
+class LauncherIsolation(unittest.TestCase):
+    def test_launcher_never_constructs_host_collectors(self):
+        from rog_monitor import app
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack, \
+                mock.patch.object(app.App, "run") as run:
+            for name in ("CpuReader", "GpuReader", "FanReader", "RaplReader",
+                         "BatteryReader", "SysReader", "ProcReader", "AuraManager",
+                         "PowerControl", "Config"):
+                stack.enter_context(mock.patch.object(
+                    app, name, side_effect=AssertionError(f"host collector: {name}")))
+            stack.enter_context(mock.patch.object(
+                app.hwmon, "scan", side_effect=AssertionError("host scan")))
+            exec(_launcher(Path(tmp) / "calls"), {})
+        run.assert_called_once_with()
+
+    def test_fixture_samples_with_real_series_clock_and_terminal(self):
+        from rog_monitor import app
+        try:
+            from fixture_backend import tui_backend
+        except ImportError:
+            from tests.fixture_backend import tui_backend
+
+        clock, keyboard, live = app.time, app.KeyReader, app.Live
+        with tui_backend() as backend:
+            first, second = backend.sample(), backend.sample()
+            self.assertEqual(first["cpu"]["model"], "Fake CPU")
+            self.assertEqual(second["cpu_watts"], 14.5)
+            self.assertEqual(backend.series["cpu_temp"].values(), [55.0, 55.0])
+            self.assertIs(app.time, clock)
+            self.assertIs(app.KeyReader, keyboard)
+            self.assertIs(app.Live, live)
+            with self.assertRaisesRegex(AssertionError, "external process"):
+                subprocess.run(["forbidden"])
+
+
 @unittest.skipUnless(os.name == "posix" and termios, "requiere POSIX/termios")
 class KeyReaderParser(unittest.TestCase):
     def test_only_real_keys_survive(self):
@@ -84,8 +129,9 @@ class KeyReaderParser(unittest.TestCase):
                     keys.append(k)
                 os.write(master, b"q")
                 keys.append(kr.get(timeout=0.2))
-            # las secuencias (ratón, flechas, SS3) se descartan; sólo el ESC final llega
-            self.assertEqual(keys, ["x"] * n + ["\x1b", "q"])
+            # mouse, F-keys and other sequences are dropped; a bare arrow is a named key
+            # (settings mode) and the final lone ESC is the Esc key
+            self.assertEqual(keys, ["x", "UP"] * n + ["\x1b", "q"])
         finally:
             os.close(master)
             os.close(slave)
@@ -117,7 +163,7 @@ class TuiPty(unittest.TestCase):
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
             started = time.monotonic()
             proc = subprocess.Popen(
-                [sys.executable, "-c", LAUNCHER.format(src=str(SRC), out=out_file)],
+                [sys.executable, "-c", _launcher(out_file)],
                 stdin=slave, stdout=slave, stderr=slave, env=env, cwd=tmp,
                 start_new_session=True)
             os.close(slave)
@@ -159,7 +205,7 @@ class TuiPty(unittest.TestCase):
                        XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp)
             master, slave = os.openpty()
             proc = subprocess.Popen(
-                [sys.executable, "-m", "rog_monitor", "--no-gpu"],
+                [sys.executable, "-c", _launcher(Path(tmp) / "calls")],
                 stdin=slave, stdout=slave, stderr=slave, env=env, cwd=tmp,
                 start_new_session=True)
             os.close(slave)
@@ -188,7 +234,7 @@ class TuiPty(unittest.TestCase):
         master, slave = os.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         proc = subprocess.Popen(
-            [sys.executable, "-m", "rog_monitor", "--no-gpu", "--lang", "en"],
+            [sys.executable, "-c", _launcher(Path(tmp) / "calls")],
             stdin=slave, stdout=slave, stderr=slave, env=env, cwd=tmp,
             start_new_session=True)
         os.close(slave)

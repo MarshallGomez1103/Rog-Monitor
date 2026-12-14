@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.marshallgomez1103.RogMonitor</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>ROG Monitor</name>
+  <summary>Temperatures, usage, fans and power for ASUS ROG laptops</summary>
+  <developer id="io.github.marshallgomez1103">
+    <name>ROG Monitor contributors</name>
+  </developer>
+  <description>
+    <p>
+      ROG Monitor shows CPU and GPU temperature and usage, fan speeds, battery, memory and
+      disks for ASUS ROG laptops on Linux, with history charts, alerts and an always-on-top
+      overlay for games. It includes a desktop app and a terminal (TUI) monitor.
+    </p>
+    <p>
+      This Flatpak is monitoring only. Changing power limits, fan curves, GPU mode or
+      keyboard lighting needs the system integration installed on the host, outside the
+      sandbox. Sensors that the kernel exposes under /sys are read normally; data that
+      needs root, host tools or the host process list is shown as not available.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.marshallgomez1103.RogMonitor.desktop</launchable>
+  <provides>
+    <binary>rog-monitor</binary>
+  </provides>
+  <url type="homepage">https://github.com/MarshallGomez1103/rog-monitor</url>
+  <url type="bugtracker">https://github.com/MarshallGomez1103/rog-monitor/issues</url>
+  <url type="vcs-browser">https://github.com/MarshallGomez1103/rog-monitor</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Dashboard with CPU, GPU, fans and history</caption>
+      <image>https://raw.githubusercontent.com/MarshallGomez1103/rog-monitor/master/assets/screenshots/01-dashboard.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Terminal monitor</caption>
+      <image>https://raw.githubusercontent.com/MarshallGomez1103/rog-monitor/master/assets/screenshots/07-tui.png</image>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>System</category>
+    <category>Monitor</category>
+  </categories>
+  <keywords>
+    <keyword>asus</keyword>
+    <keyword>rog</keyword>
+    <keyword>temperature</keyword>
+    <keyword>sensors</keyword>
+    <keyword>fan</keyword>
+  </keywords>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="24.0.0" date="2026-12-14" type="development">
+      <url type="details">https://github.com/MarshallGomez1103/rog-monitor/blob/master/CHANGELOG.md</url>
+    </release>
+    <release version="22.0.0" date="2026-10-14">
+      <url type="details">https://github.com/MarshallGomez1103/rog-monitor/blob/master/CHANGELOG.md</url>
+    </release>
+  </releases>
+</component>
