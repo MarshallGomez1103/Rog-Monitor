@@ -25,6 +25,7 @@ through supported Linux interfaces.
 | Generic Linux laptops/desktops | Read-only monitor | Sensors, fans and GPU telemetry depend on kernel/driver support. |
 | NVIDIA GPUs | Partial | Telemetry uses NVML, with `nvidia-smi` as a fallback; clock offsets require driver support and are never applied automatically by the guardian. |
 | Windows 10/11 (terminal UI) | Read-only monitor | CPU usage and clocks, RAM, page file, disks, network, battery, processes and NVIDIA telemetry (NVML). Temperatures, CPU watts and fan RPM need LibreHardwareMonitor's web server. Nothing is ever written. |
+| macOS (terminal UI, Apple Silicon and Intel) | Read-only monitor | CPU usage (clock only on Intel), RAM, swap, volumes, network, battery (charge, watts, cycles, health), processes and GPU usage, without root. CPU/GPU temperatures, fan RPM and watts are not exposed (macOS gives them only to root through `powermetrics` or the SMC). Nothing is ever written. |
 | Other OEMs | Documentation only | Advanced docs can link official vendor guidance, but hardware writes remain disabled until a safe backend exists. |
 
 ## Compatibility Matrix
@@ -69,7 +70,7 @@ degrades to read-only or hidden; it does not guess.
 | Tested | ASUS ROG Strix G614JV (2023, 16-inch), Intel Core i7-13650HX, NVIDIA GeForce RTX 4060 Laptop GPU, Bazzite (Fedora atomic) |
 | Should work | Other ASUS ROG/TUF laptops whose kernel exposes `asus-armoury`, with the same sensors and tools. Power ranges are read live from firmware, but no calibrated profile exists, so verify them before applying. |
 | Should work (read-only) | Any Linux laptop or desktop with standard hwmon sensors; AMD CPUs (`k10temp`) and AMD GPUs (`amdgpu`) are handled in the code but have not been run on real hardware by the maintainers |
-| CI only | Fedora and Arch Linux containers (TUI tests and smoke on the runner's real `/sys`), Windows Server (real WinAPI tests and TUI smoke); no real laptop yet |
+| CI only | Fedora and Arch Linux containers (TUI tests and smoke on the runner's real `/sys`), Windows Server (real WinAPI tests and TUI smoke), macOS (real `libSystem`/IOKit tests, TUI smoke and a Tauri shell build); no real laptop yet |
 | Unknown | Other distributions (Ubuntu, Arch, openSUSE), non-atomic Fedora, Wayland overlay behaviour, X11 overlay behaviour, laptops from other vendors, older ASUS models without `asus-armoury` |
 
 If you run it on something in the last two rows, please open an issue with what
