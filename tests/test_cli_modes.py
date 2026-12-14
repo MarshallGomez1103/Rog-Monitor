@@ -1,6 +1,6 @@
-"""N-B-01: CLI (cli.py / __main__.py) con App, lectores y subprocess falsos.
+"""N-B-01: CLI (cli.py / __main__.py) with a fake App, fake readers and fake subprocess.
 
-Nada lee /sys ni /proc reales, no se lanza Electron y no hace falta TTY.
+Nothing reads the real /sys or /proc, no desktop shell starts and no TTY is needed.
 """
 
 import contextlib
@@ -312,28 +312,43 @@ def _stat_line(pid, comm, utime, stime, rss, cpu=3):
     return f"{pid} ({comm}) " + " ".join(tail)
 
 
-def pin_os(windows):
-    """Pin the OS branch cli.main takes. The CLI picks its process reader (and whether
-    --desktop is allowed) from IS_WINDOWS, so a test that fakes one reader must pin the
-    branch that uses it; otherwise a Windows runner reads its real process list."""
-    return mock.patch.object(cli, "IS_WINDOWS", windows)
+OSES = ("linux", "windows", "mac")
 
 
 @contextlib.contextmanager
-def fake_proc_reader(reader, windows):
+def pin_os(os_name):
+    """Pin the OS branch cli.main takes. The CLI picks its process reader (and whether
+    --desktop is allowed) from IS_WINDOWS and IS_MAC, so a test that fakes one reader must
+    pin the branch that uses it; otherwise a Windows or macOS runner reads its real
+    process list."""
+    assert os_name in OSES, os_name
+    with mock.patch.object(cli, "IS_WINDOWS", os_name == "windows"), \
+            mock.patch.object(cli, "IS_MAC", os_name == "mac"):
+        yield
+
+
+@contextlib.contextmanager
+def fake_proc_reader(reader, os_name):
     """Pin the OS branch and replace the reader that branch builds with `reader`.
 
-    Linux: procs.ProcReader(). Windows: winsys.WinProcReader(WinApi()), with WinApi
-    faked too so no real WinAPI call happens. Yields the mocked reader class."""
-    if windows:
+    Linux: procs.ProcReader(). Windows: winsys.WinProcReader(WinApi()). macOS:
+    macsys.MacProcReader(MacApi(), ps_ttl=0.0). WinApi and MacApi are faked too, so no
+    real system call or `ps` run happens. Yields the mocked reader class."""
+    if os_name == "windows":
         from rog_monitor import winsys
-        with pin_os(True), mock.patch.object(winsys, "WinApi") as api, \
+        with pin_os("windows"), mock.patch.object(winsys, "WinApi") as api, \
                 mock.patch.object(winsys, "WinProcReader", return_value=reader) as cls:
             yield cls
             cls.assert_called_once_with(api.return_value)
+    elif os_name == "mac":
+        from rog_monitor import macsys
+        with pin_os("mac"), mock.patch.object(macsys, "MacApi") as api, \
+                mock.patch.object(macsys, "MacProcReader", return_value=reader) as cls:
+            yield cls
+            cls.assert_called_once_with(api.return_value, ps_ttl=0.0)
     else:
-        with pin_os(False), mock.patch("rog_monitor.procs.ProcReader",
-                                       return_value=reader) as cls:
+        with pin_os("linux"), mock.patch("rog_monitor.procs.ProcReader",
+                                         return_value=reader) as cls:
             yield cls
             cls.assert_called_once_with()
 
@@ -344,12 +359,12 @@ class ProcsAll(unittest.TestCase):
                  "mem_mb": 3, "last_cpu": 2},
                 {"pid": 9, "name": "b", "cpu": 0.0, "cpu_core": 0.0,
                  "mem_mb": 1, "last_cpu": None}]
-        # Both branches run on every OS: the reader is fake, so nothing OS-specific runs.
-        for windows in (False, True):
-            with self.subTest(windows=windows):
+        # Every branch runs on every OS: the reader is fake, so nothing OS-specific runs.
+        for os_name in OSES:
+            with self.subTest(os=os_name):
                 reader = mock.Mock()
                 reader.read.side_effect = [[], rows]
-                with fake_proc_reader(reader, windows), mock.patch("time.sleep") as sleep:
+                with fake_proc_reader(reader, os_name), mock.patch("time.sleep") as sleep:
                     rc, out, _ = run_main(["--procs-all"])
                 self.assertEqual(rc, 0)
                 self.assertEqual(json.loads(out), {"procs": rows, "count": 2})
@@ -360,11 +375,11 @@ class ProcsAll(unittest.TestCase):
                 sleep.assert_called_once_with(0.5)
 
     def test_procs_all_does_not_build_app(self):
-        for windows in (False, True):
-            with self.subTest(windows=windows):
+        for os_name in OSES:
+            with self.subTest(os=os_name):
                 reader = mock.Mock()
                 reader.read.return_value = []
-                with fake_proc_reader(reader, windows), mock.patch("time.sleep"), \
+                with fake_proc_reader(reader, os_name), mock.patch("time.sleep"), \
                         mock.patch("rog_monitor.app.App") as app:
                     rc, out, _ = run_main(["--procs-all"])
                 self.assertEqual(rc, 0)
@@ -372,31 +387,37 @@ class ProcsAll(unittest.TestCase):
                 app.assert_not_called()
 
     def test_procs_all_uses_the_reader_of_the_running_os(self):
-        """Unpinned: the real IS_WINDOWS picks the reader (WinProcReader only on Windows)."""
-        from rog_monitor import winsys
+        """Unpinned: the real IS_WINDOWS / IS_MAC pick the reader of the running OS."""
+        from rog_monitor import macsys, winsys
         reader = mock.Mock()
         reader.read.return_value = []
         with mock.patch("rog_monitor.procs.ProcReader", return_value=reader) as linux, \
                 mock.patch.object(winsys, "WinApi"), \
                 mock.patch.object(winsys, "WinProcReader", return_value=reader) as win, \
+                mock.patch.object(macsys, "MacApi"), \
+                mock.patch.object(macsys, "MacProcReader", return_value=reader) as mac, \
                 mock.patch("time.sleep"):
             rc, out, _ = run_main(["--procs-all"])
         self.assertEqual((rc, json.loads(out)["count"]), (0, 0))
-        used, unused = (win, linux) if cli.IS_WINDOWS else (linux, win)
-        used.assert_called_once()
-        unused.assert_not_called()
+        name = "windows" if cli.IS_WINDOWS else "mac" if cli.IS_MAC else "linux"
+        readers = {"linux": linux, "windows": win, "mac": mac}
+        for os_name, cls in readers.items():
+            if os_name == name:
+                cls.assert_called_once()
+            else:
+                cls.assert_not_called()
 
-    @unittest.skipUnless(osinfo.IS_LINUX, "exercises the Linux /proc reader; Windows uses "
-                         "winsys.WinProcReader (tests.test_winsys, tests.test_winsys_live)")
+    @unittest.skipUnless(osinfo.IS_LINUX, "exercises the Linux /proc reader; Windows and macOS have their "
+                         "own reader tests (tests.test_winsys, tests.test_macsys)")
     def test_procs_all_end_to_end_on_fake_proc_tree(self):
-        """ProcReader real sobre un /proc falso: JSON válido y deltas correctos."""
+        """The real ProcReader over a fake /proc: valid JSON and correct deltas."""
         from rog_monitor import procs
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "42").mkdir()
             (root / "42" / "stat").write_text(_stat_line(42, "busy", 10, 0, 256))
-            totals = iter([1000, 1000, 1100])  # ctor, 1ª lectura, 2ª lectura
+            totals = iter([1000, 1000, 1100])  # constructor, first read, second read
             real_path = Path
 
             def fake_path(p):
@@ -405,7 +426,7 @@ class ProcsAll(unittest.TestCase):
             def bump(*_):
                 (root / "42" / "stat").write_text(_stat_line(42, "busy", 30, 0, 256))
 
-            with pin_os(False), mock.patch.object(procs, "Path", fake_path), \
+            with pin_os("linux"), mock.patch.object(procs, "Path", fake_path), \
                     mock.patch.object(procs, "_total_jiffies", lambda: next(totals)), \
                     mock.patch("time.sleep", side_effect=bump):
                 rc, out, _ = run_main(["--procs-all"])
@@ -419,9 +440,9 @@ class ProcsAll(unittest.TestCase):
 
 class Desktop(unittest.TestCase):
     # The launch tests pin the Linux branch: Popen is mocked, so start.sh (bash) never
-    # runs and the tests check the same argv on every OS. The Windows branch has its own test.
+    # runs and the tests check the same argv on every OS. Windows and macOS have their own test.
     def test_desktop_spawns_start_sh_detached_and_returns_0(self):
-        with pin_os(False), mock.patch("subprocess.Popen") as popen, \
+        with pin_os("linux"), mock.patch("subprocess.Popen") as popen, \
                 mock.patch("rog_monitor.app.App") as app:
             rc, out, _ = run_main(["--desktop"])
         self.assertEqual(rc, 0)
@@ -441,32 +462,35 @@ class Desktop(unittest.TestCase):
         self.assertEqual(kw["stderr"], subprocess.DEVNULL)
 
     def test_desktop_script_directory_exists_in_repo_layout(self):
-        with pin_os(False), mock.patch("subprocess.Popen") as popen:
+        with pin_os("linux"), mock.patch("subprocess.Popen") as popen:
             run_main(["--desktop"])
         popen.assert_called_once()
         script = Path(popen.call_args.args[0][1])
         self.assertTrue(script.parent.is_dir())
         self.assertTrue(script.is_file())
 
-    def test_desktop_on_windows_explains_and_exits_2_without_launching(self):
-        """The Electron app is Linux-only: on Windows --desktop starts nothing and points
-        to the terminal view."""
-        with pin_os(True), mock.patch("subprocess.Popen") as popen, \
-                mock.patch("rog_monitor.app.App") as app:
-            rc, out, err = run_main(["--desktop"])
-        self.assertEqual(rc, 2)
-        self.assertEqual(out, "")
-        self.assertIn("Linux-only", err)
-        self.assertIn("py -m rog_monitor", err)
-        popen.assert_not_called()
-        app.assert_not_called()
+    def test_desktop_off_linux_explains_and_exits_2_without_launching(self):
+        """The desktop app is Linux-only: on Windows and macOS --desktop starts nothing and
+        points to the terminal view with that OS's command."""
+        for os_name, cmd in (("windows", "py -m rog_monitor"),
+                             ("mac", "python3 -m rog_monitor")):
+            with self.subTest(os=os_name):
+                with pin_os(os_name), mock.patch("subprocess.Popen") as popen, \
+                        mock.patch("rog_monitor.app.App") as app:
+                    rc, out, err = run_main(["--desktop"])
+                self.assertEqual(rc, 2)
+                self.assertEqual(out, "")
+                self.assertIn("Linux-only", err)
+                self.assertIn(cmd, err)
+                popen.assert_not_called()
+                app.assert_not_called()
 
     def test_procs_all_wins_over_desktop(self):
-        for windows in (False, True):
-            with self.subTest(windows=windows):
+        for os_name in OSES:
+            with self.subTest(os=os_name):
                 reader = mock.Mock()
                 reader.read.return_value = []
-                with fake_proc_reader(reader, windows), mock.patch("time.sleep"), \
+                with fake_proc_reader(reader, os_name), mock.patch("time.sleep"), \
                         mock.patch("subprocess.Popen") as popen:
                     rc, out, _ = run_main(["--procs-all", "--desktop"])
                 self.assertEqual(rc, 0)
