@@ -4,14 +4,14 @@ import argparse
 
 from . import __version__
 from .i18n import STRINGS
-from .osinfo import IS_WINDOWS
+from .osinfo import IS_MAC, IS_WINDOWS
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         prog="rog-monitor",
         description="Real-time hardware monitor for ASUS ROG laptops on Linux, with a "
-                    "read-only terminal view for other Linux laptops and Windows.",
+                    "read-only terminal view for other Linux laptops, Windows and macOS.",
     )
     parser.add_argument("--once", action="store_true",
                         help="print one snapshot and exit")
@@ -60,6 +60,9 @@ def main(argv=None) -> int:
         if IS_WINDOWS:
             from .winsys import WinApi, WinProcReader
             pr = WinProcReader(WinApi())
+        elif IS_MAC:
+            from .macsys import MacApi, MacProcReader
+            pr = MacProcReader(MacApi(), ps_ttl=0.0)
         else:
             from .procs import ProcReader
             pr = ProcReader()
@@ -70,9 +73,10 @@ def main(argv=None) -> int:
         return 0
 
     if args.desktop:
-        if IS_WINDOWS:
+        if IS_WINDOWS or IS_MAC:
             import sys
-            print("The desktop app is Linux-only for now; run `py -m rog_monitor` "
+            cmd = "py -m rog_monitor" if IS_WINDOWS else "python3 -m rog_monitor"
+            print(f"The desktop app is Linux-only for now; run `{cmd}` "
                   "for the terminal view.", file=sys.stderr)
             return 2
         import pathlib

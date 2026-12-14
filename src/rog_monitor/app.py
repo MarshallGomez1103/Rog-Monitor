@@ -22,7 +22,7 @@ from .gpu import GpuReader
 from .history import Series
 from .i18n import Translator
 from .keys import ESC, KeyReader
-from .osinfo import IS_WINDOWS
+from .osinfo import IS_MAC, IS_WINDOWS
 from .power import BatteryReader, RaplReader, asus_profile, ppd_profile
 from .power_control import PowerControl
 from .procs import ProcReader
@@ -49,6 +49,12 @@ def _next_deadline(prev: float, interval: float, now: float) -> float:
     recupera en ráfaga: se reancla en `now`."""
     nxt = prev + interval
     return nxt if nxt > now else now + interval
+
+
+def _os_name() -> str:
+    """"linux", "windows" o "macos". Se evalúa en cada llamada (los tests simulan el SO
+    parcheando IS_WINDOWS / IS_MAC de este módulo)."""
+    return "windows" if IS_WINDOWS else "macos" if IS_MAC else "linux"
 
 
 def _gib(v):
@@ -108,6 +114,8 @@ class App:
 
         if IS_WINDOWS:
             self._init_windows_readers(args)
+        elif IS_MAC:
+            self._init_mac_readers(args)
         else:
             chips = hwmon.scan()
             self.cpu = CpuReader(chips)
@@ -182,6 +190,26 @@ class App:
         self.battery = winsys.WinBatteryReader(api)
         self.sys = winsys.WinSysReader(api, sensors)
         self.procs = winsys.WinProcReader(api)
+        self.aura = winsys.NoAura()
+        self.power = winsys.NoPowerControl()
+
+    def _init_mac_readers(self, args) -> None:
+        """macOS: solo lectura. CPU/RAM/swap/red/discos/procesos por libSystem (ctypes),
+        batería y uso de GPU del registro de IOKit (ioreg, cacheado). Temperaturas,
+        ventiladores y vatios de CPU necesitan root (powermetrics) o el SMC: no se
+        leen. Sin perfiles, Aura ni control de potencia (interfaces de Linux)."""
+        from . import macsys, winsys
+
+        api = macsys.MacApi()
+        self.cpu = macsys.MacCpuReader(api)
+        self.cpu_info = macsys.MacCpuInfoReader(api)
+        self.gpu = macsys.MacGpuReader(api, enabled=not args.no_gpu)
+        self.gpu_info = GpuInfoReader(enabled=not args.no_gpu)
+        self.fans = macsys.MacFanReader()
+        self.rapl = macsys.MacPowerReader()
+        self.battery = macsys.MacBatteryReader(api)
+        self.sys = macsys.MacSysReader(api)
+        self.procs = macsys.MacProcReader(api)
         self.aura = winsys.NoAura()
         self.power = winsys.NoPowerControl()
 
@@ -278,7 +306,9 @@ class App:
         cpu["info"] = safe("cpu_info", self.cpu_info.read, dict)
         gpu = safe("gpu", self.gpu.read, _gpu_unavailable)
         gpu["info"] = safe("gpu_info", self.gpu_info.read, dict)
-        active_profile = None if IS_WINDOWS else safe("asus_profile", asus_profile, None)
+        os_name = _os_name()
+        linux = os_name == "linux"  # perfiles, FPS y procedencia leen interfaces de Linux
+        active_profile = safe("asus_profile", asus_profile, None) if linux else None
         fans = safe("fans", lambda: self.fans.read(active_profile), list)
         watts = safe("rapl", self.rapl.read_watts, None)
 
@@ -311,11 +341,11 @@ class App:
             "fan_meta": safe("fan_meta", self.fans.meta, _fan_meta_unavailable),
             "cpu_watts": watts,
             "rapl_available": self.rapl.available,
-            "os": "windows" if IS_WINDOWS else "linux",
+            "os": os_name,
             "asus_profile": active_profile,
-            "ppd_profile": None if IS_WINDOWS else safe("ppd_profile", ppd_profile, None),
+            "ppd_profile": safe("ppd_profile", ppd_profile, None) if linux else None,
             # Generic platform_profile (any vendor), read-only: choices and whether asus-wmi is present.
-            "platform_profile": None if IS_WINDOWS else safe("platform_profile", self.platform_profile.read, None),
+            "platform_profile": safe("platform_profile", self.platform_profile.read, None) if linux else None,
             "battery": safe("battery", self.battery.read, None),
             "sys": sysd,
             "procs": safe("procs", lambda: self.procs.read(top=PROCS_TOP), list),
@@ -327,11 +357,11 @@ class App:
                                _vram_unavailable),
             "aura": safe("aura", self.aura.snapshot, None),
             "power_control": safe("power_control", self.power.snapshot, None),
-            "fps": None if IS_WINDOWS else safe("fps", read_fps, None),
+            "fps": safe("fps", read_fps, None) if linux else None,
             # 1% low from the same MangoHud log (additive; cached 2 s in fps.py)
-            "fps_low1": None if IS_WINDOWS else safe("fps_low1", read_fps_low1, None),
+            "fps_low1": safe("fps_low1", read_fps_low1, None) if linux else None,
             # "My system" (provenance): additive, cached (60 s / 10 min / 1 h)
-            "provenance": None if IS_WINDOWS else safe("provenance", self.provenance.read, None),
+            "provenance": safe("provenance", self.provenance.read, None) if linux else None,
             "series": self.series,
             "events": self.alerts.events,
             "limits": self.config["temp_colors"],
@@ -409,7 +439,7 @@ class App:
                 if self.theme in THEME_CYCLE else THEME_CYCLE[0]
             self.config.data["theme"] = self.theme
             self.config.save()
-        elif key in ("p", "g") and IS_WINDOWS:
+        elif key in ("p", "g") and _os_name() != "linux":
             self.flash(t("unsupported_os"))  # profiles and GPU mode are Linux-only
         elif key == "p":
             self._request_profile_cycle(state)

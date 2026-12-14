@@ -1112,7 +1112,7 @@ STRINGS = {
 }
 
 
-# Texts of the cross-platform TUI (Windows and machines without the ASUS interfaces)
+# Texts of the cross-platform TUI (Windows, macOS and machines without the ASUS interfaces)
 _PLATFORM_STRINGS = {
     "unsupported_os": {
         "es": "no disponible en este sistema", "en": "not available on this system",
@@ -1129,6 +1129,12 @@ _PLATFORM_STRINGS = {
         "zh": "请打开 LibreHardwareMonitor 并启用网页服务器",
         "ja": "LibreHardwareMonitor を Web サーバー有効で起動",
         "ko": "웹 서버를 켠 LibreHardwareMonitor를 실행하세요",
+    },
+    "na_sensor_mac": {
+        "es": "macOS no lo expone sin root", "en": "not exposed by macOS without root",
+        "fr": "non exposé par macOS sans root", "it": "non esposto da macOS senza root",
+        "pt": "não exposto pelo macOS sem root", "zh": "macOS 无 root 不提供",
+        "ja": "macOS は root なしでは非公開", "ko": "macOS는 root 없이 제공하지 않음",
     },
     "platform_profile": {
         "es": "Perfil plataforma", "en": "Platform profile", "fr": "Profil plateforme",
