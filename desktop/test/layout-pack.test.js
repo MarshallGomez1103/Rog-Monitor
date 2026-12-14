@@ -225,3 +225,60 @@ test('moveBlock: before/after the target, takes its group; without a target it g
   // the original order is not mutated
   assert.equal(order[0].key, 'cpu');
 });
+
+test('blankEdges: empty space inside a card beyond its padding, above and below its content', () => {
+  const card = { top: 100, bottom: 400 };
+  const pad = { top: 20, bottom: 20 };
+  // Normal card: the content starts and ends at the padding (a few px of line spacing do not count).
+  assert.deepEqual(L.blankEdges(card, [{ top: 124, bottom: 200 }, { top: 210, bottom: 374 }], pad), { top: 0, bottom: 0 });
+  // Centered empty state: blank above and below the message.
+  assert.deepEqual(L.blankEdges(card, [{ top: 220, bottom: 280 }], pad), { top: 100, bottom: 100 });
+  // No painted content at all: the whole inside counts once.
+  assert.deepEqual(L.blankEdges(card, [], pad), { top: 260, bottom: 0 });
+  // Odd input.
+  assert.deepEqual(L.blankEdges(null, [], pad), { top: 0, bottom: 0 });
+  assert.deepEqual(L.blankEdges({ top: 5, bottom: 5 }, [], pad), { top: 0, bottom: 0 });
+  assert.deepEqual(L.blankEdges(card, [null, { top: 150, bottom: 140 }, { top: 120, bottom: 380 }]), { top: 20, bottom: 20 });
+});
+
+test('score: the blank inside the cards on both sides of a gap counts', () => {
+  const res = {
+    tracks: 1, gapU: 2,
+    place: {
+      a: { track: 0, span: 1, top: 0, hU: 10, extraU: 3, blankTopU: 0, blankBottomU: 4 },
+      b: { track: 0, span: 1, top: 15, hU: 10, extraU: 0, blankTopU: 6, blankBottomU: 0 },
+    },
+  };
+  assert.equal(L.score(res), 3 + 4 + 6);
+  // pack() carries the measured blanks (px → units) to the placement.
+  const placed = L.pack([{ key: 'g', col: 'left', h: 200, blankTop: 41, blankBottom: 7 }], 1, { unit: 4 });
+  assert.equal(placed.place.g.blankTopU, 10);
+  assert.equal(placed.place.g.blankBottomU, 1);
+  assert.equal(placed.score, 10);
+});
+
+test('pack: a tall card late in the order (Processes with its fixed page of rows) still evens out the tracks', () => {
+  // Heights measured in the e2e smoke at 1600x1000 (4 tracks, no ASUS hardware): the beam
+  // alone left a 29-unit stretch here (and the e2e saw gaps over 150 px).
+  const U = 4;
+  const its = [
+    ['cpu', 'left', 100], ['gpu', 'left', 59, 9, 9], ['fans', 'left', 30, 0, 4], ['aura', 'left', 144],
+    ['history', 'right', 104], ['bench', 'right', 59], ['system', 'right', 45], ['battery', 'right', 64],
+    ['disks', 'right', 60], ['events', 'right', 64], ['procs', 'right', 108, 0, 5],
+  ].map(([key, col, h, bt = 0, bb = 0]) => ({ key, col, h: h * U, blankTop: bt * U, blankBottom: bb * U, span: 1 }));
+  const res = L.pack(its, 4, { gap: 16, unit: U });
+  assertNoOverlap(res);
+  assert.ok(res.score <= 12, `score ${res.score}`);
+  const rank = Object.fromEntries(its.map((it, i) => [it.key, i]));
+  for (let t = 0; t < 4; t++) {
+    const keys = placedIn(res, t).map((p) => p.key);
+    assert.deepEqual(keys, [...keys].sort((a, b) => rank[a] - rank[b]), `track ${t}`);
+    // Hardware stays on top of every track.
+    const cols = placedIn(res, t).map((p) => p.col);
+    assert.deepEqual(cols, [...cols].sort(), `track ${t}`);
+  }
+  // Fixed tracks (a card grew) are not searched again.
+  const fixed = Object.fromEntries(Object.values(res.place).map((p) => [p.key, p.track]));
+  const again = L.pack(its, 4, { gap: 16, unit: U, fixed });
+  assert.deepEqual(Object.values(again.place).map((p) => p.track), Object.values(res.place).map((p) => p.track));
+});

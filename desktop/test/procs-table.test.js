@@ -166,3 +166,20 @@ test('formatMem: MiB tal cual (entero sin redondear) y GiB con 2 decimales', () 
   assert.strictEqual(PT.formatMem(undefined, 'GiB'), '—');
   assert.strictEqual(PT.formatMem(NaN), '—');
 });
+
+test('padCount/padRowsHtml: the dashboard card always takes one page of rows', () => {
+  assert.strictEqual(PT.padCount(0, 10), 10);
+  assert.strictEqual(PT.padCount(4, 10), 6);
+  assert.strictEqual(PT.padCount(10, 10), 0);
+  assert.strictEqual(PT.padCount(25, 10), 0);
+  assert.strictEqual(PT.padCount(undefined, 10), 10);
+  assert.strictEqual(PT.padCount(3, 0), 0);
+  assert.strictEqual(PT.padCount(3, 'x'), 0);
+  const html = PT.padRowsHtml(7, 10);
+  assert.strictEqual((html.match(/<tr class="proc-pad" aria-hidden="true">/g) || []).length, 3);
+  // Same cells as a real row (same height in every theme) and no data-pid (a click does nothing).
+  assert.strictEqual((html.match(/<td /g) || []).length, 15);
+  assert.doesNotMatch(html, /data-pid/);
+  for (const cls of ['pid', 'pname', 'cpu r', 'cpu-core r', 'mem r']) assert.match(html, new RegExp(`<td class="${cls}">&nbsp;</td>`));
+  assert.strictEqual(PT.padRowsHtml(10, 10), '');
+});
