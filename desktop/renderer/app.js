@@ -1393,7 +1393,16 @@ function benchmarkSummaryText(result) {
   const agg = result.stats?.aggregate || {};
   const pk = result.kind === 'gpu' ? 'gpu_temp' : 'cpu_temp';
   if (agg[pk]) lines.push(`${pk === 'gpu_temp' ? 'GPU' : 'CPU'} °C · p50 ${fmt(agg[pk].p50, 1)} · p95 ${fmt(agg[pk].p95, 1)} · p99 ${fmt(agg[pk].p99, 1)}`);
-  if (result.throughput) lines.push(`${Math.round(result.throughput.score_ips).toLocaleString()} iter/s`);
+  if (result.throughput) {
+    const unit = result.throughput.unit || 'iter/s';
+    lines.push(window.RogBenchDetail
+      ? window.RogBenchDetail.fmtRate(result.throughput.score_ips, unit)
+      : `${Math.round(result.throughput.score_ips).toLocaleString()} ${unit}`);
+  }
+  if (result.pathtrace && window.RogBenchDetail) {
+    const ptLine = window.RogBenchDetail.pathtraceText(result.pathtrace);
+    if (ptLine) lines.push(ptLine);
+  }
   (result.warnings || []).forEach((w) => lines.push(t('bench.detail.warn_start_hot', { rep: w.rep, temp: fmt(w.cpu_temp, 1), limit: fmt(w.limit, 0) })));
   if (s.fan_cap) {
     const capText = Object.entries(s.fan_cap).map(([k, c]) =>
@@ -1739,6 +1748,7 @@ function pushBenchmarkHistory(result) {
     stats: result.stats || null,
     runs: result.runs || null,
     throughput: result.throughput || null,
+    pathtrace: result.pathtrace || null,
     warnings: result.warnings || null,
   };
   benchmarkHistory = [record, ...benchmarkHistory].slice(0, 20);

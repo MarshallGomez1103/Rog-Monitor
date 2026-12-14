@@ -1,0 +1,165 @@
+#version 450
+// Rog-Monitor GPU stress: a small path tracer in a Vulkan compute shader.
+//
+// The scene (about 40 000 triangles) and its BVH are built on the CPU by vk_pathtrace.c and
+// uploaded once. Every invocation traces one camera path of `bounces` diffuse bounces through
+// the BVH in software (stack traversal + Moller-Trumbore), so it runs on any Vulkan GPU and
+// never needs ray-tracing cores or extensions. The result is added into an accumulation
+// buffer, one sample per pixel per frame.
+//
+// SPIR-V for this file is embedded in vk_pathtrace.c; after an edit run
+//   python3 scripts/gen-pathtrace-spv.py
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+struct Node { vec3 bmin; uint leftFirst; vec3 bmax; uint count; };
+struct Tri { vec3 v0; uint mat; vec3 e1; uint pad0; vec3 e2; uint pad1; };
+struct Mat { vec4 albedo; vec4 emission; };
+
+layout(std430, set = 0, binding = 0) readonly buffer Nodes { Node nodes[]; };
+layout(std430, set = 0, binding = 1) readonly buffer Tris { Tri tris[]; };
+layout(std430, set = 0, binding = 2) readonly buffer Mats { Mat mats[]; };
+layout(std430, set = 0, binding = 3) buffer Accum { vec4 accum[]; };
+
+layout(push_constant) uniform Push {
+  uint frame;
+  uint rowOffset;
+  uint width;
+  uint height;
+  uint rows;
+  uint bounces;
+} pc;
+
+const uint NO_HIT = 0xffffffffu;
+const int STACK = 48;
+
+uint seed;
+
+uint pcg() {
+  uint s = seed;
+  seed = s * 747796405u + 2891336453u;
+  uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+  return (w >> 22u) ^ w;
+}
+
+float rnd() { return float(pcg()) * (1.0 / 4294967296.0); }
+
+bool slab(vec3 o, vec3 invd, vec3 bmin, vec3 bmax, float tmax, out float tnear) {
+  vec3 t0 = (bmin - o) * invd;
+  vec3 t1 = (bmax - o) * invd;
+  vec3 lo = min(t0, t1);
+  vec3 hi = max(t0, t1);
+  tnear = max(max(lo.x, lo.y), max(lo.z, 0.0));
+  float tfar = min(min(hi.x, hi.y), min(hi.z, tmax));
+  return tnear <= tfar;
+}
+
+float trace(vec3 o, vec3 d, out uint hit) {
+  vec3 safe = vec3(abs(d.x) < 1e-12 ? 1e-12 : d.x, abs(d.y) < 1e-12 ? 1e-12 : d.y,
+                   abs(d.z) < 1e-12 ? 1e-12 : d.z);
+  vec3 invd = 1.0 / safe;
+  float t = 1e30;
+  hit = NO_HIT;
+  uint stack[STACK];
+  int sp = 0;
+  uint n = 0u;
+  for (;;) {
+    Node nd = nodes[n];
+    if (nd.count > 0u) {
+      for (uint i = 0u; i < nd.count; i++) {
+        uint ti = nd.leftFirst + i;
+        Tri tr = tris[ti];
+        vec3 p = cross(d, tr.e2);
+        float det = dot(tr.e1, p);
+        if (abs(det) < 1e-12) continue;
+        float inv = 1.0 / det;
+        vec3 s = o - tr.v0;
+        float u = dot(s, p) * inv;
+        if (u < 0.0 || u > 1.0) continue;
+        vec3 q = cross(s, tr.e1);
+        float v = dot(d, q) * inv;
+        if (v < 0.0 || u + v > 1.0) continue;
+        float tt = dot(tr.e2, q) * inv;
+        if (tt > 1e-4 && tt < t) { t = tt; hit = ti; }
+      }
+      if (sp == 0) break;
+      n = stack[--sp];
+      continue;
+    }
+    uint a = nd.leftFirst;
+    uint b = a + 1u;
+    float ta, tb;
+    bool ha = slab(o, invd, nodes[a].bmin, nodes[a].bmax, t, ta);
+    bool hb = slab(o, invd, nodes[b].bmin, nodes[b].bmax, t, tb);
+    if (ha && hb) {
+      if (tb < ta) { uint x = a; a = b; b = x; }
+      n = a;
+      if (sp < STACK) stack[sp++] = b;
+    } else if (ha) {
+      n = a;
+    } else if (hb) {
+      n = b;
+    } else {
+      if (sp == 0) break;
+      n = stack[--sp];
+    }
+  }
+  return t;
+}
+
+vec3 sky(vec3 d) {
+  vec3 sun = normalize(vec3(0.45, 0.8, 0.35));
+  float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+  vec3 base = mix(vec3(0.55, 0.6, 0.7), vec3(0.25, 0.45, 0.85), h);
+  float s = pow(max(dot(d, sun), 0.0), 64.0);
+  return base + vec3(6.0, 5.4, 4.6) * s;
+}
+
+vec3 cosineDir(vec3 n) {
+  float r1 = rnd();
+  float r2 = rnd();
+  float phi = 6.28318530718 * r1;
+  float r = sqrt(r2);
+  vec3 up = abs(n.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 tx = normalize(cross(up, n));
+  vec3 ty = cross(n, tx);
+  return normalize(tx * (cos(phi) * r) + ty * (sin(phi) * r) + n * sqrt(max(0.0, 1.0 - r2)));
+}
+
+void main() {
+  uvec2 g = gl_GlobalInvocationID.xy;
+  if (g.x >= pc.width || g.y >= pc.rows) return;
+  uint y = g.y + pc.rowOffset;
+  if (y >= pc.height) return;
+  uint idx = y * pc.width + g.x;
+  seed = idx * 9781u + pc.frame * 6271u + 1u;
+  pcg();
+
+  float aspect = float(pc.width) / float(pc.height);
+  vec2 uv = (vec2(float(g.x), float(y)) + vec2(rnd(), rnd())) / vec2(float(pc.width), float(pc.height));
+  uv = uv * 2.0 - 1.0;
+  uv.y = -uv.y;
+  vec3 eye = vec3(0.0, 9.0, -34.0);
+  vec3 fwd = normalize(vec3(0.0, 2.0, 0.0) - eye);
+  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));
+  vec3 up = cross(fwd, right);
+  float tanHalf = 0.62;
+  vec3 o = eye;
+  vec3 d = normalize(fwd + right * (uv.x * aspect * tanHalf) + up * (uv.y * tanHalf));
+
+  vec3 thr = vec3(1.0);
+  vec3 col = vec3(0.0);
+  for (uint bounce = 0u; bounce < pc.bounces; bounce++) {
+    uint ti;
+    float t = trace(o, d, ti);
+    if (ti == NO_HIT) { col += thr * sky(d); break; }
+    Tri tr = tris[ti];
+    Mat m = mats[tr.mat];
+    col += thr * m.emission.rgb;
+    vec3 nrm = normalize(cross(tr.e1, tr.e2));
+    if (dot(nrm, d) > 0.0) nrm = -nrm;
+    o = o + d * t + nrm * 1e-3;
+    d = cosineDir(nrm);
+    thr *= m.albedo.rgb;
+  }
+  accum[idx] += vec4(col, 1.0);
+}
