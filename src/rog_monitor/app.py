@@ -1,6 +1,7 @@
 """Main application loop: sample sensors, render dashboard, handle keys."""
 
 import json
+import os
 import queue
 import signal
 import sys
@@ -11,7 +12,7 @@ import traceback
 from rich.console import Console
 from rich.live import Live
 
-from . import actions, history_store, hwmon, tui_settings, ui
+from . import actions, history_store, hwmon, tui_settings, tui_update, ui
 from .alerts import AlertEngine
 from .aura import AuraManager
 from .config import DATA_DIR, Config
@@ -175,6 +176,11 @@ class App:
         self.history: history_store.HistoryStore | None = None
         self._long_history = None
         self._long_history_at = 0.0
+        # Update offer (TUI only): checked once in the background when the TUI starts.
+        self.update_offer: dict | None = None
+        self.update_busy = False
+        self._update_thread: threading.Thread | None = None
+        self._update_results: queue.Queue = queue.Queue()
 
     def _init_windows_readers(self, args) -> None:
         """Windows: read-only. CPU/RAM/disks/network/battery/processes through WinAPI, NVIDIA
@@ -217,9 +223,9 @@ class App:
         self.aura = winsys.NoAura()
         self.power = winsys.NoPowerControl()
 
-    def flash(self, message: str) -> None:
+    def flash(self, message: str, seconds: float = 5) -> None:
         self.message = message
-        self._message_until = time.monotonic() + 5
+        self._message_until = time.monotonic() + seconds
 
     def _log_error(self, what: str = "") -> None:
         try:
@@ -384,10 +390,81 @@ class App:
         return state
 
     def _tui_sample(self) -> dict:
-        """sample() plus the TUI-only settings screen (never part of the JSON snapshot)."""
+        """sample() plus the TUI-only screens (settings, update offer); never in the JSON snapshot."""
+        self._safe("update_results", self._drain_update_results, None)
         state = self.sample()
         state["settings_view"] = self._settings_view()
+        state["update_view"] = self._update_view()
         return state
+
+    # --- update offer -------------------------------------------------------------
+    def _start_update_check(self) -> None:
+        """git fetch in a daemon thread; the offer shows up on a later tick."""
+        if os.environ.get("ROG_MONITOR_NO_UPDATE_CHECK") or not tui_update.is_checkout():
+            return
+
+        def worker():
+            try:
+                info = tui_update.check()
+            except Exception:
+                info = None
+            self._update_results.put(("check", info))
+
+        threading.Thread(target=worker, name="update-check", daemon=True).start()
+
+    def _drain_update_results(self) -> None:
+        t = self.t
+        results = getattr(self, "_update_results", None)
+        while results is not None:
+            try:
+                kind, result = results.get_nowait()
+            except queue.Empty:
+                return
+            if kind == "check":
+                if tui_update.should_offer(result):
+                    self.update_offer = result
+                continue
+            self.update_busy = False
+            self.update_offer = None
+            if not result.get("ok"):
+                self.flash(t("upd.failed", err=str(result.get("err", ""))[:80]), seconds=15)
+                continue
+            message = t("upd.done")
+            if result.get("deps") == "failed":
+                message += "  " + t("upd.deps_failed")
+            if result.get("version_changed") and _os_name() == "linux":
+                message += "  " + t("upd.reinstall")
+            self.alerts.log(message, source="update", etype="action")
+            self.flash(message, seconds=60)
+
+    def _update_view(self):
+        offer = getattr(self, "update_offer", None)
+        if not offer:
+            return None
+        return {"lines": tui_update.panel_lines(offer, self.t), "busy": self.update_busy}
+
+    def _handle_update_key(self, key: str) -> None:
+        """Keys while the offer is on screen: a = update, o = skip this version, Esc = later."""
+        if getattr(self, "update_busy", False):
+            return
+        if key == "a":
+            self.update_busy = True
+
+            def worker():
+                try:
+                    result = tui_update.apply()
+                except Exception as exc:
+                    result = {"ok": False, "err": str(exc)}
+                self._update_results.put(("apply", result))
+
+            self._update_thread = threading.Thread(target=worker, name="update-apply", daemon=True)
+            self._update_thread.start()
+        elif key == "o":
+            tui_update.skip(self.update_offer["sha"])
+            self.update_offer = None
+            self.flash(self.t("upd.skipped"))
+        elif key == ESC:
+            self.update_offer = None
 
     def _settings_view(self):
         """What the settings screen draws; None while it is closed."""
@@ -405,7 +482,7 @@ class App:
         state = state or self.sample()
         payload = {k: v for k, v in state.items()
                    if k not in ("series", "events", "detail_view", "detail_page", "drivers", "help_visible",
-                                "events_visible", "events_filter", "message", "theme",
+                                "events_visible", "events_filter", "message", "theme", "update_view",
                                 "os", "long_history")}
         payload["series"] = {name: serie.values() for name, serie in self.series.items()}
         payload["events"] = [list(e) for e in self.alerts.events]
@@ -423,6 +500,9 @@ class App:
         t = self.t
         if key == "q":
             return False
+        if getattr(self, "update_offer", None):
+            self._handle_update_key(key)
+            return True
         settings = getattr(self, "settings", None)
         if settings is not None and settings.is_open:
             self._settings_effect(settings.handle(key, state), state)
@@ -652,6 +732,7 @@ class App:
     def run(self) -> None:
         console = Console()
         self._start_history()
+        self._start_update_check()
         try:
             self._run_tui(console)
         finally:
@@ -706,7 +787,8 @@ class App:
                             except Exception:
                                 self._log_error()
                         key = keyboard.get(timeout=0.1)
-                        settings_open = self._settings_view() is not None
+                        settings_open = (self._settings_view() is not None
+                                         or getattr(self, "update_offer", None) is not None)
                         if key is None or (key not in BOUND_KEYS and key != ESC
                                            and not settings_open):
                             continue  # tecla sin acción: no tocar nada
@@ -724,7 +806,8 @@ class App:
                                          events_visible=self.events_visible,
                                          events_filter=self.events_filter,
                                          message=self.message,
-                                         settings_view=self._settings_view())
+                                         settings_view=self._settings_view(),
+                                         update_view=self._update_view())
                             live.update(ui.build(state, self.t, console.width, console.height),
                                         refresh=True)
                         except Exception:

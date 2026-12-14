@@ -950,6 +950,17 @@ def build(state, t, console_width: int, console_height: int | None = None):
 
     bar_line = keys_bar(t, th, state.get("message", ""), console_width)
 
+    if state.get("update_view"):
+        view = state["update_view"]
+        body = Text("\n".join(view["lines"]))
+        body.append("\n\n")
+        if view.get("busy"):
+            body.append(t("upd.running"), style="bold yellow")
+        else:
+            body.append(t("upd.keys"), style=th["key"])
+        return Group(header, bar_line, Panel(body, title=Text(f" {t('upd.title')} ", style=th["title"]),
+                                             border_style=th["border"]))
+
     if state.get("help_visible"):
         return Group(
             header,
