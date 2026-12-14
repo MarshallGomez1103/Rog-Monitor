@@ -51,6 +51,10 @@
         {
             "name": "rog-monitor",
             "buildsystem": "simple",
+            "build-options": {
+                "no-debuginfo": true,
+                "strip": false
+            },
             "only-arches": [
                 "x86_64"
             ],

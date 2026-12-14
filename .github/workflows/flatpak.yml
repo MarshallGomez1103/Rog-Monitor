@@ -36,7 +36,7 @@ jobs:
       - name: Install flatpak and flatpak-builder
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder xvfb dbus-daemon
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder elfutils xvfb dbus-daemon
           # Ubuntu 24.04 blocks unprivileged user namespaces through AppArmor; bubblewrap
           # (the Flatpak sandbox) needs them.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
