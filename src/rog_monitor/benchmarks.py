@@ -22,7 +22,7 @@ from .config import Config
 from .cpu import CpuReader, khz_to_ghz
 from .cpu_info import parse_cpu_list
 from .fans import FanReader, guardian_status, load_caps
-from . import native_bench
+from . import gpu_pathtrace, native_bench
 from .gpu import GpuReader
 from .hwmon import read_int, read_str, scan
 from .power import BatteryReader, RaplReader, asus_profile, ppd_profile
@@ -289,8 +289,13 @@ def verdict_signals(result: dict) -> dict:
     sig: dict = {"kind": kind}
     if kind == "gpu":
         sensor, temp_key, limit = "gpu", "gpu_temp", cond.get("gpu_temp_limit_c")
-        sig["drop_metric"] = "gpu_clock"
-        sig["drop_pct"] = thirds_drop_pct(samples, "gpu_clock_mhz", cumulative=False)
+        if any("work" in s for s in samples):
+            # path tracer: paths finished per second is the real measure, like the CPU run
+            sig["drop_metric"] = "throughput"
+            sig["drop_pct"] = thirds_drop_pct(samples, "work", cumulative=True)
+        else:
+            sig["drop_metric"] = "gpu_clock"
+            sig["drop_pct"] = thirds_drop_pct(samples, "gpu_clock_mhz", cumulative=False)
         sig["throttle_ms"], sig["throttle_pct"] = None, None   # CPU counter: does not apply
         sig["clock_p50"] = sig["clock_max"] = sig["clock_ratio"] = None
     else:
@@ -931,27 +936,118 @@ class _GpuLoad:
             _terminate_process(proc)
 
 
+class _PathTraceLoad:
+    """One vk_pathtrace process (native/vk_pathtrace.c); it publishes the camera paths it has
+    finished in a counter file, like the CPU kernels, so the run has a real throughput."""
+
+    def __init__(self, argv: list[str]):
+        self.argv = argv
+        self.proc: subprocess.Popen | None = None
+        self.dir = ""
+        self.info: dict = {}
+
+    def start(self) -> None:
+        self.dir = tempfile.mkdtemp(prefix="rog-bench-")
+        out = open(os.path.join(self.dir, "out"), "wb")
+        try:
+            self.proc = subprocess.Popen(list(self.argv) + [os.path.join(self.dir, "count")],
+                                         stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL,
+                                         start_new_session=True)
+        finally:
+            out.close()
+
+    def alive(self) -> bool:
+        return self.proc is not None and self.proc.poll() is None
+
+    def work(self) -> int | None:
+        try:
+            with open(os.path.join(self.dir, "count"), "rb") as fh:
+                raw = fh.read(8)
+        except OSError:
+            return 0  # still building the scene
+        return struct.unpack("<Q", raw)[0] if len(raw) == 8 else 0
+
+    def _read_info(self) -> None:
+        try:
+            with open(os.path.join(self.dir, "out"), "rb") as fh:
+                first = fh.readline().decode("utf-8", "replace").strip()
+            info = json.loads(first) if first else {}
+        except (OSError, ValueError):
+            info = {}
+        if isinstance(info, dict) and info:
+            self.info = info
+
+    def stop(self) -> None:
+        if self.proc is not None:
+            _terminate_process(self.proc)
+        if self.dir:
+            self._read_info()
+            shutil.rmtree(self.dir, ignore_errors=True)
+            self.dir = ""
+
+
+def _gpu_load(env=None) -> tuple[object | None, str | None, dict]:
+    """(load, label, extra for the result). The Vulkan path tracer first; the demo tools only
+    when it cannot run (or ROG_MONITOR_GPU_LOAD=demos); (None, None, extra) when nothing can."""
+    env = os.environ if env is None else env
+    pt_info: dict = {"used": False}
+    if env.get("ROG_MONITOR_GPU_LOAD") != "demos":
+        prepared = gpu_pathtrace.prepare()
+        if prepared.get("program"):
+            argv = gpu_pathtrace.run_argv(prepared["program"])
+            label = (f"Vulkan path tracing · {prepared.get('device') or 'GPU'} · "
+                     f"{gpu_pathtrace.WIDTH}×{gpu_pathtrace.HEIGHT} · {gpu_pathtrace.BOUNCES} bounces")
+            pt_info = {"used": True, "device": prepared.get("device"), "type": prepared.get("type"),
+                       "vendor": prepared.get("vendor"), "api": prepared.get("api"),
+                       "compiler": prepared.get("compiler"), "width": gpu_pathtrace.WIDTH,
+                       "height": gpu_pathtrace.HEIGHT, "bounces": gpu_pathtrace.BOUNCES,
+                       "rt_cores": False}
+            return _PathTraceLoad(argv), label, {"instances": 1, "pathtrace": pt_info}
+        pt_info = {"used": False, "reason": prepared.get("reason"), "compiler": prepared.get("compiler")}
+    else:
+        pt_info = {"used": False, "reason": "disabled"}
+    plan = _gpu_load_plan()
+    if plan:
+        commands, label = plan
+        return _GpuLoad(commands), label, {"instances": len(commands), "pathtrace": pt_info}
+    return None, None, {"pathtrace": pt_info}
+
+
 def run_gpu_benchmark(seconds: int = 45, warmup: int = WARMUP_S, reps: int = 1,
                       cooldown: int = COOLDOWN_S, idle_baseline: float = IDLE_BASELINE_C,
                       margin: float = START_MARGIN_C) -> dict:
-    plan = _gpu_load_plan()
-    if not plan:
+    load, label, extra = _gpu_load()
+    if load is None:
         return {
             "ok": False,
             "kind": "gpu",
-            "err": "No encontré glmark2, vkmark, vkcube ni glxgears. Instala una de esas herramientas para habilitar el benchmark de GPU.",
+            "pathtrace": extra.get("pathtrace"),
+            "err": ("No pude preparar la prueba de path tracing en Vulkan (necesita un compilador de C "
+                    "y el driver Vulkan de la GPU) y no encontré glmark2, vkmark, vkcube ni glxgears. "
+                    "Instala uno de esos para habilitar el benchmark de GPU."),
         }
-    commands, label = plan
-    params = {"threads": len(commands), "seconds": seconds, "warmup_seconds": warmup, "repetitions": reps,
+    params = {"threads": 1 if isinstance(load, _PathTraceLoad) else len(load.commands), "seconds": seconds,
+              "warmup_seconds": warmup, "repetitions": reps,
               "idle_baseline_c": idle_baseline, "start_margin_c": margin}
-    run = _run_repetitions(_GpuLoad(commands), seconds, warmup, reps, cooldown, idle_baseline, margin, params)
+    run = _run_repetitions(load, seconds, warmup, reps, cooldown, idle_baseline, margin, params)
+
+    traced = isinstance(load, _PathTraceLoad)
+    if traced:
+        info = load.info
+        extra["pathtrace"].update({k: info[k] for k in ("triangles", "bvh_nodes", "bvh_depth") if k in info})
+        if not any(s.get("work") for s in run["measured"]):
+            reason = info.get("reason") if info.get("ok") is False else None
+            return {"ok": False, "kind": "gpu", "pathtrace": extra["pathtrace"],
+                    "err": "El path tracer de Vulkan no llegó a renderizar"
+                           + (f" ({reason})." if reason else ".")}
 
     if not run["measured"]:
         return {"ok": False, "kind": "gpu", "err": "No pude capturar muestras del benchmark GPU."}
 
     summary = _summarize(run["measured"], run["profile"])
     if (
-        summary.get("gpu_temp_max") is None
+        not traced   # the path tracer's own counter already proves the GPU did the work
+        and summary.get("gpu_temp_max") is None
         and summary.get("gpu_watts_max") is None
         and summary.get("gpu_util_max") is None
     ):
@@ -964,7 +1060,10 @@ def run_gpu_benchmark(seconds: int = 45, warmup: int = WARMUP_S, reps: int = 1,
             ),
         }
 
-    return _finish("gpu", label, seconds, warmup, reps, run, {"instances": len(commands)})
+    result = _finish("gpu", label, seconds, warmup, reps, run, extra)
+    if traced and result.get("throughput"):
+        result["throughput"]["unit"] = "paths/s"
+    return result
 
 
 def _interrupt(_signum, _frame):

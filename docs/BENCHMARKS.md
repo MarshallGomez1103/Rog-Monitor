@@ -11,8 +11,20 @@ resultado y cómo comparar dos corridas sin engañarse. Solo biblioteca estánda
   muestra. **Rendimiento = Δiteraciones / Δt** sobre la fase medida (`iter/s`,
   y por hilo). Es un score sintético para comparar *esta* máquina consigo misma,
   no un benchmark entre equipos.
-- **GPU local**: `glmark2`/`vkmark` si existen; si no, 4× `vkcube` en modo
-  IMMEDIATE (sin vsync). No expone métrica de trabajo: solo telemetría térmica.
+- **GPU local**: un **path tracer en Vulkan** propio (`native/vk_pathtrace.c` +
+  `pathtrace.comp`). Escena de unos 40 000 triángulos con su BVH armado en la CPU
+  (SAH por cubetas), 1920×1080, 4 rebotes por camino. El shader de cómputo recorre
+  el BVH por software, así que no necesita núcleos RT y corre en cualquier GPU
+  Vulkan 1.0. Elige primero una GPU dedicada, luego la integrada; un dispositivo
+  Vulkan por software (llvmpipe/lavapipe) se rechaza. Cuenta caminos terminados y
+  los escribe como el CPU: **rendimiento = Δcaminos / Δt** (`paths/s`). Solo
+  necesita un compilador de C y el driver Vulkan de la GPU; se compila una vez y
+  queda en caché.
+  Si no puede correr (sin compilador, sin `libvulkan`, solo dispositivo por
+  software, error del driver) usa lo de antes y dice por qué en `pathtrace.reason`:
+  `glmark2`/`vkmark` si existen; si no, 4× `vkcube` en modo IMMEDIATE (sin
+  vsync). Esas herramientas no exponen métrica de trabajo: solo telemetría
+  térmica. `ROG_MONITOR_GPU_LOAD=demos` fuerza ese camino.
 - **Muestreo**: 1 muestra/s con los lectores del monitor (hwmon, RAPL, NVML,
   `/proc/stat`, cpufreq). No se lanza ningún comando externo por muestra.
 - **Fases por repetición**: aviso de arranque en caliente → **calentamiento**
@@ -72,7 +84,7 @@ samples (no warm-up), `stats.aggregate`, `summary` and `conditions`.
 
 | Signal | How it is measured |
 |---|---|
-| Drop between thirds | CPU: `Δwork/Δt` rate of the first third vs the last one of each repetition (mean over repetitions). GPU (no work metric): mean GPU clock in the first vs the last third. Needs `VERDICT_MIN_SAMPLES` samples per repetition. |
+| Drop between thirds | CPU: `Δwork/Δt` rate of the first third vs the last one of each repetition (mean over repetitions). GPU with the path tracer: the same `Δpaths/Δt` rate. GPU with the demo tools (no work metric): mean GPU clock in the first vs the last third. Needs `VERDICT_MIN_SAMPLES` samples per repetition. |
 | Package throttling | Delta of `package_throttle_total_time_ms` per repetition, in ms and in % of the measured time. CPU only. |
 | Temperature vs limit | p95 of the package (otherwise the core mean) or of the GPU against `cpu_temp_limit_c` / `gpu_temp_limit_c`. |
 | Clock vs maximum | p50 of `cpu_freq_ghz` against `cpu_max_ghz` (mean of `cpuinfo_max_freq` per policy, the same mean as the samples). CPU only. |

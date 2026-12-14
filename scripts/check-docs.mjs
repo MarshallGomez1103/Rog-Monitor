@@ -99,7 +99,10 @@ export const RULES = [
       const u = subsection(releaseSection(t, c.version), 'Known limits / pending validation');
       return /Wayland/.test(u) && /installer/i.test(u) && /(thermal|heat)/i.test(u);
     }, why: 'falta "Known limits / pending validation" (Wayland, VM instalador, prueba térmica)' },
-  { id: 'changelog-no-path-tracing', file: 'CHANGELOG', ok: lacks(/path.?tracing/i), why: 'Path Tracing no está verificado: no anunciarlo' },
+  // El path tracing en Vulkan existe, pero solo se ha probado en Vulkan por software: si se nombra, debe decirlo.
+  { id: 'changelog-path-tracing-honest', file: 'CHANGELOG', ok: (t) => !/path.?tracing/i.test(t)
+      || (/not yet tried on real/i.test(t) && /software Vulkan/i.test(t) && /no RT cores/i.test(t)),
+    why: 'si el CHANGELOG nombra el path tracing, debe decir que aún no se probó en GPU reales (solo Vulkan por software) y que no usa núcleos RT' },
   { id: 'changelog-partial-honest', file: 'CHANGELOG', ok: (t, c) => { const u = releaseSection(t, c.version); return /partial/i.test(u) && /future/i.test(u); },
     why: 'debe nombrar overlay/benchmarks como parciales y Guardián 2.0/helper único como futuro' },
 ];

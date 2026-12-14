@@ -119,6 +119,30 @@
                                        zh: 'GPU 100%（合成负载）',
                                        ja: 'GPU 100%（合成負荷）',
                                        ko: 'GPU 100% (합성 부하)' },
+      'bench.tool_gpu_pt':           { es: 'GPU: path tracing en Vulkan (BVH por software)',
+                                       en: 'GPU: Vulkan path tracing (software BVH)',
+                                       fr: 'GPU : path tracing Vulkan (BVH logiciel)',
+                                       it: 'GPU: path tracing Vulkan (BVH software)',
+                                       pt: 'GPU: path tracing em Vulkan (BVH por software)',
+                                       zh: 'GPU：Vulkan 路径追踪（软件 BVH）',
+                                       ja: 'GPU：Vulkan パストレーシング（ソフトウェア BVH）',
+                                       ko: 'GPU: Vulkan 경로 추적(소프트웨어 BVH)' },
+      'bench.pt.used':               { es: 'Path tracing en Vulkan: {device}, {tris} triángulos (BVH de {nodes} nodos, armado en la CPU), {w}×{h}, {b} rebotes por camino. Recorrido del BVH por software: no usa núcleos RT.',
+                                       en: 'Vulkan path tracing: {device}, {tris} triangles (BVH of {nodes} nodes, built on the CPU), {w}×{h}, {b} bounces per path. BVH walked in software: no RT cores used.',
+                                       fr: 'Path tracing Vulkan : {device}, {tris} triangles (BVH de {nodes} nœuds, construit sur le CPU), {w}×{h}, {b} rebonds par chemin. BVH parcouru en logiciel : aucun cœur RT utilisé.',
+                                       it: 'Path tracing Vulkan: {device}, {tris} triangoli (BVH di {nodes} nodi, costruito sulla CPU), {w}×{h}, {b} rimbalzi per cammino. BVH percorso in software: nessun core RT usato.',
+                                       pt: 'Path tracing em Vulkan: {device}, {tris} triângulos (BVH de {nodes} nós, montado na CPU), {w}×{h}, {b} ricochetes por caminho. BVH percorrido em software: não usa núcleos RT.',
+                                       zh: 'Vulkan 路径追踪：{device}，{tris} 个三角形（BVH {nodes} 个节点，在 CPU 上构建），{w}×{h}，每条路径 {b} 次反弹。BVH 由软件遍历：不使用 RT 核心。',
+                                       ja: 'Vulkan パストレーシング：{device}、三角形 {tris} 個（BVH {nodes} ノード、CPU で構築）、{w}×{h}、1 パスあたり {b} バウンス。BVH はソフトウェアで走査：RT コアは使いません。',
+                                       ko: 'Vulkan 경로 추적: {device}, 삼각형 {tris}개(BVH {nodes} 노드, CPU에서 생성), {w}×{h}, 경로당 {b}회 반사. BVH는 소프트웨어로 탐색: RT 코어를 쓰지 않습니다.' },
+      'bench.pt.off':                { es: 'Sin path tracing en Vulkan ({reason}); la carga es una demo y no mide trabajo.',
+                                       en: 'No Vulkan path tracing ({reason}); the load is a demo and measures no work.',
+                                       fr: 'Pas de path tracing Vulkan ({reason}) ; la charge est une démo et ne mesure aucun travail.',
+                                       it: 'Niente path tracing Vulkan ({reason}); il carico è una demo e non misura lavoro.',
+                                       pt: 'Sem path tracing em Vulkan ({reason}); a carga é uma demo e não mede trabalho.',
+                                       zh: '未使用 Vulkan 路径追踪（{reason}）；负载是演示程序，不衡量工作量。',
+                                       ja: 'Vulkan パストレーシングなし（{reason}）。負荷はデモで、作業量は測りません。',
+                                       ko: 'Vulkan 경로 추적 없음({reason}); 부하는 데모라 작업량을 재지 않습니다.' },
       'bench.detail.header':         { es: 'ROG Monitor — registro de eventos ({date})',
                                        en: 'ROG Monitor — event log ({date})',
                                        fr: 'ROG Monitor — journal des événements ({date})',
@@ -608,9 +632,12 @@
     const cells = [];
     const th = item.throughput;
     if (th && th.score_ips != null) {
-      cells.push([_t('bench.detail.stat_score'), _t('bench.detail.score_value', {
-        score: Math.round(th.score_ips).toLocaleString(), per: Math.round(th.per_thread_ips).toLocaleString() })]);
-      if (th.cv_pct != null) cells.push([_t('bench.detail.stat_cv') + ' · iter/s', `${_fmt(th.cv_pct, 2)} %`]);
+      const unit = th.unit || 'iter/s';
+      cells.push([_t('bench.detail.stat_score'), unit === 'iter/s'
+        ? _t('bench.detail.score_value', {
+          score: Math.round(th.score_ips).toLocaleString(), per: Math.round(th.per_thread_ips).toLocaleString() })
+        : fmtRate(th.score_ips, unit)]);
+      if (th.cv_pct != null) cells.push([_t('bench.detail.stat_cv') + ' · ' + unit, `${_fmt(th.cv_pct, 2)} %`]);
     }
     const cv = (item.stats && item.stats.cv_across_reps_pct) || {};
     Object.keys(cv).filter((k) => STAT_I18N[k] && (item.kind === 'gpu' ? k.startsWith('gpu_') : k.startsWith('cpu_')))
@@ -678,7 +705,24 @@
     if (v == null) return '--';
     if (unit === 'iter/s' && v >= 1e6) return `${fmtNum(v / 1e6, 1)} M ${unit}`;
     if (unit === 'GFLOP/s') return `${fmtNum(v, 1)} ${unit}`;
+    if (unit === 'paths/s') return `${fmtNum(v / 1e6, 2)} M ${unit}`;
     return `${fmtNum(Math.round(v), 0)} ${unit || ''}`.trim();
+  }
+
+  /* What the GPU load rendered (Vulkan path tracer), or why the demo tools ran instead. */
+  function pathtraceText(pt) {
+    if (!pt) return '';
+    const n = (v) => (v == null ? '--' : Number(v).toLocaleString());
+    if (pt.used) {
+      return _t('bench.pt.used', { device: pt.device || 'GPU', tris: n(pt.triangles), nodes: n(pt.bvh_nodes),
+        w: pt.width ?? '--', h: pt.height ?? '--', b: pt.bounces ?? '--' });
+    }
+    return pt.reason ? _t('bench.pt.off', { reason: pt.reason }) : '';
+  }
+
+  function pathtraceBlock(item) {
+    const text = item && item.kind === 'gpu' ? pathtraceText(item.pathtrace) : '';
+    return text ? `<p class="benchd-note">${_esc(text)}</p>` : '';
   }
 
   /* Table group (P / E / all) × type (integer / float / bulk), values per thread. */
@@ -785,7 +829,8 @@
     chartDefs = [];
 
     titleEl.textContent = `${(item.kind || 'cpu').toUpperCase()} · ${item.seconds != null ? item.seconds + ' s' : 'benchmark'}`;
-    const toolLabel = item.kind === 'gpu' ? _t('bench.tool_gpu') : _t('bench.tool_cpu');
+    const toolLabel = item.kind === 'gpu'
+      ? _t(item.pathtrace && item.pathtrace.used ? 'bench.tool_gpu_pt' : 'bench.tool_gpu') : _t('bench.tool_cpu');
     subEl.textContent = [item.when, item.tool ? _t('bench.detail.tool_label') + ': ' + toolLabel : ''].filter(Boolean).join(' · ');
 
     const events = buildEvents(item, isGpu, samples);
@@ -821,6 +866,7 @@
       <h4 class="benchd-h4">${_esc(_t('bench.detail.summary_h4'))}</h4>
       ${statsGrid(item, isGpu)}
       ${scoreGrid(item)}
+      ${pathtraceBlock(item)}
       ${splitBlock(item)}
       ${statsTable(item, isGpu)}
       ${conditionsBlock(item)}
@@ -838,5 +884,5 @@
     });
   }
 
-  window.RogBenchDetail = { open, close, buildExport, exportItem, verdictBlock, splitBlock, reasonText, fmtNum, fmtRate };
+  window.RogBenchDetail = { open, close, buildExport, exportItem, verdictBlock, splitBlock, reasonText, fmtNum, fmtRate, pathtraceText };
 })();

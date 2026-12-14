@@ -277,7 +277,7 @@ test('Guardian 2.0 is off the roadmap (owner decision) and the single helper say
   }
 });
 
-test('overlay y benchmarks siguen PARCIALES con su lista de lo que falta; Path Tracing no se anuncia', () => {
+test('overlay y benchmarks siguen PARCIALES con su lista de lo que falta; el path tracing está hecho sin prometer RTX', () => {
   const ov = MD.find((b) => /Customizable overlay/.test(b.text));
   const bm = MD.find((b) => /Serious benchmarks/.test(b.text));
   assert.strictEqual(ov.mark, '~');
@@ -291,8 +291,9 @@ test('overlay y benchmarks siguen PARCIALES con su lista de lo que falta; Path T
   assert.match(ov.text, /Done \(unreleased\):[^]*dragging[^]*Missing:/);
   assert.ok(!/Missing:[^]*drag/.test(ov.text), 'dragging is done: it cannot stay under "Missing"');
   assert.match(ov.text, /Missing:[^]*KDE Wayland/);
-  assert.match(bm.text, /Missing:[^]*Path Tracing/);
-  assert.ok(bm.text.indexOf('Path Tracing') > bm.text.indexOf('Missing'), 'Path Tracing solo bajo «Missing»');
+  // Path tracing: hecho (sin publicar) y sin asumir RTX; lo que falta es probarlo en GPU reales y el camino RT opcional.
+  assert.match(bm.text, /Done \(unreleased\):[^]*path tracing[^]*without RT cores[^]*Missing:/);
+  assert.match(bm.text, /Missing:[^]*real NVIDIA, AMD and Intel GPUs[^]*RT-core path[^]*do \*\*not\*\* assume RTX/);
   const jsOv = findTodo(/^Customizable overlay$/)[0].points[0];
   assert.match(jsOv.en, /done:[^]*3 skins[^]*row order[^]*live preview[^]*Missing:/);
   assert.ok(!/Missing:[^]*CPU usage/i.test(jsOv.en), 'app: CPU usage already exists');
@@ -301,9 +302,10 @@ test('overlay y benchmarks siguen PARCIALES con su lista de lo que falta; Path T
   assert.match(jsOv.en, /Missing:[^]*KDE Wayland/);
   for (const l of LANGS) assert.ok(/KDE Wayland/.test(jsOv[l]), `overlay.${l}: KDE Wayland`);
   const jsBm = findTodo(/^Serious benchmarks/)[0];
-  const ptIdx = jsBm.points.findIndex((p) => /Path Tracing/.test(p.en));
-  assert.ok(ptIdx > 0, 'Path Tracing no puede ser el punto de estado');
-  assert.ok(!/Path Tracing/.test(jsBm.points[0].en));
+  assert.match(jsBm.points[0].en, /Done \(unreleased\):[^]*path tracing in Vulkan[^]*without RT cores[^]*Missing:/);
+  for (const l of LANGS) assert.match(jsBm.points[0][l], /Vulkan/, `benchmarks.${l}: Vulkan`);
+  assert.ok(jsBm.points.some((p) => /real GPUs/.test(p.en)), 'falta probarlo en GPU reales');
+  assert.ok(jsBm.points.some((p) => /RT-core path[^]*do NOT assume RTX/.test(p.en)), 'camino RT opcional, sin asumir RTX');
   // Nunca en la sección de lo hecho, ni en el .md fuera de benchmarks.
   assert.deepStrictEqual(ALL_DONE_EN.filter((t) => /Path Tracing/i.test(t)), []);
   assert.deepStrictEqual(MD.filter((b) => /Path Tracing/.test(b.text) && b !== bm), []);

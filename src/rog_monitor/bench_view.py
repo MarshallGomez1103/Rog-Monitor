@@ -237,6 +237,24 @@ LABELS = {
                           "{sensor} 温度 p50 / p95 / p99", "{sensor} 온도 p50 / p95 / p99"),
     "bench.view.throughput": _l("Rendimiento", "Throughput", "Débit", "Throughput", "Desempenho", "吞吐量",
                                 "スループット", "처리량"),
+    "bench.view.pathtrace": _l(
+        "Path tracing en Vulkan: {device}, {tris} triángulos (BVH de {nodes} nodos, armado en la CPU), {w}×{h}, {b} rebotes por camino. Recorrido del BVH por software: no usa núcleos RT.",
+        "Vulkan path tracing: {device}, {tris} triangles (BVH of {nodes} nodes, built on the CPU), {w}×{h}, {b} bounces per path. BVH walked in software: no RT cores used.",
+        "Path tracing Vulkan : {device}, {tris} triangles (BVH de {nodes} nœuds, construit sur le CPU), {w}×{h}, {b} rebonds par chemin. BVH parcouru en logiciel : aucun cœur RT utilisé.",
+        "Path tracing Vulkan: {device}, {tris} triangoli (BVH di {nodes} nodi, costruito sulla CPU), {w}×{h}, {b} rimbalzi per cammino. BVH percorso in software: nessun core RT usato.",
+        "Path tracing em Vulkan: {device}, {tris} triângulos (BVH de {nodes} nós, montado na CPU), {w}×{h}, {b} ricochetes por caminho. BVH percorrido em software: não usa núcleos RT.",
+        "Vulkan 路径追踪：{device}，{tris} 个三角形（BVH {nodes} 个节点，在 CPU 上构建），{w}×{h}，每条路径 {b} 次反弹。BVH 由软件遍历：不使用 RT 核心。",
+        "Vulkan パストレーシング：{device}、三角形 {tris} 個（BVH {nodes} ノード、CPU で構築）、{w}×{h}、1 パスあたり {b} バウンス。BVH はソフトウェアで走査：RT コアは使いません。",
+        "Vulkan 경로 추적: {device}, 삼각형 {tris}개(BVH {nodes} 노드, CPU에서 생성), {w}×{h}, 경로당 {b}회 반사. BVH는 소프트웨어로 탐색: RT 코어를 쓰지 않습니다."),
+    "bench.view.pathtrace_off": _l(
+        "Sin path tracing en Vulkan ({reason}); la carga es una demo y no mide trabajo.",
+        "No Vulkan path tracing ({reason}); the load is a demo and measures no work.",
+        "Pas de path tracing Vulkan ({reason}) ; la charge est une démo et ne mesure aucun travail.",
+        "Niente path tracing Vulkan ({reason}); il carico è una demo e non misura lavoro.",
+        "Sem path tracing em Vulkan ({reason}); a carga é uma demo e não mede trabalho.",
+        "未使用 Vulkan 路径追踪（{reason}）；负载是演示程序，不衡量工作量。",
+        "Vulkan パストレーシングなし（{reason}）。負荷はデモで、作業量は測りません。",
+        "Vulkan 경로 추적 없음({reason}); 부하는 데모라 작업량을 재지 않습니다."),
     "bench.view.failed": _l("El benchmark falló", "The benchmark failed", "Le benchmark a échoué",
                             "Il benchmark è fallito", "O benchmark falhou", "基准测试失败",
                             "ベンチマークに失敗しました", "벤치마크 실패"),
@@ -298,6 +316,8 @@ def fmt_rate(value, unit: str) -> str:
         return "--"
     if unit == "iter/s" and value >= 1e6:
         return f"{fmt_num(value / 1e6, 1)} M {unit}"
+    if unit == "paths/s":
+        return f"{fmt_num(value / 1e6, 2)} M {unit}"
     if unit == "GFLOP/s":
         return f"{fmt_num(value, 1)} {unit}"
     return f"{fmt_num(value, 0)} {unit}"
@@ -344,6 +364,19 @@ def split_lines(split: dict | None, t) -> list[str]:
     return lines
 
 
+def pathtrace_lines(pt: dict | None, t) -> list[str]:
+    """One line on the GPU load: what the path tracer rendered, or why it did not run."""
+    if not pt:
+        return []
+    if pt.get("used"):
+        return [t("bench.view.pathtrace", device=pt.get("device") or "GPU",
+                  tris=fmt_num(pt.get("triangles"), 0), nodes=fmt_num(pt.get("bvh_nodes"), 0),
+                  w=pt.get("width", "--"), h=pt.get("height", "--"), b=pt.get("bounces", "--"))]
+    if pt.get("reason"):
+        return [t("bench.view.pathtrace_off", reason=pt["reason"])]
+    return []
+
+
 def render_text(result: dict, t) -> str:
     """Terminal report: header, verdict with reasons, percentiles, throughput and split."""
     if not result.get("ok"):
@@ -364,5 +397,6 @@ def render_text(result: dict, t) -> str:
         thr = result.get("throughput") or {}
         if thr.get("score_ips") is not None:
             lines.append(f"{t('bench.view.throughput')}: {fmt_rate(thr['score_ips'], thr.get('unit', 'iter/s'))}")
+        lines += pathtrace_lines(result.get("pathtrace"), t)
     lines += split_lines(result.get("cpu_split"), t)
     return "\n".join(lines)
