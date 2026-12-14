@@ -12,6 +12,7 @@ use tauri_plugin_dialog::MessageDialogKind;
 
 use crate::app::{self, state, OVERLAY};
 use crate::ctx::Ctx;
+use crate::messages;
 use crate::order::{Queue, Ticket};
 use crate::util::{
     append_error_log, err, now_iso, read_error_log_tail, read_json_object, run, run_app, run_json_module, sv, which, write_atomic, write_json_pretty, RunOut,
@@ -121,8 +122,7 @@ async fn aura_setup_status(ctx: &Ctx) -> Value {
         "serviceActive": is_active,
         "serviceEnabled": enabled.ok && enabled.out == "enabled",
         "needsSetup": !unit || !is_active,
-        "statusHint": if !unit { "asusd todavía no está instalado/configurado en systemd." }
-            else if !is_active { "asusd existe pero no está corriendo." } else { "asusd está activo." },
+        "statusHint": messages::msg(if !unit { "asusd_missing" } else if !is_active { "asusd_stopped" } else { "asusd_active" }, &[]),
     })
 }
 
@@ -446,7 +446,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             json!({"ok": true, "out": pull_out, "npm": npm, "restart": npm == "updated", "branch": branch, "switched": switched})
         }
         "set-battery-limit" => match privb::validate_battery_limit(&a0) {
-            None => err("El límite debe ser un entero entre 20 y 100."),
+            None => err(messages::msg("charge_limit_range", &[])),
             Some(v) => priv_json(&run_priv(ctx, "rog-ctl.sh", &sv(&["battery-limit", &v.to_string()]), 30000).await),
         },
         // ---- fans: see `call` (fans.rs, same logic as main.js) ----
@@ -475,7 +475,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             let (configs, too_deep) = export_configs(&ctx.config_dir);
             let bundle = json!({"app": "rog-monitor", "version": ctx.version, "exported_at": now_iso(), "configs": configs});
             let default = ctx.documents_dir().join(format!("rog-monitor-config-{}.json", stamp_date()));
-            let Some(path) = app::save_dialog(&app, "Exportar configuración", default, ("JSON", &["json"])).await else { return err("cancelado") };
+            let Some(path) = app::save_dialog(&app, &messages::msg("export_title", &[]), default, ("JSON", &["json"])).await else { return err("cancelado") };
             if too_deep {
                 // JSON.stringify(bundle) throws inside the try (see js::MAX_DEPTH)
                 return err(js::STACK_EXCEEDED);
@@ -489,14 +489,14 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             }
         }
         "import-config" => {
-            let Some(path) = app::open_dialog(&app, "Importar configuración", ("JSON", &["json"])).await else { return err("cancelado") };
+            let Some(path) = app::open_dialog(&app, &messages::msg("import_title", &[]), ("JSON", &["json"])).await else { return err("cancelado") };
             let bundle =
                 match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string())) {
                     Ok(b) => b,
-                    Err(e) => return err(format!("JSON inválido: {e}")),
+                    Err(e) => return err(messages::msg("json_invalid", &[("err", &e.to_string())])),
                 };
             if bundle.get("app").and_then(Value::as_str) != Some("rog-monitor") || !bundle.get("configs").is_some_and(Value::is_object) {
-                return err("Ese archivo no es una configuración de ROG Monitor.");
+                return err(messages::msg("config_not_rog", &[]));
             }
             let mut imported = Vec::new();
             for name in CONFIG_FILES {
@@ -512,7 +512,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 imported.push(name);
             }
             if imported.is_empty() {
-                return err("El archivo no traía configuraciones.");
+                return err(messages::msg("config_empty", &[]));
             }
             st.restart_backend();
             json!({"ok": true, "items": imported})
@@ -592,7 +592,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             }
             let j: Value = match serde_json::from_str(&res.0.out) {
                 Ok(j) => j,
-                Err(e) => return json!({"ok": false, "reason": "invalid", "err": format!("JSON inválido de smartctl: {e}")}),
+                Err(e) => return json!({"ok": false, "reason": "invalid", "err": messages::msg("smart_json_invalid", &[("err", &e.to_string())])}),
             };
             if let Some(why) = smart::no_data_reason(&j) {
                 return json!({"ok": false, "reason": "no_data", "err": why});
@@ -784,7 +784,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             if ok_of(&sys) {
                 res.to_json()
             } else {
-                json!({"ok": false, "err": format!("Integración de sistema: {}", s(sys.get("err").filter(|e| !s(e).is_empty()).unwrap_or(&sys["out"]))), "out": res.out})
+                json!({"ok": false, "err": messages::msg("system_integration", &[("err", &s(sys.get("err").filter(|e| !s(e).is_empty()).unwrap_or(&sys["out"])))]), "out": res.out})
             }
         }
         "uninstall-app" => {
@@ -912,11 +912,11 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                     Some(Value::Number(n)) if n.as_f64().is_some_and(f64::is_finite) => {
                         changes.insert((*key).into(), json!(fans::js_round(n.as_f64().unwrap()) as i64));
                     }
-                    Some(_) => return err(format!("Valor inválido para {key}: se esperaba un número.")),
+                    Some(_) => return err(messages::msg("power_value_invalid", &[("key", key)])),
                 }
             }
             if changes.is_empty() {
-                return err("No hay valores válidos para aplicar.");
+                return err(messages::msg("power_no_values", &[]));
             }
             if ATTRS.iter().any(|k| changes.contains_key(*k)) {
                 if let Err(e) = helper_ok(ctx, "apply-power-control.sh") {
@@ -976,7 +976,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             let enabled = js::truthy(a0.get("enabled"));
             let dry = js::truthy(a0.get("dry"));
             let Some(argv) = privb::guardian_args(enabled, mode, &json!(cpu), &json!(gpu), Some(&json!(dry))) else {
-                return err("Parámetros del guardián inválidos.");
+                return err(messages::msg("guardian_params_invalid", &[]));
             };
             let res = run_priv(ctx, "rog-ctl.sh", &argv, 30000).await;
             if !res.0.ok {
@@ -1013,7 +1013,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
 async fn install_system_integration(app: &AppHandle, ctx: &Ctx) -> Value {
     let installer = ctx.repo.join("scripts/install-system.sh");
     if !installer.exists() {
-        return err(format!("No encontré {}", installer.display()));
+        return err(messages::msg("installer_missing", &[("path", &installer.display().to_string())]));
     }
     let i = installer.display();
     let detail = format!(

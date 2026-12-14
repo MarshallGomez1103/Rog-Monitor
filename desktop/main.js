@@ -13,6 +13,9 @@ const { createMusicEngine } = require('./aura-music');
 const { createExternalRgb } = require('./external-rgb');
 const updatePlan = require('./update-plan');
 const { settingsNeedBackendRestart } = require('./settings-model');
+const mainMessages = require('./main-messages');
+/* Message in the language the window uses (config.json "lang", else the system locale). */
+const M = (key, params) => mainMessages.msg(mainMessages.configLang(process.env, app.getLocale()), key, params);
 const { cleanGpuPending, cleanGpuAction } = require('./gpu-pending');
 const { createBackendBridge } = require('./backend-bridge');
 const { terminateProcess, readProcessIdentity } = require('./process-actions');
@@ -220,7 +223,7 @@ async function runPriv(name, args = [], timeoutMs = 30000) {
 
 async function installSystemIntegration() {
   const installer = path.join(REPO, 'scripts', 'install-system.sh');
-  if (!fs.existsSync(installer)) return { ok: false, err: `No encontré ${installer}` };
+  if (!fs.existsSync(installer)) return { ok: false, err: M('installer_missing', { path: installer }) };
   const { response } = await dialog.showMessageBox(win || undefined, {
     type: 'question',
     buttons: ['Instalar / Install', 'Cancelar / Cancel'],
@@ -262,7 +265,7 @@ async function runJsonModule(module, args, timeoutMs = 10000) {
   try {
     return JSON.parse(res.out || '{}');
   } catch (err) {
-    return { ok: false, err: `respuesta inválida de ${module}: ${err.message}` };
+    return { ok: false, err: M('backend_bad_reply', { module, err: err.message }) };
   }
 }
 
@@ -375,7 +378,7 @@ const FAN_CURVES_JSON = path.join(
 ipcMain.handle('set-battery-limit', async (_e, limit) => {
   const value = priv.validateBatteryLimit(limit);
   if (value === null) {
-    return { ok: false, err: 'El límite debe ser un entero entre 20 y 100.' };
+    return { ok: false, err: M('charge_limit_range') };
   }
   return runPriv('rog-ctl.sh', ['battery-limit', value], 30000);
 });
@@ -681,7 +684,7 @@ ipcMain.handle('export-config', async () => {
   }
   const stamp = new Date().toISOString().slice(0, 10);
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
-    title: 'Exportar configuración',
+    title: M('export_title'),
     defaultPath: path.join(app.getPath('documents'), `rog-monitor-config-${stamp}.json`),
     filters: [{ name: 'JSON', extensions: ['json'] }],
   });
@@ -696,7 +699,7 @@ ipcMain.handle('export-config', async () => {
 
 ipcMain.handle('import-config', async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-    title: 'Importar configuración',
+    title: M('import_title'),
     filters: [{ name: 'JSON', extensions: ['json'] }],
     properties: ['openFile'],
   });
@@ -705,10 +708,10 @@ ipcMain.handle('import-config', async () => {
   try {
     bundle = JSON.parse(fs.readFileSync(filePaths[0], 'utf-8'));
   } catch (err) {
-    return { ok: false, err: `JSON inválido: ${err.message}` };
+    return { ok: false, err: M('json_invalid', { err: err.message }) };
   }
   if (bundle.app !== 'rog-monitor' || typeof bundle.configs !== 'object') {
-    return { ok: false, err: 'Ese archivo no es una configuración de ROG Monitor.' };
+    return { ok: false, err: M('config_not_rog') };
   }
   const imported = [];
   try {
@@ -724,7 +727,7 @@ ipcMain.handle('import-config', async () => {
   } catch (err) {
     return { ok: false, err: String(err.message) };
   }
-  if (!imported.length) return { ok: false, err: 'El archivo no traía configuraciones.' };
+  if (!imported.length) return { ok: false, err: M('config_empty') };
   bridge.restart(); // recarga umbrales/colores
   return { ok: true, items: imported };
 });
@@ -815,7 +818,7 @@ ipcMain.handle('readSmart', async (_e, device) => {
   try {
     json = JSON.parse(res.out);
   } catch (err) {
-    return { ok: false, reason: 'invalid', err: `JSON inválido de smartctl: ${err.message}` };
+    return { ok: false, reason: 'invalid', err: M('smart_json_invalid', { err: err.message }) };
   }
   const noData = smartCache.noDataReason(json);
   if (noData) return { ok: false, reason: 'no_data', err: noData };
@@ -918,10 +921,10 @@ async function auraSetupStatus() {
     serviceEnabled: enabled.ok && enabled.out === 'enabled',
     needsSetup: !serviceUnitExists || !active.ok || active.out !== 'active',
     statusHint: !serviceUnitExists
-      ? 'asusd todavía no está instalado/configurado en systemd.'
+      ? M('asusd_missing')
       : (!active.ok || active.out !== 'active')
-          ? 'asusd existe pero no está corriendo.'
-          : 'asusd está activo.',
+          ? M('asusd_stopped')
+          : M('asusd_active'),
   };
 }
 
@@ -1044,7 +1047,7 @@ async function startMusicMode(baseState, rawOptions) {
   const monitor = resolveDefaultSink();
   const capture = pickAudioCapture(monitor);
   if (!capture) {
-    return { ok: false, err: 'No encontré pw-record, pw-cat ni parec para capturar el audio del sistema.' };
+    return { ok: false, err: M('audio_capture_missing') };
   }
   let proc = null;
   try {
@@ -1273,7 +1276,7 @@ ipcMain.handle('reinstall-app', async () => {
   // (diálogo nativo explícito; es la única acción que ejecuta el repo como root).
   const sys = await installSystemIntegration();
   if (sys.cancelled) return { ...res, systemSkipped: true };
-  return sys.ok ? res : { ok: false, err: `Integración de sistema: ${sys.err || sys.out}`, out: res.out };
+  return sys.ok ? res : { ok: false, err: M('system_integration', { err: sys.err || sys.out }), out: res.out };
 });
 
 ipcMain.handle('uninstall-app', async (_e, { purge } = {}) => {
@@ -1614,12 +1617,12 @@ ipcMain.handle('set-power-control', async (_e, payload) => {
     if (!payload || payload[key] === undefined) continue;
     const v = payload[key];
     if (typeof v !== 'number' || !Number.isFinite(v)) {
-      return { ok: false, err: `Valor inválido para ${key}: se esperaba un número.` };
+      return { ok: false, err: M('power_value_invalid', { key }) };
     }
     changes[key] = Math.round(v);
   }
   if (!Object.keys(changes).length) {
-    return { ok: false, err: 'No hay valores válidos para aplicar.' };
+    return { ok: false, err: M('power_no_values') };
   }
 
   // Verificar que los scripts existan antes de llamar al módulo Python.
@@ -1735,7 +1738,7 @@ ipcMain.handle('set-thermal-guardian', async (_e, { enabled, cpuCeiling, gpuCeil
   const cpu = Math.max(70, Math.min(100, Math.round(Number(cpuCeiling) || defCpu)));
   const gpu = Math.max(70, Math.min(87, Math.round(Number(gpuCeiling || ceiling) || defGpu)));
   const argv = priv.guardianArgs({ enabled: !!enabled, mode: guardianMode, cpu, gpu, dry: !!dry });
-  if (!argv) return { ok: false, err: 'Parámetros del guardián inválidos.' };
+  if (!argv) return { ok: false, err: M('guardian_params_invalid') };
   // rog-ctl.sh escribe el override.conf, recarga systemd y habilita/deshabilita.
   const res = await runPriv('rog-ctl.sh', argv, 30000);
   if (!res.ok) return { ok: false, err: res.err, needsInstall: res.needsInstall };
