@@ -12,6 +12,7 @@ import socket
 import subprocess
 from pathlib import Path
 
+from . import rgb_devices
 from .cached import Cached
 from .config import CONFIG_DIR, backup_corrupt, write_atomic
 
@@ -115,13 +116,6 @@ OPENRGB_CANDIDATES = [
     str(Path.home() / ".local/share/flatpak/exports/bin/org.openrgb.OpenRGB"),
     "/usr/bin/openrgb",
 ]
-
-# Known RGB peripherals that OpenRGB does NOT support (VID:PID detection in
-# /sys/class/hidraw; read-only sysfs, never writes to the device).
-KNOWN_PERIPHERALS = {
-    ("258A", "010C"): ("Unsupported Sinowealth RGB keyboard", "cable"),
-    ("3554", "FA09"): ("Unsupported Sinowealth RGB keyboard", "dongle 2.4G"),
-}
 
 DEFAULTS = {
     "apply_on_startup": False,
@@ -556,32 +550,16 @@ class AuraManager:
                 return level
         return None
 
-    @staticmethod
-    def _detect_peripherals() -> list[dict]:
-        """Connected RGB peripherals (read-only sysfs, opens nothing)."""
-        found: dict[str, dict] = {}
-        for uevent in Path("/sys/class/hidraw").glob("hidraw*/device/uevent"):
-            try:
-                text = uevent.read_text()
-            except OSError:
-                continue
-            match = re.search(r"HID_ID=\w+:0000(\w{4}):0000(\w{4})", text)
-            if not match:
-                continue
-            key = (match.group(1).upper(), match.group(2).upper())
-            info = KNOWN_PERIPHERALS.get(key)
-            if not info:
-                continue
-            name, link = info
-            found[f"{name}|{link}"] = {
-                "name": name,
-                "link": link,
-                "vid_pid": f"{key[0].lower()}:{key[1].lower()}",
-                "hidraw": uevent.parent.parent.name,
-                "supported": False,
-                "note": "detected — custom protocol under analysis (no control yet)",
-            }
-        return sorted(found.values(), key=lambda d: d["name"])
+    def _detect_peripherals(self) -> list[dict]:
+        """External RGB keyboards and mice (read-only sysfs, opens nothing).
+
+        Generic: by bus, vendor family and HID interfaces, never by model. When
+        OpenRGB's SDK server runs, its controller list marks what it controls.
+        """
+        controllers = None
+        if self.openrgb and self._openrgb_sdk_available():
+            controllers = rgb_devices.openrgb_controllers()
+        return rgb_devices.detect(controllers=controllers)
 
     @staticmethod
     def _openrgb_sdk_available() -> bool:

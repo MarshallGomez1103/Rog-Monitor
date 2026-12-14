@@ -10,6 +10,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -289,14 +290,19 @@ class MainModes(unittest.TestCase):
         self.assertEqual(len(list(self.FakeApp.snapshots)), 4)
 
     def test_json_stream_primes_readers_and_paces_with_interval(self):
+        # time.sleep is patched process-wide, so a background thread left by another
+        # test can add its own calls; keep only the ones made by this thread.
+        main = threading.get_ident()
+        mine = []
+        self.sleep.side_effect = lambda secs: mine.append(secs) if threading.get_ident() == main else None
         self.FakeApp.snapshots = iter(['{"n": 0}', KeyboardInterrupt()])
         run_main(["--json-stream", "--interval", "4"])
         app = self.FakeApp.instances[0]
         app.procs.read.assert_called_once_with()
         app.rapl.read_watts.assert_called_once_with()
-        self.assertEqual(self.sleep.call_args_list[0], mock.call(0.5))
-        pacing = self.sleep.call_args_list[1].args[0]
-        self.assertTrue(0.0 <= pacing <= 4.0)
+        self.assertEqual(mine[0], 0.5)
+        pacing = mine[1]
+        self.assertTrue(0.0 <= pacing <= 4.0, pacing)
 
     def test_json_takes_precedence_over_once(self):
         self.FakeApp.snapshots = iter(['{"x": 1}'])

@@ -110,7 +110,7 @@ class AuraCase(unittest.TestCase):
             mock.patch.object(aura.shutil, "which", which),
             mock.patch.object(aura.subprocess, "run", _no_real_exec),
             mock.patch.object(aura.subprocess, "Popen", _no_real_exec),
-            mock.patch.object(aura.AuraManager, "_detect_peripherals", staticmethod(lambda: [])),
+            mock.patch.object(aura.AuraManager, "_detect_peripherals", lambda self: []),
             mock.patch.object(aura.AuraManager, "_openrgb_sdk_available", staticmethod(lambda: False)),
             mock.patch.dict(aura._CAPS_CACHE, {}, clear=True),
         ]
@@ -793,27 +793,20 @@ class Peripherals(unittest.TestCase):
             self.assertEqual(sock.addr, ("127.0.0.1", 6742))
             self.assertTrue(sock.closed)
 
-    def test_detect_known_peripherals_from_fake_sysfs(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d) / "hidraw"
-            entries = {
-                "hidraw0": "DRIVER=hid\nHID_ID=0003:0000258A:0000010C\n",   # conocido (cable)
-                "hidraw1": "HID_ID=0003:00003554:0000FA09\n",                # conocido (dongle)
-                "hidraw2": "HID_ID=0003:00001234:00005678\n",                # desconocido
-                "hidraw3": "sin hid id\n",
-            }
-            for name, text in entries.items():
-                (root / name / "device").mkdir(parents=True)
-                (root / name / "device" / "uevent").write_text(text)
-            (root / "hidraw4" / "device").mkdir(parents=True)  # uevent ausente
-            with mock.patch.object(aura, "Path", lambda p: root if p == "/sys/class/hidraw" else Path(p)):
-                found = aura.AuraManager._detect_peripherals()
-        found.sort(key=lambda f: f["vid_pid"])  # mismo nombre: el orden de glob no es estable
-        self.assertEqual([(f["link"], f["vid_pid"], f["hidraw"], f["supported"]) for f in found], [
-            ("cable", "258a:010c", "hidraw0", False),
-            ("dongle 2.4G", "3554:fa09", "hidraw1", False),
-        ])
-        self.assertTrue(all(f["name"] == "Unsupported Sinowealth RGB keyboard" for f in found))
+    def test_peripherals_use_the_generic_detector_and_openrgb_only_when_running(self):
+        mgr = aura.AuraManager.__new__(aura.AuraManager)
+        mgr.openrgb = None
+        with mock.patch.object(aura.rgb_devices, "detect", return_value=["x"]) as det, \
+                mock.patch.object(aura.rgb_devices, "openrgb_controllers") as ctl:
+            self.assertEqual(mgr._detect_peripherals(), ["x"])
+            ctl.assert_not_called()
+            det.assert_called_once_with(controllers=None)
+        mgr.openrgb = "/usr/bin/openrgb"
+        with mock.patch.object(aura.AuraManager, "_openrgb_sdk_available", staticmethod(lambda: True)), \
+                mock.patch.object(aura.rgb_devices, "openrgb_controllers", return_value=[{"name": "k"}]), \
+                mock.patch.object(aura.rgb_devices, "detect", return_value=[]) as det:
+            mgr._detect_peripherals()
+            det.assert_called_once_with(controllers=[{"name": "k"}])
 
 
 # ----------------------------------------------------------------------- CLI
