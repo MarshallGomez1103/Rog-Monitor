@@ -1405,9 +1405,11 @@ ipcMain.handle('list-displays', () => {
   const all = screen.getAllDisplays();
   const pick = overlayWin.pickDisplay(all, overlayCfg, primaryId);
   // offset limits for the editor (measured card size, or the default one)
-  const offsetRange = pick ? overlayWin.offsetRange(pick.display.bounds, overlayWin.fitSize(overlayFitSize), overlayCfg.corner) : null;
+  const size = overlayWin.fitSize(overlayFitSize);
+  const offsetRange = pick ? overlayWin.offsetRange(pick.display.bounds, size, overlayCfg.corner) : null;
+  const placement = pick ? overlayWin.placement(pick.display.bounds, size, overlayCfg.corner) : null;
   return { ok: true, displays: overlayWin.displaySummary(all, primaryId), current: overlayCfg,
-    active: pick && pick.index, fallback: !!(pick && pick.fallback), mode: overlayMode(), offsetRange };
+    active: pick && pick.index, fallback: !!(pick && pick.fallback), mode: overlayMode(), offsetRange, placement };
 });
 
 ipcMain.handle('set-overlay', (_e, cfg) => {

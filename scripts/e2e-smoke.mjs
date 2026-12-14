@@ -245,6 +245,21 @@ try {
       check('overlay: focus stays on an order button', /^ov-mv-gpu-/.test(await ev(`document.activeElement && document.activeElement.id`)));
       await click('#ov-mv-gpu-down'); // restore
       await waitFor(async () => (await rowsOf()) === before, 2000, 80);
+      // placement map: a real mouse drag on the box changes the offset fields and the box follows
+      const box = await waitFor(() => ev(`(() => { const b = document.getElementById('ov-place-box'); const m = document.getElementById('ov-place-map');
+        if (!b || m.classList.contains('hidden')) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; })()`), 3000, 100);
+      if (check('overlay: the placement map shows the monitor and the box', !!box)) {
+        const x0 = await ev(`document.getElementById('overlay-offset-x').value`);
+        const mouse = (type, x, y) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+        await mouse('mousePressed', box.x, box.y);
+        for (let i = 1; i <= 5; i++) await mouse('mouseMoved', box.x - i * 6, box.y + i * 3);
+        await mouse('mouseReleased', box.x - 30, box.y + 15);
+        const x1 = await waitFor(async () => { const v = await ev(`document.getElementById('overlay-offset-x').value`); return v !== x0 && v; }, 2000, 80);
+        check('overlay: dragging the box moves the overlay', !!x1 && Number(x1) < Number(x0), `${x0} -> ${x1}`);
+        const shotO = await cdp('Page.captureScreenshot', { format: 'png' });
+        writeFileSync(path.join(OUT, 'e2e-overlay-place.png'), Buffer.from(shotO.data, 'base64'));
+        await click('#overlay-offset-reset');
+      }
     }
     if (opened) {
       await click(m.close);

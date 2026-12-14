@@ -150,3 +150,46 @@ test('STRINGS: cada clave nueva tiene los 8 idiomas, sin vacíos', () => {
     'overlay.notice_compat_on', 'overlay.monitor_n', 'overlay.primary', 'overlay.row_disk', 'overlay.row_bat',
     'overlay.offset_range', 'overlay.offset_reset']) assert.ok(P.STRINGS[k], k);
 });
+
+// ---- placement map (drag the overlay with the mouse) ----
+{
+  const PLACE = { width: 1920, height: 1080, size: { width: 220, height: 120 }, base: { x: 1682, y: 18 } };
+  const RANGE = { x: [-1682, 18], y: [-18, 942] };
+
+  test('placement map: the monitor fits the map and the box sits at the anchor plus the offset', () => {
+    const v = P.mapView(PLACE, { x: 0, y: 0 }, RANGE);
+    assert.strictEqual(v.width, 280);
+    assert.strictEqual(v.height, 158);
+    assert.strictEqual(v.box.left, Math.round(1682 * v.scale));
+    assert.strictEqual(v.box.top, Math.round(18 * v.scale));
+    const moved = P.mapView(PLACE, { x: -100, y: 50 }, RANGE);
+    assert.ok(moved.box.left < v.box.left && moved.box.top > v.box.top);
+  });
+
+  test('placement map: nothing usable from main gives no map', () => {
+    assert.strictEqual(P.mapView(null, { x: 0, y: 0 }, RANGE), null);
+    assert.strictEqual(P.mapView({ width: 0, height: 1080, size: { width: 1, height: 1 }, base: { x: 0, y: 0 } }, {}, null), null);
+  });
+
+  test('placement map: a drag scales map pixels to screen pixels and stays on the monitor', () => {
+    const v = P.mapView(PLACE, {}, RANGE);
+    const o = P.dragOffset({ x: 0, y: 0 }, -28, 14, v.scale, RANGE);
+    assert.deepStrictEqual(o, { x: Math.round(-28 / v.scale), y: Math.round(14 / v.scale) });
+    assert.deepStrictEqual(P.dragOffset({ x: 0, y: 0 }, -5000, -5000, v.scale, RANGE), { x: -1682, y: -18 });
+    assert.deepStrictEqual(P.dragOffset({ x: 0, y: 0 }, 5000, 5000, v.scale, RANGE), { x: 18, y: 942 });
+  });
+
+  test('placement map: a click on the empty map centres the box there', () => {
+    const v = P.mapView(PLACE, {}, RANGE);
+    const o = P.offsetAt(PLACE, 960 * v.scale, 540 * v.scale, v.scale, RANGE);
+    // centre of the monitor: x = 960 - 110 - 1682, y = 540 - 60 - 18
+    assert.deepStrictEqual(o, { x: 960 - 110 - 1682, y: 540 - 60 - 18 });
+  });
+
+  test('placement map: arrow keys move 10 px, 50 with Shift, other keys do nothing', () => {
+    assert.deepStrictEqual(P.nudgeOffset({ x: 0, y: 0 }, 'ArrowLeft', false, RANGE), { x: -10, y: 0 });
+    assert.deepStrictEqual(P.nudgeOffset({ x: 0, y: 0 }, 'ArrowDown', true, RANGE), { x: 0, y: 50 });
+    assert.deepStrictEqual(P.nudgeOffset({ x: 10, y: 0 }, 'ArrowRight', true, RANGE), { x: 18, y: 0 });
+    assert.strictEqual(P.nudgeOffset({ x: 0, y: 0 }, 'Enter', false, RANGE), null);
+  });
+}

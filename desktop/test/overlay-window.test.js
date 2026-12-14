@@ -165,3 +165,10 @@ test('relaunchArgs: añade o quita la bandera sin tocar los demás argumentos', 
   assert.deepStrictEqual(W.relaunchArgs(['.', '--ozone-platform=x11', '--minimized'], false), ['.', '--minimized']);
   assert.deepStrictEqual(W.relaunchArgs(undefined, false), []);
 });
+
+test('placement: monitor size, overlay size and the anchor position relative to the monitor', () => {
+  const b = { x: 1920, y: 0, width: 1920, height: 1080 };
+  assert.deepStrictEqual(W.placement(b, { width: 220, height: 120 }, 'top-right'),
+    { width: 1920, height: 1080, size: { width: 220, height: 120 }, base: { x: 1682, y: 18 } });
+  assert.deepStrictEqual(W.offsetRange(b, { width: 220, height: 120 }, 'top-right'), { x: [-1682, 18], y: [-18, 942] });
+});

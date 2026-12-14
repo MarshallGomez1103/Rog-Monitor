@@ -75,6 +75,68 @@
     return t('overlay.offset_range', { x0: l.x.min, x1: l.x.max, y0: l.y.min, y1: l.y.max });
   }
 
+  // ---- placement map: the monitor drawn small, the overlay as a box you drag ----
+  // place = list-displays' placement { width, height, size: { width, height }, base: { x, y } }.
+  const MAP_W = 280;
+  const MAP_H = 170;
+  const NUDGE = 10;
+  const NUDGE_BIG = 50;
+
+  function validPlace(place) {
+    const n = (v) => Number.isFinite(Number(v));
+    return !!(place && n(place.width) && n(place.height) && place.width > 0 && place.height > 0
+      && place.size && n(place.size.width) && n(place.size.height) && place.base && n(place.base.x) && n(place.base.y));
+  }
+
+  // Sizes and box position in map pixels for an offset; null when main sent nothing usable.
+  function mapView(place, offset, range, maxW = MAP_W, maxH = MAP_H) {
+    if (!validPlace(place)) return null;
+    const scale = Math.min(maxW / place.width, maxH / place.height);
+    const o = { x: clampOffset(offset && offset.x, range, 'x'), y: clampOffset(offset && offset.y, range, 'y') };
+    const fit = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+    const x = fit(place.base.x + o.x, 0, place.width - place.size.width);
+    const y = fit(place.base.y + o.y, 0, place.height - place.size.height);
+    return {
+      scale,
+      width: Math.round(place.width * scale),
+      height: Math.round(place.height * scale),
+      box: {
+        left: Math.round(x * scale), top: Math.round(y * scale),
+        width: Math.max(6, Math.round(place.size.width * scale)), height: Math.max(4, Math.round(place.size.height * scale)),
+      },
+      offset: o,
+    };
+  }
+
+  // Offset after dragging the box by (dx, dy) map pixels from where the drag started.
+  function dragOffset(start, dx, dy, scale, range) {
+    const k = scale > 0 ? scale : 1;
+    return {
+      x: clampOffset((Number(start && start.x) || 0) + dx / k, range, 'x'),
+      y: clampOffset((Number(start && start.y) || 0) + dy / k, range, 'y'),
+    };
+  }
+
+  // Offset that puts the box's centre on a point of the map (a click on the empty map).
+  function offsetAt(place, px, py, scale, range) {
+    if (!validPlace(place) || !(scale > 0)) return { x: 0, y: 0 };
+    return {
+      x: clampOffset(px / scale - place.size.width / 2 - place.base.x, range, 'x'),
+      y: clampOffset(py / scale - place.size.height / 2 - place.base.y, range, 'y'),
+    };
+  }
+
+  // Arrow keys move the box 10 px (50 with Shift); null for any other key.
+  function nudgeOffset(offset, key, shift, range) {
+    const step = shift ? NUDGE_BIG : NUDGE;
+    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[key];
+    if (!d) return null;
+    return {
+      x: clampOffset((Number(offset && offset.x) || 0) + d[0], range, 'x'),
+      y: clampOffset((Number(offset && offset.y) || 0) + d[1], range, 'y'),
+    };
+  }
+
   function parse(json) {
     try { return normalize(JSON.parse(json)); } catch (_) { return defaults(); }
   }
@@ -154,6 +216,9 @@
     'overlay.row_low1': { es: '1% low', en: '1% low', fr: '1 % low', it: '1% low', pt: '1% low', zh: '1% low', ja: '1% low', ko: '1% low' },
     'overlay.row_bat': { es: 'batería', en: 'battery', fr: 'batterie', it: 'batteria', pt: 'bateria', zh: '电池', ja: 'バッテリー', ko: '배터리' },
     'overlay.offset_range': { es: 'Con este monitor y anclaje cabe entre X {x0}…{x1} px e Y {y0}…{y1} px; fuera de eso se ajusta al borde.', en: 'With this monitor and anchor it fits between X {x0}…{x1} px and Y {y0}…{y1} px; beyond that it is held at the edge.', fr: "Avec cet écran et cet ancrage, il tient entre X {x0}…{x1} px et Y {y0}…{y1} px ; au-delà, il reste collé au bord.", it: "Con questo monitor e ancoraggio sta tra X {x0}…{x1} px e Y {y0}…{y1} px; oltre resta sul bordo.", pt: 'Com este monitor e âncora cabe entre X {x0}…{x1} px e Y {y0}…{y1} px; para lá disso fica encostado à borda.', zh: '在此显示器和锚点下可在 X {x0}…{x1} px、Y {y0}…{y1} px 之间；超出时停在屏幕边缘。', ja: 'このモニターと基準位置では X {x0}…{x1} px、Y {y0}…{y1} px の範囲に収まります。それを超えると画面の端で止まります。', ko: '이 모니터와 기준 위치에서는 X {x0}…{x1} px, Y {y0}…{y1} px 사이에 들어갑니다. 그 밖으로는 화면 가장자리에 붙습니다.' },
+    'overlay.place_title': { es: 'Arrástralo a donde lo quieras en el monitor', en: 'Drag it wherever you want on the monitor', fr: "Faites-le glisser où vous voulez sur l'écran", it: 'Trascinalo dove vuoi sul monitor', pt: 'Arrasta-o para onde quiseres no monitor', zh: '拖动到显示器上的任意位置', ja: 'モニター上の好きな位置にドラッグ', ko: '모니터에서 원하는 곳으로 끌어 놓으세요' },
+    'overlay.place_label': { es: 'Posición del overlay: X {x} px, Y {y} px desde el anclaje. Flechas para moverlo, con Shift en pasos grandes.', en: 'Overlay position: X {x} px, Y {y} px from the anchor. Arrow keys move it, with Shift in big steps.', fr: "Position de l'overlay : X {x} px, Y {y} px depuis l'ancrage. Les flèches le déplacent, avec Maj par grands pas.", it: "Posizione dell'overlay: X {x} px, Y {y} px dall'ancoraggio. Le frecce lo spostano, con Maiusc a passi grandi.", pt: 'Posição do overlay: X {x} px, Y {y} px a partir da âncora. As setas movem-no, com Shift em passos grandes.', zh: '悬浮窗位置：距锚点 X {x} px、Y {y} px。用方向键移动，按住 Shift 移动更多。', ja: 'オーバーレイの位置：基準位置から X {x} px、Y {y} px。矢印キーで移動、Shift で大きく移動。', ko: '오버레이 위치: 기준 위치에서 X {x} px, Y {y} px. 화살표 키로 이동하고 Shift를 누르면 크게 이동합니다.' },
+    'overlay.place_none': { es: 'El mapa aparece cuando el overlay sabe en qué monitor está.', en: 'The map appears once the overlay knows which monitor it is on.', fr: "La carte apparaît dès que l'overlay sait sur quel écran il se trouve.", it: "La mappa compare quando l'overlay sa su quale monitor si trova.", pt: 'O mapa aparece quando o overlay sabe em que monitor está.', zh: '悬浮窗确定所在显示器后会显示此图。', ja: 'オーバーレイが表示先のモニターを認識すると表示されます。', ko: '오버레이가 어느 모니터에 있는지 알면 지도가 나타납니다.' },
     'overlay.offset_reset': { es: 'Volver al anclaje', en: 'Back to the anchor', fr: "Revenir à l'ancrage", it: "Torna all'ancoraggio", pt: 'Voltar à âncora', zh: '回到锚点', ja: '基準位置に戻す', ko: '기준 위치로 되돌리기' },
     'overlay.row_fans': { es: 'ventiladores (RPM de ASUS)', en: 'fans (ASUS RPM)', fr: 'ventilateurs (tr/min ASUS)', it: 'ventole (RPM ASUS)', pt: 'ventoinhas (RPM da ASUS)', zh: '风扇（ASUS 转速）', ja: 'ファン（ASUS 回転数）', ko: '팬 (ASUS RPM)' },
     'overlay.no_mangohud': { es: 'MangoHud no está instalado: el modo juego y los FPS no están disponibles.', en: 'MangoHud is not installed: game mode and FPS are not available.', fr: "MangoHud n'est pas installé : le mode jeu et les FPS ne sont pas disponibles.", it: 'MangoHud non è installato: modalità gioco e FPS non disponibili.', pt: 'O MangoHud não está instalado: o modo jogo e os FPS não estão disponíveis.', zh: '未安装 MangoHud：游戏模式和 FPS 不可用。', ja: 'MangoHud がインストールされていないため、ゲームモードと FPS は使えません。', ko: 'MangoHud가 설치되어 있지 않아 게임 모드와 FPS를 사용할 수 없습니다.' },
@@ -167,7 +232,7 @@
   if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(STRINGS);
 
   const api = { ANCHORS, OFFSET_MAX, VERSION, STRINGS, defaults, normalize, parse, monitorOptions, notice, noticeView, missingText,
-    isToggleShortcut, clampOffset, offsetLimits, offsetRangeText };
+    isToggleShortcut, clampOffset, offsetLimits, offsetRangeText, mapView, dragOffset, offsetAt, nudgeOffset };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.RogOverlayPrefs = api;
 })(typeof window !== 'undefined' ? window : null);

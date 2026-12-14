@@ -152,7 +152,9 @@ The standout features that make ROG Monitor unique.
   and each reading on its own: CPU/GPU usage, temperature, watts and clock, RAM, VRAM, FPS and
   its 1% low (via the MangoHud log; the 1% low is off by default), fans, disk read/write and
   battery % / W. No extra timer or IPC per tick.
-  **Missing:** mouse-drag placement (only offset fields), game mode does not mirror the row
+  **Done (unreleased):** placement by dragging the overlay on a small map of the monitor in
+  the editor (or clicking where it should go, or the arrow keys; Shift moves in big steps),
+  in Electron and Tauri. **Missing:** game mode does not mirror the row
   order, disk, battery or the 1% low (MangoHud has no equivalent we can drive safely), and a real test on
   KDE Wayland over a fullscreen game (not verified yet — native Wayland ignores positioning;
   the XWayland compatibility mode honours it, see ADR-0007). Must stay lightweight.

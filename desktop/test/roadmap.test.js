@@ -284,18 +284,20 @@ test('overlay y benchmarks siguen PARCIALES con su lista de lo que falta; Path T
   assert.strictEqual(bm.mark, '~');
   assert.match(ov.text, /\*partial\*/);
   assert.match(bm.text, /\*partial\*/);
-  // done: skins, order, preview, offset and the new metrics; missing: dragging and KDE Wayland
+  // done: skins, order, preview, offset, the new metrics and dragging; missing: KDE Wayland
   assert.match(ov.text, /Done:[^]*3 skins[^]*row order[^]*live preview[^]*Missing:/);
   assert.match(ov.text, /Done:[^]*disk read\/write and battery[^]*Missing:/);
   assert.ok(!/Missing:[^]*CPU-usage/.test(ov.text), 'CPU usage already exists: it cannot stay under "Missing"');
-  assert.match(ov.text, /Missing:[^]*mouse-drag/);
+  assert.match(ov.text, /Done \(unreleased\):[^]*dragging[^]*Missing:/);
+  assert.ok(!/Missing:[^]*drag/.test(ov.text), 'dragging is done: it cannot stay under "Missing"');
   assert.match(ov.text, /Missing:[^]*KDE Wayland/);
   assert.match(bm.text, /Missing:[^]*Path Tracing/);
   assert.ok(bm.text.indexOf('Path Tracing') > bm.text.indexOf('Missing'), 'Path Tracing solo bajo «Missing»');
   const jsOv = findTodo(/^Customizable overlay$/)[0].points[0];
   assert.match(jsOv.en, /done:[^]*3 skins[^]*row order[^]*live preview[^]*Missing:/);
   assert.ok(!/Missing:[^]*CPU usage/i.test(jsOv.en), 'app: CPU usage already exists');
-  assert.match(jsOv.en, /Missing:[^]*mouse-drag/);
+  assert.match(jsOv.en, /dragging[^]*Missing:/);
+  assert.ok(!/Missing:[^]*drag/.test(jsOv.en), 'app: dragging is done');
   assert.match(jsOv.en, /Missing:[^]*KDE Wayland/);
   for (const l of LANGS) assert.ok(/KDE Wayland/.test(jsOv[l]), `overlay.${l}: KDE Wayland`);
   const jsBm = findTodo(/^Serious benchmarks/)[0];

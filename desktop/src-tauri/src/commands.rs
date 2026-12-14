@@ -809,8 +809,12 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             let (list, primary) = app::displays(&app);
             let cfg = st.overlay_cfg.lock().unwrap().clone();
             let pick = overlay::pick_display(&list, &cfg, primary);
+            let size = overlay::fit_size(st.overlay_fit.lock().unwrap().as_ref());
+            let range = pick.as_ref().map(|p| overlay::offset_range(&p.0, size, &cfg.corner)).unwrap_or(Value::Null);
+            let place = pick.as_ref().map(|p| overlay::placement(&p.0, size, &cfg.corner)).unwrap_or(Value::Null);
             json!({"ok": true, "displays": overlay::display_summary(&list, primary), "current": cfg,
-                "active": pick.as_ref().map(|p| json!(p.1)).unwrap_or(Value::Null), "fallback": pick.is_some_and(|p| p.2), "mode": st.overlay_mode()})
+                "active": pick.as_ref().map(|p| json!(p.1)).unwrap_or(Value::Null), "fallback": pick.is_some_and(|p| p.2), "mode": st.overlay_mode(),
+                "offsetRange": range, "placement": place})
         }
         "set-overlay" => {
             let next = {

@@ -220,6 +220,27 @@ pub fn overlay_position(b: &Display, size: (f64, f64), anchor: &str, offset: (f6
     (clamp((x + offset.0).round(), b.x, b.x + b.width - w), clamp((y + offset.1).round(), b.y, b.y + b.height - h))
 }
 
+/// Offset allowed from the anchor so the card fits on the monitor:
+/// {"x": [min, max], "y": [min, max]} in DIP, bounded to ±OFFSET_MAX (same as overlay-window.js).
+pub fn offset_range(b: &Display, size: (f64, f64), anchor: &str) -> Value {
+    let (w, h) = size;
+    let base = overlay_position(b, size, anchor, (0.0, 0.0));
+    let span = |lo: f64, hi: f64| {
+        let r = (clamp(lo, -OFFSET_MAX, OFFSET_MAX), clamp(hi, -OFFSET_MAX, OFFSET_MAX));
+        if r.0 > r.1 { (0.0, 0.0) } else { r }
+    };
+    let x = span(b.x - base.0, b.x + b.width - w - base.0);
+    let y = span(b.y - base.1, b.y + b.height - h - base.1);
+    json!({"x": [x.0, x.1], "y": [y.0, y.1]})
+}
+
+/// What the editor's placement map needs, relative to the monitor's top-left corner (DIP).
+pub fn placement(b: &Display, size: (f64, f64), anchor: &str) -> Value {
+    let base = overlay_position(b, size, anchor, (0.0, 0.0));
+    json!({"width": b.width, "height": b.height, "size": {"width": size.0, "height": size.1},
+        "base": {"x": base.0 - b.x, "y": base.1 - b.y}})
+}
+
 /// Measured size of the overlay card, bounded; without a valid value, the default.
 pub fn fit_size(req: Option<&Value>) -> (f64, f64) {
     let w = req.and_then(|r| r.get("width")).and_then(Value::as_f64);
@@ -448,6 +469,17 @@ mod tests {
         assert_eq!(c2.monitor, None);
         let c3 = normalize_cfg(&json!({"monitor": -1}), &OverlayCfg { monitor: Some(2), ..prev });
         assert_eq!(c3.monitor, Some(2));
+    }
+
+    #[test]
+    fn offset_range_and_placement_match_the_js_shell() {
+        let d = Display { id: 1.0, x: 1920.0, y: 0.0, width: 1920.0, height: 1080.0, name: String::new() };
+        let r = offset_range(&d, (220.0, 120.0), "top-right");
+        assert_eq!(r, json!({"x": [-1682.0, 18.0], "y": [-18.0, 942.0]}));
+        let p = placement(&d, (220.0, 120.0), "top-right");
+        assert_eq!(p, json!({"width": 1920.0, "height": 1080.0, "size": {"width": 220.0, "height": 120.0}, "base": {"x": 1682.0, "y": 18.0}}));
+        let big = offset_range(&d, (4000.0, 120.0), "top-left");
+        assert_eq!(big["x"], json!([0.0, 0.0]));
     }
 
     #[test]
