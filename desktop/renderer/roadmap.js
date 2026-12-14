@@ -2047,40 +2047,6 @@ const ROADMAP_TODO = [
       },
       {
         title: {
-          es: 'Perfiles por juego / aplicación',
-          en: 'Per-game / per-app profiles',
-          fr: 'Profils par jeu / application',
-          it: 'Profili per gioco / applicazione',
-          pt: 'Perfis por jogo / aplicativo',
-          zh: '按游戏/应用的配置',
-          ja: 'ゲーム / アプリ別プロファイル',
-          ko: '게임 / 앱별 프로필',
-        },
-        points: [
-          {
-            es: 'Al abrir un juego, aplicar automáticamente poder + curva de ventilador + RGB + overlay',
-            en: 'On game launch, auto-apply power + fan curve + RGB + overlay',
-            fr: 'Au lancement d\'un jeu, appliquer auto. puissance + courbe ventilo + RGB + overlay',
-            it: 'All\'avvio del gioco, applicare auto. potenza + curva ventola + RGB + overlay',
-            pt: 'Ao abrir o jogo, aplicar auto. potência + curva de ventoinha + RGB + overlay',
-            zh: '游戏启动时自动应用功耗 + 风扇曲线 + RGB + 叠加层',
-            ja: 'ゲーム起動時に電力 + ファンカーブ + RGB + オーバーレイを自動適用',
-            ko: '게임 실행 시 전력 + 팬 커브 + RGB + 오버레이 자동 적용',
-          },
-          {
-            es: 'Detección por proceso / GameMode / MangoHud — nadie más junta los cuatro (base: game_session.py)',
-            en: 'Detect via process / GameMode / MangoHud — nobody bundles all four (base: game_session.py)',
-            fr: 'Détection via processus / GameMode / MangoHud — personne ne regroupe les quatre (base : game_session.py)',
-            it: 'Rilevamento via processo / GameMode / MangoHud — nessuno mette insieme i quattro (base: game_session.py)',
-            pt: 'Detecção via processo / GameMode / MangoHud — ninguém junta os quatro (base: game_session.py)',
-            zh: '通过进程 / GameMode / MangoHud 检测 — 无人整合这四者（基础：game_session.py）',
-            ja: 'プロセス / GameMode / MangoHud で検出 — 4 つすべてを束ねるのは唯一（基盤: game_session.py）',
-            ko: '프로세스 / GameMode / MangoHud로 감지 — 넷을 모두 묶는 곳은 없음(기반: game_session.py)',
-          },
-        ],
-      },
-      {
-        title: {
           es: 'Benchmarks serios (tortura real)',
           en: 'Serious benchmarks (true torture)',
           fr: 'Benchmarks sérieux (vraie torture)',

@@ -211,7 +211,6 @@ const ALL_DONE_EN = [
 // Ítems de POR HACER (las dos fuentes deben coincidir en estado y en fase P1/P2/P3).
 const TODO_MAP = [
   { id: 'overlay', state: 'partial', phase: 'P1', md: /Customizable overlay/, js: /^Customizable overlay$/ },
-  { id: 'per-game', state: 'todo', phase: 'P1', md: /Per-game \/ per-application profiles/, js: /^Per-game \/ per-app profiles$/ },
   { id: 'benchmarks', state: 'partial', phase: 'P1', md: /Serious benchmarks/, js: /^Serious benchmarks/ },
   { id: 'helper', state: 'partial', phase: 'P1', md: /\*\*Single privileged helper\*\*/, js: /^Single privileged helper$/ },
   { id: 'amd', state: 'partial', phase: 'P2', md: /\*\*AMD\*\*/, js: /^AMD$/ },
@@ -227,6 +226,11 @@ const TODO_MAP = [
   { id: 'windows', state: 'todo', phase: 'P3', md: /\*\*Windows app\*\*/, js: /^Windows app$/ },
   { id: 'macos', state: 'partial', phase: 'P3', md: /\*\*macOS\*\*/, js: /^macOS support$/ },
 ];
+
+test('los perfiles por juego / app ya no están en el roadmap', () => {
+  assert.strictEqual(findTodo(/Per-game/).length, 0);
+  assert.strictEqual(MD.filter((b) => /Per-game/.test(b.text)).length, 0);
+});
 
 for (const it of TODO_MAP) {
   test(`pendiente «${it.id}»: ${it.state} y en ${it.phase} en el .md y en la app`, () => {

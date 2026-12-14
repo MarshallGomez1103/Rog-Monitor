@@ -156,9 +156,6 @@ The standout features that make ROG Monitor unique.
   order, disk, battery or the 1% low (MangoHud has no equivalent we can drive safely), and a real test on
   KDE Wayland over a fullscreen game (not verified yet — native Wayland ignores positioning;
   the XWayland compatibility mode honours it, see ADR-0007). Must stay lightweight.
-* [ ] **Per-game / per-application profiles**: on game launch, auto-apply power +
-  fan curve + RGB + overlay. Detect via process / GameMode / MangoHud — nobody
-  bundles all four. (`game_session.py` is the base.)
 * [~] **Serious benchmarks** — *partial*. **Done (v21):** reproducible CPU and local-GPU
   load tests with recorded conditions, warm-up, repetitions, p50 / p95 / p99, throughput,
   throttle events, fan-cap verdict and export. **Done (unreleased):** a clear per-run verdict
