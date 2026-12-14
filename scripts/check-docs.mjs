@@ -43,8 +43,8 @@ export const RULES = [
   { id: 'readme-requirements', file: 'README', ok: has(/^## Requirements\s*$/m), why: 'falta la sección "## Requirements"' },
   { id: 'readme-req-python-rich', file: 'README', ok: (t) => /Python/.test(t) && /\brich\b/i.test(t), why: 'Requirements debe nombrar Python y rich' },
   { id: 'readme-req-node22', file: 'README', ok: has(/Node(\.js)? 22/), why: 'Requirements debe nombrar Node 22' },
-  { id: 'readme-electron44', file: 'README', ok: has(/Electron 44/), why: 'falta "Electron 44"' },
-  { id: 'readme-no-electron42', file: 'README', ok: lacks(/Electron 42/), why: '"Electron 42" ya no es la versión actual' },
+  { id: 'readme-electron45', file: 'README', ok: has(/Electron 45/), why: 'falta "Electron 45"' },
+  { id: 'readme-no-electron42', file: 'README', ok: lacks(/Electron 4[24]\b/), why: '"Electron 42" o "Electron 44" ya no es la versión actual' },
   { id: 'readme-six-states', file: 'README', ok: (t) => /\bsix widget states\b/i.test(t)
       && ['loading', 'ok', 'empty', 'unsupported', 'error', 'stale'].every((s) => new RegExp(`\\b${s}\\b`, 'i').test(t)),
     why: 'debe decir "six widget states" y nombrar loading/ok/empty/unsupported/error/stale' },

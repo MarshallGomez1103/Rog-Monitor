@@ -27,7 +27,7 @@ background internet calls, and no root access for the main monitoring path.
 | 🛡️ **Safe by design** | No telemetry. Monitoring needs no root. Privileged actions go through an allowlist and root only runs root-owned copies. Every change can be undone ([RECOVERY.md](docs/RECOVERY.md)). |
 | 🔔 **Useful alerts** | CPU/GPU heat, throttling, stopped fans, power spikes, RAM / swap pressure and nearly-full disks — with cooldown and hysteresis, no spam. |
 | 📈 **Honest data** | Every panel has one of six states, and a `NO DATA` notice appears if the backend stops sending samples, so stale numbers are never shown as live ([details](#widget-states-and-no-data)). |
-| 🖥️ **Desktop + terminal** | Electron 44 app with 13 themes in 8 languages, and a lightweight TUI (3 color themes) for SSH or a TTY. |
+| 🖥️ **Desktop + terminal** | Electron 45 app with 13 themes in 8 languages, and a lightweight TUI (3 color themes) for SSH or a TTY. |
 
 What changed recently: [CHANGELOG.md](CHANGELOG.md) · what is next: [roadmap](docs/roadmap.md).
 
@@ -68,7 +68,7 @@ benchmark cards and the `NO DATA` notice) look different in the current app.
   `requirements.txt`). CI runs Python 3.12; the installer does not enforce a
   minimum version. `install.sh` creates the virtual environment for you.
 - **Desktop app (optional):** Node.js 22 and npm to install and run it from a
-  clone (CI uses Node 22). The app uses Electron 44. The terminal UI does not
+  clone (CI uses Node 22). The app uses Electron 45. The terminal UI does not
   need Node.
 - **Optional extras**, each degrading quietly when missing: `asusctl` / `asusd`
   and `asus-armoury` sysfs (power limits, Aura), `supergfxctl` (GPU mode),

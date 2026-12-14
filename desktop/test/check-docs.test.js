@@ -22,7 +22,7 @@ test('los README y CHANGELOG reales pasan el comprobador', () => {
 test('textos vacíos fallan casi todas las reglas y devuelven id + motivo', () => {
   const fails = mod.checkDocs({ README: '', CHANGELOG: '' });
   assert.ok(fails.length >= mod.RULES.length - 10);
-  assert.ok(ids(fails).includes('readme-electron44'));
+  assert.ok(ids(fails).includes('readme-electron45'));
   assert.ok(ids(fails).includes('changelog-current'));
   assert.ok(fails.every((f) => f.id && f.why));
 });
