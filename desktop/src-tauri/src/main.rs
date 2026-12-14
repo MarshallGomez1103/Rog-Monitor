@@ -1,5 +1,8 @@
 //! ROG Monitor — Tauri shell. Replaces desktop/main.js (Electron) with the same renderer and
 //! the same IPC channels; the Python backend does not change.
+// The Windows build leaves out the Linux-only fan, helper and root paths, so some shared
+// helpers have no caller there.
+#![cfg_attr(windows, allow(dead_code, unused_imports))]
 
 mod app;
 mod backend;
@@ -8,6 +11,10 @@ mod ctx;
 mod disk_scan;
 mod disk_usage;
 mod external_rgb;
+#[cfg(unix)]
+mod fans;
+#[cfg(windows)]
+#[path = "fans_windows.rs"]
 mod fans;
 mod helperd;
 mod js;
@@ -17,6 +24,7 @@ mod music_beat;
 mod music_zones;
 mod order;
 mod overlay;
+mod platform;
 mod privb;
 mod procs;
 mod smart;

@@ -8,8 +8,8 @@ background internet calls, and no root access for the main monitoring path.
 > but it is still evolving: expect bugs, rough edges, and fast-moving features.
 > **Linux first**. The terminal UI also runs read-only on Windows (see
 > [Windows (terminal UI)](#windows-terminal-ui)) and macOS (see
-> [macOS (terminal UI)](#macos-terminal-ui)); desktop apps for both are listed
-> in the [roadmap](docs/roadmap.md). The project is tested mostly on ASUS ROG hardware;
+> [macOS (terminal UI)](#macos-terminal-ui)), and an early, unsigned Windows desktop
+> app is built by CI (see [Windows desktop app](#windows-desktop-app-unsigned-early)). The project is tested mostly on ASUS ROG hardware;
 > unsupported machines degrade to read-only instead of guessing. Privileged
 > actions for power, fans, and firmware are designed to be reversible, but use
 > them with care. Bug reports and pull requests are welcome.
@@ -99,6 +99,17 @@ with *Options -> Remote Web Server* turned on (default `http://127.0.0.1:8085`).
 ROG Monitor reads its `data.json` on localhost only; set `ROG_LHM_URL` to change
 the address, or to an empty value to turn it off. Config and history go under
 `%APPDATA%\rog-monitor` and `%LOCALAPPDATA%\rog-monitor`.
+
+### Windows desktop app (unsigned, early)
+
+Every CI run builds the desktop app for Windows with Tauri and keeps it as the
+`rog-monitor-windows` artifact: an installer (`ROG Monitor_<version>_x64-setup.exe`) and
+the plain `rog-monitor.exe`. It is **not signed**, so SmartScreen warns the first time:
+choose *More info -> Run anyway*. It needs Python 3 on `PATH` (with `py -m pip install
+rich`) because the same Python backend reads the hardware, and WebView2, which Windows 10
+and 11 already have. It is the same read-only monitor as the TUI on Windows: fan curves,
+the root helper and the other Linux-only controls are not built into it. Not yet tried on
+a real Windows PC beyond CI's start-up check.
 
 ## macOS (terminal UI)
 

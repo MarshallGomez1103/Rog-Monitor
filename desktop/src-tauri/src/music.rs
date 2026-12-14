@@ -655,8 +655,7 @@ impl Music {
         let child = self.child.lock().unwrap().take();
         if let Some(mut c) = child {
             if let Some(pid) = c.id() {
-                // SAFETY: kill(2) on our own child.
-                unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+                crate::platform::kill(pid as i32, crate::platform::SIGTERM);
             }
             let _ = tokio::time::timeout(std::time::Duration::from_millis(500), c.wait()).await;
         }
@@ -682,8 +681,7 @@ impl Music {
     pub fn kill_now(&self) {
         if let Some(c) = self.child.lock().unwrap().as_ref() {
             if let Some(pid) = c.id() {
-                // SAFETY: kill(2) on our own child on exit.
-                unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+                crate::platform::kill(pid as i32, crate::platform::SIGTERM);
             }
         }
     }
