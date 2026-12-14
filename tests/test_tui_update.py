@@ -251,6 +251,25 @@ class Keys(unittest.TestCase):
             a._start_update_check()
         thread.assert_not_called()
 
+    def test_check_needs_a_terminal(self):
+        a = self.make()
+        env = {k: v for k, v in os.environ.items() if k != "ROG_MONITOR_NO_UPDATE_CHECK"}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(tui_update, "is_checkout", return_value=True), \
+                mock.patch.object(tui_update, "check", return_value=dict(OFFER)), \
+                mock.patch.object(app.threading, "Thread") as thread:
+            with mock.patch.object(app.sys, "stdin") as stdin, mock.patch.object(app.sys, "stdout") as stdout:
+                stdin.isatty.return_value = False
+                stdout.isatty.return_value = True
+                a._start_update_check()
+                thread.assert_not_called()
+                stdin.isatty.return_value = True
+                a._start_update_check()
+            thread.assert_called_once()
+            thread.call_args.kwargs["target"]()
+        a._drain_update_results()
+        self.assertEqual(a.update_offer["sha"], "f" * 40)
+
 
 if __name__ == "__main__":
     unittest.main()

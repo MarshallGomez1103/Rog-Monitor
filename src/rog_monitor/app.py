@@ -402,13 +402,19 @@ class App:
         """git fetch in a daemon thread; the offer shows up on a later tick."""
         if os.environ.get("ROG_MONITOR_NO_UPDATE_CHECK") or not tui_update.is_checkout():
             return
+        # Only a person at a terminal can answer; scripts, pipes and tests never fetch.
+        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            return
+        results = getattr(self, "_update_results", None)
+        if results is None:
+            return
 
         def worker():
             try:
                 info = tui_update.check()
             except Exception:
                 info = None
-            self._update_results.put(("check", info))
+            results.put(("check", info))
 
         threading.Thread(target=worker, name="update-check", daemon=True).start()
 
