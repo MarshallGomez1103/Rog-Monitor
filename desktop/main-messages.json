@@ -29,6 +29,16 @@
   "ja": "上限は 20〜100 の整数にしてください。",
   "ko": "한도는 20에서 100 사이의 정수여야 합니다."
  },
+ "amdgpu_bad_request": {
+  "es": "Petición de GPU AMD no válida: tarjeta, acción o valor fuera de lo permitido.",
+  "en": "Invalid AMD GPU request: the card, action or value is not allowed.",
+  "fr": "Requête GPU AMD invalide : carte, action ou valeur non autorisée.",
+  "it": "Richiesta GPU AMD non valida: scheda, azione o valore non consentiti.",
+  "pt": "Pedido de GPU AMD inválido: placa, ação ou valor não permitido.",
+  "zh": "AMD GPU 请求无效：显卡、操作或数值不被允许。",
+  "ja": "AMD GPU の要求が無効です：カード、操作、値のいずれかが許可されていません。",
+  "ko": "잘못된 AMD GPU 요청: 카드, 작업 또는 값이 허용되지 않습니다."
+ },
  "export_title": {
   "es": "Exportar configuración",
   "en": "Export configuration",

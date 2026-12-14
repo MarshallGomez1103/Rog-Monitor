@@ -10,6 +10,7 @@
 #   rog-ctl.sh guardian --enabled 0|1 --mode protection|gaming --cpu 70..100 --gpu 70..87
 #   rog-ctl.sh smart-summary
 #   rog-ctl.sh smart-json /dev/nvme0n1|/dev/sda
+#   rog-ctl.sh amdgpu power-cap <cardN> <W> | power-cap-reset <cardN> | perf-level <cardN> auto|low|high
 #
 # Nunca llama a supergfxctl.
 set -euo pipefail
@@ -110,7 +111,13 @@ case "$cmd" in
         exec smartctl -j -a "$dev"
         ;;
 
+    amdgpu)
+        # Validated again inside rog-amdgpu.sh (card name, amdgpu driver, card's own range).
+        [[ -x "$LIBEXEC/rog-amdgpu.sh" ]] || die "falta la integración de sistema (scripts/install-system.sh)"
+        exec env -u ROG_DRM_DIR "$LIBEXEC/rog-amdgpu.sh" "$@"
+        ;;
+
     *)
-        die "uso: rog-ctl.sh {fans-restart|battery-limit N|guardian ...|smart-summary|smart-json DEV}"
+        die "uso: rog-ctl.sh {fans-restart|battery-limit N|guardian ...|smart-summary|smart-json DEV|amdgpu ...}"
         ;;
 esac

@@ -231,6 +231,40 @@ class Navigation(unittest.TestCase):
         self.assertEqual(m.confirm["steps"][0]["what"], "gaming_cap_rpm")
         self.assertEqual(m.confirm["steps"][0]["store"]["gaming_cap_rpm"], 2000)
 
+    AMD = {"card": "card1", "name": "Radeon RX 7600S", "power_cap_w": 150, "power_cap_min_w": 60,
+           "power_cap_max_w": 200, "power_cap_default_w": 180, "perf_level": "auto",
+           "perf_levels": ["auto", "low", "high"]}
+
+    def test_amdgpu_rows_only_with_an_amd_card_and_plans_go_through_rog_ctl(self):
+        st = state()
+        keys = [i.key for i in ts.build_items(st, mode_with(linux_env()).view())]
+        self.assertFalse(any(k.startswith("amdgpu.") for k in keys))
+        m = mode_with(linux_env(amdgpu=[dict(self.AMD)]), st)
+        items = {i.key: i for i in ts.build_items(st, m.view())}
+        cap, level = items["amdgpu.cap.card1"], items["amdgpu.level.card1"]
+        self.assertTrue(cap.enabled and level.enabled)
+        self.assertEqual((cap.options[0], cap.options[-1]), (60, 200))
+        self.assertEqual(ts.show_value(cap, 150, lambda k, **a: k), "150 W")
+        go_to(m, st, "amdgpu.cap.card1")
+        m.handle("-", st)
+        m.handle("ENTER", st)
+        self.assertEqual(m.confirm["steps"][0]["run"],
+                         ["/usr/bin/pkexec", ROG_CTL, "amdgpu", "power-cap", "card1", "145"])
+        self.assertEqual(m.confirm["notes"], ["set.amd_reboot"])
+        plan = ts.make_plan(level, "low", m.view(), st)
+        self.assertEqual(plan["steps"][0]["run"], ["/usr/bin/pkexec", ROG_CTL, "amdgpu", "perf-level", "card1", "low"])
+        with self.assertRaises(ValueError):
+            ts.make_plan(level, "manual", m.view(), st)
+
+    def test_amdgpu_rows_need_the_helper_and_linux(self):
+        st = state()
+        items = {i.key: i for i in ts.build_items(st, mode_with(linux_env(amdgpu=[dict(self.AMD)],
+                                                                      helper="set.r_no_helper")).view())}
+        self.assertEqual(items["amdgpu.cap.card1"].reason, "set.r_no_helper")
+        env = {**linux_env(amdgpu=[dict(self.AMD)]), "platform": "windows", "helper": "set.r_readonly"}
+        items = {i.key: i for i in ts.build_items(st, mode_with(env).view())}
+        self.assertEqual(items["amdgpu.level.card1"].reason, "set.r_readonly")
+
     def test_gpu_mode_plan_matches_the_app(self):
         st = state()
         m = mode_with(linux_env(), st)

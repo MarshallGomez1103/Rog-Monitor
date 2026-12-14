@@ -30,7 +30,7 @@ from rich.table import Table
 from rich.text import Text
 from rich.cells import cell_len
 
-from . import osinfo, tui_fanstore as fanstore
+from . import amdgpu_ctl, osinfo, tui_fanstore as fanstore
 
 PPD_BUS = ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
            "org.freedesktop.UPower.PowerProfiles")
@@ -79,11 +79,12 @@ def read_env(hwmon_root: Path | None = None, store_path: Path | None = None,
     plat = platform_name()
     env = {"platform": plat, "busctl": False, "supergfxctl": False, "fan_chip": False,
            "fan_keys": list(fanstore.DEFAULT_FAN_KEYS), "store": None, "store_err": None,
-           "helper": "set.r_readonly"}
+           "helper": "set.r_readonly", "amdgpu": []}
     if plat != "linux":
         return env
     env["busctl"] = bool(which("busctl"))
     env["supergfxctl"] = bool(which("supergfxctl"))
+    env["amdgpu"] = amdgpu_ctl.read_cards()
     env["fan_chip"] = fanstore.curve_chip(hwmon_root) is not None
     env["fan_keys"] = fanstore.fan_keys(hwmon_root)
     try:
@@ -156,6 +157,19 @@ def build_items(state: dict, view: dict) -> list[Item]:
         options.append(mode)
     reason = ro or (None if env["supergfxctl"] and mode else "set.r_no_gfx")
     items.append(Item("gpu.mode", "gpu", "set.gpu_mode", mode, options, reason))
+    # AMD GPU (amdgpu sysfs, CoreCtrl-style): only rows for cards that have the control
+    for card in env.get("amdgpu") or []:
+        name = card.get("name") or card["card"]
+        if amdgpu_ctl.can_cap(card):
+            items.append(Item(f"amdgpu.cap.{card['card']}", "gpu", "set.amd_cap", card["power_cap_w"],
+                              amdgpu_ctl.cap_options(card), ro or env["helper"], label_args={"card": name}))
+        if amdgpu_ctl.can_set_level(card):
+            level = card["perf_level"]
+            options = list(amdgpu_ctl.PERF_LEVELS)
+            if level not in options:
+                options.append(level)  # "manual" etc. shows, but only the three can be picked
+            items.append(Item(f"amdgpu.level.{card['card']}", "gpu", "set.amd_level", level,
+                              options, ro or env["helper"], label_args={"card": name}))
 
     # --- Fans
     profile = view.get("fan_profile") or fan_profile_of(state)
@@ -222,6 +236,8 @@ def show_value(item: Item, value, t) -> str:
         return f"{value} RPM"
     if item.key == "battery.limit":
         return f"{value}%"
+    if item.key.startswith("amdgpu.cap."):
+        return f"{value} W"
     if item.key == "ui.interval":
         return f"{value:g} s"
     if item.key == "ui.lang":
@@ -269,6 +285,12 @@ def make_plan(item: Item, value, view: dict, state: dict, libexec: Path = LIBEXE
         plan["steps"].append({"run": ["supergfxctl", "--mode", value],
                               "timeout": TIMEOUTS["gpu"], "privileged": False})
         plan["notes"].append("set.gpu_logout")
+    elif item.key.startswith("amdgpu."):
+        _, what, card = item.key.split(".", 2)
+        action = "power-cap" if what == "cap" else "perf-level"
+        plan["steps"].append({"run": pkexec_argv(*amdgpu_ctl.ctl_args(card, action, value), libexec=libexec),
+                              "timeout": TIMEOUTS["battery"], "privileged": True})
+        plan["notes"].append("set.amd_reboot")
     elif item.key == "battery.limit":
         if not isinstance(value, int) or isinstance(value, bool) \
                 or not BATTERY_MIN <= value <= BATTERY_MAX:

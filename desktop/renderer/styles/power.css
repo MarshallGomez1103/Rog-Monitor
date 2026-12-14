@@ -743,3 +743,17 @@
   accent-color: var(--danger);
   cursor: pointer;
 }
+
+/* ---------- AMD GPU (amdgpu-panel.js) ---------- */
+
+.amd-gpu { margin-top: 1.2rem; display: grid; gap: 0.9rem; }
+.amd-card { border: 1px solid var(--border-subtle); border-radius: var(--radius); padding: 0.8rem 0.9rem; }
+.amd-title { margin: 0 0 0.6rem; font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+.amd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; margin-bottom: 0.6rem; }
+.amd-label { min-width: 11rem; font-size: 0.78rem; color: var(--ink); font-weight: 600; }
+.amd-row input[type="range"] { flex: 1 1 10rem; accent-color: var(--accent); }
+.amd-val { font-variant-numeric: tabular-nums; min-width: 4.5rem; color: var(--accent); }
+.amd-note { font-size: 0.72rem; margin: 0.2rem 0 0; }
+.amd-status { font-size: 0.75rem; margin: 0.3rem 0 0; min-height: 1em; }
+.amd-status.ok { color: var(--state-normal); }
+.amd-status.err { color: var(--state-critical); }

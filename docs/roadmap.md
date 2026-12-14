@@ -186,8 +186,12 @@ Mostly done (owner's call, Dec 2026): what is left is listed in each item.
   generic read-only fallback. *partial* — **Done (read-only):** CPU package power via RAPL on
   AMD (the zone is `intel-rapl:N` on Zen; `amd-rapl:N` accepted too; `energy_uj` is root-only
   since kernel 5.10, so the app shows "root" otherwise), amdgpu hwmon read paths, and the generic
-  `platform_profile` shown on non-ASUS machines. **Missing:** ryzenadj limits, any amdgpu control
-  (CoreCtrl-style clocks / power cap), validation on a real AMD laptop, more ASUS SKUs.
+  `platform_profile` shown on non-ASUS machines. CoreCtrl-style amdgpu control: the power
+  limit (inside `power1_cap_min..max` from the driver) and the `auto`/`low`/`high` performance
+  level, in the Power Center GPU tab and TUI settings, through `rog-ctl.sh amdgpu`
+  (`scripts/rog-amdgpu.sh`, root, password); the kernel resets both on reboot.
+  **Missing:** ryzenadj CPU limits, amdgpu clock/voltage curves, validation on a real AMD
+  laptop, more ASUS SKUs.
 * [~] **Packaging — Flatpak** — *partial*. **Done:** a monitoring-only manifest
   (`packaging/flatpak/`, freedesktop 25.08 + Electron base app, pinned sources), `.desktop`
   and AppStream metainfo validated in CI, and `docs/FLATPAK.md` with what works inside the

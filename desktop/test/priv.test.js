@@ -216,3 +216,13 @@ test('validateFanCurves: vacío, ventilador desconocido o curva mala', () => {
   bad.pwms[7] = 0;
   assert.match(priv.validateFanCurves({ cpu: okCurve(), gpu: bad }), /gpu/);
 });
+
+test('amdgpuArgs: only a cardN, a whole wattage, a known level', () => {
+  assert.deepEqual(priv.amdgpuArgs('card1', 'power-cap', 120), ['amdgpu', 'power-cap', 'card1', '120']);
+  assert.deepEqual(priv.amdgpuArgs('card0', 'power-cap-reset'), ['amdgpu', 'power-cap-reset', 'card0']);
+  assert.deepEqual(priv.amdgpuArgs('card0', 'perf-level', 'low'), ['amdgpu', 'perf-level', 'card0', 'low']);
+  for (const [c, a, v] of [['../card1', 'power-cap', 100], ['card1', 'power-cap', '100'], ['card1', 'power-cap', 120.5],
+    ['card1', 'power-cap', 0], ['card1', 'perf-level', 'manual'], ['card1', 'rm', null], ['card1234', 'perf-level', 'low'], [1, 'perf-level', 'low']]) {
+    assert.equal(priv.amdgpuArgs(c, a, v), null, `${c} ${a} ${v}`);
+  }
+});
