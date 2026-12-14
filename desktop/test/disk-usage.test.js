@@ -548,7 +548,11 @@ test('UI: a mounted disk scans in one click; files, bars and the type view are c
   // file blocks carry the colour of their type
   const files = b.qa('.du-blk.du-file');
   assert.ok(files.length > 0);
-  assert.ok(files.every((n) => /du-cat-[a-z]+/.test(n.className)));
+  assert.ok(files.every((n) => /du-cat-[a-z]+/.test(n.className) && /du-sh-[0-2]/.test(n.className)));
+  // folders are coloured too: one hue per folder on screen, the same hue inside it
+  const dirs = b.qa('.du-blk.du-dir');
+  assert.ok(dirs.length > 0);
+  assert.ok(dirs.every((n) => /du-fc-\d+/.test(n.className)));
   // every list row has a bar; the biggest is full width
   const rows = b.qa('.du-list')[0].children;
   assert.ok(rows.every((li) => li.querySelector('.du-bar')));
@@ -561,4 +565,13 @@ test('UI: a mounted disk scans in one click; files, bars and the type view are c
   // a new list of disks redraws the open window
   b.window.RogDiskUsage.setDisks([{ mount: '/home', label: 'home' }]);
   assert.equal(b.qa('.du-disk').length, 1);
+});
+
+test('folder hues cycle and extension shades are stable', () => {
+  assert.equal(M.FOLDER_HUES, 12);
+  assert.deepEqual([0, 1, 11, 12, 25, -1].map(M.folderHue), [0, 1, 11, 0, 1, 11]);
+  assert.equal(M.extShade('mp4'), M.extShade('mp4'));
+  const shades = new Set(['mp4', 'mkv', 'avi', 'mov', 'webm', 'jpg', 'png', 'gif', 'py', 'js'].map(M.extShade));
+  assert.ok(shades.size >= 2);
+  for (const v of shades) assert.ok([0, 1, 2].includes(v));
 });
