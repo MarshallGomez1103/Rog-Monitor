@@ -53,8 +53,7 @@ pub struct Bridge {
 }
 
 fn signal(pid: i32, sig: i32) -> bool {
-    // SAFETY: kill(2) with our own pid; does not touch memory.
-    unsafe { libc::kill(pid, sig) == 0 }
+    crate::platform::kill(pid, sig) == 0
 }
 
 impl Bridge {
@@ -98,8 +97,8 @@ impl Bridge {
 
     /// A process in SIGSTOP does not handle SIGTERM until it resumes: always SIGCONT first.
     fn terminate(pid: i32) {
-        signal(pid, libc::SIGCONT);
-        signal(pid, libc::SIGTERM);
+        signal(pid, crate::platform::SIGCONT);
+        signal(pid, crate::platform::SIGTERM);
     }
 
     fn spawn_child(self: &Arc<Self>) {
@@ -116,6 +115,7 @@ impl Bridge {
         };
         let mut cmd = Command::new(&self.command);
         cmd.args(&self.args).env_clear().envs(&self.env).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+        crate::platform::no_window(&mut cmd);
         let mut child = match cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
@@ -279,7 +279,7 @@ impl Bridge {
         if s.paused == next {
             return;
         }
-        if signal(pid, if next { libc::SIGSTOP } else { libc::SIGCONT }) {
+        if signal(pid, if next { crate::platform::SIGSTOP } else { crate::platform::SIGCONT }) {
             s.paused = next;
             if !next {
                 s.last_stats_at = Instant::now();
@@ -348,7 +348,7 @@ impl Bridge {
         if (self.has_window)() {
             (self.sink)(Event::Reconnecting);
         }
-        signal(pid, libc::SIGCONT);
+        signal(pid, crate::platform::SIGCONT);
         let snap = {
             let mut s = self.st.lock().unwrap();
             s.paused = false;

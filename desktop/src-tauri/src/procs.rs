@@ -140,13 +140,11 @@ impl Killer {
             if cur.starttime != first.starttime || cur.exe != first.exe || cur.name != first.name {
                 return result("process_changed", false);
             }
-            // SAFETY: kill(2) on a verified pid; does not touch memory.
-            if unsafe { libc::kill(pid, libc::SIGTERM) } == 0 {
-                return result("signal_sent", true);
-            }
-            match std::io::Error::last_os_error().raw_os_error() {
-                Some(libc::EPERM) => result("permission_denied", false),
-                Some(libc::ESRCH) => result("process_unavailable", false),
+            // kill(2) on a verified pid.
+            match crate::platform::kill(pid, crate::platform::SIGTERM) {
+                0 => result("signal_sent", true),
+                e if e == libc::EPERM => result("permission_denied", false),
+                e if e == libc::ESRCH => result("process_unavailable", false),
                 _ => result("signal_failed", false),
             }
         }

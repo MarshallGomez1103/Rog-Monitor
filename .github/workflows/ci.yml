@@ -355,3 +355,82 @@ jobs:
 
       - name: cargo build --release
         run: cargo build --locked --release && ls -lh target/release/rog-monitor
+
+  # Tauri shell on Windows: an unsigned NSIS installer and the plain .exe as artifacts. The fan,
+  # helper and root paths are Linux-only and are not compiled there (src/fans_windows.rs);
+  # the Python backend is the same package the TUI already runs on Windows.
+  tauri-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Python deps for the backend smoke
+        working-directory: .
+        run: pip install -r requirements.txt
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-tauri.exe
+            desktop/src-tauri/target
+          key: tauri-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+
+      - name: cargo clippy (warnings = error)
+        run: cargo clippy --locked -- -D warnings
+
+      - name: Tauri CLI
+        shell: bash
+        run: command -v cargo-tauri || cargo install tauri-cli --version "^2" --locked
+
+      - name: Build the unsigned installer (NSIS)
+        run: cargo tauri build --bundles nsis
+
+      - name: Backend stream on Windows
+        working-directory: .
+        shell: bash
+        env:
+          PYTHONPATH: src
+        run: |
+          python - <<'PY'
+          import json, subprocess, sys
+          p = subprocess.Popen([sys.executable, "-m", "rog_monitor", "--json-stream"], stdout=subprocess.PIPE, text=True)
+          line = p.stdout.readline()
+          p.kill()
+          d = json.loads(line)
+          print("stream OK", sorted(d)[:6])
+          PY
+
+      - name: Start-up smoke (the window stays up 15 s)
+        working-directory: .
+        shell: pwsh
+        env:
+          ROG_REPO: ${{ github.workspace }}
+        run: |
+          $p = Start-Process -FilePath "desktop/src-tauri/target/release/rog-monitor.exe" -PassThru
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { Write-Error "the Tauri shell exited during start-up (code $($p.ExitCode))"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Get-Item desktop/src-tauri/target/release/rog-monitor.exe | Format-List Name, Length
+
+      - name: Upload the Windows build
+        uses: actions/upload-artifact@v7
+        with:
+          name: rog-monitor-windows
+          path: |
+            desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/rog-monitor.exe
+          if-no-files-found: error

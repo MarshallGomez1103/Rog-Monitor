@@ -40,19 +40,15 @@ pub async fn run(cmd: &str, args: &[String], timeout_ms: u64, env: &HashMap<Stri
     run_with_kill(cmd, args, timeout_ms, env, cwd, sys_kill).await
 }
 
-/// kill(2): 0, or the errno.
+/// kill(2) on the pid of a child we spawned and have not reaped yet: 0, or the errno.
 fn sys_kill(pid: i32, sig: i32) -> i32 {
-    // SAFETY: plain kill(2) on the pid of a child we spawned and have not reaped yet.
-    if unsafe { libc::kill(pid, sig) } == 0 {
-        0
-    } else {
-        std::io::Error::last_os_error().raw_os_error().unwrap_or(libc::EPERM)
-    }
+    crate::platform::kill(pid, sig)
 }
 
 /// [`run`] with the kill(2) used at the deadline (tests stand in a child that cannot be signalled).
 pub async fn run_with_kill(cmd: &str, args: &[String], timeout_ms: u64, env: &HashMap<String, String>, cwd: &Path, kill: fn(i32, i32) -> i32) -> RunOut {
     let mut c = Command::new(cmd);
+    crate::platform::no_window(&mut c);
     c.args(args).env_clear().envs(env).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     let mut child = match c.spawn() {
         Ok(ch) => ch,
@@ -170,6 +166,7 @@ pub fn errno_info(errno: i32) -> Option<(&'static str, &'static str)> {
         libc::EAGAIN => ("EAGAIN", "resource temporarily unavailable"),
         libc::EBADF => ("EBADF", "bad file descriptor"),
         libc::EBUSY => ("EBUSY", "resource busy or locked"),
+        #[cfg(unix)]
         libc::EDQUOT => ("EDQUOT", "disk quota exceeded"),
         libc::EEXIST => ("EEXIST", "file already exists"),
         libc::EFAULT => ("EFAULT", "bad address in system call argument"),
@@ -274,15 +271,17 @@ impl WriteError {
 
 /// Atomic write: unique tmp in the same directory + fsync + rename (fsutil.writeAtomic).
 pub fn write_atomic_steps(file: &Path, data: &[u8], mode: Option<u32>) -> Result<(), WriteError> {
-    use std::os::unix::fs::OpenOptionsExt;
     let tmp = unique_tmp(file);
     let fail = |error: std::io::Error, syscall: &'static str, tmp: &Path| WriteError { error, syscall, tmp: tmp.to_path_buf() };
     let res = (|| {
         let mut opts = std::fs::OpenOptions::new();
         opts.write(true).create(true).truncate(true);
+        #[cfg(unix)]
         if let Some(m) = mode {
-            opts.mode(m);
+            std::os::unix::fs::OpenOptionsExt::mode(&mut opts, m);
         }
+        #[cfg(windows)]
+        let _ = mode; // no Unix permission bits on Windows
         let mut f = opts.open(&tmp).map_err(|e| fail(e, "open", &tmp))?;
         f.write_all(data).map_err(|e| fail(e, "write", &tmp))?;
         f.sync_all().map_err(|e| fail(e, "fsync", &tmp))?;
@@ -393,11 +392,20 @@ pub fn kernel_release() -> String {
 }
 
 /// `which` without a process: looks for an executable in the given PATH.
+#[cfg(unix)]
 pub fn which_in(bin: &str, path: &str) -> Option<String> {
     use std::os::unix::fs::PermissionsExt;
     path.split(':').filter(|d| !d.is_empty()).map(|d| Path::new(d).join(bin)).find_map(|p| {
         let md = std::fs::metadata(&p).ok()?;
         (md.is_file() && md.permissions().mode() & 0o111 != 0).then(|| p.to_string_lossy().into_owned())
+    })
+}
+
+/// Windows: PATH is `;`-separated and programs end in .exe (or .cmd/.bat).
+#[cfg(windows)]
+pub fn which_in(bin: &str, path: &str) -> Option<String> {
+    path.split(';').filter(|d| !d.is_empty()).find_map(|d| {
+        ["", ".exe", ".cmd", ".bat"].iter().map(|ext| Path::new(d).join(format!("{bin}{ext}"))).find(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned())
     })
 }
 
