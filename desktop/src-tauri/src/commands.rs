@@ -431,26 +431,19 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 json!({"before": before, "mode": after["mode"], "pending": after["pending"], "pending_action": after["pending_action"], "after": after}),
             )
         }
-        "check-update" => {
-            let fetch = run_app(ctx, "git", &sv(&["fetch", "--quiet"]), 30000).await;
-            if !fetch.ok {
-                return err(if fetch.err.is_empty() { "git fetch failed".into() } else { fetch.err });
-            }
-            let count = run_app(ctx, "git", &sv(&["rev-list", "--count", "HEAD..@{upstream}"]), 10000).await;
-            let log = run_app(ctx, "git", &sv(&["log", "--oneline", "HEAD..@{upstream}", "-5"]), 10000).await;
-            json!({"ok": count.ok, "behind": count.out.parse::<i64>().unwrap_or(0), "log": log.out})
-        }
+        // Compares against GitHub's main branch, not the branch the copy tracks (update_plan.rs).
+        "check-update" => crate::update_plan::check(&ctx.app_env, &ctx.repo).await,
         "do-update" => {
             let before = run_app(ctx, "git", &sv(&["rev-parse", "HEAD"]), 10000).await;
-            let pull = run_app(ctx, "git", &sv(&["pull", "--ff-only"]), 60000).await;
-            if !pull.ok {
-                return pull.to_json();
-            }
+            let (pull_out, branch, switched) = match crate::update_plan::apply(&ctx.app_env, &ctx.repo).await {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
             let pip = ctx.repo.join(".venv/bin/pip").to_string_lossy().into_owned();
             run_app(ctx, &pip, &sv(&["install", "--quiet", "--upgrade", "-r", "requirements.txt"]), 120000).await;
             let npm = update_desktop_deps(ctx, if before.ok { &before.out } else { "" }).await;
             st.restart_backend();
-            json!({"ok": true, "out": pull.out, "npm": npm, "restart": npm == "updated"})
+            json!({"ok": true, "out": pull_out, "npm": npm, "restart": npm == "updated", "branch": branch, "switched": switched})
         }
         "set-battery-limit" => match privb::validate_battery_limit(&a0) {
             None => err("El límite debe ser un entero entre 20 y 100."),

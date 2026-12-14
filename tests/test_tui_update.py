@@ -91,6 +91,40 @@ class GitCheckout(unittest.TestCase):
         self.push("feat: two")
         self.assertTrue(tui_update.should_offer(tui_update.check(self.local), skip_file))
 
+    def test_a_copy_left_on_an_old_branch_follows_the_main_branch(self):
+        git(self.up, "branch", "feat/v22")
+        git(self.up, "push", "-q", "origin", "feat/v22")
+        git(self.local, "fetch", "-q", "origin")
+        git(self.local, "checkout", "-q", "-b", "feat/v22", "--track", "origin/feat/v22")
+        git(self.local, "branch", "-q", "-D", "master")
+        self.push("feat: on master only", version="24.1.0")
+        info = tui_update.check(self.local)     # @{upstream} (feat/v22) has nothing new
+        self.assertEqual(info["behind"], 1)
+        self.assertEqual(info["version"], "24.1.0")
+        result = tui_update.apply(self.local)
+        self.assertTrue(result["ok"], result)
+        head = subprocess.run(["git", "-C", str(self.local), "rev-parse", "--abbrev-ref", "HEAD"],
+                              capture_output=True, text=True).stdout.strip()
+        self.assertEqual(head, "master")
+        self.assertIsNone(tui_update.check(self.local))
+
+    def test_old_branch_with_local_work_is_left_alone(self):
+        git(self.local, "checkout", "-q", "-b", "feat/v22")
+        (self.local / "mine.txt").write_text("x")
+        git(self.local, "add", "mine.txt")
+        git(self.local, "commit", "-q", "-m", "mine")
+        self.push("feat: on master only")
+        result = tui_update.apply(self.local)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], "diverged")
+        (self.local / "VERSION").write_text("dirty\n")
+        self.assertEqual(tui_update.apply(self.local)["code"], "local_changes")
+
+    def test_main_branch_falls_back_to_master(self):
+        git(self.local, "remote", "set-head", "origin", "-d")
+        self.assertEqual(tui_update.main_branch(self.local), "master")
+        self.assertEqual(tui_update.main_branch(self.tmp / "nothing"), "master")
+
     def test_apply_fast_forwards_and_reports_a_version_change(self):
         self.push("feat: one", version="24.1.0")
         result = tui_update.apply(self.local)
