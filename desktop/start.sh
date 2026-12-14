@@ -1,9 +1,28 @@
 #!/usr/bin/bash
 # Launch the ROG Monitor desktop app.
+#
+# Shell choice: the Tauri shell when it has been built (src-tauri/target/release/rog-monitor),
+# Electron otherwise. ROG_SHELL=electron forces Electron; ROG_SHELL=tauri requires the Tauri build.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Directorios del usuario AL FINAL: un ~/.local/bin plantado no debe ganar a /usr/bin.
 export PATH="/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin:${PATH:-}:$HOME/.local/bin:$HOME/.linuxbrew/bin:$HOME/.linuxbrew/sbin:/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin"
+
+ROG_SHELL="${ROG_SHELL:-}"
+TAURI_BIN="$DIR/src-tauri/target/release/rog-monitor"
+if [[ "$ROG_SHELL" != "electron" ]]; then
+    if [[ -f "$TAURI_BIN" && -x "$TAURI_BIN" ]]; then
+        # Point the binary at this checkout (otherwise it uses the source path baked in at build time).
+        ROG_REPO="${ROG_REPO:-$(dirname "$DIR")}"
+        export ROG_REPO
+        exec "$TAURI_BIN" "$@"
+    fi
+    if [[ "$ROG_SHELL" == "tauri" ]]; then
+        printf 'ROG_SHELL=tauri but the Tauri shell is not built (no %s); build it with: cd %s/src-tauri && cargo build --release (see desktop/src-tauri/README.md)\n' \
+            "$TAURI_BIN" "$DIR" >&2
+        exit 1
+    fi
+fi
 
 if [[ ! -d "$DIR/node_modules" ]]; then
     printf 'Installing desktop dependencies (first run)...\n'
