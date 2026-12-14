@@ -23,7 +23,7 @@
             "name": "python3-rich",
             "buildsystem": "simple",
             "build-commands": [
-                "pip3 install --verbose --exec-prefix=/app --prefix=/app --root=/ --no-index --no-deps --no-build-isolation --find-links=. rich markdown-it-py mdurl pygments"
+                "pip3 install --verbose --ignore-installed --prefix=/app --no-index --no-deps --no-build-isolation --find-links=. rich markdown-it-py mdurl pygments"
             ],
             "sources": [
                 {
