@@ -188,6 +188,8 @@ if (window.i18n && window.i18n.register) {
     'aura.no_rgb': { es: 'No encontré controladores RGB disponibles. Instala asusctl/asusd para Aura.', en: 'No RGB controllers found. Install asusctl/asusd for Aura.', fr: 'Aucun contrôleur RGB trouvé. Installez asusctl/asusd pour Aura.', it: 'Nessun controller RGB trovato. Installa asusctl/asusd per Aura.', pt: 'Nenhum controlador RGB encontrado. Instala asusctl/asusd para Aura.', zh: '未找到 RGB 控制器。请为 Aura 安装 asusctl/asusd。', ja: 'RGB コントローラーが見つかりません。Aura 用に asusctl/asusd をインストールしてください。', ko: 'RGB 컨트롤러를 찾을 수 없습니다. Aura용 asusctl/asusd를 설치하세요.' },
     'aura.no_effects': { es: 'Sin efectos detectados', en: 'No effects detected', fr: 'Aucun effet détecté', it: 'Nessun effetto rilevato', pt: 'Sem efeitos detectados', zh: '未检测到效果', ja: 'エフェクトが検出されません', ko: '감지된 효과 없음' },
     'aura.saved_profiles': { es: 'perfiles guardados…', en: 'saved profiles…', fr: 'profils enregistrés…', it: 'profili salvati…', pt: 'perfis guardados…', zh: '已保存配置…', ja: '保存済みプロファイル…', ko: '저장된 프로파일…' },
+    'aura.asusctl_install': { es: 'Instala asusctl/asusd para controlar Aura.', en: 'Install asusctl/asusd to control Aura.', fr: 'Installez asusctl/asusd pour contrôler Aura.', it: 'Installa asusctl/asusd per controllare Aura.', pt: 'Instala o asusctl/asusd para controlar o Aura.', zh: '安装 asusctl/asusd 以控制 Aura。', ja: 'Aura を操作するには asusctl/asusd をインストールしてください。', ko: 'Aura를 제어하려면 asusctl/asusd를 설치하세요.' },
+    'aura.openrgb_missing': { es: 'OpenRGB no está instalado. Con Flatpak: flatpak install flathub org.openrgb.OpenRGB', en: 'OpenRGB is not installed. With Flatpak: flatpak install flathub org.openrgb.OpenRGB', fr: 'OpenRGB n’est pas installé. Avec Flatpak : flatpak install flathub org.openrgb.OpenRGB', it: 'OpenRGB non è installato. Con Flatpak: flatpak install flathub org.openrgb.OpenRGB', pt: 'O OpenRGB não está instalado. Com Flatpak: flatpak install flathub org.openrgb.OpenRGB', zh: '未安装 OpenRGB。使用 Flatpak：flatpak install flathub org.openrgb.OpenRGB', ja: 'OpenRGB がインストールされていません。Flatpak の場合：flatpak install flathub org.openrgb.OpenRGB', ko: 'OpenRGB가 설치되어 있지 않습니다. Flatpak: flatpak install flathub org.openrgb.OpenRGB' },
     'aura.openrgb_ready': { es: 'OpenRGB detectado con SDK local activo.', en: 'OpenRGB detected with the local SDK active.', fr: 'OpenRGB détecté avec le SDK local actif.', it: 'OpenRGB rilevato con SDK locale attivo.', pt: 'OpenRGB detectado com o SDK local ativo.', zh: '检测到 OpenRGB，本地 SDK 已启用。', ja: 'OpenRGB を検出し、ローカル SDK が有効です。', ko: 'OpenRGB가 감지되었고 로컬 SDK가 활성화되었습니다.' },
     'aura.openrgb_no_sdk': { es: 'OpenRGB detectado, pero su SDK local no responde aún.', en: 'OpenRGB detected, but its local SDK is not responding yet.', fr: 'OpenRGB détecté, mais son SDK local ne répond pas encore.', it: 'OpenRGB rilevato, ma il suo SDK locale non risponde ancora.', pt: 'OpenRGB detectado, mas o SDK local ainda não responde.', zh: '检测到 OpenRGB，但其本地 SDK 尚未响应。', ja: 'OpenRGB を検出しましたが、ローカル SDK はまだ応答していません。', ko: 'OpenRGB가 감지되었지만 로컬 SDK가 아직 응답하지 않습니다.' },
     'aura.music_stop_failed': { es: 'No se pudo apagar música: {err}', en: 'Could not turn Music Mode off: {err}', fr: 'Impossible de désactiver le mode musique : {err}', it: 'Impossibile disattivare la modalità musica: {err}', pt: 'Não foi possível desligar o modo música: {err}', zh: '无法关闭音乐模式：{err}', ja: 'ミュージックモードをオフにできませんでした: {err}', ko: '뮤직 모드를 끌 수 없습니다: {err}' },
@@ -196,6 +198,16 @@ if (window.i18n && window.i18n.register) {
     'aura.profile_delete_tip': { es: 'Borrar este perfil', en: 'Delete this profile', fr: 'Supprimer ce profil', it: 'Elimina questo profilo', pt: 'Apagar este perfil', zh: '删除此配置', ja: 'このプロファイルを削除', ko: '이 프로필 삭제' },
     'gpu.already_in': { es: 'Ya estás en modo {mode}', en: 'Already in {mode} mode', fr: 'Déjà en mode {mode}', it: 'Già in modalità {mode}', pt: 'Já está no modo {mode}', zh: '已处于 {mode} 模式', ja: 'すでに {mode} モードです', ko: '이미 {mode} 모드입니다' },
     'gpu.requesting': { es: 'Solicitando modo {mode}… (puede tardar)', en: 'Requesting {mode} mode… (may take a while)', fr: 'Demande du mode {mode}… (peut prendre du temps)', it: 'Richiesta modalità {mode}… (può richiedere tempo)', pt: 'A pedir o modo {mode}… (pode demorar)', zh: '正在请求 {mode} 模式…（可能需要一些时间）', ja: '{mode} モードを要求中…（時間がかかる場合があります）', ko: '{mode} 모드 요청 중… (시간이 걸릴 수 있음)' },
+    'gpu.tip_integrated': { es: 'Solo gráficos integrados: máxima batería, {gpu} queda apagada', en: 'Integrated graphics only: longest battery life, {gpu} stays off', fr: 'Graphiques intégrés seulement : autonomie maximale, {gpu} reste éteint', it: 'Solo grafica integrata: massima batteria, {gpu} resta spenta', pt: 'Só gráficos integrados: máxima bateria, {gpu} fica desligada', zh: '仅集成显卡：续航最长，{gpu}保持关闭', ja: '内蔵グラフィックのみ：バッテリー最長、{gpu}はオフのまま', ko: '내장 그래픽만: 배터리 최대, {gpu}는 꺼진 상태' },
+    'gpu.tip_hybrid': { es: 'Integrados para el escritorio + {gpu} para juegos (recomendado)', en: 'Integrated for the desktop + {gpu} for games (recommended)', fr: 'Intégré pour le bureau + {gpu} pour les jeux (recommandé)', it: 'Integrata per il desktop + {gpu} per i giochi (consigliato)', pt: 'Integrados para o ambiente de trabalho + {gpu} para jogos (recomendado)', zh: '桌面用集成显卡 + 游戏用{gpu}（推荐）', ja: 'デスクトップは内蔵 + ゲームは{gpu}（推奨）', ko: '데스크톱은 내장 + 게임은 {gpu} (권장)' },
+    'gpu.tip_mux': { es: 'MUX: solo {gpu} para todo. Más FPS pero gasta más batería. Requiere REINICIAR', en: 'MUX: {gpu} only, for everything. More FPS but more battery drain. Needs a RESTART', fr: 'MUX : {gpu} seul, pour tout. Plus de FPS mais plus de batterie consommée. Nécessite un REDÉMARRAGE', it: 'MUX: solo {gpu} per tutto. Più FPS ma più consumo di batteria. Richiede il RIAVVIO', pt: 'MUX: só {gpu} para tudo. Mais FPS mas gasta mais bateria. Requer REINICIAR', zh: 'MUX：全部只用{gpu}。帧率更高但更耗电。需要重启', ja: 'MUX：すべて{gpu}のみ。FPS は上がるがバッテリー消費も増える。再起動が必要', ko: 'MUX: 모든 작업에 {gpu}만 사용. FPS는 높지만 배터리 소모가 큼. 재시작 필요' },
+    'gpu.pending_reboot': { es: 'reinicia el equipo para aplicar', en: 'restart the computer to apply', fr: 'redémarrez l’ordinateur pour appliquer', it: 'riavvia il computer per applicare', pt: 'reinicia o computador para aplicar', zh: '重启电脑以应用', ja: '適用するには PC を再起動', ko: '적용하려면 컴퓨터를 다시 시작하세요' },
+    'gpu.pending_logout': { es: 'cierra sesión y vuelve a iniciar para aplicar', en: 'log out and back in to apply', fr: 'déconnectez-vous puis reconnectez-vous pour appliquer', it: 'esci e rientra per applicare', pt: 'termina a sessão e volta a entrar para aplicar', zh: '注销并重新登录以应用', ja: '適用するにはログアウトして再ログイン', ko: '적용하려면 로그아웃 후 다시 로그인하세요' },
+    'gpu.requested_pending': { es: 'Modo {mode} solicitado: {action}', en: '{mode} mode requested: {action}', fr: 'Mode {mode} demandé : {action}', it: 'Modalità {mode} richiesta: {action}', pt: 'Modo {mode} solicitado: {action}', zh: '已请求 {mode} 模式：{action}', ja: '{mode} モードを要求しました：{action}', ko: '{mode} 모드 요청됨: {action}' },
+    'gpu.mode_active': { es: 'Modo {mode} activo', en: '{mode} mode active', fr: 'Mode {mode} actif', it: 'Modalità {mode} attiva', pt: 'Modo {mode} ativo', zh: '{mode} 模式已启用', ja: '{mode} モード有効', ko: '{mode} 모드 활성' },
+    'gpu.mode_requested': { es: 'Modo {mode} solicitado', en: '{mode} mode requested', fr: 'Mode {mode} demandé', it: 'Modalità {mode} richiesta', pt: 'Modo {mode} solicitado', zh: '已请求 {mode} 模式', ja: '{mode} モードを要求しました', ko: '{mode} 모드 요청됨' },
+    'settings.read_failed': { es: 'No pude leer los ajustes: {err}', en: 'Could not read the settings: {err}', fr: 'Impossible de lire les réglages : {err}', it: 'Impossibile leggere le impostazioni: {err}', pt: 'Não consegui ler as definições: {err}', zh: '无法读取设置：{err}', ja: '設定を読み込めませんでした：{err}', ko: '설정을 읽을 수 없음: {err}' },
+    'settings.save_failed': { es: 'Ajustes: {err}', en: 'Settings: {err}', fr: 'Réglages : {err}', it: 'Impostazioni: {err}', pt: 'Definições: {err}', zh: '设置：{err}', ja: '設定：{err}', ko: '설정: {err}' },
     'gpu.request_failed': { es: 'No se pudo: {err}', en: 'Could not do it: {err}', fr: 'Échec : {err}', it: 'Non riuscito: {err}', pt: 'Não foi possível: {err}', zh: '无法完成：{err}', ja: '実行できませんでした：{err}', ko: '실패: {err}' },
     'report.opening': { es: 'Abriendo GitHub… registro completo guardado en: {path}', en: 'Opening GitHub… full log saved to: {path}', fr: 'Ouverture de GitHub… journal complet enregistré dans : {path}', it: 'Apertura di GitHub… log completo salvato in: {path}', pt: 'A abrir o GitHub… registo completo guardado em: {path}', zh: '正在打开 GitHub… 完整日志已保存到：{path}', ja: 'GitHub を開いています… 完全なログの保存先：{path}', ko: 'GitHub 여는 중… 전체 로그 저장 위치: {path}' },
     'report.failed': { es: 'No se pudo abrir: {err}', en: 'Could not open: {err}', fr: 'Impossible d\'ouvrir : {err}', it: 'Impossibile aprire: {err}', pt: 'Não foi possível abrir: {err}', zh: '无法打开：{err}', ja: '開けませんでした：{err}', ko: '열 수 없음: {err}' },
@@ -538,6 +550,13 @@ function applyPersistedSettings(settings) {
     setTimeout(() => { settingsLangHydrating = false; }, 0);
   }
   applyAppearance();
+}
+
+/* The CPU watts cell is highlighted at the user's own alert threshold (Alerts /
+   Thresholds), not at a number that only fits one laptop. */
+function cpuPowerWarnW() {
+  const v = Number(persistedSettings?.alerts?.cpu_power_warn);
+  return Number.isFinite(v) && v > 0 ? v : 140;
 }
 
 const rogSettingsReady = (async () => {
@@ -1260,7 +1279,7 @@ function renderAura(aura, resetForm = false) {
 
   note.textContent = aura.asus?.available
     ? t('aura.note_ready', { path: aura.config_path, b: aura.asus.current_brightness || t('aura.brightness_unknown') })
-    : (aura.asus?.hint || t('aura.asusctl_unavailable'));
+    : (aura.asus?.hint ? t('aura.asusctl_install') : t('aura.asusctl_unavailable'));
   const setupBtn = $('aura-setup');
   if (aura.setup?.needsSetup) {
     setupBtn.classList.remove('hidden');
@@ -1270,7 +1289,7 @@ function renderAura(aura, resetForm = false) {
   }
   openrgb.textContent = aura.openrgb?.available
     ? (aura.openrgb.sdk_reachable ? t('aura.openrgb_ready') : t('aura.openrgb_no_sdk'))
-    : aura.openrgb?.hint || '';
+    : (aura.openrgb?.hint ? t('aura.openrgb_missing') : '');
   openrgb.classList.toggle('hidden', !openrgb.textContent);
   renderPeripherals(aura.peripherals);
 
@@ -1820,24 +1839,22 @@ function refreshGpuTooltips(active) {
     dgpuName = detected;
     localStorage.setItem('dgpuName', dgpuName);
   }
-  const gpu = dgpuName ? `la ${dgpuName}` : 'la GPU dedicada';
+  const gpu = dgpuName ? t('gpu.warn_dgpu_name', { name: dgpuName }) : t('gpu.warn_dgpu_generic');
   const seg = $('gpu-seg');
-  if (seg.dataset.tipFor === dgpuName) return;
-  seg.dataset.tipFor = dgpuName;
-  seg.querySelector('[data-gpu="Integrated"]').title =
-    `Solo gráficos integrados: máxima batería, ${gpu} queda apagada`;
-  seg.querySelector('[data-gpu="Hybrid"]').title =
-    `Integrados para el escritorio + ${gpu} para juegos (recomendado)`;
-  seg.querySelector('[data-gpu="AsusMuxDgpu"]').title =
-    `MUX: solo ${gpu} para todo. Más FPS pero gasta más batería. Requiere REINICIAR`;
+  const tipKey = `${dgpuName}|${window.i18n?.get?.() || ''}`;
+  if (seg.dataset.tipFor === tipKey) return;
+  seg.dataset.tipFor = tipKey;
+  seg.querySelector('[data-gpu="Integrated"]').title = t('gpu.tip_integrated', { gpu });
+  seg.querySelector('[data-gpu="Hybrid"]').title = t('gpu.tip_hybrid', { gpu });
+  seg.querySelector('[data-gpu="AsusMuxDgpu"]').title = t('gpu.tip_mux', { gpu });
 }
 
 function gpuPendingActionText(action, mode) {
   const raw = String(action || '').toLowerCase();
   if (mode === 'AsusMuxDgpu' || raw.includes('reboot') || raw.includes('restart')) {
-    return 'reinicia el equipo para aplicar';
+    return t('gpu.pending_reboot');
   }
-  return 'cierra sesión y vuelve a iniciar para aplicar';
+  return t('gpu.pending_logout');
 }
 
 function gpuSwitchWarning(mode) {
@@ -1849,9 +1866,9 @@ function gpuSwitchWarning(mode) {
 
 function gpuRequestToast(mode, res) {
   const action = gpuPendingActionText(res.pending_action, res.pending || mode);
-  if (res.pending) return `Modo ${mode} solicitado — ${action}`;
-  if (res.mode === mode) return `Modo ${mode} activo`;
-  return `Modo ${mode} solicitado`;
+  if (res.pending) return t('gpu.requested_pending', { mode, action });
+  if (res.mode === mode) return t('gpu.mode_active', { mode });
+  return t('gpu.mode_requested', { mode });
 }
 
 /* Mapa clave-de-orden → clase de la celda que se resalta en neón (compartido
@@ -1987,7 +2004,7 @@ function update(stats) {
   // without RAPL access the value is unknown like any other: '--' (the note under the grid says why)
   cpuWatts.textContent = stats.rapl_available ? fmt(stats.cpu_watts, 1) : '--';
   // only flag power that is actually abnormal, not just "is a number"
-  cpuWatts.className = (stats.cpu_watts ?? 0) >= 140 ? 'accent' : '';
+  cpuWatts.className = (stats.cpu_watts ?? 0) >= cpuPowerWarnW() ? 'accent' : '';
   $('cpu-throttle').textContent = cpu.throttle_count ?? '--';
   // EPP corto: "balance_performance" no cabía en la celda y pisaba a Uptime.
   const epp = $('cpu-epp');
@@ -2622,7 +2639,7 @@ const numOrNull = (id) => {
 async function openAlertsModal() {
   setAlertsStatus('');
   const res = await window.rog.getSettings();
-  if (!res.ok) { toast(`No pude leer ajustes: ${res.err}`); return; }
+  if (!res.ok) { toast(t('settings.read_failed', { err: res.err })); return; }
   fillAlertsForm(res);
   // v16: autoarranque y notificaciones se gestionan en #config-modal.
   $('alerts-modal').classList.remove('hidden');
@@ -2659,10 +2676,11 @@ $('alerts-save').addEventListener('click', async () => {
   const res = await window.rog.saveSettings(payload);
   if (!res.ok) {
     setAlertsStatus(res.err || t('alerts.status_save_failed'), 'status-dirty');
-    toast(`Ajustes: ${res.err}`);
+    toast(t('settings.save_failed', { err: res.err }));
     return;
   }
   fillAlertsForm(res);
+  if (res.alerts) persistedSettings = mergeSettingsPatch(persistedSettings, { alerts: res.alerts });
   setAlertsStatus(t('alerts.status_saved'), 'status-ok');
   toast(t('toast.thresholds_saved'));
 });

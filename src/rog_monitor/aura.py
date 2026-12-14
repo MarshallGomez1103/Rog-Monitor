@@ -664,7 +664,7 @@ class AuraManager:
                 "hint": (
                     None
                     if self.openrgb
-                    else "OpenRGB no está instalado. En Bazzite/Flatpak: flatpak install flathub org.openrgb.OpenRGB"
+                    else "OpenRGB no está instalado. Con Flatpak: flatpak install flathub org.openrgb.OpenRGB"
                 ),
             },
             "music": {
