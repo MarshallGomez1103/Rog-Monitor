@@ -169,8 +169,8 @@ def _control_value(controls: dict, key: str, t) -> str | None:
 
 
 def _na_os(state, t) -> str:
-    """Motivo de un sensor ausente según el SO: en Windows se puede abrir
-    LibreHardwareMonitor; en macOS no hay forma sin root."""
+    """Reason for a missing sensor, by OS: on Windows LibreHardwareMonitor can be
+    opened; on macOS there is no way without root."""
     os_name = state.get("os")
     if os_name == "windows":
         return t("na_sensor_win")
@@ -273,7 +273,7 @@ def fans_panel(state, t, th, width: int | None = None) -> Panel:
     table.add_column()
     table.add_column(justify="right")
     if not state["fans"]:
-        # macOS: las RPM están en el SMC (sin API pública), no es que no haya ventiladores
+        # macOS: the RPM are in the SMC (no public API); it is not that there are no fans
         why = t("na_sensor_mac") if state.get("os") == "macos" else t("fans_none")
         body = Text(f"N/A · {why}", style="grey58")
         return Panel(body, title=Text(f" {t('fans')} ", style=th["title"]), border_style=th["border"])

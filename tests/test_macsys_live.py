@@ -1,7 +1,7 @@
-"""libSystem e IOKit reales: solo corre en macOS (job macos-latest del CI).
+"""Real libSystem and IOKit: only runs on macOS (CI job macos-latest).
 
-Comprueba que las firmas ctypes, las estructuras y el análisis de ioreg/ps dan
-datos con sentido en un Mac de verdad; en Linux/Windows se salta entera."""
+Checks that the ctypes signatures, the structures and the ioreg/ps parsing give
+sensible data on a real Mac; on Linux/Windows the whole module is skipped."""
 
 import os
 import sys
@@ -12,7 +12,7 @@ if sys.platform == "darwin":
     from rog_monitor import macsys
 
 
-@unittest.skipUnless(sys.platform == "darwin", "solo macOS")
+@unittest.skipUnless(sys.platform == "darwin", "macOS only")
 class LiveMacApi(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -23,13 +23,13 @@ class LiveMacApi(unittest.TestCase):
         self.assertTrue(self.api.sysctl_str("hw.model"))
         self.assertGreaterEqual(self.api.sysctl_int("hw.logicalcpu"), 1)
 
-    def test_ticks_por_nucleo(self):
+    def test_ticks_per_core(self):
         ticks = self.api.cpu_ticks()
         self.assertEqual(len(ticks), os.cpu_count())
         self.assertTrue(all(len(t) == 4 for t in ticks))
         self.assertGreater(sum(sum(t) for t in ticks), 0)
 
-    def test_memoria_swap_y_arranque(self):
+    def test_memory_swap_and_boot_time(self):
         m = self.api.memory()
         self.assertGreater(m["total"], 1024 ** 3)
         pages = m["free"] + m["active"] + m["inactive"] + m["wired"]
@@ -38,7 +38,7 @@ class LiveMacApi(unittest.TestCase):
         self.assertLessEqual(used, total)
         self.assertLess(self.api.boot_time(), time.time())
 
-    def test_red_y_volumenes(self):
+    def test_network_and_volumes(self):
         rx, tx = self.api.net_bytes()
         self.assertGreaterEqual(rx, 0)
         self.assertGreaterEqual(tx, 0)
@@ -48,7 +48,7 @@ class LiveMacApi(unittest.TestCase):
         self.assertEqual(root["fstype"], "apfs")
         self.assertGreater(root["total"], root["free"])
 
-    def test_procesos_propios_y_tiempo_de_cpu(self):
+    def test_own_processes_and_cpu_time(self):
         pids = self.api.pids()
         me = os.getpid()
         self.assertIn(me, pids)
@@ -58,7 +58,7 @@ class LiveMacApi(unittest.TestCase):
             pass
         cpu_ns, rss = self.api.process_stats(me)
         own = time.process_time()
-        # misma escala que el reloj de Python (detecta un timebase mal aplicado)
+        # same scale as Python's clock (catches a wrongly applied timebase)
         self.assertGreater(cpu_ns / 1e9, own * 0.5)
         self.assertLess(cpu_ns / 1e9, own * 2 + 0.5)
         self.assertGreater(rss, 1024 * 1024)
@@ -67,10 +67,10 @@ class LiveMacApi(unittest.TestCase):
 
     def test_ioreg(self):
         gpus = self.api.ioreg("IOAccelerator")
-        self.assertIsInstance(gpus, list)  # una VM de CI puede no tener GPU
+        self.assertIsInstance(gpus, list)  # a CI VM may have no GPU
         self.assertIsInstance(self.api.ioreg("AppleSmartBattery"), list)
 
-    def test_lectores_completos(self):
+    def test_full_readers(self):
         api = self.api
         cpu, procs = macsys.MacCpuReader(api), macsys.MacProcReader(api)
         cpu.read(), procs.read()
@@ -86,7 +86,7 @@ class LiveMacApi(unittest.TestCase):
         self.assertGreater(sysd["uptime_s"], 0)
         self.assertTrue(procs.read(top=5, include_idle=True))
         self.assertTrue(procs.top_memory(3))
-        macsys.MacBatteryReader(api).read()  # None en un runner sin batería
+        macsys.MacBatteryReader(api).read()  # None on a runner without a battery
         macsys.MacGpuReader(api).read()
         info = macsys.MacCpuInfoReader(api).read()
         self.assertEqual(info["logical_cpus"], os.cpu_count())

@@ -1,21 +1,21 @@
-"""Lectores de solo lectura para macOS (ctypes + libSystem, sin dependencias nuevas).
+"""Read-only readers for macOS (ctypes + libSystem, no new dependencies).
 
-La TUI de macOS muestra CPU (uso total y por núcleo; frecuencia solo en Macs Intel),
-RAM y swap, carga media, uptime, volúmenes locales, red, batería (porcentaje,
-vatios, ciclos y salud), procesos y el uso de la GPU (Apple Silicon, AMD o Intel)
-desde el registro de IOKit.
+The macOS TUI shows CPU (total and per-core usage; frequency only on Intel Macs),
+RAM and swap, load average, uptime, local volumes, network, battery (percentage,
+watts, cycles and health), processes and GPU usage (Apple Silicon, AMD or Intel)
+from the IOKit registry.
 
-Lo que macOS no expone sin root (o sin APIs privadas del SMC/IOReport):
-temperaturas de CPU y GPU, RPM de ventiladores y vatios del paquete de CPU
-(`powermetrics` necesita sudo). Se muestran como «no expuesto», nunca se pide sudo.
+What macOS does not expose without root (or without private SMC/IOReport APIs):
+CPU and GPU temperatures, fan RPM and CPU package watts (`powermetrics` needs
+sudo). They are shown as "not exposed"; sudo is never requested.
 
-Nada aquí escribe en el sistema ni pide permisos de administrador. Las llamadas por
-tick (CPU, memoria, red, procesos propios) son ctypes; los datos que solo da un
-programa (ioreg para batería y GPU, ps para procesos de otros usuarios) se leen en
-segundo plano con caché, así el tick nunca espera.
+Nothing here writes to the system or asks for administrator rights. Per-tick calls
+(CPU, memory, network, own processes) are ctypes; data that only a program provides
+(ioreg for battery and GPU, ps for other users' processes) is read in the background
+with a cache, so the tick never waits.
 
-Diseño para poder probarlo en Linux: toda llamada al sistema vive en `MacApi`; los
-lectores reciben un objeto con la misma interfaz, así los tests usan uno falso.
+Designed to be testable on Linux: every system call lives in `MacApi`; the readers
+take an object with the same interface, so the tests use a fake one.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ import time
 from .cached import Cached
 
 # ---------------------------------------------------------------------------
-# Estructuras y constantes (tamaños fijos, verificables en cualquier plataforma)
+# Structures and constants (fixed sizes, checkable on any platform)
 # ---------------------------------------------------------------------------
 
 _u32, _u64, _i32 = ctypes.c_uint32, ctypes.c_uint64, ctypes.c_int32
@@ -53,8 +53,8 @@ class _VmStats64(ctypes.Structure):
 
 
 class _ProcTaskInfo(ctypes.Structure):
-    """proc_taskinfo (sys/proc_info.h), 96 bytes. Los tiempos van en unidades de
-    mach_absolute_time (nanosegundos en Intel, ticks de 41,67 ns en Apple Silicon)."""
+    """proc_taskinfo (sys/proc_info.h), 96 bytes. Times are in
+    mach_absolute_time units (nanoseconds on Intel, 41.67 ns ticks on Apple Silicon)."""
     _fields_ = [
         ("pti_virtual_size", _u64), ("pti_resident_size", _u64),
         ("pti_total_user", _u64), ("pti_total_system", _u64),
@@ -68,7 +68,7 @@ class _ProcTaskInfo(ctypes.Structure):
 
 
 class _Statfs64(ctypes.Structure):
-    """struct statfs con inodos de 64 bits (sys/mount.h), 2168 bytes."""
+    """struct statfs with 64-bit inodes (sys/mount.h), 2168 bytes."""
     _fields_ = [
         ("f_bsize", _u32), ("f_iosize", _i32), ("f_blocks", _u64), ("f_bfree", _u64),
         ("f_bavail", _u64), ("f_files", _u64), ("f_ffree", _u64), ("f_fsid", _i32 * 2),
@@ -91,12 +91,12 @@ PROC_PIDTASKINFO = 4
 MNT_NOWAIT = 2
 MNT_LOCAL = 0x00001000
 MNT_DONTBROWSE = 0x00100000
-# sysctl {CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0}: if_msghdr2 con contadores de 64 bits
+# sysctl {CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0}: if_msghdr2 with 64-bit counters
 NET_RT_IFLIST2_MIB = (4, 17, 0, 0, 6, 0)
 RTM_IFINFO2 = 0x12
 IFF_LOOPBACK = 0x8
-IFT_ETHER = 0x06  # Wi-Fi y Ethernet: sin utun/bridge (VPN y puentes duplican bytes)
-# if_msghdr2: cabecera de 32 bytes + if_data64; ifi_ibytes/obytes en +64/+72 de if_data64
+IFT_ETHER = 0x06  # Wi-Fi and Ethernet: no utun/bridge (VPNs and bridges double-count bytes)
+# if_msghdr2: 32-byte header + if_data64; ifi_ibytes/obytes at +64/+72 of if_data64
 _IFM_HDR = struct.Struct("<HBBiiH2xiiii")
 _IFM_DATA = 32
 IOREG = "/usr/sbin/ioreg"
@@ -104,8 +104,8 @@ PS = "/bin/ps"
 
 
 def parse_iflist2(buf: bytes) -> tuple[int, int]:
-    """(rx, tx) acumulados de las interfaces Ethernet/Wi-Fi que no son loopback, a
-    partir del búfer de sysctl NET_RT_IFLIST2 (una secuencia de mensajes de ruta)."""
+    """Cumulative (rx, tx) of the non-loopback Ethernet/Wi-Fi interfaces, from
+    the sysctl NET_RT_IFLIST2 buffer (a sequence of routing messages)."""
     rx = tx = 0
     off, n = 0, len(buf)
     while off + 4 <= n:
@@ -136,7 +136,7 @@ def _run(cmd: list[str], timeout: float = 4.0) -> bytes | None:
 
 
 def parse_ioreg(raw: bytes | None) -> list[dict]:
-    """Salida de `ioreg -a` (plist XML) -> lista de diccionarios de propiedades."""
+    """`ioreg -a` output (XML plist) -> list of property dictionaries."""
     if not raw:
         return []
     try:
@@ -149,7 +149,7 @@ def parse_ioreg(raw: bytes | None) -> list[dict]:
 
 
 def parse_ps(text: str) -> list[tuple[int, str, float, int]]:
-    """`ps -axo pid=,pcpu=,rss=,comm=` -> [(pid, nombre, %cpu de un núcleo, rss KiB)]."""
+    """`ps -axo pid=,pcpu=,rss=,comm=` -> [(pid, name, %cpu of one core, rss KiB)]."""
     out = []
     for line in text.splitlines():
         parts = line.split(None, 3)
@@ -164,13 +164,13 @@ def parse_ps(text: str) -> list[tuple[int, str, float, int]]:
 
 
 # ---------------------------------------------------------------------------
-# Capa del sistema (solo se instancia en macOS)
+# System layer (only instantiated on macOS)
 # ---------------------------------------------------------------------------
 
 
 class MacApi:
-    """Llamadas a libSystem (sysctl, Mach, libproc) e IOKit vía `ioreg`. Cada método
-    devuelve valores de Python o lanza OSError; nunca escribe en el sistema."""
+    """Calls into libSystem (sysctl, Mach, libproc) and IOKit through `ioreg`. Each method
+    returns Python values or raises OSError; it never writes to the system."""
 
     def __init__(self):
         lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
@@ -190,7 +190,7 @@ class MacApi:
         lib.proc_pidinfo.argtypes = [ctypes.c_int, ctypes.c_int, _u64, vp, ctypes.c_int]
         lib.proc_name.argtypes = [ctypes.c_int, vp, _u32]
         lib.mach_timebase_info.argtypes = [ctypes.POINTER(_Timebase)]
-        # Macs Intel: el símbolo con statfs de 64 bits lleva sufijo; en arm64 no existe otro.
+        # Intel Macs: the 64-bit statfs symbol has a suffix; on arm64 there is no other one.
         name = "getfsstat$INODE64" if platform.machine() == "x86_64" else "getfsstat"
         try:
             self._getfsstat = getattr(lib, name)
@@ -199,7 +199,7 @@ class MacApi:
         else:
             self._getfsstat.argtypes = [vp, ctypes.c_int, ctypes.c_int]
         self.task = _u32.in_dll(lib, "mach_task_self_").value
-        self.host = lib.mach_host_self()  # un solo puerto para toda la vida del proceso
+        self.host = lib.mach_host_self()  # one port for the whole life of the process
         tb = _Timebase()
         lib.mach_timebase_info(ctypes.byref(tb))
         self.ns_per_tick = tb.numer / tb.denom if tb.denom else 1.0
@@ -228,7 +228,7 @@ class MacApi:
 
     # -- CPU ----------------------------------------------------------------
     def cpu_ticks(self) -> list[tuple[int, int, int, int]]:
-        """Ticks acumulados por núcleo: (user, system, idle, nice)."""
+        """Cumulative ticks per core: (user, system, idle, nice)."""
         count, info, info_count = _u32(), ctypes.POINTER(_u32)(), _u32()
         kr = self.lib.host_processor_info(self.host, PROCESSOR_CPU_LOAD_INFO,
                                           ctypes.byref(count), ctypes.byref(info),
@@ -242,7 +242,7 @@ class MacApi:
             self.lib.vm_deallocate(self.task, ctypes.cast(info, ctypes.c_void_p).value or 0,
                                    info_count.value * 4)
 
-    # -- Memoria, swap, tiempo ------------------------------------------------
+    # -- Memory, swap, time -------------------------------------------------
     def memory(self) -> dict[str, int]:
         st = _VmStats64()
         cnt = _u32(HOST_VM_INFO64_COUNT)
@@ -261,7 +261,7 @@ class MacApi:
                 "external": st.external_page_count}
 
     def swap(self) -> tuple[int, int]:
-        """(total, usado) en bytes, de vm.swapusage (struct xsw_usage)."""
+        """(total, used) in bytes, from vm.swapusage (struct xsw_usage)."""
         raw = self.sysctl("vm.swapusage")
         if not raw or len(raw) < 24:
             raise OSError("vm.swapusage")
@@ -275,13 +275,13 @@ class MacApi:
         sec, usec = struct.unpack_from("<qi", raw)
         return sec + usec / 1e6
 
-    # -- Red y discos ---------------------------------------------------------
+    # -- Network and disks --------------------------------------------------
     def net_bytes(self) -> tuple[int, int]:
         mib = (ctypes.c_int * 6)(*NET_RT_IFLIST2_MIB)
         size = ctypes.c_size_t(0)
         if self.lib.sysctl(mib, 6, None, ctypes.byref(size), None, 0) != 0:
             raise OSError(ctypes.get_errno(), "sysctl NET_RT_IFLIST2")
-        size.value += 4096  # una interfaz nueva entre las dos llamadas no corta la lista
+        size.value += 4096  # a new interface between the two calls does not truncate the list
         buf = ctypes.create_string_buffer(size.value)
         if self.lib.sysctl(mib, 6, buf, ctypes.byref(size), None, 0) != 0:
             raise OSError(ctypes.get_errno(), "sysctl NET_RT_IFLIST2")
@@ -302,7 +302,7 @@ class MacApi:
                  "total": s.f_blocks * s.f_bsize, "free": s.f_bavail * s.f_bsize}
                 for s in arr[:n]]
 
-    # -- Procesos -------------------------------------------------------------
+    # -- Processes ----------------------------------------------------------
     def pids(self) -> list[int]:
         n = self.lib.proc_listallpids(None, 0)
         if n <= 0:
@@ -319,8 +319,8 @@ class MacApi:
         return buf.raw[:n].decode("utf-8", errors="replace") if n > 0 else ""
 
     def process_stats(self, pid: int) -> tuple[int, int] | None:
-        """(tiempo de CPU usuario+sistema en ns, memoria residente en bytes) o None si
-        el proceso es de otro usuario (macOS lo niega sin root) o ya terminó."""
+        """(user+system CPU time in ns, resident memory in bytes) or None if the
+        process belongs to another user (macOS denies it without root) or has exited."""
         info = _ProcTaskInfo()
         size = ctypes.sizeof(info)
         if self.lib.proc_pidinfo(pid, PROC_PIDTASKINFO, 0, ctypes.byref(info), size) != size:
@@ -333,7 +333,7 @@ class MacApi:
         raw = _run([PS, "-axo", "pid=,pcpu=,rss=,comm="], timeout=4.0)
         return None if raw is None else parse_ps(raw.decode("utf-8", errors="replace"))
 
-    # -- IOKit (registro, sin root) ----------------------------------------------
+    # -- IOKit (registry, no root) ------------------------------------------
     @staticmethod
     def ioreg(cls: str) -> list[dict] | None:
         raw = _run([IOREG, "-r", "-d", "1", "-w", "0", "-a", "-c", cls], timeout=4.0)
@@ -341,7 +341,7 @@ class MacApi:
 
 
 # ---------------------------------------------------------------------------
-# Lectores con la misma forma que los de Linux
+# Readers with the same shape as the Linux ones
 # ---------------------------------------------------------------------------
 
 
@@ -353,8 +353,8 @@ def _safe(fn, *args):
 
 
 def _busy_pct(prev, now) -> float | None:
-    """% ocupado entre dos (user, system, idle, nice). Los contadores son de 32 bits
-    y dan la vuelta: los deltas se toman módulo 2^32."""
+    """% busy between two (user, system, idle, nice) samples. The counters are 32-bit
+    and wrap around: deltas are taken modulo 2^32."""
     if prev is None or now is None:
         return None
     deltas = [(b - a) & 0xFFFFFFFF for a, b in zip(prev, now)]
@@ -369,7 +369,7 @@ class MacCpuReader:
         self.api = api
         self.model = _safe(api.sysctl_str, "machdep.cpu.brand_string") or "CPU"
         self._prev = _safe(api.cpu_ticks) or []
-        # hw.cpufrequency solo existe en Macs Intel; Apple Silicon no publica la frecuencia.
+        # hw.cpufrequency only exists on Intel Macs; Apple Silicon does not publish the frequency.
         hz = _safe(api.sysctl_int, "hw.cpufrequency")
         self._ghz = round(hz / 1e9, 2) if hz else None
 
@@ -410,8 +410,8 @@ class MacCpuReader:
 
 
 class MacCpuInfoReader:
-    """Vista «i» (información del CPU) con sysctl: modelo, núcleos, núcleos P/E de
-    Apple Silicon y frecuencia máxima en Intel. Mismo formato que cpu_info.CpuInfoReader."""
+    """The "i" view (CPU information) from sysctl: model, cores, Apple Silicon P/E
+    cores and max frequency on Intel. Same format as cpu_info.CpuInfoReader."""
 
     FIELDS = ("model", "sockets", "physical_cores", "logical_cpus", "performance_cores",
               "efficiency_cores", "microcode", "base_ghz", "max_ghz")
@@ -442,7 +442,7 @@ class MacCpuInfoReader:
         put("sockets", _safe(api.sysctl_int, "hw.packages"), "hw.packages")
         put("physical_cores", _safe(api.sysctl_int, "hw.physicalcpu"), "hw.physicalcpu")
         put("logical_cpus", _safe(api.sysctl_int, "hw.logicalcpu"), "hw.logicalcpu")
-        if _safe(api.sysctl_int, "hw.nperflevels") == 2:  # Apple Silicon: P y E
+        if _safe(api.sysctl_int, "hw.nperflevels") == 2:  # Apple Silicon: P and E
             put("performance_cores", _safe(api.sysctl_int, "hw.perflevel0.physicalcpu"),
                 "hw.perflevel0.physicalcpu")
             put("efficiency_cores", _safe(api.sysctl_int, "hw.perflevel1.physicalcpu"),
@@ -459,7 +459,7 @@ class MacCpuInfoReader:
 
 class MacSysReader:
     NET_MIN_DT = 0.05
-    MIN_DISK_BYTES = 5e9  # igual que Linux: sin volúmenes de sistema pequeños
+    MIN_DISK_BYTES = 5e9  # same as Linux: no small system volumes
     SKIP_FS = frozenset(("devfs", "autofs", "nullfs", "fdesc", "lifs"))
 
     def __init__(self, api, clock=time.monotonic):
@@ -494,8 +494,8 @@ class MacSysReader:
             mount = m.get("mount") or ""
             if m.get("fstype") in self.SKIP_FS or not m.get("flags", 0) & MNT_LOCAL:
                 continue
-            # Preboot, VM, Update, Data... (APFS los marca «nobrowse»): «/» ya cuenta
-            # el contenedor entero, como «Macintosh HD» en el Finder.
+            # Preboot, VM, Update, Data... (APFS marks them "nobrowse"): "/" already counts
+            # the whole container, like "Macintosh HD" in the Finder.
             if m.get("flags", 0) & MNT_DONTBROWSE:
                 continue
             total, free = m.get("total") or 0, m.get("free") or 0
@@ -538,9 +538,9 @@ class MacSysReader:
         m = _safe(self.api.memory)
         if m and m["total"]:
             ps = m["page_size"]
-            # «Memoria usada» del Monitor de Actividad: memoria de apps (anónima menos
-            # purgable) + residente fija (wired) + comprimida. Caché = páginas de
-            # archivos + purgables (macOS las libera solo).
+            # Activity Monitor's "Memory Used": app memory (anonymous minus
+            # purgeable) + wired + compressed. Cache = file-backed pages
+            # + purgeable (macOS frees them on its own).
             app_pages = max(0, m["internal"] - m["purgeable"])
             used = min(m["total"], (app_pages + m["wired"] + m["compressed"]) * ps)
             cached = (m["external"] + m["purgeable"]) * ps
@@ -551,7 +551,7 @@ class MacSysReader:
         sw = _safe(self.api.swap)
         if sw is not None:
             total, used = sw
-            # macOS crea el swap a demanda: sin archivos de swap, total 0 (sin barra)
+            # macOS creates swap on demand: with no swap files, total is 0 (no bar)
             swap = {"swap_used_gb": used / gib, "swap_total_gb": total / gib,
                     "swap_percent": round(used * 100 / total) if total else None}
         rx, tx = self._net_rates()
@@ -566,34 +566,34 @@ class MacSysReader:
             "tx_mbps": None if tx is None else tx * 8 / 1_000_000,
             "disks": self._disks(),
             "disk_io": [],
-            "nvme_temps": [],  # temperatura del SSD: SMC, sin API pública
+            "nvme_temps": [],  # SSD temperature: SMC, no public API
             "smart_block_devices": [],
             "load": load,
             "uptime_s": uptime,
             "uptime_h": None if uptime is None else uptime / 3600,
             "dmi": self._dmi_info(),
-            "trim": None,  # macOS hace TRIM por su cuenta (no hay fstrim.timer que leer)
+            "trim": None,  # macOS runs TRIM on its own (there is no fstrim.timer to read)
         }
 
 
 def _signed64(value) -> int | None:
-    """ioreg -a escribe los enteros negativos de IOKit como sin signo de 64 bits."""
+    """ioreg -a writes IOKit's negative integers as unsigned 64-bit values."""
     if isinstance(value, bool) or not isinstance(value, int):
         return None
     return value - (1 << 64) if value >= 1 << 63 else value
 
 
 def battery_from_ioreg(rows: list[dict]) -> dict | None:
-    """Propiedades de AppleSmartBattery -> mismo dict que power.BatteryReader.
-    Sin batería (Mac de escritorio) o sin datos -> None."""
+    """AppleSmartBattery properties -> same dict as power.BatteryReader.
+    No battery (desktop Mac) or no data -> None."""
     bat = next((r for r in rows if r.get("BatteryInstalled", True)), None)
     if not bat:
         return None
     cur, mx = bat.get("CurrentCapacity"), bat.get("MaxCapacity")
     cap = None
     if isinstance(cur, int) and isinstance(mx, int) and mx > 0:
-        # Apple Silicon: CurrentCapacity/MaxCapacity ya son % (MaxCapacity = 100);
-        # Intel: ambos en mAh. El cociente sirve en los dos.
+        # Apple Silicon: CurrentCapacity/MaxCapacity are already % (MaxCapacity = 100);
+        # Intel: both in mAh. The ratio works for both.
         cap = max(0, min(100, round(cur * 100 / mx)))
     on_ac = bat.get("ExternalConnected")
     on_ac = on_ac if isinstance(on_ac, bool) else None
@@ -602,7 +602,7 @@ def battery_from_ioreg(rows: list[dict]) -> dict | None:
     elif bat.get("FullyCharged") or (on_ac and cap == 100):
         status = "Full"
     elif on_ac:
-        status = "Not charging"  # p. ej. carga optimizada parada en 80 %
+        status = "Not charging"  # e.g. optimized charging paused at 80 %
     elif on_ac is False:
         status = "Discharging"
     else:
@@ -633,8 +633,8 @@ def battery_from_ioreg(rows: list[dict]) -> dict | None:
 
 
 class MacBatteryReader:
-    """AppleSmartBattery del registro de IOKit (sin root). `ioreg` corre como mucho
-    cada 10 s y en segundo plano tras la primera lectura."""
+    """AppleSmartBattery from the IOKit registry (no root). `ioreg` runs at most
+    every 10 s, and in the background after the first read."""
 
     def __init__(self, api):
         self._cached = Cached(lambda: api.ioreg("AppleSmartBattery"), ttl=10.0,
@@ -656,8 +656,8 @@ def _gpu_vendor(cls: str) -> str | None:
 
 
 def gpu_from_ioreg(rows: list[dict], fallback_name: str | None = None) -> dict | None:
-    """Entradas IOAccelerator -> la GPU activa (formato de gpu.GpuReader). Con dos
-    GPUs (MacBook Pro Intel con AMD) se prefiere la dedicada."""
+    """IOAccelerator entries -> the active GPU (gpu.GpuReader format). With two
+    GPUs (Intel MacBook Pro with AMD) the discrete one is preferred."""
     best, rank = None, -1
     for row in rows:
         stats = row.get("PerformanceStatistics")
@@ -693,10 +693,10 @@ def gpu_from_ioreg(rows: list[dict], fallback_name: str | None = None) -> dict |
     vram_total = num("VRAM,totalMB")
     return {
         "vendor": vendor, "name": name,
-        "temp": num("Temperature(C)"),  # solo algunas AMD lo publican; Apple Silicon no
+        "temp": num("Temperature(C)"),  # only some AMD GPUs publish it; Apple Silicon does not
         "util": util,
-        "power": None,  # vatios de GPU: powermetrics (root)
-        # Memoria unificada (Apple Silicon): la que la GPU tiene en uso, sin total propio
+        "power": None,  # GPU watts: powermetrics (root)
+        # Unified memory (Apple Silicon): what the GPU has in use, no total of its own
         "vram_used": round(vram_used / 1048576) if vram_used is not None else (
             round(in_use / 1048576) if in_use is not None else None),
         "vram_total": vram_total,
@@ -706,8 +706,8 @@ def gpu_from_ioreg(rows: list[dict], fallback_name: str | None = None) -> dict |
 
 
 class MacGpuReader:
-    """Uso de la GPU (y memoria en uso) desde IOAccelerator/PerformanceStatistics,
-    sin root. Sin modo híbrido/integrado (eso es supergfxctl de Linux)."""
+    """GPU usage (and memory in use) from IOAccelerator/PerformanceStatistics,
+    without root. No hybrid/integrated mode (that is supergfxctl, Linux only)."""
 
     def __init__(self, api, enabled: bool = True):
         self.enabled = enabled
@@ -734,10 +734,10 @@ class MacGpuReader:
 
 
 class MacProcReader:
-    """Procesos por uso de CPU y memoria residente. Los propios se miden por tick con
-    libproc (delta exacto); los de otros usuarios (root, _windowserver...) macOS no
-    los deja abrir sin root, así que salen de `ps` (setuid), cacheado 3 s en segundo
-    plano. Así kernel_task o WindowServer también aparecen."""
+    """Processes by CPU usage and resident memory. Own processes are measured per tick
+    with libproc (exact delta); macOS does not let other users' processes (root,
+    _windowserver...) be opened without root, so they come from `ps` (setuid), cached
+    3 s in the background. That way kernel_task and WindowServer also show up."""
 
     def __init__(self, api, clock=time.monotonic, ps_ttl: float = 3.0):
         self.api, self._clock = api, clock
@@ -760,7 +760,7 @@ class MacProcReader:
                 hidden.add(pid)
                 continue
             cpu_ns, rss = stats
-            # Nombre: solo se pregunta por pids nuevos (un syscall menos por proceso y tick)
+            # Name: only asked for new pids (one syscall fewer per process and tick)
             name = (self.names.get(pid) if pid in self._last else None) \
                 or self.api.process_name(pid) or str(pid)
             current[pid], names[pid] = cpu_ns, name
@@ -770,7 +770,7 @@ class MacProcReader:
             prev = self._last.get(pid)
             if prev is None or not dt or dt <= 0 or cpu_ns < prev:
                 continue
-            cpu = (cpu_ns - prev) / 1e9 / dt / ncpu * 100  # % de TODO el CPU
+            cpu = (cpu_ns - prev) / 1e9 / dt / ncpu * 100  # % of the WHOLE CPU
             if cpu <= 0 and not include_idle:
                 continue
             rows.append({"pid": pid, "name": name[:24], "cpu": round(cpu, 1),
@@ -778,7 +778,7 @@ class MacProcReader:
                          "last_cpu": None})
         if hidden or not pids:
             for pid, name, pcpu, rss_kib in self._ps.get() or []:
-                # pid 0 = kernel_task: libproc no lo lista, ps sí
+                # pid 0 = kernel_task: libproc does not list it, ps does
                 if pid in current or (pids and pid not in hidden and pid != 0):
                     continue
                 names[pid] = name
@@ -796,14 +796,14 @@ class MacProcReader:
 
     @staticmethod
     def by_core(per_core: int = 5) -> dict:
-        return {}  # macOS no da el último núcleo de cada proceso
+        return {}  # macOS does not report each process's last core
 
     def top_memory(self, top: int = 8) -> list[dict]:
         return self._mem[:top]
 
 
 class MacPowerReader:
-    """Vatios del paquete de CPU: solo `powermetrics` (root). Nunca se pide sudo."""
+    """CPU package watts: only `powermetrics` (root). sudo is never requested."""
 
     available = False
 
@@ -813,7 +813,7 @@ class MacPowerReader:
 
 
 class MacFanReader:
-    """Las RPM viven en el SMC (sin API pública): no se leen. No controla nada."""
+    """Fan RPM lives in the SMC (no public API): not read. Controls nothing."""
 
     @staticmethod
     def read(_profile=None) -> list[dict]:
