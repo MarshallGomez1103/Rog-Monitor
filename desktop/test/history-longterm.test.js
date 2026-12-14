@@ -65,7 +65,7 @@ test('viewModel: one chart per metric, gaps as null, no trimming and axis by ran
 });
 
 test('viewModel: error, empty, disabled and non-finite values', () => {
-  assert.deepEqual(M.viewModel({ ok: false, err: 'boom' }, '24h', T), { ok: false, error: 'boom', charts: [], rows: 0 });
+  assert.deepEqual(M.viewModel({ ok: false, err: 'boom' }, '24h', T), { ok: false, error: 'boom', charts: [], disks: [], rows: 0 });
   assert.equal(M.viewModel(null, '24h', T).ok, false);
   assert.equal(M.viewModel({ ok: false }, '24h', T).error, '?');
   const empty = M.viewModel({ ok: true }, 'nope', T);
@@ -261,4 +261,47 @@ test('controller: the switch and the retention save history in settings; a failu
   b.window.RogLongHistory.open(); await b.flush();
   await b.get('lt-retention').dispatch('change');
   assert.match(b.get('lt-status').textContent, /save_failed/);
+});
+
+test('per-disk temperature: one chart per valid disk, model in the label, bad names dropped', () => {
+  const v = M.viewModel(result({ disks: [
+    { disk: 'nvme0n1', model: ' Samsung 990 ', avg: [null, 41, 42.5], max: [null, 45, 47], stats: { min: 41, avg: 41.8, max: 47 } },
+    { disk: 'sda', model: null, avg: [null, null, null], stats: {} },
+    { disk: '../etc', avg: [1, 2, 3] },
+    { disk: 'sdb', avg: 'junk' },
+    null,
+  ] }), '24h', T);
+  assert.deepEqual(v.disks.map((d) => d.metric), ['disk-nvme0n1', 'disk-sda', 'disk-sdb']);
+  assert.equal(v.disks[0].label, 'lt.disk_temp{"name":"Samsung 990 (nvme0n1)"}');
+  assert.equal(v.disks[1].label, 'lt.disk_temp{"name":"sda"}');
+  assert.deepEqual(v.disks[0].values, [null, 41, 42.5]);
+  assert.equal(v.disks[0].opts.unit, '°C');
+  assert.equal(v.disks[0].statsText, 'lt.stats{"min":"41.0","avg":"41.8","max":"47.0"}');
+  assert.equal(v.disks[1].hasData, false);
+  assert.equal(v.disks[1].statsText, 'lt.no_data');
+  assert.deepEqual(v.disks[2].values, []);
+  assert.deepEqual(M.viewModel(result(), '24h', T).disks, []);
+  assert.deepEqual(M.viewModel({ ok: false }, '24h', T).disks, []);
+  const many = Array.from({ length: 20 }, (_, i) => ({ disk: 'sd' + i, avg: [] }));
+  assert.equal(M.viewModel(result({ disks: many }), '24h', T).disks.length, 16);
+});
+
+test('controller: each disk gets its own temperature chart under its title', async () => {
+  const b = browser({ query: (r) => result({ range: r, disks: [
+    { disk: 'nvme0n1', model: 'NVMe A', avg: [null, 40, 41], stats: { min: 40, avg: 40.5, max: 43 } },
+    { disk: 'sda', avg: [null, 30, null], stats: { min: 30, avg: 30, max: 31 } }] }) });
+  b.window.RogLongHistory.open(b.trigger);
+  await b.flush();
+  assert.equal(b.drawn.length, 10);
+  assert.equal(b.wired.length, 10);
+  assert.deepEqual(b.wired.slice(8), [['lt-chart-disk-nvme0n1', '°C'], ['lt-chart-disk-sda', '°C']]);
+  assert.match(b.get('lt-disks').innerHTML, /data-lt="disk-nvme0n1"[^]*data-lt="disk-sda"/);
+  assert.equal(b.get('lt-disks-title').textContent, 'lt.disks_title');
+  assert.equal(b.get('lt-disks-title').classList.contains('hidden'), false);
+  assert.deepEqual(b.drawn[8].values, [null, 40, 41]);
+  assert.equal(b.drawn[8].opts.unit, '°C');
+  // a repaint with the same disks does not rebuild or re-wire them
+  b.changes.forEach((fn) => fn('ja'));
+  assert.equal(b.wired.length, 10);
+  assert.equal(b.drawn.length, 20);
 });

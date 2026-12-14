@@ -30,6 +30,7 @@ test('buildEntry NVMe y SATA', () => {
     ts_epoch: 1_700_000_000, ok: true, health_passed: true, temp_c: 48, percentage_used: 3,
     power_on_hours: 1234, media_errors: 0, critical_warning: 0, err: null,
     power_cycles: null, self_test: null,
+    available_spare: null, available_spare_threshold: null, reallocated: null, pending_sectors: null, uncorrectable: null,
   });
   const a = smart.buildEntry(ATA, 0);
   assert.strictEqual(a.health_passed, false);

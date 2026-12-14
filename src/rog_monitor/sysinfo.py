@@ -7,7 +7,7 @@ import shutil
 import time
 
 from . import hwmon
-from .disk_depth import DiskTemps, TrimReader, normalize_self_test
+from .disk_depth import DiskTemps, TrimReader, normalize_self_test, smart_risk
 
 # ---------------------------------------------------------------------------
 # DMI / motherboard info (root-free, /sys/class/dmi/id/)
@@ -284,6 +284,12 @@ def smart_cached(entry, now: float | None = None) -> dict | None:
         "err": err if isinstance(err, str) else None,
         # Additive (v22): old caches do not have them -> None
         "power_cycles": _num_or_none(entry.get("power_cycles")),
+        # Additive (v24): early-failure counters; None on caches written before them
+        "available_spare": _num_or_none(entry.get("available_spare")),
+        "available_spare_threshold": _num_or_none(entry.get("available_spare_threshold")),
+        "reallocated": _num_or_none(entry.get("reallocated")),
+        "pending_sectors": _num_or_none(entry.get("pending_sectors")),
+        "uncorrectable": _num_or_none(entry.get("uncorrectable")),
         "self_test": normalize_self_test(entry.get("self_test"),
                                          _num_or_none(entry.get("power_on_hours"))),
     }
@@ -296,6 +302,7 @@ def smart_info(block_dev: str, cache: dict, now: float | None = None) -> dict:
         "smart": {"smartctl": _smartctl_present(), "type": _smart_type(block_dev),
                   "has_cache": cached is not None},
         "smart_cached": cached,
+        "smart_risk": smart_risk(cached),
     }
 
 

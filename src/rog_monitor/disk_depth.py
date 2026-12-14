@@ -6,6 +6,8 @@
   `discard` mount option for continuous TRIM. Cached 10 min.
 - SMART self-test: normalizes what the desktop app saved in the SMART cache
   (desktop/smart.js selfTest); starting a self-test needs root and is NOT done here.
+- Predictive failure: smart_risk() reads the same cached SMART values (no root) and says
+  whether the disk shows the early signs that usually come before a failure.
 """
 
 import glob
@@ -258,3 +260,70 @@ class TrimReader:
             }
             self._at = now
         return self._value
+
+
+# ---------------------------------------------------------------------------
+# Predictive failure (from the cached SMART values, no root)
+# ---------------------------------------------------------------------------
+# NVMe critical_warning bits (NVMe base spec, SMART / Health log, byte 0).
+_NVME_WARN_BITS = (
+    (0, "spare_low", "crit"),      # available spare below its threshold
+    (1, "nvme_temp", "warn"),      # temperature above or below its thresholds
+    (2, "degraded", "crit"),       # reliability degraded by media or internal errors
+    (3, "read_only", "crit"),      # the drive put itself in read-only mode
+    (4, "backup_failed", "warn"),  # volatile memory backup device failed
+)
+WEAR_WARN_PCT = 90
+# Reason codes, worst first, as shown to the user.
+RISK_REASONS = ("health_failed", "read_only", "degraded", "spare_low", "worn_out", "uncorrectable",
+                "pending", "reallocated", "media_errors", "wear_high", "nvme_temp", "backup_failed")
+
+
+def smart_risk(cached) -> dict | None:
+    """{level: "ok" | "warn" | "crit", reasons: [codes], stale, age_s} from a normalized
+    smart_cached entry (sysinfo.smart_cached), or None when there is no SMART reading.
+
+    crit: the disk reports it is failing, worn out, read-only or out of spare blocks, or has
+    sectors it could not read back (uncorrectable). warn: early signs worth a backup now
+    (reallocated or pending sectors, media errors, 90 % of its rated wear, a temperature
+    warning). It never guesses: missing values are simply not counted."""
+    if not isinstance(cached, dict):
+        return None
+    reasons: dict[str, str] = {}
+
+    def add(code, level):
+        if reasons.get(code) != "crit":
+            reasons[code] = level
+
+    def count(key):
+        v = cached.get(key)
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None
+
+    if cached.get("health_passed") is False:
+        add("health_failed", "crit")
+    cw = count("critical_warning")
+    if cw is not None and cw > 0:
+        for bit, code, level in _NVME_WARN_BITS:
+            if int(cw) >> bit & 1:
+                add(code, level)
+    spare, spare_min = count("available_spare"), count("available_spare_threshold")
+    if spare is not None and spare_min is not None and spare_min > 0 and spare <= spare_min:
+        add("spare_low", "crit")
+    used = count("percentage_used")
+    if used is not None:
+        if used >= 100:
+            add("worn_out", "crit")
+        elif used >= WEAR_WARN_PCT:
+            add("wear_high", "warn")
+    for key, code, level in (("uncorrectable", "uncorrectable", "crit"),
+                             ("pending_sectors", "pending", "warn"),
+                             ("reallocated", "reallocated", "warn"),
+                             ("media_errors", "media_errors", "warn")):
+        v = count(key)
+        if v is not None and v > 0:
+            add(code, level)
+    order = {code: i for i, code in enumerate(RISK_REASONS)}
+    codes = sorted(reasons, key=lambda c: order.get(c, len(order)))
+    level = "crit" if "crit" in reasons.values() else ("warn" if reasons else "ok")
+    return {"level": level, "reasons": codes, "stale": bool(cached.get("stale")),
+            "age_s": count("age_s")}

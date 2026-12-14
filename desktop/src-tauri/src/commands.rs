@@ -738,6 +738,12 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             Ok(args) => run_json_module(ctx, "rog_monitor.disk_trash", &args, 30000).await,
             Err(reason) => json!({"ok": false, "reason": reason}),
         },
+        // Same checks as the trash (path from the renderer, root from the last scan); disk_reveal
+        // checks it again and only opens the file manager.
+        "disk-usage-reveal" => match crate::disk_usage::trash_args(&a0, st.disk_scan.last_root().as_deref()) {
+            Ok(args) => run_json_module(ctx, "rog_monitor.disk_reveal", &args, 15000).await,
+            Err(reason) => json!({"ok": false, "reason": reason}),
+        },
         "export-events" => {
             let default = ctx.documents_dir().join(format!("rog-monitor-eventos-{}.txt", stamp_date()));
             let Some(path) = app::save_dialog(&app, "Exportar eventos", default, ("Texto", &["txt"])).await else { return err("cancelado") };

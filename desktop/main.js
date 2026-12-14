@@ -902,6 +902,18 @@ ipcMain.handle('disk-usage-trash', async (_e, payload) => {
   return res && typeof res === 'object' ? res : { ok: false, reason: 'trash_failed' };
 });
 
+// Shows one item of the last scan in the system's file manager ("Show in folder"). Only opens a
+// window: rog_monitor.disk_reveal checks the path is inside the scanned folder and still there.
+ipcMain.handle('disk-usage-reveal', async (_e, payload) => {
+  const target = payload && typeof payload === 'object' ? payload.path : payload;
+  if (typeof target !== 'string' || !target || target.length > 4096 || target.includes('\0')) {
+    return { ok: false, reason: 'invalid_path' };
+  }
+  if (!diskScanRoot) return { ok: false, reason: 'no_scan' };
+  const res = await runJsonModule('rog_monitor.disk_reveal', ['--root', diskScanRoot, '--path', target], 15000);
+  return res && typeof res === 'object' ? res : { ok: false, reason: 'no_opener' };
+});
+
 /* ---------- settings (alert thresholds / colors) ---------- */
 
 ipcMain.handle('get-settings', async () =>

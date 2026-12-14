@@ -75,6 +75,9 @@
     cat_other: ['Otros', 'Other', 'Autres', 'Altro', 'Outros', '其他', 'その他', '기타'],
     info_hint: ['Pasa el cursor o el foco por un bloque para ver su ruta y tamaño. Clic en un archivo para elegirlo.', 'Hover or focus a block to see its path and size. Click a file to select it.', 'Survolez ou ciblez un bloc pour voir son chemin et sa taille. Cliquez sur un fichier pour le choisir.', 'Passa sopra o metti a fuoco un blocco per vederne percorso e dimensione. Clic su un file per sceglierlo.', 'Passe o cursor ou o foco por um bloco para ver o caminho e o tamanho. Clique num ficheiro para o escolher.', '将鼠标悬停或聚焦到方块上可查看路径和大小。点击文件可选中它。', 'ブロックにカーソルやフォーカスを合わせるとパスとサイズが表示されます。ファイルをクリックすると選択できます。', '블록에 커서나 포커스를 두면 경로와 크기가 보입니다. 파일을 클릭하면 선택됩니다.'],
     info_line: ['{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}', '{size} · {pct} % · {owner}'],
+    reveal: ['Mostrar en la carpeta', 'Show in folder', 'Afficher dans le dossier', 'Mostra nella cartella', 'Mostrar na pasta', '在文件夹中显示', 'フォルダーで表示', '폴더에서 보기'],
+    err_reveal_missing: ['Ya no está ahí. Vuelve a analizar la carpeta.', 'It is no longer there. Scan the folder again.', 'Il n’est plus là. Analysez à nouveau le dossier.', 'Non c’è più. Analizza di nuovo la cartella.', 'Já não está lá. Analise a pasta de novo.', '它已不在那里。请重新扫描文件夹。', 'もうそこにありません。フォルダーを再スキャンしてください。', '더 이상 그 자리에 없습니다. 폴더를 다시 분석하세요.'],
+    err_reveal: ['No se pudo abrir el administrador de archivos.', 'The file manager could not be opened.', 'Impossible d’ouvrir le gestionnaire de fichiers.', 'Impossibile aprire il gestore file.', 'Não foi possível abrir o gestor de ficheiros.', '无法打开文件管理器。', 'ファイルマネージャーを開けませんでした。', '파일 관리자를 열 수 없습니다.'],
     trash_file: ['Mover a la papelera…', 'Move to trash…', 'Mettre à la corbeille…', 'Sposta nel cestino…', 'Mover para o lixo…', '移到回收站…', 'ゴミ箱へ移動…', '휴지통으로 이동…'],
     trash_folder: ['Mover esta carpeta a la papelera…', 'Move this folder to trash…', 'Mettre ce dossier à la corbeille…', 'Sposta questa cartella nel cestino…', 'Mover esta pasta para o lixo…', '将此文件夹移到回收站…', 'このフォルダーをゴミ箱へ移動…', '이 폴더를 휴지통으로 이동…'],
     trash_not_mine: ['Es del sistema o de otro usuario: no se mueve desde aquí.', 'It belongs to the system or another user, so it is not moved from here.', 'Il appartient au système ou à un autre utilisateur : il n’est pas déplacé d’ici.', 'Appartiene al sistema o a un altro utente: non si sposta da qui.', 'Pertence ao sistema ou a outro utilizador: não é movido daqui.', '它属于系统或其他用户，不能从这里移动。', 'システムまたは他のユーザーのものなので、ここからは移動しません。', '시스템 또는 다른 사용자의 항목이라 여기서 옮기지 않습니다.'],
@@ -616,6 +619,11 @@
     const shown = item.shown || item.path || item.name || '';
     box.append(el('div', { class: 'du-info-path', title: shown }, shown),
       el('div', { class: 'du-info-meta' }, meta.join(' · ')));
+    if (item.path && !state.busy && api() && typeof api().diskUsageReveal === 'function') {
+      const r = el('button', { type: 'button', class: 'ghost du-reveal' }, text('reveal'));
+      r.addEventListener('click', () => revealItem(item, box));
+      box.appendChild(r);
+    }
     if (!item.trashable || state.busy || state.mode !== 'folders') return;
     if (item.owner === 'sys') { box.appendChild(el('div', { class: 'du-info-note' }, text('trash_not_mine'))); return; }
     const b = el('button', { type: 'button', class: 'ghost danger du-trash' },
@@ -788,6 +796,19 @@
         el('span', { class: 'du-num' }, fmtBytes(r.bytes)), bar(extBars[i], r.ext === null ? 'other' : categoryOf(r.ext)));
       return li;
     }));
+  }
+
+  /* ---------------------------------------------------- show in the file manager */
+  async function revealItem(item, box) {
+    let res = null;
+    try { res = await api().diskUsageReveal(item.path); } catch (_) { res = null; }
+    if (res && res.ok) return;
+    const note = el('div', { class: 'du-info-note' },
+      text(res && res.reason === 'missing' ? 'err_reveal_missing' : 'err_reveal'));
+    const old = box.querySelector('.du-reveal-err');
+    if (old) old.remove();
+    note.classList.add('du-reveal-err');
+    box.appendChild(note);
   }
 
   /* ---------------------------------------------------- move to the trash */

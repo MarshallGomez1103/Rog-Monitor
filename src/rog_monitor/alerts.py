@@ -144,12 +144,33 @@ class AlertEngine:
             if self._over(key, value, thr, margin):
                 self._fire(key, t(msg, v=value), "warn", notify=False, category="memory",
                            source="ram", value=value, threshold=thr)
+        self._check_smart(sysd.get("disk_io") or [])
         thr = self.cfg.get("disk_percent_warn", 95)
         for d in sysd.get("disks") or []:
             key = f"disk_{d.get('mount')}"
             if self._over(key, d.get("percent"), thr, margin):
                 self._fire(key, t("alert_disk", m=d.get("mount"), v=d.get("percent")), "warn",
                            category="disk", source="disk", value=d.get("percent"), threshold=thr)
+
+    def _check_smart(self, disks) -> None:
+        """Early signs of a failing disk (disk_depth.smart_risk over the cached SMART): ONE
+        event and notification per disk and episode, while it lasts; cleared once it is gone."""
+        t = self.t
+        for d in disks:
+            if not isinstance(d, dict) or not isinstance(d.get("dev"), str):
+                continue
+            key = f"smart_{d['dev']}"
+            risk = d.get("smart_risk") if isinstance(d.get("smart_risk"), dict) else None
+            if not risk or risk.get("level") not in ("warn", "crit"):
+                self._clear(key)
+                continue
+            if key in self._active:
+                continue  # already told in this episode: SMART changes slowly, no repeats
+            reasons = [r for r in risk.get("reasons") or [] if isinstance(r, str)][:4]
+            why = ", ".join(t(f"smart_r_{r}") for r in reasons)
+            name = d.get("model") or d["dev"]
+            self._fire(key, t("alert_smart", m=name, why=why), risk["level"], category="disk",
+                       source="disk", value=len(reasons), threshold=None)
 
 
 if __name__ == "__main__":

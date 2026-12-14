@@ -113,6 +113,7 @@ contextBridge.exposeInMainWorld('rog', {
   diskUsageStart: (path) => ipcRenderer.invoke('disk-usage-start', { path }),
   diskUsageCancel: () => ipcRenderer.invoke('disk-usage-cancel'),
   diskUsageTrash: (path) => ipcRenderer.invoke('disk-usage-trash', { path }),
+  diskUsageReveal: (path) => ipcRenderer.invoke('disk-usage-reveal', { path }),
   onDiskUsageProgress: subscribe('disk-usage-progress'),
   onDiskUsageDone: subscribe('disk-usage-done'),
 });
