@@ -292,3 +292,33 @@ jobs:
           assert m["pss_mb_mean"] < 400, "the Tauri shell uses more RAM than expected"
           assert m["procs_mean"] >= 3, "the Python backend or the web process is missing"
           PY
+
+  # Shell Tauri en macOS: solo compila (clippy sin avisos + build release). El código Rust es
+  # POSIX (libc::kill, getuid); lo que lee /proc o usa pkexec degrada en tiempo de ejecución.
+  # Sin cargo test aquí: varias pruebas leen /proc del propio proceso (solo Linux).
+  tauri-macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/src-tauri/target
+          key: tauri-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+
+      - name: cargo clippy (warnings = error)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: cargo build --release
+        run: cargo build --locked --release && ls -lh target/release/rog-monitor
