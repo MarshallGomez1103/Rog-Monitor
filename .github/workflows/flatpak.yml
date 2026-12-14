@@ -69,6 +69,17 @@ jobs:
             --disable-rofiles-fuse build-dir "$MANIFEST"
           flatpak info --user "$APP_ID"
 
+      - name: AppStream hints (only when the build failed)
+        if: failure()
+        run: |
+          test -d build-dir/files || exit 0
+          mkdir -p hints
+          flatpak run --command=appstreamcli --filesystem="$PWD" org.freedesktop.Sdk//25.08 \
+            compose --prefix=/ --origin=ci --result-root="$PWD/build-dir/files" \
+            --data-dir="$PWD/hints/data" --hints-dir="$PWD/hints" \
+            --components="$APP_ID,$APP_ID.desktop" "$PWD/build-dir/files" || true
+          cat hints/*.yaml || true
+
       - name: Smoke inside the sandbox (TUI, JSON, files, permissions)
         run: bash packaging/flatpak/smoke.sh "$APP_ID" "$(cat VERSION)"
 
