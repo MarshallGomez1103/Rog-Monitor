@@ -524,7 +524,10 @@ problems): [docs/RECOVERY.md](docs/RECOVERY.md).
 | `h` | Help |
 | `d` | Driver inventory (read-only; shows the update command to copy, never runs it) |
 | `w` | Disk space: what takes up the most, folder by folder, yours vs the system's, or by file type (`y`). Read-only; moves with the arrows or `j`/`k`, opens with Enter or `o`, goes up with ← or `b`, `r` scans again. Works on Windows and macOS too |
+| `o` | Processes: every process, sorted by CPU or RAM (`s`), with the command line; ↑/↓ or `j`/`k` move, `[`/`]` page, Enter shows user, state, threads, parent, start time and memory. When the Processes panel has no room on the main screen, a *Top CPU* line in System stands in for it |
 | `c` | Settings: power profile, GPU mode, fan caps, Gaming cap, charge limit, theme, language, refresh and which of the History, System and Processes panels show. System changes are confirmed first and show the exact command; Windows and macOS are read-only |
+
+The mouse works like in btop: a click on a key in the bar does what the key does, a click on a panel opens its view (CPU, GPU, settings, 24 h history, disk space, processes), in the process view a click selects a row (a second click shows its detail) and a click on the CPU or RAM header sorts by it, the wheel scrolls lists and pages, and a right click goes back. Shift+drag still selects text; `ROG_MONITOR_NO_MOUSE=1` turns the mouse off. While it runs, the terminal's window or tab is called **Rog-Monitor** instead of `python`.
 
 When the TUI runs from a git clone (`scripts/install.sh`) and that clone is behind
 GitHub's main branch, it asks once on start: **a** updates now (a fast-forward to `master`, moving off an old branch only when nothing would be lost, plus the Python

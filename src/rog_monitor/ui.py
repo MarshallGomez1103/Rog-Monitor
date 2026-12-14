@@ -106,7 +106,14 @@ def _grid() -> Table:
 
 
 # Labels are dropped in this order (key letter kept) when the bar is wider than the terminal.
-KEYS_DROP_ORDER = ("w", "d", "s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q", "c")  # h keeps its label
+KEYS_DROP_ORDER = ("w", "d", "s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q", "o", "c")  # h keeps its label
+
+
+# Clickable places of the last frame build() drew: (x0, y0, x1, y1, action), ends excluded.
+# action is "key:<k>" (does what the key does), "sort:<cpu|mem>" or "row:<index>" (process
+# view). app.py reads it when a click arrives; it is rebuilt on every frame.
+HITS: list[tuple[int, int, int, int, str]] = []
+KEY_SPANS: list[tuple[int, int, str]] = []  # (start, end) cells of each key in the keys bar
 
 
 def keys_bar(t, th, message: str = "", width: int | None = None) -> Text:
@@ -115,14 +122,17 @@ def keys_bar(t, th, message: str = "", width: int | None = None) -> Text:
 
     def make(sep: str) -> Text:
         text = Text(justify="center")
+        KEY_SPANS.clear()
         if message:
             text.append(message + "   ", style="bold yellow")
         for i, (key, label) in enumerate(pairs):
             if i:
                 text.append(sep, style="grey30")
+            start = cell_len(text.plain)
             text.append(key, style=th["key"])
             if key not in unlabelled:
                 text.append(f" {label}", style="grey58")
+            KEY_SPANS.append((start, cell_len(text.plain), key))
         return text
 
     text = make("  ·  ")
@@ -565,7 +575,25 @@ def _disk_io(disk: dict, widths: tuple[int, int] = (0, 0)) -> Text:
                 style="grey74" if busy else "grey42")
 
 
-def system_panel(state, t, th, smart: bool = True) -> Panel:
+def top_procs_line(state, t, th, n: int = 4) -> Text:
+    """One line with the processes using the most CPU, for when the processes panel has no
+    room: `o` opens the full view."""
+    line = Text(no_wrap=True, overflow="ellipsis")
+    line.append(f"{t('pv.top')}  ", style="grey74")
+    procs = [p for p in state.get("procs") or () if p.get("name")][:n]
+    if not procs:
+        line.append("—", style="grey58")
+    for i, proc in enumerate(procs):
+        if i:
+            line.append("  ·  ", style="grey30")
+        line.append(proc["name"])
+        line.append(" " + _num(proc.get("cpu"), ".1f", "%"), style=th["accent"])
+    line.append("   o ", style=th["key"])
+    line.append(t("pv.key"), style="grey58")
+    return line
+
+
+def system_panel(state, t, th, smart: bool = True, top_procs: bool = False) -> Panel:
     """One grid for the whole panel: label | bar | used/total | % | I/O | temp | SMART.
     RAM uses the same label, bar and number columns as the disks; every disk gets one row
     with the same fields. Network, load and uptime close the panel on their own row.
@@ -638,6 +666,8 @@ def system_panel(state, t, th, smart: bool = True) -> Panel:
     misc.append(f"  ·  {t('uptime')} ", style="grey58")
     misc.append(_num(info["uptime_h"], ".1f", "h"), style="grey58")
     lines.append(misc)
+    if top_procs:
+        lines.append(top_procs_line(state, t, th))
 
     if smart:  # temperature of ALL disks and TRIM: only when there is room
         from .provenance_view import temps_line, trim_line
@@ -943,6 +973,7 @@ def build(state, t, console_width: int, console_height: int | None = None):
         return Align.center(msg, vertical="middle", height=console_height)
 
     th = THEMES.get(state["theme"], THEMES["rog"])
+    HITS.clear()
 
     header = Text(justify="center")
     header.append(f"ROG MONITOR v{__version__}", style=th["accent"])
@@ -950,6 +981,11 @@ def build(state, t, console_width: int, console_height: int | None = None):
     header.append_text(thermal_state(state["cpu"]["avg"], t, state["limits"]["cpu"]))
 
     bar_line = keys_bar(t, th, state.get("message", ""), console_width)
+    bar_h = _height(bar_line, console_width)
+    if bar_h == 1:  # a click on a key in the bar does what the key does
+        left = max(0, (console_width - cell_len(bar_line.plain)) // 2)
+        for start, end, key in KEY_SPANS:
+            HITS.append((left + start, 1, left + end, 2, "key:" + key))
 
     if state.get("update_view"):
         view = state["update_view"]
@@ -984,6 +1020,22 @@ def build(state, t, console_width: int, console_height: int | None = None):
             state, state["settings_view"], t, th, console_width,
             None if console_height is None else console_height - used))
 
+    if state.get("procs_view"):
+        from .tui_procs import SORTS, layout, procs_panel
+        used = 1 + bar_h
+        height = None if console_height is None else console_height - used
+        panel, page = procs_panel(state["procs_view"], t, th, console_width, height)
+        state["procs_view"]["page"] = page
+        cols = layout(console_width)
+        for key in SORTS:
+            x0, x1 = cols[key]
+            HITS.append((x0, used + 1, x1, used + 2, "sort:" + key))
+        top = state["procs_view"]["top"]
+        n = len(state["procs_view"]["rows"])
+        for i in range(min(page, max(0, n - top))):
+            HITS.append((1, used + 2 + i, console_width - 1, used + 3 + i, f"row:{top + i}"))
+        return Group(header, bar_line, panel)
+
     if state.get("detail_view") in ("cpu", "gpu", "provenance", "drivers"):
         if state["detail_view"] == "cpu":
             from .cpu_info_view import rows
@@ -1017,6 +1069,8 @@ def build(state, t, console_width: int, console_height: int | None = None):
     gpu = gpu_panel(state, t, th, col_w)
     fans = fans_panel(state, t, th, col_w)
     profile = profile_panel(state, t, th)
+    group_keys = {3: [["i"], ["u"], ["c", "c"]], 2: [["i", "c"], ["u", "c"]],
+                  1: [["i", "u", "c", "c"]]}[n_cols]
     groups = {3: [[cpu], [gpu], [fans, profile]], 2: [[cpu, fans], [gpu, profile]],
               1: [[cpu, gpu, fans, profile]]}[n_cols]
     top = _columns(groups, col_w)
@@ -1025,23 +1079,53 @@ def build(state, t, console_width: int, console_height: int | None = None):
 
     hidden = set(state.get("panels_hidden") or ())  # turned off in settings (c)
     show_hist, show_sys = "history" not in hidden, "system" not in hidden
+    show_procs = "procs" not in hidden
     k, with_smart, procs = None, True, 5  # one-shot print (no height): default caps, no budget
     if console_height is not None:
         fixed = (1 + sum(_height(r, console_width) for r in (bar_line, hero, top))
                  + (badge is not None))
+        # The SYSTEM heights count the top-processes line: it stands in for the processes
+        # panel when that panel has no room, so "Processes: shown" always shows something.
+        line = show_procs and show_sys
         k, with_smart, procs = _budget(
             console_height - fixed,
-            _height(system_panel(state, t, th), console_width) if show_sys else 0,
-            _height(system_panel(state, t, th, smart=False), console_width) if show_sys else 0,
+            _height(system_panel(state, t, th, top_procs=line), console_width) if show_sys else 0,
+            _height(system_panel(state, t, th, smart=False, top_procs=line), console_width)
+            if show_sys else 0,
             {n: history_height(state, console_width, n) if show_hist else 0 for n in (1, 2, 3)})
-    if "procs" in hidden:
+    if not show_procs:
         procs = 0
 
     rows = [header, bar_line, hero] + ([badge] if badge is not None else []) + [top]
+    actions: list[str | None] = [None, None, None] + ([None] if badge is not None else []) + [None]
     if k != 0 and show_hist:
         rows.append(history_panel(state, t, th, console_width, k))
+        actions.append("key:l")
     if show_sys:
-        rows.append(system_panel(state, t, th, with_smart))
+        rows.append(system_panel(state, t, th, with_smart, top_procs=show_procs and not procs))
+        actions.append("key:w")
     if procs:
         rows.append(processes_panel(state, t, th, procs))
+        actions.append("key:o")
+
+    # Clickable panels: the top grid opens CPU (i), GPU (u) or settings (c); the rows below
+    # open the 24 h history (l), the disk space view (w) and the processes (o).
+    y = 0
+    for row, action in zip(rows, actions):
+        h = _height(row, console_width)
+        if row is top:
+            heights = [[_height(p, col_w) for p in g] for g in groups]
+            target = max(sum(hs) for hs in heights)
+            for ci, (hs, keys) in enumerate(zip(heights, group_keys)):
+                x0 = ci * console_width // n_cols
+                x1 = (ci + 1) * console_width // n_cols
+                py = y
+                for pi, (ph, key) in enumerate(zip(hs, keys)):
+                    if pi == len(hs) - 1:
+                        ph += target - sum(hs)
+                    HITS.append((x0, py, x1, py + ph, "key:" + key))
+                    py += ph
+        elif action:
+            HITS.append((0, y, console_width, y + h, action))
+        y += h
     return Group(*rows)

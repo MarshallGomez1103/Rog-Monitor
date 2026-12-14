@@ -12,7 +12,7 @@ import traceback
 from rich.console import Console
 from rich.live import Live
 
-from . import actions, history_store, hwmon, tui_disk, tui_settings, tui_update, ui
+from . import actions, history_store, hwmon, tui_disk, tui_procs, tui_settings, tui_update, ui
 from .alerts import AlertEngine
 from .aura import AuraManager
 from .config import DATA_DIR, Config
@@ -22,11 +22,11 @@ from .fps import read_fps, read_fps_low1
 from .gpu import GpuReader
 from .history import Series
 from .i18n import Translator
-from .keys import ESC, KeyReader
+from .keys import DOWN, ESC, MOUSE, UP, KeyReader, mouse_event
 from .osinfo import IS_MAC, IS_WINDOWS
 from .power import BatteryReader, RaplReader, asus_profile, ppd_profile
 from .power_control import PowerControl
-from .procs import ProcReader
+from .procs import ProcReader, cmdline as proc_cmdline, detail as proc_detail
 from .cpu_info import CpuInfoReader
 from .gpu_info import GpuInfoReader
 from .provenance import ProvenanceReader
@@ -39,7 +39,7 @@ THEME_CYCLE = list(ui.THEMES)
 ERROR_LOG = DATA_DIR / "error.log"
 # El escritorio muestra los procesos que quepan en su bloque (hasta PROCS_TOP); la TUI, 5.
 PROCS_TOP = 25
-BOUND_KEYS = frozenset("qhvtpgefiulsdcw[]")  # keys with an action; any other key is ignored
+BOUND_KEYS = frozenset("qhvtpgefiulsdcwo[]")  # keys with an action; any other key is ignored
 EVENT_FILTERS = ("all", "warn", "crit")  # filtro de severidad del panel de eventos (f)
 LONG_HISTORY_TTL = 60.0  # s: the 24 h view (key l) re-reads SQLite at most once a minute
 
@@ -56,6 +56,47 @@ def _os_name() -> str:
     """"linux", "windows" or "macos". Evaluated on every call (the tests simulate the OS
     by patching IS_WINDOWS / IS_MAC in this module)."""
     return "windows" if IS_WINDOWS else "macos" if IS_MAC else "linux"
+
+
+APP_TITLE = "Rog-Monitor"  # terminal window/tab title and Linux process name while the TUI runs
+
+
+def name_terminal(console, title: str = APP_TITLE):
+    """Shows `title` instead of "python" in the terminal's window or tab while the TUI
+    runs: the window title (OSC 2, saved and restored with the xterm title stack) and, on
+    Linux, the process name that tabs such as Konsole's show. Returns the undo."""
+    saved = False
+    if console.is_terminal and sys.stdout.isatty():
+        try:
+            sys.stdout.write("\x1b[22;0t")  # push the current title
+            sys.stdout.flush()
+            saved = True
+            console.set_window_title(title)
+        except (OSError, ValueError):
+            pass
+    if IS_WINDOWS:
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetConsoleTitleW(title)
+        except (AttributeError, OSError):
+            pass
+    elif not IS_MAC:
+        try:
+            import ctypes
+            libc = ctypes.CDLL(None, use_errno=True)
+            libc.prctl(15, title.encode()[:15], 0, 0, 0)  # PR_SET_NAME: /proc/self/comm
+        except (AttributeError, OSError):
+            pass
+
+    def restore():
+        if saved:
+            try:
+                sys.stdout.write("\x1b[23;0t")  # pop: the title from before
+                sys.stdout.flush()
+            except (OSError, ValueError):
+                pass
+
+    return restore
 
 
 def _gib(v):
@@ -173,6 +214,11 @@ class App:
         self.settings = tui_settings.SettingsMode()
         # Disk space view (key w): read-only scan in a background thread
         self.disk = tui_disk.DiskMode()
+        # Process view (key o): every process, by CPU or RAM; the detail reads /proc (Linux)
+        linux = _os_name() == "linux"
+        self.procview = tui_procs.ProcView(proc_detail if linux else None,
+                                           proc_cmdline if linux else None)
+        self._procs_last: dict | None = None
         self._settings_thread: threading.Thread | None = None
         self._settings_results: queue.Queue = queue.Queue()
         self._resized = False  # bandera para SIGWINCH
@@ -402,7 +448,57 @@ class App:
         state["update_view"] = self._update_view()
         state["disk_view"] = self._disk_view()
         state["panels_hidden"] = sorted(getattr(self, "panels_hidden", ()))
+        state["procs_view"] = self._procs_view(state)
         return state
+
+    def _procs_view(self, state: dict):
+        """What the process screen draws; None while it is closed."""
+        view = getattr(self, "procview", None)
+        if view is None or not view.is_open:
+            self._procs_last = None
+            return None
+        last = getattr(self, "_procs_last", None)
+        if last and last.get("page"):
+            view.page = last["page"]  # rows that fit, as ui.build() measured them
+        table = getattr(self.procs, "table", None)
+        rows = self._safe("procs_table", table, None) if table is not None else None
+        if not rows:
+            rows = tui_procs.merge_rows(state.get("procs"), state.get("procs_mem"))
+        view.set_rows(rows)
+        self._procs_last = view.view()
+        return self._procs_last
+
+    def handle_mouse(self, key: str, state: dict) -> bool:
+        """A click or a wheel turn (keys.MOUSE): the wheel scrolls the open list, a right
+        click goes back, a left click does what the place it lands on stands for
+        (ui.HITS: a key, a process row, a sort column)."""
+        event = mouse_event(key)
+        if event is None:
+            return True
+        kind, x, y = event
+        view = getattr(self, "procview", None)
+        if kind in ("up", "down"):
+            if view is not None and view.is_open:
+                view.move((-1 if kind == "up" else 1) * tui_procs.WHEEL_STEP)
+                return True
+            if getattr(self, "detail_view", None) in ("cpu", "gpu", "provenance", "drivers"):
+                return self.handle_key("[" if kind == "up" else "]", state)
+            return self.handle_key(UP if kind == "up" else DOWN, state)
+        if kind == "right":
+            return self.handle_key(ESC, state)
+        for x0, y0, x1, y1, action in list(ui.HITS):
+            if not (x0 <= x < x1 and y0 <= y < y1):
+                continue
+            what, _, arg = action.partition(":")
+            if what == "key" and (arg in BOUND_KEYS or arg == ESC):
+                return self.handle_key(arg, state)
+            if view is not None and view.is_open:
+                if what == "sort":
+                    view.set_sort(arg)
+                elif what == "row":
+                    view.select(int(arg))
+            break
+        return True
 
     # --- update offer -------------------------------------------------------------
     def _start_update_check(self) -> None:
@@ -516,6 +612,8 @@ class App:
     def handle_key(self, key: str, state: dict) -> bool:
         """Returns False to quit."""
         t = self.t
+        if key.startswith(MOUSE):
+            return self.handle_mouse(key, state)
         if key == "q":
             return False
         if getattr(self, "update_offer", None):
@@ -528,6 +626,15 @@ class App:
         disk = getattr(self, "disk", None)
         if disk is not None and disk.is_open:
             disk.handle(key)
+            return True
+        procview = getattr(self, "procview", None)
+        if procview is not None and procview.is_open:
+            procview.handle(key)
+            return True
+        if key == "o" and procview is not None:
+            procview.open()
+            self.help_visible = self.events_visible = False
+            self.detail_view = None
             return True
         if key == "w" and disk is not None:
             disk.open()
@@ -772,9 +879,11 @@ class App:
         console = Console()
         self._start_history()
         self._start_update_check()
+        restore_title = name_terminal(console)
         try:
             self._run_tui(console)
         finally:
+            restore_title()
             disk = getattr(self, "disk", None)
             if disk is not None:
                 disk.shutdown()  # a scan in progress stops with the TUI
@@ -801,7 +910,8 @@ class App:
                 signal.signal(getattr(signal, name), _on_term)
 
         try:
-            with KeyReader() as keyboard, Live(
+            mouse = not os.environ.get("ROG_MONITOR_NO_MOUSE")
+            with KeyReader(mouse=mouse) as keyboard, Live(
                 ui.build(state, self.t, console.width, console.height),
                 console=console,
                 screen=True,
@@ -832,8 +942,9 @@ class App:
                         settings_open = (self._settings_view() is not None
                                          or self._disk_view() is not None
                                          or getattr(self, "update_offer", None) is not None)
+                        settings_open = settings_open or getattr(getattr(self, "procview", None), "is_open", False)
                         if key is None or (key not in BOUND_KEYS and key != ESC
-                                           and not settings_open):
+                                           and not key.startswith(MOUSE) and not settings_open):
                             continue  # tecla sin acción: no tocar nada
                         try:
                             running = self.handle_key(key, state)
@@ -853,6 +964,7 @@ class App:
                                          disk_view=self._disk_view(),
                                          panels_hidden=sorted(getattr(self, "panels_hidden", ())),
                                          update_view=self._update_view())
+                            state["procs_view"] = self._procs_view(state)
                             live.update(ui.build(state, self.t, console.width, console.height),
                                         refresh=True)
                         except Exception:
