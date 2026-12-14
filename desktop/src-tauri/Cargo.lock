@@ -2784,7 +2784,7 @@ dependencies = [
 
 [[package]]
 name = "rog-monitor"
-version = "22.0.0"
+version = "24.0.0"
 dependencies = [
  "libc",
  "serde",

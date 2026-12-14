@@ -93,3 +93,16 @@ test('la sección Known limits exige las cuatro limitaciones', () => {
   assert.equal(ids(ok).includes('changelog-known-limits'), false);
   assert.equal(ids(bad).includes('changelog-known-limits'), true);
 });
+
+test('los hechos de 22.0.0 (vigilante, NO DATA) se exigen en su propia sección aunque VERSION sea posterior', () => {
+  const v22ok = '## 22.0.0 — 2026-10-14\n- 3000 rpm, max(900 rpm, 25 %)\n- NO DATA, stale\n\n## 21.0.0\n';
+  const v22bad = '## 22.0.0 — 2026-10-14\n- >1200 RPM\n\n## 21.0.0\n';
+  const check = (cl) => ids(mod.checkDocs({ README: '', CHANGELOG: `## 24.0.0 — unreleased\n- macOS\n\n${cl}` }, { version: '24.0.0' }));
+  for (const id of ['changelog-watchdog-criterion', 'changelog-states-stale']) {
+    assert.equal(check(v22ok).includes(id), false, `${id} con 22.0.0 correcta`);
+    assert.equal(check(v22bad).includes(id), true, `${id} con 22.0.0 incorrecta`);
+  }
+  // Las reglas de estructura siguen mirando la versión actual.
+  assert.equal(check(v22ok).includes('changelog-current'), false);
+  assert.equal(check(v22ok).includes('changelog-sections'), true);
+});

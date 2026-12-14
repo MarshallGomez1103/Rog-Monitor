@@ -1,6 +1,6 @@
 [package]
 name = "rog-monitor"
-version = "22.0.0"
+version = "24.0.0"
 description = "ROG Monitor desktop app (Tauri shell over the Python sensor core)"
 license = "MIT"
 edition = "2021"
