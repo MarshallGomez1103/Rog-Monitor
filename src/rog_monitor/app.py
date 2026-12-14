@@ -872,7 +872,9 @@ class App:
                 else:
                     print(line, flush=True)
                 next_tick = _next_deadline(next_tick, self.interval, time.monotonic())
-                time.sleep(max(0.0, next_tick - time.monotonic()))
+                # Clamped to one interval: (t + interval) - t can round a hair above
+                # interval when the clock reads the same twice (coarse on Windows).
+                time.sleep(min(self.interval, max(0.0, next_tick - time.monotonic())))
         except (KeyboardInterrupt, BrokenPipeError):
             pass
         finally:
