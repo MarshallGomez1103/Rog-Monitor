@@ -45,6 +45,7 @@ Flatpak, Plasma widget, Tauri shell); see `docs/roadmap.md`.
 - AMD: RAPL also accepts `amd-rapl:N` powercap zones (AMD Zen normally appears as `intel-rapl:N`, which already worked; `energy_uj` stays root-only since kernel 5.10).
 - Accessibility: every modal is a labelled `role="dialog"`; focus moves into an opened modal, Tab stays inside it and focus returns to the opener on close; unlabeled inputs and the nav-collapse button got translated names; active profile/GPU/theme/language/Aura-mode buttons expose `aria-pressed` and the top-bar menus `aria-expanded`.
 - `scripts/bump-version.mjs` also bumps the plasmoid version and checks the Flatpak metainfo release.
+- TUI: the CPU and GPU names in the panel borders use the theme's accent colour ("N/A" stays dim).
 
 ### Added
 - Lighting: external RGB keyboards and mice are detected generically instead of from a fixed list of two ids. The backend reads sysfs only (bus, vendor and product ids, the device name and each interface's HID report descriptor) and groups interfaces per device; the vendor id gives the chip family (Sonix, EVision, Holtek, Razer, Logitech, Corsair, SteelSeries and others), and a standard HID LampArray is recognised. When OpenRGB's SDK server is running, its controller list (read only: count and descriptions) marks which devices it controls. Sinowealth devices are shown with a warning and never written to. The laptop's own ASUS keyboard stays with asusctl. The panel also notes that a keyboard's built-in effects and music mode are chosen on the keyboard with Fn.

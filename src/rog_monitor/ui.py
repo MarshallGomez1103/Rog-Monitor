@@ -230,10 +230,11 @@ def cpu_panel(state, t, th, width: int | None = None) -> Panel:
 
 
 def _border_name(name, th, width: int | None) -> Text:
-    """Device name for a panel's bottom border (CPU and GPU share the rule): "N/A" when
-    unknown, cut with an ellipsis to the panel width minus the border corners."""
+    """Device name for a panel's bottom border (CPU and GPU share the rule), in the theme's
+    accent colour; "N/A" (dim) when unknown, cut with an ellipsis to the panel width minus
+    the border corners."""
     return Text(_clip(name or "N/A", 40 if width is None else max(8, width - 8)),
-                style=th["dim"])
+                style=th["accent"] if name else th["dim"])
 
 
 def gpu_name(state) -> str | None:

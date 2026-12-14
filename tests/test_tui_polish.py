@@ -75,6 +75,16 @@ class GpuNameInBorder(unittest.TestCase):
         st["gpu"].pop("name")
         self.assertNotIn("N/A", bottom_border(draw(ui.gpu_panel(st, t, th, 80), 80)))
 
+    def test_names_use_the_theme_accent_and_unknown_stays_dim(self):
+        t = Translator("en")
+        st = fixture_state()
+        for theme in ui.THEMES:
+            th = ui.THEMES[theme]
+            with self.subTest(theme=theme):
+                self.assertEqual(ui.cpu_panel(st, t, th, 80).subtitle.style, th["accent"])
+                self.assertEqual(ui.gpu_panel(st, t, th, 80).subtitle.style, th["accent"])
+                self.assertEqual(ui._border_name(None, th, 80).style, th["dim"])
+
     def test_full_screen_at_every_width(self):
         for width, height in WIDTHS:
             with self.subTest(width=width):
