@@ -168,13 +168,23 @@ def _control_value(controls: dict, key: str, t) -> str | None:
     return f"{ctrl['value']} {ctrl.get('unit', '')}".strip()
 
 
+def _na_os(state, t) -> str:
+    """Motivo de un sensor ausente según el SO: en Windows se puede abrir
+    LibreHardwareMonitor; en macOS no hay forma sin root."""
+    os_name = state.get("os")
+    if os_name == "windows":
+        return t("na_sensor_win")
+    if os_name == "macos":
+        return t("na_sensor_mac")
+    return t("na_sensor")
+
+
 def cpu_panel(state, t, th, width: int | None = None) -> Panel:
     """CPU details. Temperature and usage headline values live in hero_strip()."""
     cpu = state["cpu"]
     limits = state["limits"]["cpu"]
     table = _grid()
-    windows = state.get("os") == "windows"
-    na = t("na_sensor_win") if windows else t("na_sensor")
+    na = _na_os(state, t)
     temps = Text()
     stats = [(t("graph_avg"), cpu["avg"]), (t("graph_max"), cpu["max"]),
              (t("graph_min"), cpu["min"])]
@@ -197,7 +207,7 @@ def cpu_panel(state, t, th, width: int | None = None) -> Panel:
 
     watts = state["cpu_watts"]
     if not state["rapl_available"]:
-        hint = t("na_sensor_win") if windows else t("power_na_hint")
+        hint = t("power_na_hint") if state.get("os") in (None, "linux") else na
         _kv(table, t("power"), Text(f"N/A ({hint})", style="grey58"))
     else:
         _kv(table, t("power"), _fmt(watts, " W", na=na))
@@ -226,9 +236,9 @@ def gpu_panel(state, t, th) -> Panel:
     active = info.get("active")
     table = _grid()
 
-    na = t("na_sensor")
-    # supergfxctl (hybrid/integrated mode) only exists on Linux: on Windows there is no row
-    if state.get("os") != "windows":
+    na = t("na_sensor_mac") if state.get("os") == "macos" else t("na_sensor")
+    # supergfxctl (hybrid/integrated mode) only exists on Linux: no row on Windows or macOS
+    if state.get("os") not in ("windows", "macos"):
         mode = Text(info.get("mode") or f"N/A ({t('gpu_mode_na')})", style=th["accent"])
         if info.get("pending"):
             mode.append(f" → {info['pending']}", style="bold yellow")
@@ -263,7 +273,9 @@ def fans_panel(state, t, th, width: int | None = None) -> Panel:
     table.add_column()
     table.add_column(justify="right")
     if not state["fans"]:
-        body = Text(f"N/A · {t('fans_none')}", style="grey58")
+        # macOS: las RPM están en el SMC (sin API pública), no es que no haya ventiladores
+        why = t("na_sensor_mac") if state.get("os") == "macos" else t("fans_none")
+        body = Text(f"N/A · {why}", style="grey58")
         return Panel(body, title=Text(f" {t('fans')} ", style=th["title"]), border_style=th["border"])
     rows = []
     for fan in state["fans"]:
