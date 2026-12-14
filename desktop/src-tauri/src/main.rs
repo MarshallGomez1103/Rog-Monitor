@@ -7,6 +7,7 @@ mod commands;
 mod ctx;
 mod disk_usage;
 mod fans;
+mod js;
 mod music;
 mod music_zones;
 mod overlay;
@@ -27,8 +28,8 @@ use backend::{Bridge, Event};
 
 /// Single renderer channel: window.rog.* → rog_call(channel, args).
 #[tauri::command]
-async fn rog_call(app: tauri::AppHandle, window: tauri::Window, channel: String, args: Option<Vec<Value>>) -> Value {
-    commands::dispatch(app, window.label().to_string(), channel, args.unwrap_or_default()).await
+async fn rog_call(app: tauri::AppHandle, window: tauri::Window, channel: String, args: Option<Vec<Value>>) -> Result<Value, String> {
+    commands::call(app, window.label().to_string(), channel, args.unwrap_or_default()).await
 }
 
 /// Reads the overlay preference in X11 mode before GTK is created (GDK_BACKEND only applies at start-up).

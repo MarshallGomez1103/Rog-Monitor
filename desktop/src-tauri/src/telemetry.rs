@@ -197,7 +197,7 @@ impl TelemetryDecoder {
                 keys.sort_unstable();
                 match keys.as_slice() {
                     ["remove"] if op["remove"] == Value::Bool(true) => {
-                        series.remove(id);
+                        series.shift_remove(id);
                     }
                     ["replace"] if points_ok(&op["replace"]) => {
                         series.insert(id.clone(), op["replace"].clone());

@@ -250,6 +250,64 @@ fn history_range(v: &Value) -> &'static str {
     }
 }
 
+/// Where the fan channels read and write for this app.
+pub fn fan_env(ctx: &Ctx) -> fans::FanEnv {
+    // path.join(process.env.ROG_SCRIPTS_DIR || REPO, 'scripts', 'rog-profile-sync.sh')
+    let scripts = std::env::var_os("ROG_SCRIPTS_DIR").filter(|v| !v.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| ctx.repo.clone());
+    fans::FanEnv {
+        store: ctx.fan_curves_json(),
+        sync_script: scripts.join("scripts/rog-profile-sync.sh"),
+        hwmon: "/sys/class/hwmon".into(),
+        env: ctx.app_env.clone(),
+    }
+}
+
+/// `runPriv` for the fan channels: the helper error or the pkexec result, kept apart because
+/// main.js returns them with different shapes.
+pub async fn run_priv_out(ctx: &Ctx, name: &str, args: Vec<String>, timeout_ms: u64) -> fans::PrivOut {
+    match privb::resolve_helper(name, &ctx.version, Path::new(privb::LIBEXEC), true) {
+        privb::Helper::Err { err, needs_install } => fans::PrivOut::Helper { err, needs_install },
+        privb::Helper::Ok(p) => {
+            let (cmd, argv) = privb::pkexec_argv(&p, &args);
+            fans::PrivOut::Ran(run(&cmd, &argv, timeout_ms, &ctx.priv_env, &ctx.repo).await)
+        }
+    }
+}
+
+/// Fan channels. `None` for any other channel. `Err` is the exception the Electron handler
+/// throws, which the renderer receives as a rejected promise.
+async fn fan_call(ctx: &Ctx, channel: &str, args: &[Value]) -> Option<fans::Reply> {
+    let env = fan_env(ctx);
+    let a0 = args.first();
+    let run_priv = |name: &'static str, argv: Vec<String>, t: u64| run_priv_out(ctx, name, argv, t);
+    Some(match channel {
+        "get-fan-config" => {
+            // spawnSync blocks for up to 10 s: keep it off the async workers
+            let profile = a0.cloned();
+            match tokio::task::spawn_blocking(move || fans::get_fan_config(&env, profile.as_ref())).await {
+                Ok(r) => r,
+                Err(e) => Err(crate::js::JsError { name: "Error".into(), message: e.to_string() }),
+            }
+        }
+        "set-fan-config" => fans::set_fan_config(&env, a0, run_priv).await,
+        "set-fan-config-multi" => fans::set_fan_config_multi(&env, a0, run_priv).await,
+        "get-gaming-cap" => fans::get_gaming_cap(&env),
+        "set-gaming-cap" => fans::set_gaming_cap(&env, a0),
+        "fan-benchmark" => fans::fan_benchmark(&env, run_priv).await,
+        _ => return None,
+    })
+}
+
+/// Entry point of `rog_call`: a resolved value, or the rejection text Electron's
+/// ipcRenderer.invoke gives (`Error invoking remote method '<channel>': TypeError: …`).
+pub async fn call(app: AppHandle, sender: String, channel: String, args: Vec<Value>) -> Result<Value, String> {
+    let ctx = state(&app).ctx.clone();
+    if let Some(r) = fan_call(&ctx, &channel, &args).await {
+        return r.map_err(|e| format!("Error invoking remote method '{channel}': {e}"));
+    }
+    Ok(dispatch(app, sender, channel, args).await)
+}
+
 pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec<Value>) -> Value {
     let st = state(&app);
     let ctx = st.ctx.clone();
@@ -315,63 +373,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             None => err("El límite debe ser un entero entre 20 y 100."),
             Some(v) => priv_json(&run_priv(ctx, "rog-ctl.sh", &sv(&["battery-limit", &v.to_string()]), 30000).await),
         },
-        // ---- fans (fans.rs: same logic as main.js) ----
-        "get-fan-config" => {
-            let profile = s(&a0);
-            let store = fans::read_store(&ctx.fan_curves_json());
-            let script =
-                std::env::var("ROG_SCRIPTS_DIR").map(std::path::PathBuf::from).unwrap_or_else(|_| ctx.repo.clone()).join("scripts/rog-profile-sync.sh");
-            let defaults = fans::script_defaults(&script, &profile, &ctx.app_env).unwrap_or_default();
-            let keys = fans::detect_fan_keys(Path::new("/sys/class/hwmon"));
-            fans::fan_config_response(&profile, &store, &defaults, &keys, &ctx.fan_curves_json())
-        }
-        "set-fan-config" | "set-fan-config-multi" => {
-            let mut store = fans::read_store(&ctx.fan_curves_json());
-            let merged = if channel == "set-fan-config" {
-                fans::merge_single(&mut store, &a0)
-            } else {
-                fans::merge_multi(&mut store, a0.get("profiles").unwrap_or(&Value::Null))
-            };
-            if let Err(e) = merged {
-                return err(e);
-            }
-            if let Err(e) = fans::write_store(&ctx.fan_curves_json(), &store) {
-                return err(format!("No pude guardar {}: {e}", ctx.fan_curves_json().display()));
-            }
-            let res = run_priv(ctx, "rog-ctl.sh", &sv(&["fans-restart"]), 60000).await;
-            if res.0.ok {
-                json!({"ok": true})
-            } else {
-                err(format!("Curvas guardadas, pero no se aplicaron (servicio): {}", res.0.err))
-            }
-        }
-        "get-gaming-cap" => fans::gaming_cap(&fans::read_store(&ctx.fan_curves_json())),
-        "set-gaming-cap" => {
-            let mut store = fans::read_store(&ctx.fan_curves_json());
-            fans::set_gaming_cap(&mut store, Some(&a0));
-            if let Err(e) = fans::write_store(&ctx.fan_curves_json(), &store) {
-                return err(e.to_string());
-            }
-            json!({"ok": true, "rpm": store.get("gaming_cap_rpm").cloned().unwrap_or(Value::Null)})
-        }
-        "fan-benchmark" => {
-            let res = run_priv(ctx, "calibrate-fans.sh", &[], 360000).await;
-            if !res.0.ok {
-                return priv_json(&res);
-            }
-            match fans::parse_calibration(&res.0.out) {
-                Err(e) => json!({"ok": false, "err": e, "raw": res.0.out}),
-                Ok((calibration, max)) => {
-                    let mut store = fans::read_store(&ctx.fan_curves_json());
-                    store.insert("calibration".into(), Value::Object(calibration.clone()));
-                    store.insert("max_rpm".into(), Value::Object(max.clone()));
-                    if let Err(e) = fans::write_store(&ctx.fan_curves_json(), &store) {
-                        return err(format!("Medí los máximos pero no pude guardar: {e}"));
-                    }
-                    json!({"ok": true, "max": max, "calibration": calibration, "raw": res.0.out})
-                }
-            }
-        }
+        // ---- fans: see `call` (fans.rs, same logic as main.js) ----
         // ---- MangoHud ----
         "get-fps-logging" => {
             json!({"ok": true, "enabled": overlay::read_enabled(&ctx.mangohud_conf(), &overlay::FPS_MARKERS), "mangohud": which(ctx, "mangohud").is_some()})
@@ -427,7 +429,8 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 if target.exists() {
                     let _ = std::fs::copy(&target, ctx.config_dir.join(format!("{name}.pre-import")));
                 }
-                if let Err(e) = write_json_pretty(&target, cfg) {
+                // same lock as the fan channels, so an import never interleaves with a save
+                if let Err(e) = fans::with_store(&target, || write_json_pretty(&target, cfg)) {
                     return err(e.to_string());
                 }
                 imported.push(name);

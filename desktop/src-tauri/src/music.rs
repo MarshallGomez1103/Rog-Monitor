@@ -296,7 +296,7 @@ pub fn colour_payload(base: &Value, zone: Option<&str>, colour: &str, brightness
     payload.insert("persist".into(), json!(false));
     match zone.filter(|z| !z.is_empty()) {
         Some(z) => payload.insert("zone".into(), json!(z)),
-        None => payload.remove("zone"),
+        None => payload.shift_remove("zone"),
     };
     Value::Object(payload)
 }
