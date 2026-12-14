@@ -5,6 +5,8 @@
  *   writeBrightness(level) -> Promise<boolean>      global brightness (busctl, ~20 ms)
  *   writeColour({ zone, colour, brightness }) -> Promise<{ ok, zoneFailed }>
  *                                                   static colour (asusctl, ~1 s)
+ * and, optionally, onFrame(frame) gets every computed frame for external
+ * devices (OpenRGB); it never delays or blocks the two writes above.
  * Cadence: the SAME as the usual music mode. There are never two writes in
  * flight, at least minGapMs (90 ms) pass between batches and each batch carries at
  * most one brightness + ONE colour. With N zones one zone is written per batch (the one
@@ -198,6 +200,11 @@ function createMusicEngine(opts) {
       ({ samples, peak } = readPcm(buffer, fftSize));
     }
     const frame = computeFrame(samples, peak, ts, beat);
+    // Every frame, not only the written ones: external devices (OpenRGB) keep up
+    // with the music at their own cadence (desktop/external-rgb.js).
+    if (typeof opts.onFrame === 'function') {
+      try { opts.onFrame(frame); } catch (_) { /* never stops the keyboard */ }
+    }
     if (st.applying || ts - st.lastApplyTs < minGap) return null;
     return writeFrame(frame, ts);
   }

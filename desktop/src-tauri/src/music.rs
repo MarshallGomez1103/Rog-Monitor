@@ -17,6 +17,7 @@ use tokio::io::AsyncReadExt;
 use tokio::process::{Child, Command};
 
 use crate::ctx::Ctx;
+use crate::external_rgb::ExternalRgb;
 use crate::music_beat::{BeatOut, BeatTracker};
 use crate::music_zones::{self as z, BeatState, HoldState, MusicOptions};
 use crate::overlay::truthy;
@@ -117,6 +118,8 @@ pub struct Engine {
     tracker: Option<BeatTracker>,
     last_status: Option<(&'static str, bool, i64)>,
     pending_status: Option<Value>,
+    /// Last computed frame, for external devices (taken once per block).
+    last_frame: Option<MusicFrame>,
 }
 
 /// `base.colour || 'ff5500'` (also for a numeric colour, like String() in JS).
@@ -154,6 +157,7 @@ impl Engine {
             tracker: (options.band != "peak").then(|| BeatTracker::new(options.band, options.sensitivity)),
             last_status: None,
             pending_status: None,
+            last_frame: None,
         }
     }
 
@@ -293,7 +297,14 @@ impl Engine {
             let (samples, peak) = read_pcm(pcm, z::FFT_SIZE);
             self.compute_frame(&samples, peak, ts)
         };
-        self.plan(&frame, ts)
+        let plan = self.plan(&frame, ts);
+        self.last_frame = Some(frame);
+        plan
+    }
+
+    /// Every block's frame (not only the written ones), for external devices (onFrame in JS).
+    pub fn take_frame(&mut self) -> Option<MusicFrame> {
+        self.last_frame.take()
     }
 
     /// Result of the batch. Returns true if the keyboard rejected --zone and the zones were switched off.
@@ -337,11 +348,12 @@ pub struct Music {
     st: Mutex<Session>,
     child: Mutex<Option<Child>>,
     aura_path: Mutex<Option<String>>,
+    external: Mutex<Option<Arc<ExternalRgb>>>,
 }
 
 impl Default for Music {
     fn default() -> Self {
-        Music { st: Mutex::new(Session::default()), child: Mutex::new(None), aura_path: Mutex::new(None) }
+        Music { st: Mutex::new(Session::default()), child: Mutex::new(None), aura_path: Mutex::new(None), external: Mutex::new(None) }
     }
 }
 
@@ -419,6 +431,7 @@ impl Music {
         raw_options: Value,
         on_stop: Arc<dyn Fn() + Send + Sync>,
         on_status: Arc<dyn Fn(Value) + Send + Sync>,
+        on_external: Arc<dyn Fn(Value) + Send + Sync>,
     ) -> Value {
         self.stop(&ctx, false).await;
         let base = if base.is_null() { json!({}) } else { base };
@@ -459,6 +472,10 @@ impl Music {
             generation
         };
         *self.child.lock().unwrap() = Some(child);
+        // External keyboards and mice that OpenRGB drives follow the same frames (on by
+        // default; the helper does nothing when OpenRGB is not running or drives none).
+        let external = (raw_options.get("external").and_then(Value::as_bool) != Some(false)).then(|| ExternalRgb::spawn(&ctx, on_external));
+        *self.external.lock().unwrap() = external.clone();
         let me = self.clone();
         let started = Instant::now();
         tokio::spawn(async move {
@@ -476,14 +493,18 @@ impl Music {
                             let s = me.st.lock().unwrap();
                             s.active && s.generation == generation
                         };
-                        let (plan, status) = if current {
+                        let ts = started.elapsed().as_secs_f64() * 1000.0;
+                        let (plan, status, frame) = if current {
                             let mut e = engine.lock().unwrap();
-                            let plan = e.feed(&buf, started.elapsed().as_secs_f64() * 1000.0);
-                            (plan, e.take_status())
+                            let plan = e.feed(&buf, ts);
+                            (plan, e.take_status(), e.take_frame())
                         } else {
-                            (None, None)
+                            (None, None, None)
                         };
                         buf.clear();
+                        if let (Some(x), Some(f)) = (external.as_ref(), frame.as_ref()) {
+                            x.send(f, ts);
+                        }
                         if let Some(status) = status {
                             on_status(status);
                         }
@@ -494,11 +515,20 @@ impl Music {
                     }
                 }
             }
-            let mut s = me.st.lock().unwrap();
-            if s.generation == generation {
-                s.active = false;
-                drop(s);
+            let ended = {
+                let mut s = me.st.lock().unwrap();
+                let ended = s.generation == generation;
+                if ended {
+                    s.active = false;
+                }
+                ended
+            };
+            if ended {
                 me.child.lock().unwrap().take();
+                let ext = me.external.lock().unwrap().take();
+                if let Some(x) = ext {
+                    x.stop().await;
+                }
                 on_stop();
             }
         });
@@ -521,6 +551,10 @@ impl Music {
             s.generation += 1;
             s.base.clone()
         };
+        let external = self.external.lock().unwrap().take();
+        if let Some(x) = external {
+            x.stop().await;
+        }
         if restore {
             if let Some(prev) = previous {
                 run_json_module(ctx, "rog_monitor.aura", &sv(&["apply", "--json", &prev.to_string()]), 10000).await;

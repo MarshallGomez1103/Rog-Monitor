@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('rog', {
   onBackendReconnecting: subscribe('backend-reconnecting', false),
   onMusicStopped: subscribe('music-stopped', false),
   onMusicStatus: subscribe('music-status'),
+  onMusicExternal: subscribe('music-external'),
   onCloseRequest: subscribe('close-request', false),
   closeChoice: (payload) => ipcRenderer.invoke('close-choice', payload),
   setProfile: (profile) => ipcRenderer.invoke('set-profile', profile),
