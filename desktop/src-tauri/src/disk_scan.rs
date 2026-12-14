@@ -14,6 +14,7 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::io;
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -115,10 +116,17 @@ struct Meta {
 }
 
 impl Meta {
+    #[cfg(unix)]
     fn of(m: &std::fs::Metadata) -> Meta {
         // st_blocks counts 512-byte units on Linux and macOS: the bytes really used on disk
         let size = m.blocks().saturating_mul(512);
         Meta { is_dir: m.is_dir(), dev: m.dev(), ino: m.ino(), nlink: m.nlink(), size, uid: m.uid() }
+    }
+
+    /// Windows: the logical size, one device, no inode (hard links count once per name).
+    #[cfg(windows)]
+    fn of(m: &std::fs::Metadata) -> Meta {
+        Meta { is_dir: m.is_dir(), dev: 0, ino: 0, nlink: 1, size: m.len(), uid: crate::platform::uid() }
     }
 }
 
@@ -350,8 +358,7 @@ impl<'a> Scanner<'a> {
             limits,
             cancel,
             progress,
-            // SAFETY: getuid never fails.
-            uid: unsafe { libc::getuid() },
+            uid: crate::platform::uid(),
             workers: WORKERS,
             ahead: None,
             entries: 0,

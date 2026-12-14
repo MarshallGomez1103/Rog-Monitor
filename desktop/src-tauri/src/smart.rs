@@ -67,8 +67,11 @@ pub fn record_smart(file: &Path, device: &str, j: &Value, now_ms: i64) -> bool {
     cache.insert(device.into(), entry);
     let write = || -> std::io::Result<()> {
         if let Some(dir) = file.parent() {
-            use std::os::unix::fs::DirBuilderExt;
-            std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+            let mut builder = std::fs::DirBuilder::new();
+            builder.recursive(true);
+            #[cfg(unix)]
+            std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+            builder.create(dir)?;
         }
         let mut text = Value::Object(cache).to_string();
         text.push('\n');

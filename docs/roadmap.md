@@ -301,6 +301,8 @@ Next up after P2.
   (power / fans / RGB / overlay) where the vendor tools are heavy or intrusive —
   reusing the Python sensor core and the desktop UI, with a Windows-native privileged
   helper in place of `pkexec`. Linux stays the focus; this is a long-term direction.
+  **Started (Unreleased):** CI builds an unsigned, read-only Tauri app for Windows (NSIS
+  installer + `.exe`, needs Python 3 on `PATH`); no controls yet.
 
 ## Permanent Safety Rules
 

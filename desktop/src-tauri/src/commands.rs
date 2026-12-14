@@ -236,7 +236,7 @@ fn lang_for(st: &app::AppState) -> String {
 }
 
 fn open_url(ctx: &Ctx, url: &str) -> bool {
-    std::process::Command::new("xdg-open")
+    std::process::Command::new(crate::platform::URL_OPENER)
         .arg(url)
         .env_clear()
         .envs(&ctx.app_env)
@@ -701,7 +701,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
         }
         // ---- processes ----
         "kill-process" => {
-            let uid = unsafe { libc::getuid() };
+            let uid = crate::platform::uid();
             let lang = lang_for(&st);
             let handle = app.clone();
             st.killer

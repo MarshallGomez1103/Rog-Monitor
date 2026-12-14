@@ -5,7 +5,6 @@
 //! scripts/install-system.sh). The only exception is the installer itself, which the user
 //! confirms explicitly.
 
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
@@ -66,9 +65,17 @@ impl Helper {
     }
 }
 
+#[cfg(unix)]
 fn root_owned(p: &Path) -> std::io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
     let st = std::fs::metadata(p)?;
     Ok(st.uid() == 0 && (st.mode() & 0o022) == 0)
+}
+
+/// Windows has no root-owned helpers: never trusted (the privileged actions are Linux-only).
+#[cfg(windows)]
+fn root_owned(p: &Path) -> std::io::Result<bool> {
+    std::fs::metadata(p).map(|_| false)
 }
 
 /// Resolves a privileged helper or explains why it cannot be used.
