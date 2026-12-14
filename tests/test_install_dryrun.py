@@ -23,6 +23,7 @@ SAFE_MODE = REPO / "scripts" / "rog-monitor-safe-mode.sh"
 # Lo que instalan install-system.sh, enable-asusd.sh y enable-cpu-power.sh (relativo al prefijo).
 INSTALLED_FILES = [
     "usr/share/polkit-1/actions/org.rogmonitor.helpers.policy",
+    "etc/polkit-1/rules.d/49-rog-monitor.rules",
     "etc/systemd/system/rog-profile-sync.service",
     "etc/systemd/system/rog-thermal-guardian.service",
     "etc/systemd/system/rog-battery-limit.service",
@@ -44,10 +45,13 @@ INSTALLED_FILES = [
 KEPT_CONFIG = ["etc/rog-monitor/battery.conf", "etc/asusd/asusd.env"]
 
 
-def run_installer(*args: str, prefix: str | None = None) -> subprocess.CompletedProcess:
-    env = {k: v for k, v in os.environ.items() if k != "ROG_PREFIX"}
+def run_installer(*args: str, prefix: str | None = None,
+                  extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("ROG_PREFIX", "SUDO_USER", "PKEXEC_UID")}
     if prefix:
         env["ROG_PREFIX"] = prefix
+    env.update(extra_env or {})
     return subprocess.run(["bash", str(INSTALLER), *args], capture_output=True, text=True,
                           stdin=subprocess.DEVNULL, env=env, timeout=60)
 
@@ -194,6 +198,136 @@ class PolkitPolicy(unittest.TestCase):
             self.assertEqual(f.stat().st_mode & 0o777, 0o644)
 
 
+def non_root_user():
+    import pwd
+    for p in pwd.getpwall():
+        if p.pw_uid != 0 and p.pw_name.isidentifier():
+            return p
+    return None
+
+
+class PasswordlessRule(unittest.TestCase):
+    """--passwordless / --no-passwordless: opt-in polkit rule + rog-monitor group (prefix, no root)."""
+
+    RULE = REPO / "polkit" / "49-rog-monitor.rules"
+    REL = "etc/polkit-1/rules.d/49-rog-monitor.rules"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.prefix = Path(self._tmp.name)
+        self.user = non_root_user()
+        if self.user is None:
+            self.skipTest("no non-root account on this machine")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def rule(self) -> Path:
+        return self.prefix / self.REL
+
+    def test_enable_installs_rule_and_plans_group(self):
+        r = run_installer("--passwordless", prefix=str(self.prefix),
+                          extra_env={"SUDO_USER": self.user.pw_name})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.rule().read_bytes(), self.RULE.read_bytes())
+        self.assertEqual(self.rule().stat().st_mode & 0o777, 0o644)
+        # groupadd/usermod touch the live system: skipped (and printed) under a prefix
+        self.assertRegex(r.stdout, r"groupadd --system rog-monitor|Group rog-monitor already exists")
+        self.assertRegex(r.stdout, rf"usermod -aG rog-monitor {self.user.pw_name}|already in group")
+        self.assertIn("ENABLED for " + self.user.pw_name, r.stdout)
+        self.assertIn("normally works right away", r.stdout)
+
+    def test_pkexec_uid_is_resolved_to_a_name(self):
+        r = run_installer("--passwordless", prefix=str(self.prefix),
+                          extra_env={"PKEXEC_UID": str(self.user.pw_uid)})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("ENABLED for " + self.user.pw_name, r.stdout)
+        self.assertTrue(self.rule().is_file())
+
+    def test_dry_run_prints_steps_and_changes_nothing(self):
+        r = run_installer("--dry-run", "--passwordless", prefix=str(self.prefix),
+                          extra_env={"SUDO_USER": self.user.pw_name})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f"[dry-run] install -m 0644 {self.RULE} {self.prefix / self.REL}", r.stdout)
+        self.assertIn("[dry-run, nothing changed] Passwordless helpers ENABLED", r.stdout)
+        self.assertEqual(list(self.prefix.iterdir()), [])
+
+    def test_dry_run_on_the_live_system_shows_group_steps(self):
+        r = run_installer("--dry-run", "--passwordless", extra_env={"SUDO_USER": self.user.pw_name})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("[dry-run] install -m 0644", r.stdout)
+        self.assertIn("/etc/polkit-1/rules.d/49-rog-monitor.rules", r.stdout)
+        self.assertRegex(r.stdout, r"\[dry-run\] groupadd --system rog-monitor|Group rog-monitor already exists")
+
+    def test_refuses_root_or_unknown_invoker_before_changing_anything(self):
+        for env in ({"SUDO_USER": "root"}, {}, {"PKEXEC_UID": "0"}, {"PKEXEC_UID": "abc"},
+                    {"SUDO_USER": "no-such-user-rog"}):
+            r = run_installer("--passwordless", prefix=str(self.prefix), extra_env=env)
+            self.assertEqual(r.returncode, 1, env)
+            self.assertIn("--passwordless", r.stderr)
+            self.assertEqual(list(self.prefix.iterdir()), [], env)
+
+    def test_no_passwordless_removes_the_rule_and_keeps_the_group(self):
+        self.rule().parent.mkdir(parents=True)
+        self.rule().write_text("old\n")
+        r = run_installer("--no-passwordless", prefix=str(self.prefix))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(self.rule().exists())
+        self.assertIn("DISABLED", r.stdout)
+        self.assertIn("groupdel rog-monitor", r.stdout)
+        r = run_installer("--no-passwordless", prefix=str(self.prefix))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("were not enabled", r.stdout)
+
+    def test_without_flag_and_without_tty_nothing_is_enabled(self):
+        r = run_installer(prefix=str(self.prefix))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(self.rule().exists())
+        self.assertIn("--passwordless", r.stdout)
+        self.assertNotIn("usermod", r.stdout)
+
+    def test_existing_rule_is_refreshed_without_a_flag(self):
+        self.rule().parent.mkdir(parents=True)
+        self.rule().write_text("old\n")
+        r = run_installer(prefix=str(self.prefix))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.rule().read_bytes(), self.RULE.read_bytes())
+        self.assertIn("stay enabled", r.stdout)
+        self.assertNotIn("usermod", r.stdout)
+
+    def test_conflicting_flags_rejected(self):
+        r = run_installer("--passwordless", "--no-passwordless", prefix=str(self.prefix))
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(list(self.prefix.iterdir()), [])
+
+    def run_with_tty(self, answer: str) -> tuple[int, str]:
+        import pty
+        master, slave = pty.openpty()
+        try:
+            os.write(master, answer.encode())
+            env = {k: v for k, v in os.environ.items() if k not in ("SUDO_USER", "PKEXEC_UID")}
+            env.update(ROG_PREFIX=str(self.prefix), SUDO_USER=self.user.pw_name)
+            r = subprocess.run(["bash", str(INSTALLER)], stdin=slave, capture_output=True,
+                               text=True, env=env, timeout=60)
+        finally:
+            os.close(slave)
+            os.close(master)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_tty_question_defaults_to_no(self):
+        code, out = self.run_with_tty("\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("[y/N]", out)
+        self.assertIn("without a password", out)
+        self.assertFalse(self.rule().exists())
+
+    def test_tty_question_yes_enables(self):
+        code, out = self.run_with_tty("y\n")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.rule().is_file())
+        self.assertIn("ENABLED for " + self.user.pw_name, out)
+
+
 class SafeModeUninstall(unittest.TestCase):
     """rog-monitor-safe-mode.sh uninstall contra un prefijo falso (sin root ni systemd)."""
 
@@ -233,6 +367,11 @@ class SafeModeUninstall(unittest.TestCase):
                            text=True, stdin=subprocess.DEVNULL, env=env, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("DRY-RUN", r.stdout)
+
+    def test_uninstall_removes_the_passwordless_rule(self):
+        r = self.run_safe("uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(self.exists("etc/polkit-1/rules.d/49-rog-monitor.rules"))
 
     def test_uninstall_removes_everything_installed_and_keeps_config(self):
         r = self.run_safe("uninstall")
