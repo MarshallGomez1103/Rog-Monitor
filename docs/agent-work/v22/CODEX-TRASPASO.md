@@ -31,7 +31,7 @@ Lectura obligatoria: `docs/agent-work/v22/PLAN-SIGUIENTE.md` (plan vigente S00�
 Números verificados (2026-10-15): Python 1009+ tests, cobertura 95,2 %; Node 302 tests (≥99 % líneas, piso 90); i18n 1072 claves × 8 idiomas; e2e 31/31; CDP S01/S02/S03 PASS.
 
 ## 2. Reparto
-**Overlay: TERMINADO** (S10, S11, S11b; ADR-0007 accepted). Solo queda que Marshall lo valide con juegos reales (OWNER-03, pasos en `checkpoints/S11b-OVERLAY-V2.md`). No es trabajo de Codex salvo que Marshall reporte un bug concreto; en ese caso, TDD como siempre y sin reescribir el diseño (`desktop/overlay-window.js`, `desktop/mangohud-block.js`, `desktop/renderer/overlay*.js`, `overlay.html`, `styles/overlay-ui.css`).
+**Overlay: TERMINADO** (S10, S11, S11b; ADR-0007 accepted). Solo queda que el propietario lo valide con juegos reales (OWNER-03, pasos en `checkpoints/S11b-OVERLAY-V2.md`). No es trabajo de Codex salvo que el propietario reporte un bug concreto; en ese caso, TDD como siempre y sin reescribir el diseño (`desktop/overlay-window.js`, `desktop/mangohud-block.js`, `desktop/renderer/overlay*.js`, `overlay.html`, `styles/overlay-ui.css`).
 
 **Para Codex — cola priorizada** (cada uno: RED primero, ficha `checkpoints/<ID>.md`, línea en STATUS, HANDOFF al día):
 1. **S09 — schema 2 con deltas (F2-08 gate, N-F2-SCHEMA-01/02, F2-10, N-F2-PERF-01).** Protocolo Python (`src/rog_monitor/app.py` + módulo nuevo `telemetry_protocol.py`) y consumidor JS (el parser ya vive en `desktop/backend-bridge.js`). Compatibilidad `schema:1` obligatoria; fixture `tests/fixtures/snapshot-v1.json` sin `ts` ni `ram_gb/swap_gb/gpu_util` (N-DEF-05). Medir bytes/tick antes y después.
@@ -66,7 +66,7 @@ node .ai/private/rog-v22/tools/cdp.mjs "$PWD/docs/agent-work/v22/evidence/S02/ch
 Checks CDP versionados (todos con `RESULT: PASS|FAIL`): `evidence/S01/check-bench.mjs`, `check-tables.mjs`, `evidence/S02/check-editor2.mjs`, `check-drag-mouse.mjs`, `evidence/S03/check-states.mjs`, `evidence/VERSION/check-version-visible.mjs`. CI remoto usa Python 3.12; local 3.14 → mira el CI tras cada push.
 
 ## 4. Reglas y permisos vigentes
-- **Git:** commits pequeños en español con el ID. Push normal a `feat/v22` fue autorizado a Claude (V22-D6) con suite local verde; el playbook pide permiso por acción → **confirma con Marshall antes de tu primer push**. Nunca `--force`, nunca `master` (solo PR con CI verde y su aprobación).
+- **Git:** commits pequeños en español con el ID. Push normal a `feat/v22` fue autorizado a Claude (V22-D6) con suite local verde; el playbook pide permiso por acción → **confirma con el propietario antes de tu primer push**. Nunca `--force`, nunca `master` (solo PR con CI verde y su aprobación).
 - **Nada privilegiado:** sin `sudo`, `pkexec`, `systemctl` con cambios, `/sys` real, instalador, Guardian real (ADR-0005/0006). Tests con fakes (`ROG_SYSFS_ROOT`, `ROG_FW_ATTRS_DIR`, runner inyectado).
 - **Ventiladores:** no tocar curvas por defecto ni el vigilante root (`scripts/rog-profile-sync.sh`) sin prueba térmica real y permiso. Pendiente con permiso: `rog-profile-sync.sh:294` acepta un `updated` futuro (mismo fallo arreglado en fans.py).
 - **Versión:** única fuente `VERSION`; subir con `node scripts/bump-version.mjs X.Y.Z` y seguir su checklist (encabezado CHANGELOG `## X.Y.Z — fecha`, entrada del roadmap). Subir versión en cada release. En la UI se ve solo en Ayuda > Acerca de.
@@ -84,7 +84,7 @@ Checks CDP versionados (todos con `RESULT: PASS|FAIL`): `evidence/S01/check-benc
 - Los hooks de los worktrees bloquean `HOME=… cmd` en línea: usar un script.
 - `power_control.py` corre como root con `check_version=False`: no tocar esa rama al tocar versiones.
 
-## 6. Bloqueos de Marshall (BLOCKED_OWNER)
+## 6. Bloqueos de el propietario (BLOCKED_OWNER)
 - `sudo bash scripts/install-system.sh` tras subir a 22.0.0 (la app lo pedirá).
 - Validar a mano: arrastre de gráficas en Historial, Ayuda > Acerca de, minimizar/restaurar (Python pasa a `T` y vuelve a `S`; lista en `checkpoints/F3-03-F3-04.md`).
 - Ventiladores: sigue probando en juego (V22-D13), reportar fallos.

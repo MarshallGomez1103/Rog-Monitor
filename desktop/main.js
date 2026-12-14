@@ -334,14 +334,30 @@ ipcMain.handle('check-update', async () => {
   return { ok: count.ok, behind: parseInt(count.out || '0', 10) || 0, log: log.out };
 });
 
+// After the pull, desktop/ dependencies are reinstalled only when the lock file changed
+// (e.g. a new Electron); `npm ci` needs no root. The shell itself keeps running the old
+// binaries until the app is reopened, so the result says so (`restart`).
 ipcMain.handle('do-update', async () => {
+  const before = await run('git', ['rev-parse', 'HEAD'], 10000);
   const pull = await run('git', ['pull', '--ff-only'], 60000);
   if (!pull.ok) return pull;
   await run(path.join(REPO, '.venv', 'bin', 'pip'),
     ['install', '--quiet', '--upgrade', '-r', 'requirements.txt'], 120000);
+  const npm = await updateDesktopDeps(before.ok ? before.out : '');
   bridge.restart();
-  return { ok: true, out: pull.out };
+  return { ok: true, out: pull.out, npm, restart: npm === 'updated' };
 });
+
+// 'skipped' (lock unchanged), 'updated', 'failed' or 'missing' (no npm on PATH).
+async function updateDesktopDeps(before) {
+  if (!before) return 'skipped';
+  const diff = await run('git', ['diff', '--name-only', `${before}..HEAD`, '--', 'desktop/package-lock.json'], 10000);
+  if (!diff.ok || !diff.out) return 'skipped';
+  const npm = await run('npm', ['--version'], 10000);
+  if (!npm.ok) return 'missing';
+  const ci = await run('npm', ['--prefix', 'desktop', 'ci', '--no-audit', '--no-fund'], 600000);
+  return ci.ok ? 'updated' : 'failed';
+}
 
 /* ---------- fan control center ----------
    The fan curves live in the (user-owned) system-scripts repo; the root

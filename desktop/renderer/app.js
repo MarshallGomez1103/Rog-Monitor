@@ -287,6 +287,8 @@ if (window.i18n && window.i18n.register) {
     'maint.status_check_failed': { es: 'No se pudo verificar: {err}', en: 'Could not check for updates: {err}', fr: 'Impossible de vérifier les mises à jour : {err}', it: 'Impossibile verificare aggiornamenti: {err}', pt: 'Não foi possível verificar atualizações: {err}', zh: '无法检查更新：{err}', ja: '更新を確認できませんでした: {err}', ko: '업데이트를 확인할 수 없습니다: {err}' },
     'maint.status_installing': { es: 'Hay {n} cambio(s). Instalando…', en: '{n} change(s) available. Installing…', fr: '{n} changement(s) disponible(s). Installation…', it: '{n} modifica/modifiche disponibili. Installazione…', pt: 'Há {n} alteração(ões). A instalar…', zh: '有 {n} 个更改。正在安装…', ja: '{n} 件の変更があります。インストール中…', ko: '변경 {n}개 있음. 설치 중…' },
     'maint.status_updated': { es: 'Actualizado y backend reiniciado ✓', en: 'Updated and backend restarted ✓', fr: 'Mis à jour et backend redémarré ✓', it: 'Aggiornato e backend riavviato ✓', pt: 'Atualizado e backend reiniciado ✓', zh: '已更新并重启后端 ✓', ja: '更新し、バックエンドを再起動しました ✓', ko: '업데이트 및 백엔드 재시작 완료 ✓' },
+    'maint.status_updated_restart': { es: 'Actualizado. Cierra y vuelve a abrir la app para usar la versión nueva de Electron ✓', en: 'Updated. Close and reopen the app to use the new Electron version ✓', fr: 'Mis à jour. Fermez et rouvrez l’application pour utiliser la nouvelle version d’Electron ✓', it: 'Aggiornato. Chiudi e riapri l’app per usare la nuova versione di Electron ✓', pt: 'Atualizado. Feche e abra o app de novo para usar a nova versão do Electron ✓', zh: '已更新。关闭并重新打开应用以使用新版 Electron ✓', ja: '更新しました。新しい Electron を使うにはアプリを閉じて開き直してください ✓', ko: '업데이트 완료. 새 Electron 버전을 쓰려면 앱을 닫았다가 다시 여세요 ✓' },
+    'maint.status_updated_npm_failed': { es: 'Actualizado, pero no se pudieron instalar las dependencias de la app. Ejecuta: npm --prefix desktop ci', en: 'Updated, but the app dependencies could not be installed. Run: npm --prefix desktop ci', fr: 'Mis à jour, mais les dépendances de l’application n’ont pas pu être installées. Exécutez : npm --prefix desktop ci', it: 'Aggiornato, ma non è stato possibile installare le dipendenze dell’app. Esegui: npm --prefix desktop ci', pt: 'Atualizado, mas não foi possível instalar as dependências do app. Execute: npm --prefix desktop ci', zh: '已更新，但无法安装应用依赖。请运行：npm --prefix desktop ci', ja: '更新しましたが、アプリの依存関係をインストールできませんでした。次を実行してください: npm --prefix desktop ci', ko: '업데이트했지만 앱 의존성을 설치하지 못했습니다. 실행: npm --prefix desktop ci' },
     'maint.status_current': { es: 'Ya estás al día ✓', en: 'Already up to date ✓', fr: 'Déjà à jour ✓', it: 'Già aggiornato ✓', pt: 'Já está atualizado ✓', zh: '已是最新 ✓', ja: 'すでに最新です ✓', ko: '이미 최신 상태 ✓' },
     'maint.status_reinstalling': { es: 'Reinstalando dependencias…', en: 'Reinstalling dependencies…', fr: 'Réinstallation des dépendances…', it: 'Reinstallazione dipendenze…', pt: 'A reinstalar dependências…', zh: '正在重新安装依赖…', ja: '依存関係を再インストール中…', ko: '종속성 재설치 중…' },
     'maint.status_reinstalled': { es: 'Reinstalado y backend reiniciado ✓', en: 'Reinstalled and backend restarted ✓', fr: 'Réinstallé et backend redémarré ✓', it: 'Reinstallato e backend riavviato ✓', pt: 'Reinstalado e backend reiniciado ✓', zh: '已重新安装并重启后端 ✓', ja: '再インストールし、バックエンドを再起動しました ✓', ko: '재설치 및 백엔드 재시작 완료 ✓' },
@@ -2272,7 +2274,7 @@ $('update-btn')?.addEventListener('click', async () => {
     btn.dataset.ready = '';
     btn.classList.remove('attention');
     label.textContent = 'ACTUALIZAR';
-    toast(res.ok ? 'Actualizado y backend reiniciado ✓' : `Error: ${res.err}`);
+    toast(res.ok ? t(updateDoneKey(res)) : t('maint.status_error', { err: res.err }));
     return;
   }
   label.textContent = 'BUSCANDO…';
@@ -2290,6 +2292,13 @@ $('update-btn')?.addEventListener('click', async () => {
     setTimeout(() => { label.textContent = 'ACTUALIZAR'; }, 4000);
   }
 });
+
+// Message after do-update: npm 'updated' needs an app restart (new Electron), 'failed' or
+// 'missing' leaves the command to run by hand.
+function updateDoneKey(res) {
+  if (res.npm === 'failed' || res.npm === 'missing') return 'maint.status_updated_npm_failed';
+  return res.restart ? 'maint.status_updated_restart' : 'maint.status_updated';
+}
 
 /* ---------- mantenimiento (actualizar / reinstalar / desinstalar) ---------- */
 function maintStatus(msg) {
@@ -2313,7 +2322,7 @@ $('maint-update')?.addEventListener('click', async () => {
   if (res.behind > 0) {
     maintStatus(t('maint.status_installing', { n: res.behind }));
     const up = await window.rog.doUpdate();
-    maintStatus(up.ok ? t('maint.status_updated') : t('maint.status_error', { err: up.err }));
+    maintStatus(up.ok ? t(updateDoneKey(up)) : t('maint.status_error', { err: up.err }));
   } else {
     maintStatus(t('maint.status_current'));
   }

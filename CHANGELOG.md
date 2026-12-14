@@ -14,6 +14,7 @@ Flatpak, Plasma widget, Tauri shell); see `docs/roadmap.md`.
   `powermetrics`; `ioreg` and `ps` are run by absolute path with no shell.
 
 ### Fixed
+- Update button: when the pull changes `desktop/package-lock.json` (a new Electron, for example), the app now runs `npm --prefix desktop ci` too, then says to close and reopen it; before, the new Electron was only installed by hand. If npm is missing or fails, the message gives the command to run. Same in the Electron and Tauri shells; the messages are in the 8 languages.
 - TUI on other Linux machines: NVMe temperatures with native multipath (Fedora numbering), SATA temperatures with `drivetemp`, per-disk temperature in the system panel, CPU temperature fallbacks (`x86_pkg_temp`, `cpu_thermal`, `soc_thermal`), AMD GPU fixes (utilization, VRAM, name and watts were read from the wrong sysfs path; iGPU plus dGPU now shows the dGPU), more filesystems (`bcachefs`, `jfs`, `reiserfs`, `fuseblk`). The profile row says "Perfil ASUS" only on ASUS boards.
 - TUI: a read error on the keyboard no longer stops the app (TUI-11); `--lang` accepts all 8 TUI languages.
 - TUI: `p` no longer freezes the screen while power-profiles-daemon answers (the change runs in a worker, like `g`), and its error now names the profile instead of the GPU mode.

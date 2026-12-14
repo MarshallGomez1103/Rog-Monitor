@@ -20,8 +20,8 @@ Actualizado: 2026-10-16 · Claude terminó el overlay; **sigue Codex**: leer `do
 - Overlay v2 S11b (estilo MangoHud, S/M/L/XL, métricas elegibles) integrado 2026-10-16 (`checkpoints/S11b-OVERLAY-V2.md`).
 - Overlay (Claude) **HECHO e integrado** 2026-10-15: S11 TESTED (ADR-0007 accepted: A2 por auto-relanzamiento + capa B MangoHud), ficha `checkpoints/S11-OVERLAY.md`. S12 con juego real = BLOCKED_OWNER (OWNER-03). Codex: no reescribir overlay-window.js, mangohud-block.js, overlay-metrics.js, overlay-prefs.js, overlay-editor.js, overlay.*.
 - Calientes: app.js, main.js, style.css, i18n.js, src/rog_monitor/app.py — un solo dueño por tanda.
-- Bloqueos de Marshall: sudo install-system.sh (22.0.0); validar arrastre, Acerca de, minimizar/restaurar; overlay con juegos; VM; carga térmica.
-- Push: confirmar con Marshall (V22-D6 autorizó a Claude; el playbook pide permiso por acción). Nunca force ni master.
+- Bloqueos de el propietario: sudo install-system.sh (22.0.0); validar arrastre, Acerca de, minimizar/restaurar; overlay con juegos; VM; carga térmica.
+- Push: confirmar con el propietario (V22-D6 autorizó a Claude; el playbook pide permiso por acción). Nunca force ni master.
 - Siguiente comando seguro:
   `cd ~/MyFiles/Dev/Rog-Monitor && git status --short --branch && sed -n 1,80p docs/agent-work/v22/CODEX-TRASPASO.md`
 

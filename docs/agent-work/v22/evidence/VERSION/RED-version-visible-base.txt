@@ -1,7 +1,7 @@
 FAIL  hay 0 apariciones de la versión con todos los modales cerrados  -> 2
 FAIL  el pie no tiene #versions
 FAIL  #backend-meta no lleva versión ni "core v"  -> "core v21.0.0 · 11:14:45 PM"
-FAIL  la barra de estado no lleva versión  -> "Sensors OK\ncore v21.0.0 · 11:14:45 PM\nROG Monitor v21.0.0 · /tmp/claude-1000/-var-home-marshall/858bf48b-cb9d-4c58-9335-ece219287091/scratchpad/base"
+FAIL  la barra de estado no lleva versión  -> "Sensors OK\ncore v21.0.0 · 11:14:45 PM\nROG Monitor v21.0.0 · /tmp/claude-1000/-var-home-user/858bf48b-cb9d-4c58-9335-ece219287091/scratchpad/base"
 FAIL  menú Ayuda abierto: 0 apariciones y existe ACERCA DE
 FAIL  Acerca de abierto: la versión aparece en 1 sola línea  -> 2
 FAIL  texto "ROG Monitor X · núcleo X" con la versión de VERSION
