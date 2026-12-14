@@ -12,7 +12,7 @@ import subprocess
 import threading
 import time
 
-from . import fleet
+from . import fleet, fleet_basic
 
 MIN_PYTHON = 310  # major*100 + minor: the collector needs Python 3.10+
 STDERR_MAX = 16 * 1024
@@ -59,6 +59,7 @@ class Link:
         self.python = python
         self.timeout = timeout
         self.state = "idle"
+        self.mode = None                    # "full" (the collector) or "basic" (sh + /proc)
         self.card = None
         self.snapshot = None
         self.error = ""
@@ -102,9 +103,12 @@ class Link:
         return "ok", lines[1]
 
     def prepare(self):
-        """Make sure the server has our collector. Returns "ready" or an error state."""
+        """Make sure the server has our collector. Returns "ready", "basic" (no
+        Python 3.10+ there: the sh + /proc mode) or an error state."""
         path, sha = self.collector
         state, remote_sha = self._check()
+        if state == "no_python":
+            return "basic"
         if state != "ok":
             return state
         if remote_sha == sha:
@@ -121,8 +125,10 @@ class Link:
             return state
         return "ready" if remote_sha == sha else "error"
 
-    def _stream(self):
-        argv = self._argv(fleet.remote_command(self.interval, self.python))
+    def _stream(self, basic=False):
+        remote = (fleet_basic.command(self.interval) if basic
+                  else fleet.remote_command(self.interval, self.python))
+        argv = self._argv(remote)
         try:
             proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, text=True, bufsize=1)
@@ -166,8 +172,9 @@ class Link:
             else:
                 state = self.prepare()
             err = ""
-            if state == "ready" and not self._stop.is_set():
-                state, err = self._stream()
+            if state in ("ready", "basic") and not self._stop.is_set():
+                self.mode = "basic" if state == "basic" else "full"
+                state, err = self._stream(basic=state == "basic")
             if self._stop.is_set():
                 break
             self._set(state, err)
@@ -204,7 +211,7 @@ class Link:
     def row(self):
         return {"alias": self.server.alias, "host": self.server.host, "state": self.state,
                 "card": self.card, "since": self.since, "error": self.error,
-                "tags": list(self.server.tags)}
+                "tags": list(self.server.tags), "mode": self.mode}
 
 
 class Fleet:

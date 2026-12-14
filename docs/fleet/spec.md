@@ -2,9 +2,9 @@
 
 Status: sprint F1 (the safe core, `src/rog_monitor/fleet.py`) and sprint F2 (connections,
 `fleet_runner.py`; the collector, `fleet_collector.py`; the TUI view, `fleet_tui.py`;
-the commands, `fleet_cli.py`) and sprint F3 (alarms, `fleet_alarms.py`) are done. The
-basic mode without Python and the 50-server benchmark (F4) and the desktop app tab (F5)
-come next.
+the commands, `fleet_cli.py`), sprint F3 (alarms, `fleet_alarms.py`) and sprint F4 (the
+basic mode without Python, `fleet_basic.py`, and the 50-server benchmark) are done. The
+desktop app tab (F5) comes next.
 
 ## Using it
 
@@ -57,10 +57,28 @@ network. Every file gets the same 1980 timestamp, so the same sources always giv
 same bytes and SHA-256. On each connection:
 
 1. `python3 -c CHECK .cache/rog-monitor/rog-monitor.pyz` prints the server's Python version
-   and the copy's SHA-256 (or `missing`). Python older than 3.10 is `no_python`.
+   and the copy's SHA-256 (or `missing`). With no Python 3.10+ the server goes to the basic
+   mode below and nothing is copied.
 2. Only if the hash differs: `sh -c 'umask 077 && mkdir -p … && cat > ….$$.part && mv -f …'`
    with the file on stdin, then the check again; a mismatch is `error`.
 3. The stream command below.
+
+### Basic mode (no Python 3.10+ on the server)
+
+`fleet_basic.SCRIPT` is a POSIX `sh` + `awk` loop sent as the remote command (`sh -c SCRIPT
+rog-basic INTERVAL`, interval clamped to 0.5–60 s). It only reads `/proc/stat`,
+`/proc/meminfo`, `/proc/loadavg`, `/proc/uptime`, `/proc/cpuinfo`, `df -P -k` (real `/dev`
+filesystems), the hottest `hwmon` sensor and `ps -eo pid=,rss=,comm=`, and prints a schema-1
+line with `"mode": "basic"`: CPU, RAM, load, uptime, disks, temperature when the kernel has
+one, and the top 8 processes by memory. The card says "basic mode (no Python)". Tested on
+`bash` and `dash`; about 800 bytes a line. It works on any Linux server with a shell; if
+even that fails the state is `no_python`.
+
+### Performance
+
+`tests/test_fleet_perf.py` starts 50 servers (fake `ssh`, real processes and pipes), each
+sending a full snapshot every 0.5 s, four times the real 2 s rate. All 50 were online in
+about 2 s and the client used about 3% of one core, so under 1% at the real rate.
 
 At most 16 servers prepare at the same time (`Fleet(max_opening=16)`). Decision record:
 [ADR-0008](../adr/0008-fleet-over-ssh.md). Security: [security.md](security.md).
@@ -118,7 +136,7 @@ Arguments are passed as a list (no local shell). The remote words are quoted wit
 | `host_key_unknown` | first connection, the key is not in our known_hosts | no: the user checks the fingerprint |
 | `host_key_changed` | "REMOTE HOST IDENTIFICATION HAS CHANGED" | no: red warning |
 | `auth_failed` | "Permission denied": the key is not on the server (or it wants a password) | no |
-| `no_python` | exit 127, or the collector is missing | no (sprint F4 adds the basic mode) |
+| `no_python` | not even the basic mode could start (no `sh` or `/proc`) | no |
 | `error` | anything else | yes |
 
 ## What a server sends

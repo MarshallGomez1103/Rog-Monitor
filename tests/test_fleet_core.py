@@ -279,3 +279,33 @@ class Stream(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BasicMode(unittest.TestCase):
+    """The sh + /proc mode for servers without Python 3.10+ (story F-5)."""
+
+    @unittest.skipUnless(os.name == "posix" and Path("/proc/stat").exists(), "needs Linux /proc")
+    def test_f5_basic_script_prints_valid_cards(self):
+        import shlex
+        import subprocess
+        from rog_monitor import fleet_basic
+        proc = subprocess.Popen(["sh", "-c", shlex.join(fleet_basic.command(0.5))],
+                                stdout=subprocess.PIPE, text=True)
+        try:
+            line = proc.stdout.readline()
+        finally:
+            proc.kill()
+            proc.wait()
+        snap = fleet.parse_line(line.strip())
+        self.assertEqual(snap["mode"], "basic")
+        c = fleet.card(snap)
+        for key in ("cpu", "ram", "load", "uptime_h"):
+            self.assertIsInstance(c[key], (int, float), key)
+        self.assertLess(len(line), 4096)
+
+    def test_basic_interval_is_clamped_and_the_only_argument(self):
+        from rog_monitor import fleet_basic
+        argv = fleet_basic.command(0.01)
+        self.assertEqual(argv[:2], ["sh", "-c"])
+        self.assertEqual(argv[3:], ["rog-basic", "0.5"])
+        self.assertEqual(fleet_basic.command(1e9)[-1], "60")

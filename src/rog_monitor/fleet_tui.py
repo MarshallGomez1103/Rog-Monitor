@@ -82,10 +82,14 @@ LABELS = {
                              "服务器不接受你的密钥（只用密钥，不用密码）",
                              "サーバーが鍵を受け付けません（鍵のみ、パスワードなし）",
                              "서버가 키를 받지 않습니다 (키만 사용, 비밀번호 없음)"),
-    "fl.s.no_python": _row("el servidor no tiene Python 3.10+", "the server has no Python 3.10+",
-                           "le serveur n’a pas Python 3.10+", "il server non ha Python 3.10+",
-                           "o servidor não tem Python 3.10+", "服务器没有 Python 3.10+",
-                           "サーバーに Python 3.10+ がありません", "서버에 Python 3.10+ 가 없습니다"),
+    "fl.s.no_python": _row("no se pudo leer el servidor (ni Python 3.10+ ni /proc)",
+                           "could not read the server (no Python 3.10+, no /proc)",
+                           "impossible de lire le serveur (ni Python 3.10+ ni /proc)",
+                           "impossibile leggere il server (né Python 3.10+ né /proc)",
+                           "não foi possível ler o servidor (sem Python 3.10+ nem /proc)",
+                           "无法读取服务器（没有 Python 3.10+，也没有 /proc）",
+                           "サーバーを読めません（Python 3.10+ も /proc もありません）",
+                           "서버를 읽을 수 없습니다 (Python 3.10+ 도 /proc 도 없음)"),
     "fl.s.error": _row("error", "error", "erreur", "errore", "erro", "错误", "エラー", "오류"),
     "fl.since": _row("hace {t}", "{t} ago", "il y a {t}", "{t} fa", "há {t}", "{t} 前", "{t} 前", "{t} 전"),
     "fl.uptime": _row("encendido {t}", "up {t}", "allumé {t}", "acceso da {t}", "ligado há {t}",
@@ -120,6 +124,9 @@ LABELS = {
                         "服务器没有返回密钥。请检查地址和端口。",
                         "サーバーが鍵を返しませんでした。アドレスとポートを確認してください。",
                         "서버가 키로 응답하지 않았습니다. 주소와 포트를 확인하세요."),
+    "fl.basic": _row("modo básico (sin Python)", "basic mode (no Python)", "mode simple (sans Python)",
+                     "modalità base (senza Python)", "modo básico (sem Python)", "基础模式（无 Python）",
+                     "基本モード（Python なし）", "기본 모드 (Python 없음)"),
     "fl.temp": _row("temp", "temp", "temp", "temp", "temp", "温度", "温度", "온도"),
     "fl.down": _row("caído", "down", "hors ligne", "giù", "fora do ar", "离线", "ダウン", "다운"),
     "fl.keychg": _row("huella cambiada", "host key changed", "empreinte changée", "impronta cambiata",
@@ -183,6 +190,8 @@ def card_panel(row, t, selected=False, now=None, alarms=((), None)):
     lines = [Text(t(f"fl.s.{state}"), style=STATE_STYLE.get(state, "white"))]
     if state != "online" and row.get("since"):
         lines[0].append("  " + t("fl.since", t=ago(now - row["since"])), style="grey58")
+    elif state == "online" and row.get("mode") == "basic":
+        lines[0].append("  " + t("fl.basic"), style="grey58")
     if card:
         lines.append(_meter("CPU", card.get("cpu")))
         lines.append(_meter("RAM", card.get("ram")))

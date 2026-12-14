@@ -110,7 +110,23 @@ class Prepare(Base):
         old = self.home / "oldpy"
         old.write_text("#!/bin/sh\necho 306\necho missing\n")
         old.chmod(0o755)
-        self.assertEqual(self.link(python="./oldpy").prepare(), "no_python")
+        self.assertEqual(self.link(python="./oldpy").prepare(), "basic")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "basic mode reads /proc")
+    def test_f5_server_without_python_streams_in_basic_mode(self):
+        old = self.home / "oldpy"
+        old.write_text("#!/bin/sh\necho 306\necho missing\n")
+        old.chmod(0o755)
+        link = self.link(python="./oldpy")
+        link.start()
+        try:
+            self.assertTrue(wait_for(lambda: link.state == "online", 15), link.state)
+            self.assertEqual(link.mode, "basic")
+            self.assertIsNotNone(link.card["ram"])
+            self.assertEqual(link.row()["mode"], "basic")
+        finally:
+            link.stop()
+        self.assertFalse((self.home / ".cache").exists())   # nothing copied
 
 
 @unittest.skipIf(os.name == "nt", "the fake ssh is a POSIX shell script")
@@ -173,7 +189,7 @@ class FleetOfMany(Base):
             ok = wait_for(lambda: all(r["state"] == "online" for r in f.rows()), 30)
             self.assertTrue(ok, [(r["state"], r["error"]) for r in f.rows()])
             row = f.rows()[0]
-            self.assertEqual(set(row), {"alias", "host", "state", "card", "since", "error", "tags"})
+            self.assertEqual(set(row), {"alias", "host", "state", "card", "since", "error", "tags", "mode"})
         finally:
             f.stop()
 
