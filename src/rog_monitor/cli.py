@@ -37,6 +37,15 @@ def parse_args(argv=None):
                         help="color theme")
     parser.add_argument("--lang", choices=sorted(STRINGS), default=None,
                         help="UI language (default: auto from $LANG)")
+    fleet = parser.add_argument_group("fleet (watch other machines over SSH, read-only)")
+    fleet.add_argument("--fleet", action="store_true",
+                       help="show every server of the fleet (docs/fleet/spec.md)")
+    fleet.add_argument("--fleet-add", nargs=2, metavar=("ALIAS", "USER@HOST[:PORT]"),
+                       help="add a server (keys only; its fingerprint is checked on first use)")
+    fleet.add_argument("--fleet-key", metavar="PATH",
+                       help="with --fleet-add: the private key to use (default: ssh-agent / ~/.ssh)")
+    fleet.add_argument("--fleet-remove", metavar="ALIAS", help="remove a server and its host key")
+    fleet.add_argument("--fleet-list", action="store_true", help="list the servers of the fleet")
     parser.add_argument("--version", action="version",
                         version=f"%(prog)s {__version__}")
     return parser.parse_args(argv)
@@ -71,6 +80,10 @@ def main(argv=None) -> int:
         rows = pr.read(top=100000, include_idle=True)
         print(json.dumps({"procs": rows, "count": len(rows)}))
         return 0
+
+    if args.fleet or args.fleet_add or args.fleet_remove or args.fleet_list:
+        from .fleet_cli import main as fleet_main
+        return fleet_main(args)
 
     if args.desktop:
         if IS_WINDOWS or IS_MAC:

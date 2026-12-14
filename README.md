@@ -151,6 +151,26 @@ python3 scripts/build-portable.py          # writes dist/rog-monitor.pyz
 
 The portable file never updates itself; download a newer one instead.
 
+## Watching servers over SSH (fleet, early)
+
+`monitor --fleet` shows other machines (a home server, virtual machines, cloud
+instances) as cards with CPU, RAM, disk, temperature and load; Enter opens one with its
+disks and processes. Read-only, over the `ssh` you already have, with nothing to install
+as root on the server.
+
+```bash
+monitor --fleet-add "Ubuntu casa" ubuntu@192.168.1.20
+monitor --fleet-add "AWS db" ubuntu@ec2-1-2-3-4.compute.amazonaws.com --fleet-key ~/.ssh/aws.pem
+monitor --fleet
+```
+
+Keys only: Rog-Monitor never asks for or stores a password. On the first connection
+press `a` to see the server's SHA256 fingerprint and accept it only if it matches the
+one your provider shows; if it ever changes, that server stops with a red warning. The
+server needs Python 3.10+ (Ubuntu 22.04 and newer have it). Per-server alarms and a
+"Servers" tab in the desktop app are next. Details: [spec](docs/fleet/spec.md),
+[threat model](docs/fleet/security.md).
+
 ## Security at a glance
 
 - **No telemetry.** The only intended internet use is `git fetch` on your own
@@ -653,7 +673,8 @@ button and the TUI's check on start (`git fetch` on your own clone; turn the che
 off with `ROG_MONITOR_NO_UPDATE_CHECK=1`) and the report button, which opens GitHub
 with system information pre-filled. ROG Monitor never runs `git push`. The only
 other socket is the loopback probe to a local OpenRGB server
-(`127.0.0.1:6742`) described under Security.
+(`127.0.0.1:6742`) described under Security. The fleet view opens SSH connections
+only to the servers you add yourself with `--fleet-add`, and only while it is open.
 
 ## Quality gates
 

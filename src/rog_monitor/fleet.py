@@ -217,10 +217,10 @@ def ssh_argv(server, known_hosts=KNOWN_HOSTS, remote=None, ssh="ssh"):
     return argv
 
 
-def remote_command(interval=2.0):
+def remote_command(interval=2.0, python="python3"):
     """The one command a server is asked to run."""
     interval = min(max(float(interval), 0.5), 60.0)
-    return ["python3", COLLECTOR_PATH, "--json-stream", "--interval", f"{interval:g}", "--no-gpu"]
+    return [python, COLLECTOR_PATH, "--json-stream", "--interval", f"{interval:g}", "--no-gpu"]
 
 
 def keyscan_argv(server, keyscan="ssh-keyscan"):

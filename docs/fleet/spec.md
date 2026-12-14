@@ -1,7 +1,38 @@
 # Fleet specification (remote monitoring over SSH)
 
-Status: sprint F1 (the safe core) is in `src/rog_monitor/fleet.py`, tested by
-`tests/test_fleet_core.py`. The views come in later sprints. Decision record:
+Status: sprint F1 (the safe core, `src/rog_monitor/fleet.py`) and sprint F2 (connections,
+`fleet_runner.py`; the collector, `fleet_collector.py`; the TUI view, `fleet_tui.py`;
+the commands, `fleet_cli.py`) are done. Alarms (F3), the basic mode without Python and
+the 50-server benchmark (F4) and the desktop app tab (F5) come next.
+
+## Using it
+
+```
+monitor --fleet-add "Ubuntu casa" ubuntu@192.168.1.20          # default key / ssh-agent
+monitor --fleet-add "AWS db" ubuntu@ec2-1-2-3-4.compute.amazonaws.com --fleet-key ~/.ssh/aws.pem
+monitor --fleet                                                 # the view
+monitor --fleet-list
+monitor --fleet-remove "AWS db"                                 # also forgets its host key
+```
+
+In the view: arrows (or h j k l) move, Enter opens a server (CPU, RAM, disks, top
+processes), `a` on a new server shows its fingerprint (y accepts, n cancels), `r` tries
+again, Esc, space or a right click go back, `q` quits.
+
+## The collector
+
+Built locally by `fleet_collector.build()` from the running package plus the pure-Python
+Rich, markdown-it, mdurl and Pygments it already has (with their licence folders): no
+network. Every file gets the same 1980 timestamp, so the same sources always give the
+same bytes and SHA-256. On each connection:
+
+1. `python3 -c CHECK .cache/rog-monitor/rog-monitor.pyz` prints the server's Python version
+   and the copy's SHA-256 (or `missing`). Python older than 3.10 is `no_python`.
+2. Only if the hash differs: `sh -c 'umask 077 && mkdir -p … && cat > ….$$.part && mv -f …'`
+   with the file on stdin, then the check again; a mismatch is `error`.
+3. The stream command below.
+
+At most 16 servers prepare at the same time (`Fleet(max_opening=16)`). Decision record:
 [ADR-0008](../adr/0008-fleet-over-ssh.md). Security: [security.md](security.md).
 
 ## Files
