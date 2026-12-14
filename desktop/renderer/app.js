@@ -1818,7 +1818,11 @@ let procsPager = procsPaged.createPager();
 
 /* Orden de las 3 tablas de procesos (#procs, #ram-procs, #allprocs): el modelo
    (estado, orden, aria-sort, formato) vive en procs-table.js; aquí solo se pinta. */
-const { createSortState, toggleSort, sortRows, colClass, headerState, formatMem } = window.RogProcsTable;
+const { createSortState, toggleSort, sortRows, colClass, headerState, formatMem, padRowsHtml } = window.RogProcsTable;
+/* Rows the dashboard card always takes (one page): with fewer live processes the rest are
+   empty ruled rows, so the card height (and the dashboard layout) does not depend on them. */
+const PROCS_RESERVED_ROWS = procsPager ? procsPager.step : 10;
+if ($('procs-body')) $('procs-body').innerHTML = padRowsHtml(0, PROCS_RESERVED_ROWS);
 
 /* th.sortable de `table`: clase sort-active, data-dir y aria-sort según el estado */
 function applySortIndicators(table, state) {
@@ -2095,14 +2099,15 @@ function update(stats) {
   lastProcsSig = procsSig;
   if (procsTable) procsTable.dataset.sortCol = colClass(procsSort.key);
   const sortedProcs = sortRows(procRows, procsSort);
-  $('procs-body').innerHTML = procsPaged.visible(procsPager, sortedProcs).map((p) => {
+  const shownProcs = procsPaged.visible(procsPager, sortedProcs);
+  $('procs-body').innerHTML = shownProcs.map((p) => {
     const core = procCoresHtml(p);
     return `<tr data-pid="${escapeHtml(p.pid)}" data-name="${escapeHtml(p.name)}" title="${escapeHtml(t('procs.kill', { name: p.name }))}">
         <td class="pid">${escapeHtml(p.pid)}</td><td class="pname">${escapeHtml(p.name)}</td>
         <td class="cpu r">${p.cpu.toFixed(1)}%</td>
         <td class="cpu-core r">${core}</td>
         <td class="mem r">${formatMem(p.mem_mb, 'MiB')}</td></tr>`;
-  }).join('');
+  }).join('') + padRowsHtml(shownProcs.length, PROCS_RESERVED_ROWS);
   applySortIndicators(procsTable, procsSort);
   procsPaged.syncButton($('procs-more'), procsPager, sortedProcs.length, t);
   }

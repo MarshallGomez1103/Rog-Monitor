@@ -81,7 +81,26 @@
     return unit === 'GiB' ? `${(n / 1024).toFixed(2)} GiB` : `${n} MiB`;
   }
 
-  const api = { createSortState, toggleSort, sortRows, colClass, headerState, formatMem };
+  /* Dashboard card (#procs): its height must not depend on how many processes are live,
+     because the dashboard packer measures card heights (layout-pack.js). The rows that
+     are missing up to `reserve` (one page, 10) are filled with empty ruled rows. */
+  function padCount(shown, reserve) {
+    const r = Number.isInteger(reserve) && reserve > 0 ? reserve : 0;
+    const n = Number.isInteger(shown) && shown > 0 ? shown : 0;
+    return Math.max(0, r - n);
+  }
+
+  /* Same cells (and classes) as a real row, so a filler row is exactly as tall in every
+     theme; no data-pid, so a click on it does nothing; hidden from screen readers. */
+  const PAD_ROW_HTML = '<tr class="proc-pad" aria-hidden="true"><td class="pid">&nbsp;</td>'
+    + '<td class="pname">&nbsp;</td><td class="cpu r">&nbsp;</td>'
+    + '<td class="cpu-core r">&nbsp;</td><td class="mem r">&nbsp;</td></tr>';
+
+  function padRowsHtml(shown, reserve) {
+    return PAD_ROW_HTML.repeat(padCount(shown, reserve));
+  }
+
+  const api = { createSortState, toggleSort, sortRows, colClass, headerState, formatMem, padCount, padRowsHtml };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.RogProcsTable = api;

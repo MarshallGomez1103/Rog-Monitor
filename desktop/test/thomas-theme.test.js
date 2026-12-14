@@ -110,3 +110,15 @@ test('dashboard Processes card: 10 rows and "Show 10 more" through RogPagedList'
   // the paging state is part of the redraw signature, so "Show 10 more" repaints at once
   assert.match(APP, /const procsSig = `[^`]*procsPager \? procsPager\.limit/);
 });
+
+test('dashboard Processes card: its height does not depend on the live process count', () => {
+  // Filler rows up to one page (also before the first data) and the hidden "Show 10 more"
+  // keeps its row: the dashboard packer measures this card.
+  assert.match(APP, /const PROCS_RESERVED_ROWS = procsPager \? procsPager\.step : 10;/);
+  assert.match(APP, /\$\('procs-body'\)\.innerHTML = padRowsHtml\(0, PROCS_RESERVED_ROWS\)/);
+  assert.match(APP, /\}\)\.join\(''\) \+ padRowsHtml\(shownProcs\.length, PROCS_RESERVED_ROWS\);/);
+  assert.match(STYLE, /#procs-more\[hidden\] \{ display: block; visibility: hidden; \}/);
+  // One line per row: a long name is cut, it never wraps to a second line.
+  assert.match(STYLE, /#procs td \{ white-space: nowrap; \}/);
+  assert.match(STYLE, /#procs td\.pname \{ max-width: 0; overflow: hidden; text-overflow: ellipsis; \}/);
+});
