@@ -915,6 +915,9 @@ class FakeKeyReader:
     script = None
     gets = 0
 
+    def __init__(self, *args, **kwargs):  # KeyReader(mouse=...)
+        pass
+
     def __enter__(self):
         return self
 
@@ -1063,7 +1066,8 @@ class RunTui(AppCase):
     def test_en_terminal_real_restaura_el_cursor(self):
         self.keys("q")
         out = self.run_app(stdout=TtyStringIO())
-        self.assertEqual(out, "\x1b[?25h" + self.app.t("exiting") + "\n")
+        # the terminal title is pushed before the TUI starts and popped after it ends
+        self.assertEqual(out, "\x1b[22;0t\x1b[?25h" + self.app.t("exiting") + "\n\x1b[23;0t")
 
     def test_ctrl_c_en_terminal_real_restaura_el_cursor(self):
         def interrupt():
@@ -1071,7 +1075,8 @@ class RunTui(AppCase):
 
         FakeKeyReader.script = interrupt
         out = self.run_app(stdout=TtyStringIO())
-        self.assertEqual(out, "\x1b[?25h" + self.app.t("exiting") + "\n")
+        # the terminal title is pushed before the TUI starts and popped after it ends
+        self.assertEqual(out, "\x1b[22;0t\x1b[?25h" + self.app.t("exiting") + "\n\x1b[23;0t")
 
     def test_senales_resize_y_term(self):
         self.keys("q")

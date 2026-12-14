@@ -27,11 +27,31 @@
 .du-cat-program  { --du-cat: #d9733b; }
 .du-cat-other    { --du-cat: #8a8f98; }
 /* .du-map raises these above the depth steps (.du-blk.du-file.du-d2 …) */
-.du-map .du-blk.du-file[class*="du-cat-"] { background: color-mix(in srgb, var(--du-cat) 62%, var(--panel)); }
-.du-map .du-blk.du-file.du-d3[class*="du-cat-"] { background: color-mix(in srgb, var(--du-cat) 70%, var(--panel)); }
-.du-map .du-blk.du-dir[class*="du-cat-"] { background: color-mix(in srgb, var(--du-cat) 34%, var(--panel)); }
+.du-map .du-blk.du-file[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 62%, var(--panel)); }
+.du-map .du-blk.du-file.du-d3[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 70%, var(--panel)); }
+.du-map .du-blk.du-dir[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 34%, var(--panel)); }
+/* Shades of a type: one per extension (du-sh-0/1/2), so a folder full of one type is not one flat colour */
+.du-map .du-blk.du-file.du-sh-0[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 52%, var(--panel)); }
+.du-map .du-blk.du-file.du-sh-2[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 74%, var(--panel)); }
+/* Folder colours: one hue per folder of the level on screen, deeper inside it */
+.du-fc-0  { --du-fc: #4e79a7; }
+.du-fc-1  { --du-fc: #f28e2b; }
+.du-fc-2  { --du-fc: #59a14f; }
+.du-fc-3  { --du-fc: #e15759; }
+.du-fc-4  { --du-fc: #76b7b2; }
+.du-fc-5  { --du-fc: #edc948; }
+.du-fc-6  { --du-fc: #b07aa1; }
+.du-fc-7  { --du-fc: #ff9da7; }
+.du-fc-8  { --du-fc: #9c755f; }
+.du-fc-9  { --du-fc: #17becf; }
+.du-fc-10 { --du-fc: #bcbd22; }
+.du-fc-11 { --du-fc: #8c6bb1; }
+.du-map .du-blk.du-dir[class*="du-fc-"] { background-color: color-mix(in srgb, var(--du-fc) 30%, var(--panel)); }
+.du-map .du-blk.du-dir.du-d2[class*="du-fc-"] { background-color: color-mix(in srgb, var(--du-fc) 42%, var(--panel)); }
+.du-map .du-blk.du-dir.du-d3[class*="du-fc-"] { background-color: color-mix(in srgb, var(--du-fc) 52%, var(--panel)); }
+.du-map .du-blk.du-dir.du-has-head[class*="du-fc-"] { border-top: 2px solid color-mix(in srgb, var(--du-fc) 85%, var(--panel)); }
 .du-blk[class*="du-cat-"] .du-lab small { color: color-mix(in srgb, var(--ink) 75%, transparent); }
-.du-sw[class*="du-cat-"] { background: color-mix(in srgb, var(--du-cat) 62%, var(--panel)); }
+.du-sw[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 62%, var(--panel)); }
 .du-cats .du-sw:not(:first-child) { margin-left: 8px; }
 .du-legend.du-cats { flex-wrap: wrap; }
 .du-bar { grid-column: 1 / -1; display: block; height: 6px; background: color-mix(in srgb, var(--ink) 6%, var(--panel)); }

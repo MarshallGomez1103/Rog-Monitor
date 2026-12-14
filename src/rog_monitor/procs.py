@@ -60,6 +60,9 @@ class ProcReader:
         # RSS of ALL processes read in the same pass as read(): top_memory()
         # uses it once instead of walking /proc again in the same tick.
         self._mem_rows: list[dict] | None = None
+        # Every process of the last read() pass, idle ones included: the TUI process view
+        # (key o) sorts and pages it without walking /proc a second time.
+        self._table: list[dict] = []
 
     def read(self, top: int = 5, include_idle: bool = False) -> list[dict]:
         total = _total_jiffies()
@@ -68,6 +71,7 @@ class ProcReader:
         current: dict[int, int] = {}
         rows = []
         mem_rows = []
+        table = []  # every process of this pass, idle ones included (TUI process view)
 
         # Scan exceeded 1 s (e.g. a D-state process) — return whatever we
         # managed to collect. State is partial; next cycle re-deltas from here.
@@ -103,10 +107,15 @@ class ProcReader:
                 # jiffies < prev: PID reutilizado por otro proceso; se trata como
                 # nuevo (current[pid] ya guarda la base del próximo ciclo).
                 if prev is None or dt <= 0 or jiffies < prev:
+                    table.append({"pid": pid, "name": comm[:24], "cpu": 0.0, "cpu_core": 0.0,
+                                  "mem_mb": mem_mb, "last_cpu": last_cpu})
                     continue
                 # % of the WHOLE CPU (all cores); cpu_core is the top-style
                 # per-core figure (100 = one full core)
                 cpu = (jiffies - prev) * 100 / dt
+                table.append({"pid": pid, "name": comm[:24], "cpu": round(cpu, 1),
+                              "cpu_core": round(cpu * ncpu, 1), "mem_mb": mem_mb,
+                              "last_cpu": last_cpu})
                 if cpu <= 0 and not include_idle:
                     continue
                 rows.append(
@@ -123,6 +132,8 @@ class ProcReader:
         self._last = current
         self._last_total = total
         self._mem_rows = mem_rows
+        if not include_idle:
+            self._table = table
         # cpu desc; mem como desempate para que la lista completa (include_idle)
         # ponga primero lo que más consume y no quede arbitraria entre los idle.
         rows.sort(key=lambda r: (r["cpu"], r["mem_mb"]), reverse=True)
@@ -131,6 +142,10 @@ class ProcReader:
         if not include_idle:
             self._last_rows = rows
         return rows[:top]
+
+    def table(self) -> list[dict]:
+        """Every process of the last read() pass (pid, name, cpu, cpu_core, mem_mb)."""
+        return list(self._table)
 
     def by_core(self, per_core: int = 5) -> dict[int, list[dict]]:
         """Procesos activos agrupados por núcleo lógico (last_cpu) del último
@@ -198,3 +213,85 @@ if __name__ == "__main__":
     assert isinstance(mem, list) and all("mem_mb" in m for m in mem), "bad top_memory"
     print(f"OK: {len(r2)} procs, top cpu={r2[0]['cpu'] if r2 else 'n/a'}%, "
           f"{len(mem)} by mem")
+
+
+def _clk_tck() -> int:
+    try:
+        return os.sysconf("SC_CLK_TCK")
+    except (AttributeError, ValueError, OSError):
+        return 100
+
+
+def _boot_time(path: str = "/proc/stat") -> float | None:
+    try:
+        with open(path) as fh:
+            for line in fh:
+                if line.startswith("btime "):
+                    return float(line.split()[1])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def cmdline(pid: int, root: str = "/proc") -> str:
+    """The command line of one process ("" when it is gone, a kernel thread or unreadable)."""
+    try:
+        raw = (Path(root) / str(int(pid)) / "cmdline").read_bytes()
+    except (OSError, ValueError):
+        return ""
+    return " ".join(p.decode("utf-8", "replace") for p in raw.split(b"\0") if p)
+
+
+def detail(pid: int, root: str = "/proc", now: float | None = None) -> dict | None:
+    """What /proc says about one process, for the TUI detail pane: command line, user,
+    state, threads, parent, start time and memory. None when the process is gone or the
+    system has no /proc (Windows, macOS: the row itself is all there is)."""
+    import time
+    base = Path(root) / str(int(pid))
+    try:
+        stat = (base / "stat").read_text()
+        status = (base / "status").read_text()
+    except OSError:
+        return None
+    out: dict = {"pid": int(pid)}
+    out["cmd"] = cmdline(pid, root)
+    fields = {}
+    for line in status.splitlines():
+        key, _, value = line.partition(":")
+        fields[key.strip()] = value.strip()
+    out["name"] = fields.get("Name", "")
+    out["state"] = fields.get("State", "")
+    try:
+        out["threads"] = int(fields.get("Threads", ""))
+    except ValueError:
+        out["threads"] = None
+    try:
+        out["ppid"] = int(fields.get("PPid", ""))
+    except ValueError:
+        out["ppid"] = None
+    for key, name in (("VmRSS", "rss_mb"), ("VmSwap", "swap_mb")):
+        try:
+            out[name] = int(fields.get(key, "").split()[0]) // 1024
+        except (IndexError, ValueError):
+            out[name] = None
+    out["user"] = None
+    try:
+        uid = int(fields.get("Uid", "").split()[0])
+        try:
+            import pwd
+            out["user"] = pwd.getpwuid(uid).pw_name
+        except (ImportError, KeyError):
+            out["user"] = str(uid)
+    except (IndexError, ValueError):
+        pass
+    out["started_s_ago"] = None
+    try:
+        rest = stat[stat.rfind(")") + 2:].split()
+        start = int(rest[19]) / _clk_tck()  # field 22 (1-based): starttime, in clock ticks
+        boot = _boot_time(str(Path(root) / "stat"))
+        if boot is not None:
+            now = time.time() if now is None else now
+            out["started_s_ago"] = max(0, int(now - (boot + start)))
+    except (IndexError, ValueError):
+        pass
+    return out

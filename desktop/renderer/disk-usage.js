@@ -272,6 +272,19 @@
   }
   const fileCategory = (name) => categoryOf(extensionOf(name));
 
+  // Folders get colours too: every folder of the level on screen has its own hue
+  // (FOLDER_HUES of them, in turn) and the folders inside it a deeper shade of the same hue,
+  // so the eye can follow a folder down the map. Files keep the colour of their type.
+  const FOLDER_HUES = 12;
+  const folderHue = (index) => ((Number(index) || 0) % FOLDER_HUES + FOLDER_HUES) % FOLDER_HUES;
+  // Files of one type are not all one flat colour: each extension gets one of three shades of
+  // its type's colour, always the same one for the same extension.
+  function extShade(ext) {
+    let h = 0;
+    for (const ch of String(ext || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return h % 3;
+  }
+
   // Bar width (0-100) of each row against the biggest one in the list.
   function barWidths(sizes) {
     const max = Math.max(0, ...sizes.map((v) => Number(v) || 0));
@@ -650,7 +663,8 @@
       const selected = selectable && state.selected && state.selected.path === fullPath;
       const blk = el(tag, {
         class: `du-blk du-${node.kind} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''}`
-          + (node.kind === 'file' ? ' du-cat-' + fileCategory(node.name) : '')
+          + (node.kind === 'file' ? ' du-cat-' + fileCategory(node.name) + ' du-sh-' + extShade(extensionOf(node.name)) : '')
+          + (node.kind === 'dir' ? ' du-fc-' + folderHue(b.path[0]) : '')
           + (owner === 'sys' ? ' du-own-sys' : owner === 'mixed' ? ' du-own-mixed' : '') + (selected ? ' du-selected' : ''),
         type: tag === 'button' ? 'button' : null,
         title: tip,
@@ -705,7 +719,7 @@
       const tag = b.depth === 1 ? 'button' : 'div';
       const blk = el(tag, {
         class: `du-blk du-${b.depth === 1 ? 'dir' : 'file'} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''}`
-          + ` du-cat-${group.cat || 'other'}`,
+          + ` du-cat-${group.cat || 'other'}` + (b.depth > 1 ? ` du-sh-${extShade(node.name)}` : ''),
         type: tag === 'button' ? 'button' : null,
         title: `${label}\n${fmtBytes(node.size)} · ${pct} %` + (count ? ' · ' + text('count', { n: fmtCount(count) }) : ''),
         'aria-label': tag === 'button' ? `${label}, ${fmtBytes(node.size)}, ${pct} %` : null,
@@ -995,7 +1009,7 @@
 
   if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
   const exported = { squarify, layoutTreemap, fmtBytes, fmtCount, nodeAt, joinPath, filesUnder, pageInfo,
-    categoryOf, extensionOf, fileCategory, barWidths, diskShortcuts, typeTree, ownerOf, removeFromResult,
+    categoryOf, extensionOf, fileCategory, folderHue, extShade, FOLDER_HUES, barWidths, diskShortcuts, typeTree, ownerOf, removeFromResult,
     CATEGORIES, TEXT, init, open, close, setDisks };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (root) root.RogDiskUsage = exported;
