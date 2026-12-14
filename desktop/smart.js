@@ -105,6 +105,12 @@ function buildEntry(json, nowMs = Date.now()) {
     // Additive (v22): sysinfo.smart_cached treats them as optional (old caches without them).
     power_cycles: cycles,
     self_test: selfTest(json),
+    // Additive (v24): early-failure counters for rog_monitor.disk_depth.smart_risk.
+    available_spare: num(nvme.available_spare),
+    available_spare_threshold: num(nvme.available_spare_threshold),
+    reallocated: num(ata.Reallocated_Sector_Ct),
+    pending_sectors: num(ata.Current_Pending_Sector),
+    uncorrectable: num(ata.Offline_Uncorrectable) ?? num(ata.Reported_Uncorrect),
   };
 }
 

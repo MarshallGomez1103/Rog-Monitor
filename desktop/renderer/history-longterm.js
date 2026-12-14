@@ -7,6 +7,7 @@
 
   const RANGES = ['24h', '7d', '30d'];
   const RETENTION_CHOICES = [7, 30, 90, 365];
+  const MAX_DISK_CHARTS = 16;
   /* metric -> [existing CSS colour, drawChart opts, i18n key] (catalogue colours) */
   const CHARTS = [
     ['cpu_temp', '--cold', { unit: '°C' }, 'chart.cpu_temp'],
@@ -44,7 +45,7 @@
     const t = tr(translate);
     range = validRange(range);
     if (!result || result.ok === false) {
-      return { ok: false, error: (result && result.err) || '?', charts: [], rows: 0 };
+      return { ok: false, error: (result && result.err) || '?', charts: [], disks: [], rows: 0 };
     }
     const series = result.series || {};
     const stats = result.stats || {};
@@ -62,9 +63,26 @@
           : t('lt.no_data'),
       };
     });
+    // Per-disk temperature (live sensors only), one chart per disk, same buckets as the rest.
+    const disks = (Array.isArray(result.disks) ? result.disks : []).slice(0, MAX_DISK_CHARTS)
+      .filter((d) => d && typeof d.disk === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(d.disk))
+      .map((d) => {
+        const values = (Array.isArray(d.avg) ? d.avg : []).map((v) => (Number.isFinite(v) ? v : null));
+        const st = d.stats || {};
+        const hasData = values.some((v) => v !== null);
+        const model = typeof d.model === 'string' && d.model.trim() ? d.model.trim().slice(0, 64) : '';
+        return {
+          metric: 'disk-' + d.disk, color: '--okstate', values, hasData,
+          label: t('lt.disk_temp', { name: model ? `${model} (${d.disk})` : d.disk }),
+          opts: { unit: '°C', keepAll: true, axisLeft: t('lt.axis_' + range), stepS: step },
+          statsText: hasData
+            ? t('lt.stats', { min: fmt(st.min, '°C'), avg: fmt(st.avg, '°C'), max: fmt(st.max, '°C') })
+            : t('lt.no_data'),
+        };
+      });
     const rows = Number.isFinite(result.rows) ? result.rows : 0;
     return {
-      ok: true, range, rows, step, charts,
+      ok: true, range, rows, step, charts, disks,
       empty: rows === 0,
       enabled: result.enabled !== false,
       retention: Number.isFinite(result.retention_days) ? result.retention_days : 30,
@@ -104,6 +122,8 @@
       CHARTS.map(([metric]) =>
         `<div class="chart" data-lt="${metric}"><label></label><small class="lt-stats"></small><canvas id="lt-chart-${metric}"></canvas></div>`).join('') +
       '</div>' +
+      '<h4 class="lt-disks-title hidden" id="lt-disks-title"></h4>' +
+      '<div class="chart-row grid2 lt-charts" id="lt-disks"></div>' +
       '<div class="lt-settings"><label class="check-row" for="lt-enabled"><input type="checkbox" id="lt-enabled"> <span id="lt-enabled-label"></span></label>' +
       '<label class="lt-retention"><span id="lt-retention-label"></span> <select id="lt-retention"></select></label></div>' +
       '<button class="ghost modal-close" type="button" id="lt-close"></button></div>';
@@ -162,6 +182,31 @@
       box.querySelector('.lt-stats').textContent = c.statsText;
       const opts = { ...c.opts, agoFn: (back) => agoText(back, c.opts.stepS) };
       if (typeof root.drawChart === 'function') root.drawChart(box.querySelector('canvas'), c.values, cssVar(c.color), opts);
+    }
+    renderDisks(view.disks || []);
+  }
+
+  /* One chart per disk; the boxes are rebuilt only when the set of disks changes. */
+  function renderDisks(disks) {
+    const holder = $m('#lt-disks');
+    const title = $m('#lt-disks-title');
+    title.textContent = tr()('lt.disks_title');
+    if (disks.length) title.classList.remove('hidden'); else title.classList.add('hidden');
+    const key = disks.map((d) => d.metric).join('|');
+    if (holder.dataset.key !== key) {
+      holder.dataset.key = key;
+      // metric is "disk-" + a name already checked against [A-Za-z0-9_-]
+      holder.innerHTML = disks.map((d) =>
+        `<div class="chart" data-lt="${esc(d.metric)}"><label></label><small class="lt-stats"></small><canvas id="lt-chart-${esc(d.metric)}"></canvas></div>`).join('');
+      if (typeof root.wireChartHover === 'function') disks.forEach((d) => root.wireChartHover('lt-chart-' + d.metric, '°C'));
+    }
+    for (const d of disks) {
+      const box = holder.querySelector(`[data-lt="${d.metric}"]`);
+      if (!box) continue;
+      box.querySelector('label').textContent = d.label;
+      box.querySelector('.lt-stats').textContent = d.statsText;
+      const opts = { ...d.opts, agoFn: (back) => agoText(back, d.opts.stepS) };
+      if (typeof root.drawChart === 'function') root.drawChart(box.querySelector('canvas'), d.values, cssVar(d.color), opts);
     }
   }
 

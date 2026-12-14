@@ -50,6 +50,12 @@ pub fn build_entry(j: &Value, now_ms: i64) -> Option<Value> {
         "media_errors": num_json(num(nvme.get("media_errors"))),
         "critical_warning": num_json(num(nvme.get("critical_warning"))),
         "err": null,
+        // Early-failure counters for rog_monitor.disk_depth.smart_risk (same keys as smart.js).
+        "available_spare": num_json(num(nvme.get("available_spare"))),
+        "available_spare_threshold": num_json(num(nvme.get("available_spare_threshold"))),
+        "reallocated": num_json(num(ata.get("Reallocated_Sector_Ct"))),
+        "pending_sectors": num_json(num(ata.get("Current_Pending_Sector"))),
+        "uncorrectable": num_json(num(ata.get("Offline_Uncorrectable")).or(num(ata.get("Reported_Uncorrect")))),
     }))
 }
 
@@ -130,6 +136,22 @@ mod tests {
         let j = json!({"smart_status": {"passed": false},
             "ata_smart_attributes": {"table": [{"name": "Power_On_Hours", "raw": {"value": 777}}]}});
         assert_eq!(build_entry(&j, 0).unwrap()["power_on_hours"], 777);
+    }
+
+    #[test]
+    fn entry_carries_early_failure_counters() {
+        let j = json!({"smart_status": {"passed": true},
+            "nvme_smart_health_information_log": {"available_spare": 8, "available_spare_threshold": 10},
+            "ata_smart_attributes": {"table": [
+                {"name": "Reallocated_Sector_Ct", "raw": {"value": 4}},
+                {"name": "Current_Pending_Sector", "raw": {"value": 2}},
+                {"name": "Reported_Uncorrect", "raw": {"value": 1}}]}});
+        let e = build_entry(&j, 0).unwrap();
+        assert_eq!(e["available_spare"], 8);
+        assert_eq!(e["available_spare_threshold"], 10);
+        assert_eq!(e["reallocated"], 4);
+        assert_eq!(e["pending_sectors"], 2);
+        assert_eq!(e["uncorrectable"], 1);
     }
 
     #[test]

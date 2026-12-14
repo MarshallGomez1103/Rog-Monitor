@@ -340,7 +340,8 @@ class App:
         if store is None:
             return
         try:
-            store.add(history_store.tick_values(cpu, active, sysd, fans, watts), now=time.time())
+            store.add(history_store.tick_values(cpu, active, sysd, fans, watts), now=time.time(),
+                      disks=history_store.disk_tick(sysd.get("disk_io")))
         except Exception:
             # A history failure never takes down the tick: it is logged once and turned off.
             self.history = None

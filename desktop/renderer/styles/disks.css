@@ -167,3 +167,14 @@
   padding: 0.1rem 0.45rem;
   height: auto;
 }
+
+/* Early signs of failure from the cached SMART reading (hidden when healthy). */
+.disk-risk {
+  margin-top: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.disk-risk.hidden { display: none; }
+.disk-risk.risk-warn { color: var(--hot); }
+.disk-risk.risk-crit { color: var(--crit); }
