@@ -1,7 +1,8 @@
 """TUI process view (key o): every process, sorted by CPU or RAM, with a detail pane.
 
 Keys: up/down or j/k move, [ and ] page, s switches the sort (CPU <-> RAM), Enter opens or
-closes the detail of the selected process, Esc or o closes. With the mouse: a click on a
+closes the detail of the selected process, t asks to end the selected process (SIGTERM) and
+K to force it (SIGKILL), both with a y/n confirmation; Esc, Space, a right click or o closes. With the mouse: a click on a
 row selects it and a second click opens its detail, a click on the CPU or RAM header sorts
 by it, the wheel scrolls.
 
@@ -9,6 +10,9 @@ The rows come from the sample of the main loop (ProcReader.table() on Linux, the
 top RAM lists elsewhere), so the view adds no /proc walk of its own; only the detail of the
 selected process reads /proc/<pid>.
 """
+
+import os
+import signal
 
 from rich.panel import Panel
 from rich.text import Text
@@ -44,8 +48,25 @@ def sort_rows(rows: list[dict], key: str) -> list[dict]:
 CMD_MIN_W = 30  # with a name column at least this wide, the command line follows the name
 
 
+def kill_process(pid: int, force: bool = False) -> str:
+    """Send SIGTERM (or SIGKILL with force) to `pid`: "ok", "denied", "gone" or "refused".
+    Never pid 0/1 or this process itself; no sudo: another user's process is "denied"."""
+    if not isinstance(pid, int) or pid <= 1 or pid == os.getpid():
+        return "refused"
+    sig = getattr(signal, "SIGKILL", signal.SIGTERM) if force else signal.SIGTERM
+    try:
+        os.kill(pid, sig)
+    except ProcessLookupError:
+        return "gone"
+    except PermissionError:
+        return "denied"
+    except OSError:
+        return "denied"
+    return "ok"
+
+
 class ProcView:
-    def __init__(self, detail_reader=None, cmd_reader=None):
+    def __init__(self, detail_reader=None, cmd_reader=None, killer=kill_process):
         self.is_open = False
         self.sort = "cpu"
         self.selected_pid: int | None = None
@@ -57,6 +78,9 @@ class ProcView:
         self._detail_reader = detail_reader
         self._cmd_reader = cmd_reader
         self._cmds: dict[int, str] = {}  # pid -> command line, read once per process
+        self._killer = killer
+        self.confirm: dict | None = None  # {"pid", "name", "force"} while asking y/n
+        self.notice: tuple[str, dict] | None = None  # (i18n key, vars) after an attempt
 
     # --- state ---------------------------------------------------------------------------
     def open(self) -> None:
@@ -68,6 +92,22 @@ class ProcView:
     def close(self) -> None:
         self.is_open = False
         self.show_detail = False
+        self.confirm = None
+        self.notice = None
+
+    def ask_kill(self, force: bool) -> None:
+        if self.selected_pid is None or not self._rows:
+            return
+        row = self._rows[self.index]
+        self.confirm = {"pid": row["pid"], "name": row.get("name") or "?", "force": force}
+        self.notice = None
+
+    def _answer(self, key: str) -> None:
+        ask, self.confirm = self.confirm, None
+        if key not in ("y", "Y", "s", "S", ENTER):
+            return
+        result = self._killer(ask["pid"], ask["force"]) if self._killer else "refused"
+        self.notice = ("pv.kill_" + result, {"pid": ask["pid"], "name": ask["name"]})
 
     def set_rows(self, rows: list[dict]) -> None:
         """New sample: keep the selection on the same pid when it is still there."""
@@ -115,8 +155,16 @@ class ProcView:
             self._follow()
 
     def handle(self, key: str) -> None:
-        if key in (ESC, "o"):
+        if self.confirm is not None:
+            self._answer(key)
+            return
+        self.notice = None
+        if key in (ESC, "o", " "):
             self.close()
+        elif key == "t":
+            self.ask_kill(False)
+        elif key == "K":
+            self.ask_kill(True)
         elif key in (UP, "k"):
             self.move(-1)
         elif key in (DOWN, "j"):
@@ -148,7 +196,7 @@ class ProcView:
                     self._cmds[pid] = self._cmd_reader(pid)
                 cmds[pid] = self._cmds[pid]
         return {"rows": self._rows, "index": self.index, "top": self.top, "sort": self.sort,
-                "detail": detail, "cmds": cmds}
+                "detail": detail, "cmds": cmds, "confirm": self.confirm, "notice": self.notice}
 
 
 # --- drawing -------------------------------------------------------------------------------
@@ -213,6 +261,15 @@ def procs_panel(view: dict, t, th: dict, width: int, height: int | None = None):
     """The process screen. Returns (panel, rows_shown, detail_height)."""
     rows = view["rows"]
     detail = detail_lines(view["detail"], t) if view.get("detail") else []
+    ask = view.get("confirm")
+    if ask:
+        line = Text(t("pv.kill_force_ask" if ask["force"] else "pv.kill_ask",
+                      name=ask["name"], pid=ask["pid"]), style="bold yellow")
+        line.append("   " + t("pv.kill_yn"), style="bold")
+        detail = [line] + detail
+    elif view.get("notice"):
+        key, args = view["notice"]
+        detail = [Text(t(key, **args), style="bold green" if key == "pv.kill_ok" else "bold yellow")] + detail
     detail_h = len(detail) + 1 if detail else 0  # + the rule above it
     page = max(1, (height if height is not None else 30) - 3 - detail_h)
     cols = layout(width)
@@ -220,12 +277,12 @@ def procs_panel(view: dict, t, th: dict, width: int, height: int | None = None):
     arrow = {k: (" ▼" if view["sort"] == k else "") for k in SORTS}
 
     head = Text()
-    head.append(f"{'PID':>{PID_W}} ", style="grey42")
-    head.append(f"{t('proc_name'):<{name_w}} "[:name_w + 1], style="grey42")
+    head.append(f"{'PID':>{PID_W}} ", style="grey62")
+    head.append(f"{t('proc_name'):<{name_w}} "[:name_w + 1], style="grey62")
     cpu_label = ("CPU %" + arrow["cpu"]).rjust(BAR_W + 1 + CPU_W)
     mem_label = ("RAM" + arrow["mem"]).rjust(BAR_W + 1 + MEM_W)
-    head.append(cpu_label + " ", style=th["key"] if arrow["cpu"] else "grey42")
-    head.append(mem_label, style=th["key"] if arrow["mem"] else "grey42")
+    head.append(cpu_label + " ", style=th["key"] if arrow["cpu"] else "grey62")
+    head.append(mem_label, style=th["key"] if arrow["mem"] else "grey62")
 
     top = view["top"]
     shown = rows[top:top + page]
@@ -235,25 +292,29 @@ def procs_panel(view: dict, t, th: dict, width: int, height: int | None = None):
     body.append_text(head)
     for i, row in enumerate(shown):
         body.append("\n")
+        selected = top + i == view["index"]
         line = Text()
-        line.append(f"{row['pid']:>{PID_W}} ", style="grey58")
+        # Selected row: a band in the theme's colours with bold text instead of a reverse video
+        # that turned the coloured numbers into blocks; PID and RAM brighter on every row.
+        line.append(f"{row['pid']:>{PID_W}} ", style="bold white" if selected else "grey78")
         name = (row.get("name") or "?")[:name_w]
-        cell = Text(name)
+        cell = Text(name, style="bold white" if selected else "")
         cmd = (view.get("cmds") or {}).get(row["pid"], "")
         if cmd and name_w >= CMD_MIN_W and name_w - len(name) > 3:
-            cell.append("  " + cmd, style="grey50")
+            cell.append("  " + cmd, style="grey70" if selected else "grey54")
         cell.truncate(name_w, overflow="ellipsis", pad=True)
         line.append_text(cell)
         line.append(" ")
         cpu = row.get("cpu") or 0
         line.append_text(_bar(cpu / max_cpu, th))
-        line.append(f" {cpu:>{CPU_W - 1}.1f}%", style=th["accent"])
+        line.append(f" {cpu:>{CPU_W - 1}.1f}%", style="bold " + th["accent"] if selected else th["accent"])
         line.append(" ")
         mem = row.get("mem_mb") or 0
         line.append_text(_bar(mem / max_mem, th))
-        line.append(f" {mem:>{MEM_W - 3}} MB", style="grey74")
-        if top + i == view["index"]:
-            line.stylize("reverse")
+        line.append(f" {mem:>{MEM_W - 3}} MB", style="bold white" if selected else "grey85")
+        if selected:
+            line = Text("▌", style=th["key"]) + line[1:] if line.plain.startswith(" ") else line
+            line.stylize("on grey23")
         body.append_text(line)
     if not rows:
         body.append("\n")
@@ -287,14 +348,48 @@ LABELS = {
                   "进程：全部，按 CPU 或内存排序，Enter 查看详情，支持鼠标",
                   "プロセス: 全件、CPU/RAM 順、Enter で詳細、マウス対応",
                   "프로세스: 전체, CPU 또는 RAM 순, Enter로 상세, 마우스 지원"),
-    "pv.keys": _L("{a}-{b} de {n} · ↑↓ mover · s ordenar · Enter detalle · Esc volver",
-                  "{a}-{b} of {n} · ↑↓ move · s sort · Enter detail · Esc back",
-                  "{a}-{b} sur {n} · ↑↓ déplacer · s trier · Entrée détail · Échap retour",
-                  "{a}-{b} di {n} · ↑↓ sposta · s ordina · Invio dettaglio · Esc indietro",
-                  "{a}-{b} de {n} · ↑↓ mover · s ordenar · Enter detalhe · Esc voltar",
-                  "{a}-{b} / {n} · ↑↓ 移动 · s 排序 · Enter 详情 · Esc 返回",
-                  "{a}-{b} / {n} · ↑↓ 移動 · s 並べ替え · Enter 詳細 · Esc 戻る",
-                  "{a}-{b} / {n} · ↑↓ 이동 · s 정렬 · Enter 상세 · Esc 뒤로"),
+    "pv.keys": _L("{a}-{b} de {n} · ↑↓ mover · s ordenar · Enter detalle · t terminar · K forzar · Esc/espacio/clic derecho volver",
+                  "{a}-{b} of {n} · ↑↓ move · s sort · Enter detail · t end · K force · Esc/Space/right click back",
+                  "{a}-{b} sur {n} · ↑↓ déplacer · s trier · Entrée détail · t terminer · K forcer · Échap/Espace/clic droit retour",
+                  "{a}-{b} di {n} · ↑↓ sposta · s ordina · Invio dettaglio · t termina · K forza · Esc/Spazio/clic destro indietro",
+                  "{a}-{b} de {n} · ↑↓ mover · s ordenar · Enter detalhe · t terminar · K forçar · Esc/Espaço/clique direito voltar",
+                  "{a}-{b} / {n} · ↑↓ 移动 · s 排序 · Enter 详情 · t 结束 · K 强制 · Esc/空格/右键 返回",
+                  "{a}-{b} / {n} · ↑↓ 移動 · s 並べ替え · Enter 詳細 · t 終了 · K 強制 · Esc/Space/右クリック 戻る",
+                  "{a}-{b} / {n} · ↑↓ 이동 · s 정렬 · Enter 상세 · t 종료 · K 강제 · Esc/Space/우클릭 뒤로"),
+    "pv.kill_ask": _L("¿Terminar «{name}» (PID {pid})?", "End \"{name}\" (PID {pid})?",
+                      "Terminer « {name} » (PID {pid}) ?", "Terminare «{name}» (PID {pid})?",
+                      "Terminar «{name}» (PID {pid})?", "结束“{name}”（PID {pid}）？",
+                      "「{name}」(PID {pid}) を終了しますか？", "\"{name}\"(PID {pid})을(를) 종료할까요?"),
+    "pv.kill_force_ask": _L("¿Forzar el cierre de «{name}» (PID {pid})? Puede perder datos sin guardar.",
+                            "Force \"{name}\" (PID {pid}) to close? Unsaved data can be lost.",
+                            "Forcer la fermeture de « {name} » (PID {pid}) ? Les données non enregistrées peuvent être perdues.",
+                            "Forzare la chiusura di «{name}» (PID {pid})? I dati non salvati possono andare persi.",
+                            "Forçar o fecho de «{name}» (PID {pid})? Dados não guardados podem perder-se.",
+                            "强制关闭“{name}”（PID {pid}）？未保存的数据可能丢失。",
+                            "「{name}」(PID {pid}) を強制終了しますか？未保存のデータは失われます。",
+                            "\"{name}\"(PID {pid})을(를) 강제 종료할까요? 저장하지 않은 데이터가 사라질 수 있습니다."),
+    "pv.kill_yn": _L("y sí · n no", "y yes · n no", "y oui · n non", "y sì · n no", "y sim · n não",
+                     "y 是 · n 否", "y はい · n いいえ", "y 예 · n 아니요"),
+    "pv.kill_ok": _L("Señal enviada a «{name}» (PID {pid}).", "Signal sent to \"{name}\" (PID {pid}).",
+                     "Signal envoyé à « {name} » (PID {pid}).", "Segnale inviato a «{name}» (PID {pid}).",
+                     "Sinal enviado a «{name}» (PID {pid}).", "已向“{name}”（PID {pid}）发送信号。",
+                     "「{name}」(PID {pid}) にシグナルを送りました。", "\"{name}\"(PID {pid})에 신호를 보냈습니다."),
+    "pv.kill_denied": _L("Sin permiso para cerrar «{name}»: es de otro usuario o del sistema.",
+                         "No permission to end \"{name}\": it belongs to another user or the system.",
+                         "Pas la permission de terminer « {name} » : il appartient à un autre utilisateur ou au système.",
+                         "Nessun permesso per terminare «{name}»: appartiene a un altro utente o al sistema.",
+                         "Sem permissão para terminar «{name}»: é de outro utilizador ou do sistema.",
+                         "无权结束“{name}”：它属于其他用户或系统。",
+                         "「{name}」を終了する権限がありません（他のユーザーまたはシステムのもの）。",
+                         "\"{name}\"을(를) 종료할 권한이 없습니다(다른 사용자 또는 시스템 소유)."),
+    "pv.kill_gone": _L("«{name}» (PID {pid}) ya había terminado.", "\"{name}\" (PID {pid}) had already ended.",
+                       "« {name} » (PID {pid}) était déjà terminé.", "«{name}» (PID {pid}) era già terminato.",
+                       "«{name}» (PID {pid}) já tinha terminado.", "“{name}”（PID {pid}）已经结束。",
+                       "「{name}」(PID {pid}) は既に終了しています。", "\"{name}\"(PID {pid})은(는) 이미 종료되었습니다."),
+    "pv.kill_refused": _L("Ese proceso no se cierra desde aquí.", "That process is not closed from here.",
+                          "Ce processus ne se ferme pas d’ici.", "Quel processo non si chiude da qui.",
+                          "Esse processo não se fecha daqui.", "此进程不能在这里关闭。",
+                          "このプロセスはここからは終了できません。", "이 프로세스는 여기서 종료할 수 없습니다."),
     "pv.empty": _L("Leyendo procesos…", "Reading processes…", "Lecture des processus…",
                    "Lettura dei processi…", "A ler processos…", "正在读取进程…",
                    "プロセスを読み込み中…", "프로세스 읽는 중…"),
