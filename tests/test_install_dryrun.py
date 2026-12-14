@@ -100,7 +100,8 @@ class InstallIntoPrefix(unittest.TestCase):
     def test_helpers_and_version(self):
         for name in ["rog-py.sh", "rog-ctl.sh", "apply-power-control.sh", "apply-gpu-clocks.sh",
                      "calibrate-fans.sh", "enable-asusd.sh", "rog-profile-sync.sh",
-                     "rog-thermal-guardian.sh", "rog-battery-limit.sh", "rog-monitor-safe-mode.sh"]:
+                     "rog-thermal-guardian.sh", "rog-battery-limit.sh", "rog-monitor-safe-mode.sh",
+                     "rog-amdgpu.sh"]:
             p = self.libexec / name
             self.assertTrue(p.is_file(), name)
             self.assertEqual(p.stat().st_mode & 0o777, 0o755, name)
@@ -425,7 +426,7 @@ class RootScriptsStrictMode(unittest.TestCase):
     def test_root_scripts_set_strict_mode(self):
         # -e va en los scripts lineales; los dos bucles de servicio usan -uo pipefail a propósito.
         for name in ROOT_SCRIPTS + ["calibrate-fans.sh", "rog-thermal-guardian.sh", "rog-battery-limit.sh",
-                                    "enable-asusd.sh", "rog-monitor-safe-mode.sh"]:
+                                    "enable-asusd.sh", "rog-monitor-safe-mode.sh", "rog-amdgpu.sh"]:
             text = (REPO / "scripts" / name).read_text()
             self.assertRegex(text, r"(?m)^set -(euo|uo) pipefail$", name)
 

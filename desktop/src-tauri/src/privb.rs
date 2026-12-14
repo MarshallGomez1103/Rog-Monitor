@@ -141,6 +141,32 @@ pub fn validate_battery_limit(v: &Value) -> Option<i64> {
     int_in_range(v, 20, 100)
 }
 
+/// `rog-ctl.sh amdgpu ...` arguments, like `amdgpuArgs` in priv.js (and
+/// rog_monitor.amdgpu_ctl.ctl_args). scripts/rog-amdgpu.sh checks everything again.
+pub const AMD_PERF_LEVELS: [&str; 3] = ["auto", "low", "high"];
+
+fn amd_card_ok(card: &str) -> bool {
+    let Some(n) = card.strip_prefix("card") else { return false };
+    (1..=3).contains(&n.len()) && n.bytes().all(|c| c.is_ascii_digit())
+}
+
+pub fn amdgpu_args(card: &Value, action: &Value, value: &Value) -> Option<Vec<String>> {
+    let card = card.as_str().filter(|c| amd_card_ok(c))?;
+    match action.as_str()? {
+        "power-cap" => {
+            // a JSON integer only (no strings), like Number.isInteger in priv.js
+            let w = value.as_i64().filter(|w| (1..=9999).contains(w))?;
+            Some(vec!["amdgpu".into(), "power-cap".into(), card.into(), w.to_string()])
+        }
+        "power-cap-reset" => Some(vec!["amdgpu".into(), "power-cap-reset".into(), card.into()]),
+        "perf-level" => {
+            let l = value.as_str().filter(|l| AMD_PERF_LEVELS.contains(l))?;
+            Some(vec!["amdgpu".into(), "perf-level".into(), card.into(), l.into()])
+        }
+        _ => None,
+    }
+}
+
 /// /dev/nvmeXnY or /dev/sdX (same regex as DEVICE_RE).
 pub fn validate_device(d: &Value) -> Option<String> {
     let s = d.as_str()?;
@@ -287,6 +313,34 @@ pub fn validate_fan_curves(curves: Option<&Value>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn amdgpu_args_match_priv_js() {
+        assert_eq!(
+            amdgpu_args(&json!("card1"), &json!("power-cap"), &json!(120)),
+            Some(vec!["amdgpu".into(), "power-cap".into(), "card1".into(), "120".into()])
+        );
+        assert_eq!(
+            amdgpu_args(&json!("card0"), &json!("perf-level"), &json!("low")),
+            Some(vec!["amdgpu".into(), "perf-level".into(), "card0".into(), "low".into()])
+        );
+        assert_eq!(
+            amdgpu_args(&json!("card0"), &json!("power-cap-reset"), &Value::Null),
+            Some(vec!["amdgpu".into(), "power-cap-reset".into(), "card0".into()])
+        );
+        for (c, a, v) in [
+            (json!("../card1"), json!("power-cap"), json!(100)),
+            (json!("card1"), json!("power-cap"), json!("100")),
+            (json!("card1"), json!("power-cap"), json!(120.5)),
+            (json!("card1"), json!("power-cap"), json!(0)),
+            (json!("card1"), json!("perf-level"), json!("manual")),
+            (json!("card1"), json!("rm"), Value::Null),
+            (json!("card1234"), json!("perf-level"), json!("low")),
+            (json!(1), json!("perf-level"), json!("low")),
+        ] {
+            assert_eq!(amdgpu_args(&c, &a, &v), None, "{c} {a} {v}");
+        }
+    }
     use std::os::unix::fs::PermissionsExt;
 
     fn good_curve() -> Value {

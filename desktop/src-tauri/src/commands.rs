@@ -887,6 +887,19 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             json!({"ok": true})
         }
         // ---- power control ----
+        // AMD GPU (amdgpu sysfs): read without root, change through rog-ctl.sh (same as main.js)
+        "get-amdgpu" => run_json_module(ctx, "rog_monitor.amdgpu_ctl", &sv(&["--json"]), 8000).await,
+        "set-amdgpu" => {
+            let null = Value::Null;
+            let field = |k: &str| a0.get(k).unwrap_or(&null).clone();
+            match privb::amdgpu_args(&field("card"), &field("action"), &field("value")) {
+                None => err(messages::msg("amdgpu_bad_request", &[])),
+                Some(v) => {
+                    let refs: Vec<&str> = v.iter().map(String::as_str).collect();
+                    priv_json(&run_priv(ctx, "rog-ctl.sh", &sv(&refs), 30000).await)
+                }
+            }
+        }
         "get-power-control" => run_json_module(ctx, "rog_monitor.power_control", &sv(&["state"]), 8000).await,
         "get-device-docs" => match std::fs::read_to_string(ctx.repo.join("src/rog_monitor/device_docs.json"))
             .map_err(|e| e.to_string())

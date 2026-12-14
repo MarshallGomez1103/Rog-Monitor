@@ -103,6 +103,9 @@ contextBridge.exposeInMainWorld('rog', {
   getThermalGuardian: () => ipcRenderer.invoke('get-thermal-guardian'),
   setThermalGuardian: (payload) => ipcRenderer.invoke('set-thermal-guardian', payload),
   setBatteryLimit: (limit) => ipcRenderer.invoke('set-battery-limit', limit),
+  // --- AMD GPU: power limit and performance level (rog-ctl.sh amdgpu ...) ---
+  getAmdGpu: () => ipcRenderer.invoke('get-amdgpu'),
+  setAmdGpu: (payload) => ipcRenderer.invoke('set-amdgpu', payload),
   // --- SMART bajo demanda (pkexec smartctl -j -a <device>) ---
   readSmart: (device) => ipcRenderer.invoke('readSmart', device),
   // --- disk space usage (WizTree-like view, read-only, on demand) ---
