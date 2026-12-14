@@ -178,8 +178,8 @@
 [data-partial] .widget-empty-msg .empty-icon { font-size: 14px; }
 :is([data-state="empty"], [data-state="unsupported"])[data-partial] .widget-empty-msg { border-left-color: var(--hot); }
 :is([data-reason="reader_unavailable"], [data-reason="no_reading"], [data-reason="no_data"]) .widget-empty-msg.inline { border-left-color: var(--hot); }
-:is([data-state="empty"], [data-state="unsupported"]):has(> .widget-empty-msg.inline) > *:not(.widget-empty-msg):not(.skeleton-overlay):not(.widget-error-chip),
-:is([data-state="empty"], [data-state="unsupported"])[data-partial] > *:not(.widget-empty-msg):not(.skeleton-overlay):not(.widget-error-chip) {
+:is([data-state="empty"], [data-state="unsupported"]):has(> .widget-empty-msg.inline) > *:not(.widget-empty-msg):not(.skeleton-overlay):not(.widget-error-chip):not(.dash-block-ctrl),
+:is([data-state="empty"], [data-state="unsupported"])[data-partial] > *:not(.widget-empty-msg):not(.skeleton-overlay):not(.widget-error-chip):not(.dash-block-ctrl) {
   opacity: .45;
   pointer-events: auto;
 }
@@ -234,7 +234,7 @@
    Estos bloques no llevan .widget-empty-msg: en vez de dejar el bloque en
    blanco, se muestra su contenido atenuado ("--") y sigue siendo interactivo.
    Mismo especificidad que la regla de arriba; va después para ganarle. */
-[data-state="empty"]:not(:has(> .widget-empty-msg)) > *:not(.skeleton-overlay):not(.widget-error-chip) {
+[data-state="empty"]:not(:has(> .widget-empty-msg)) > *:not(.skeleton-overlay):not(.widget-error-chip):not(.dash-block-ctrl) {
   opacity: .4;
   pointer-events: auto;
 }
@@ -526,8 +526,9 @@ body.stale [data-state="stale"] > *:not(h2):not(.skeleton-overlay):not(.widget-e
   font-family: var(--mono);
 }
 
-/* Botón de replay: pequeño enlace en el topbar */
-#wizard-btn {
+/* Replay button: small link when it sits in the top bar. Inside the Help menu it is a
+   regular menu entry like its siblings. */
+:not(.control-menu-panel) > #wizard-btn {
   font-size: 11px;
   padding: 5px 10px;
   border: 1px dashed var(--hair);
@@ -540,7 +541,7 @@ body.stale [data-state="stale"] > *:not(h2):not(.skeleton-overlay):not(.widget-e
   letter-spacing: .3px;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%);
 }
-#wizard-btn:hover {
+:not(.control-menu-panel) > #wizard-btn:hover {
   color: var(--ink);
   border-color: var(--accent);
   border-style: solid;

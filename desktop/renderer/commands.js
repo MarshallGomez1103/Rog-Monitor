@@ -64,7 +64,7 @@
       <li class="cmd-row">
         <code class="cmd-argv">${esc(c.argv)}</code>
         <p class="cmd-what">${esc(_t(c.what))}</p>
-        <p class="cmd-why dim">🔒 ${esc(_t(c.why))}</p>
+        <p class="cmd-why dim"><span class="i18n-glyph" aria-hidden="true">🔒</span> ${esc(_t(c.why))}</p>
       </li>`).join('');
     return `
     <div id="commands-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="commands-title">

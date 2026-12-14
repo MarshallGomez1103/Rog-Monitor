@@ -239,7 +239,7 @@
     /* ---- wizard (pasos 0-5) ---- */
     'wizard.title':          { es: 'Asistente de ROG Monitor', en: 'ROG Monitor Setup', fr: 'Assistant ROG Monitor', it: 'Wizard ROG Monitor', pt: 'Assistente ROG Monitor', zh: 'ROG Monitor 向导', ja: 'ROG Monitor セットアップ', ko: 'ROG Monitor 설정' },
     'wizard.step0_title':    { es: 'Elige tu idioma', en: 'Choose your language', fr: 'Choisissez votre langue', it: 'Scegli la tua lingua', pt: 'Escolha o seu idioma', zh: '选择您的语言', ja: '言語を選択', ko: '언어 선택' },
-    'wizard.step0_sub':      { es: 'Puedes cambiarlo después con el botón A文 en la barra superior.', en: 'You can change it later via the A文 button in the top bar.', fr: 'Vous pouvez le changer via le bouton A文.', it: 'Puoi cambiarlo dopo con il pulsante A文.', pt: 'Pode alterar depois com o botão A文.', zh: '之后可以通过顶栏的A文按钮更改。', ja: '後でA文ボタンから変更できます。', ko: '나중에 상단 A文 버튼으로 변경할 수 있습니다.' },
+    'wizard.step0_sub':      { es: 'Puedes cambiarlo después con el botón de idioma de la barra superior.', en: 'You can change it later with the language button in the top bar.', fr: 'Vous pourrez la changer avec le bouton de langue de la barre.', it: 'Puoi cambiarla dopo con il pulsante della lingua nella barra.', pt: 'Pode alterar depois com o botão de idioma na barra.', zh: '之后可以通过顶栏的语言按钮更改。', ja: '後で上部バーの言語ボタンから変更できます。', ko: '나중에 상단 막대의 언어 버튼으로 변경할 수 있습니다.' },
     'wizard.skip':           { es: 'SALTAR', en: 'SKIP', fr: 'PASSER', it: 'SALTA', pt: 'SALTAR', zh: '跳过', ja: 'スキップ', ko: '건너뛰기' },
     'wizard.prev':           { es: 'ATRÁS', en: 'BACK', fr: 'RETOUR', it: 'INDIETRO', pt: 'VOLTAR', zh: '上一步', ja: '戻る', ko: '이전' },
     'wizard.next':           { es: 'SIGUIENTE', en: 'NEXT', fr: 'SUIVANT', it: 'AVANTI', pt: 'SEGUINTE', zh: '下一步', ja: '次へ', ko: '다음' },
@@ -491,6 +491,7 @@
     'alerts.gpu_yellow':     { es: 'GPU amarillo <', en: 'GPU yellow <', fr: 'GPU jaune <', it: 'GPU giallo <', pt: 'GPU amarelo <', zh: 'GPU 黄色 <', ja: 'GPU 黄 <', ko: 'GPU 노랑 <' },
     'alerts.gpu_orange':     { es: 'GPU naranja <', en: 'GPU orange <', fr: 'GPU orange <', it: 'GPU arancione <', pt: 'GPU laranja <', zh: 'GPU 橙色 <', ja: 'GPU 橙 <', ko: 'GPU 주황 <' },
     'fan.cap_for':           { es: 'Cap para todos los ventiladores de', en: 'Cap for all fans of', fr: 'Limite pour tous les ventilateurs de', it: 'Limite per tutte le ventole di', pt: 'Cap para todas as ventoinhas de', zh: '所有风扇的上限 —', ja: '次のすべてのファンの上限:', ko: '다음의 모든 팬 상한:' },
+    'theme.size_normal':     { es: 'Normal', en: 'Normal', fr: 'Normal', it: 'Normale', pt: 'Normal', zh: '标准', ja: '標準', ko: '보통' },
     'theme.light':           { es: '☀ Claro', en: '☀ Light', fr: '☀ Clair', it: '☀ Chiaro', pt: '☀ Claro', zh: '☀ 浅色', ja: '☀ ライト', ko: '☀ 밝게' },
     'theme.dark':            { es: '🌙 Oscuro', en: '🌙 Dark', fr: '🌙 Sombre', it: '🌙 Scuro', pt: '🌙 Escuro', zh: '🌙 深色', ja: '🌙 ダーク', ko: '🌙 어둡게' },
     'theme.system':          { es: '🖥 Sistema', en: '🖥 System', fr: '🖥 Système', it: '🖥 Sistema', pt: '🖥 Sistema', zh: '🖥 系统', ja: '🖥 システム', ko: '🖥 시스템' },
@@ -766,6 +767,20 @@
     }
   }
 
+  // A pictograph (emoji or symbol, with its variation selector / ZWJ joins) followed by a space
+  // at the very start of a translation.
+  const _GLYPH = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s+/u;
+  function _escText(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  // data-i18n-vars='{"n":0}': the variables of a string that the markup applies (otherwise a
+  // later apply() would show the raw "{n}").
+  function _vars(el) {
+    const raw = el.dataset && el.dataset.i18nVars;
+    if (!raw) return undefined;
+    try { return JSON.parse(raw); } catch (_) { return undefined; }
+  }
+
   /* --------------------------------------------------------
    * apply(root?) — recorre el DOM buscando data-i18n y
    * data-i18n-attr para actualizar texto y atributos.
@@ -777,7 +792,16 @@
       scope.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.dataset.i18n;
         if (!key) return;
-        const v = _t(key);
+        const v = _t(key, _vars(el));
+        // A leading pictograph ("🌡 CPU temp alert") goes in its own span, so a theme can hide
+        // it (the Thomas theme does) without touching the 8 translations.
+        const g = _GLYPH.exec(v);
+        if (g) {
+          const rest = v.slice(g[0].length);
+          el.innerHTML = `<span class="i18n-glyph" aria-hidden="true">${g[1]}</span> ` +
+            (/<[a-z/]/i.test(rest) ? rest : _escText(rest));
+          return;
+        }
         // ponytail: our own static strings — innerHTML only on a real tag (<letter), not a stray "<"
         if (/<[a-z/]/i.test(v)) el.innerHTML = v; else el.textContent = v;
       });

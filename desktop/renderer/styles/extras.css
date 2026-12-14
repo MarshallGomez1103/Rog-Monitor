@@ -500,6 +500,12 @@
   transition: background 0.1s;
 }
 
+/* A timeline where no row has a date or version (the to-do groups): no empty date column,
+   the titles start right after the marker instead of 9.5rem further in. */
+.roadmap-timeline:not(:has(.roadmap-item-date:not(:empty))) .roadmap-item-head {
+  grid-template-columns: 0 1fr auto;
+}
+
 .roadmap-item-head:hover {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }

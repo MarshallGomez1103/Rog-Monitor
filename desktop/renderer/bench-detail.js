@@ -236,6 +236,13 @@
   const chartGeom = new Map(); // id canvas -> geometría para el crosshair/hover
 
   /* ---- helpers seguros sobre globales de app.js ---- */
+  // shared canvas helpers (ui-utils.js); a minimal stand-in when it is not loaded
+  function _ui() {
+    return (typeof window !== 'undefined' && window.RogUiUtils && window.RogUiUtils.dot) ? window.RogUiUtils : {
+      dot: (ctx, x, y, r) => ctx.arc(x, y, r, 0, Math.PI * 2),
+      areaFill: (ctx, y0, y1, color, a) => { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, color + a); g.addColorStop(1, color + '00'); return g; },
+    };
+  }
   function _cv(name, fb) {
     try { const v = (typeof cssVar === 'function') ? cssVar(name) : ''; return v || fb; }
     catch (_) { return fb; }
@@ -272,6 +279,8 @@
       </div>
       <div class="benchd-tip hidden" id="benchd-tip"></div>`;
     document.body.appendChild(modal);
+    // the footer buttons carry data-i18n: translate them now (the page-wide apply ran before)
+    if (window.i18n && typeof window.i18n.apply === 'function') window.i18n.apply(modal);
     titleEl = modal.querySelector('#benchd-title');
     subEl = modal.querySelector('#benchd-sub');
     bodyEl = modal.querySelector('#benchd-body');
@@ -378,10 +387,7 @@
         ctx.lineTo(pts[pts.length - 1][0], padT + gh);
         ctx.lineTo(pts[0][0], padT + gh);
         ctx.closePath();
-        const grad = ctx.createLinearGradient(0, padT, 0, padT + gh);
-        grad.addColorStop(0, se.color + '33');
-        grad.addColorStop(1, se.color + '00');
-        ctx.fillStyle = grad;
+        ctx.fillStyle = _ui().areaFill(ctx, padT, padT + gh, se.color, '33');
         ctx.fill();
       }
     });
@@ -416,7 +422,7 @@
     g.series.forEach((se) => {
       const v = s[se.key]; if (v == null) return;
       const cy = g.Y(v);
-      ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      ctx.beginPath(); _ui().dot(ctx, cx, cy, 3.5);
       ctx.fillStyle = se.color; ctx.fill();
       ctx.lineWidth = 1.5; ctx.strokeStyle = _cv('--bg', '#0b0d10'); ctx.stroke();
     });
@@ -467,7 +473,8 @@
   function chartConfigs(isGpu) {
     const accent = _cv('--accent', '#f25c3d');
     const accent2 = _cv('--accent2', '#3da0f2');
-    const green = '#4cc38a';
+    // third series: green, or what the theme puts in --chart-3 (Thomas: neutral ink)
+    const green = _cv('--chart-3', '#4cc38a');
     if (isGpu) {
       return [
         { title: _t('bench.detail.chart_gpu_temp'), unit: '°C',

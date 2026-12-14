@@ -175,7 +175,9 @@
   function open(trigger) {
     init(); build();
     if (modal.classList.contains('hidden')) returnFocus = trigger || document.activeElement;
-    modal.classList.remove('hidden'); refresh(); modal.querySelector('#sysinfo-close').focus();
+    modal.classList.remove('hidden'); refresh();
+    // focus Close without scrolling the card to its end: the dialog opens at its first row
+    modal.querySelector('#sysinfo-close').focus({ preventScroll: true });
   }
   function close() {
     if (!modal || modal.classList.contains('hidden')) return;

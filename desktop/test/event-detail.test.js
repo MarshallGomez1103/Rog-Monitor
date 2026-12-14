@@ -70,7 +70,9 @@ function fixture(staticShell = true, paged = false) {
     vm.runInNewContext(fs.readFileSync(path.join(renderer, 'paged-list.js'), 'utf8'), ctx);
   }
   win.i18n = { register: (map) => Object.assign(translations, map), onChange: (fn) => changes.push(fn) };
-  win.t = (key) => translations[key]?.[lang] || key;
+  translations['list.more'] = { es: 'Mostrar {n} más', en: 'Show {n} more' };
+  win.t = (key, vars) => (translations[key]?.[lang] || key)
+    .replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m));
   vm.runInNewContext(source, { window: win, document: doc, localStorage: { getItem: () => null, setItem() {} } },
     { filename: path.join(renderer, 'event-detail.js') });
   win.RogEventDetail.init(); win.RogEventDetail.renderList(EVENTS);
@@ -157,8 +159,10 @@ test('10 at a time: "Show 10 more" extends the list and another filter goes back
   f.render(many);
   assert.equal(f.ul.children.length, 10);
   assert.equal(f.more.hidden, false);
+  assert.equal(f.more.textContent, 'Mostrar 10 más'); // the count reaches the label, never a raw {n}
   f.more.dispatch('click');
   assert.equal(f.ul.children.length, 20);
+  assert.equal(f.more.textContent, 'Mostrar 5 más');
   f.more.dispatch('click');
   assert.equal(f.ul.children.length, 25);
   assert.equal(f.more.hidden, true);

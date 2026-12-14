@@ -180,3 +180,60 @@ html[data-theme="thomas"][data-mode] #toast.toast-warn .toast-icon::before { con
 html[data-theme="thomas"][data-mode] .widget-error-chip .error-badge { font-size: 0; }
 html[data-theme="thomas"][data-mode] .widget-error-chip .error-badge > span { font-size: 13px; }
 html[data-theme="thomas"][data-mode] .widget-error-chip .error-badge::before { content: "!"; font-size: 13px; font-weight: 700; }
+
+/* ---------- Canvas charts (history, benchmark sparklines and detail, game session):
+   ui-utils.js reads --chart-style. "flat" = one faint solid tint under the line, no glow,
+   square point markers. The third benchmark series is neutral ink instead of green. ---------- */
+html[data-theme="thomas"][data-mode] {
+  --chart-style: flat;
+  --chart-3: var(--ink);
+}
+
+/* ---------- Pictographs at the start of a translated label (i18n.js wraps them in
+   .i18n-glyph): hidden, the words carry the meaning. The fan dialog keeps its own. ---------- */
+html[data-theme="thomas"][data-mode] :not(#fan-modal *) > .i18n-glyph { display: none; }
+
+/* ---------- Square controls left by the shared layer: native selects (6px), the game session
+   start button (3px) ---------- */
+html[data-theme="thomas"][data-mode] :where(select, .gs-start-btn, .gs-stop-btn, .gs-compare-run-btn) {
+  border-radius: var(--radius) !important;
+}
+
+/* ---------- Bulleted text lists (roadmap, event explanations): square markers ---------- */
+html[data-theme="thomas"][data-mode] :is(.roadmap-current-list, .roadmap-item-body ul, .event-detail-body ul) { list-style-type: square; }
+
+/* ---------- Gradients still painted by the shared layer: flat fills ---------- */
+/* loading skeletons: a still bar, no shimmer sweep */
+html[data-theme="thomas"][data-mode] :is(.skel-line, .skel-bignum)::after { display: none; }
+/* roadmap timeline rail: one solid hairline */
+html[data-theme="thomas"][data-mode] .roadmap-timeline::before { background: var(--hair-strong); }
+/* wizard card corner: the 45° hairline of the dashboard cards, not an accent stripe */
+html[data-theme="thomas"][data-mode] .wizard-card::before {
+  top: -1px; right: -7.4px;
+  width: 22px; height: 1px;
+  background: var(--hair);
+  transform-origin: 0 0;
+  transform: rotate(45deg);
+}
+/* core tiles and bars */
+html[data-theme="thomas"][data-mode] .core-tile { background: var(--panel); }
+html[data-theme="thomas"][data-mode] :is(.core-bar-fill, .cd-bar-fill) { background: var(--accent); }
+html[data-theme="thomas"][data-mode] .core-tile.core-p .core-bar-fill { background: var(--p-core); }
+html[data-theme="thomas"][data-mode] .core-tile.core-e .core-bar-fill { background: var(--e-core); }
+/* game session buttons: solid accent (start, compare) and solid red (stop), no glow */
+html[data-theme="thomas"][data-mode] :is(.gs-start-btn, .gs-compare-run-btn) {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: none !important;
+}
+html[data-theme="thomas"][data-mode] .gs-stop-btn { background: var(--crit); border-color: var(--crit); }
+html[data-theme="thomas"][data-mode] :is(.gs-start-btn, .gs-stop-btn, .gs-compare-run-btn):hover { transform: none; }
+
+/* ---------- Menus and the confirm dialog: no accent halo; their hairline border and the
+   dimmed backdrop already separate them ---------- */
+html[data-theme="thomas"][data-mode] :is(.control-menu-panel, .confirm-card) { box-shadow: none !important; }
+
+/* ---------- Benchmark history cards: hairline frame like every other card (the accent edge
+   is kept for hover and keyboard focus) ---------- */
+html[data-theme="thomas"][data-mode] .bench-card { border-color: var(--hair); }
+html[data-theme="thomas"][data-mode] .bench-card:is(:hover, :focus-within) { border-color: var(--accent); }

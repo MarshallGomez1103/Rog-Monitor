@@ -122,3 +122,29 @@ test('dashboard Processes card: its height does not depend on the live process c
   assert.match(STYLE, /#procs td \{ white-space: nowrap; \}/);
   assert.match(STYLE, /#procs td\.pname \{ max-width: 0; overflow: hidden; text-overflow: ellipsis; \}/);
 });
+
+test('Thomas canvas charts are flat and only Thomas asks for it', () => {
+  // ui-utils.js reads --chart-style: "flat" = solid tint, no glow, square markers
+  assert.match(noComments(THOMAS), /--chart-style:\s*flat;/);
+  for (const f of ['style.css', 'styles/extras.css', 'styles/onboarding.css', 'styles/power.css']) {
+    assert.doesNotMatch(noComments(read(f)), /--chart-style\s*:/, `${f} must not set the chart style of every theme`);
+  }
+  const UI = read('ui-utils.js');
+  for (const fn of ['chartFlat', 'areaFill', 'lineGlow', 'dot']) assert.match(UI, new RegExp(`const api = \\{[^}]*\\b${fn}\\b`));
+  // the charts go through the helpers (or the same switch) instead of their own gradients/arcs
+  assert.match(APP, /RogUiUtils\.areaFill\(/);
+  assert.match(APP, /RogUiUtils\.dot\(/);
+  assert.match(read('bench-detail.js'), /_ui\(\)\.areaFill\(/);
+  assert.match(read('game-session.js'), /function flatChart\(\)/);
+});
+
+test('Thomas hides leading pictographs of translations (fan dialog excluded) and squares controls', () => {
+  const css = noComments(THOMAS);
+  assert.match(css, /html\[data-theme="thomas"\]\[data-mode\] :not\(#fan-modal \*\) > \.i18n-glyph \{ display: none; \}/);
+  // selects and the game-session buttons follow the square-corner token, not their own radius
+  assert.match(css, /:where\(select, \.gs-start-btn, \.gs-stop-btn, \.gs-compare-run-btn\) \{\s*border-radius: var\(--radius\) !important;/);
+  // bullets of the roadmap and event-detail lists are squares
+  assert.match(css, /:is\(\.roadmap-current-list, \.roadmap-item-body ul, \.event-detail-body ul\) \{ list-style-type: square; \}/);
+  // skeleton shimmer (a gradient sweep) is switched off
+  assert.match(css, /:is\(\.skel-line, \.skel-bignum\)::after \{ display: none; \}/);
+});
