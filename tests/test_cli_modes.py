@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from rog_monitor import __version__, cli
+from rog_monitor import __version__, cli, osinfo
 
 
 def run_main(argv):
@@ -312,36 +312,82 @@ def _stat_line(pid, comm, utime, stime, rss, cpu=3):
     return f"{pid} ({comm}) " + " ".join(tail)
 
 
+def pin_os(windows):
+    """Pin the OS branch cli.main takes. The CLI picks its process reader (and whether
+    --desktop is allowed) from IS_WINDOWS, so a test that fakes one reader must pin the
+    branch that uses it; otherwise a Windows runner reads its real process list."""
+    return mock.patch.object(cli, "IS_WINDOWS", windows)
+
+
+@contextlib.contextmanager
+def fake_proc_reader(reader, windows):
+    """Pin the OS branch and replace the reader that branch builds with `reader`.
+
+    Linux: procs.ProcReader(). Windows: winsys.WinProcReader(WinApi()), with WinApi
+    faked too so no real WinAPI call happens. Yields the mocked reader class."""
+    if windows:
+        from rog_monitor import winsys
+        with pin_os(True), mock.patch.object(winsys, "WinApi") as api, \
+                mock.patch.object(winsys, "WinProcReader", return_value=reader) as cls:
+            yield cls
+            cls.assert_called_once_with(api.return_value)
+    else:
+        with pin_os(False), mock.patch("rog_monitor.procs.ProcReader",
+                                       return_value=reader) as cls:
+            yield cls
+            cls.assert_called_once_with()
+
+
 class ProcsAll(unittest.TestCase):
     def test_procs_all_json_with_fake_reader(self):
         rows = [{"pid": 7, "name": "a", "cpu": 1.5, "cpu_core": 12.0,
                  "mem_mb": 3, "last_cpu": 2},
                 {"pid": 9, "name": "b", "cpu": 0.0, "cpu_core": 0.0,
                  "mem_mb": 1, "last_cpu": None}]
-        reader = mock.Mock()
-        reader.read.side_effect = [[], rows]
-        with mock.patch("rog_monitor.procs.ProcReader", return_value=reader), \
-                mock.patch("time.sleep") as sleep:
-            rc, out, _ = run_main(["--procs-all"])
-        self.assertEqual(rc, 0)
-        self.assertEqual(json.loads(out), {"procs": rows, "count": 2})
-        self.assertEqual(reader.read.call_args_list, [
-            mock.call(top=1, include_idle=True),
-            mock.call(top=100000, include_idle=True),
-        ])
-        sleep.assert_called_once_with(0.5)
+        # Both branches run on every OS: the reader is fake, so nothing OS-specific runs.
+        for windows in (False, True):
+            with self.subTest(windows=windows):
+                reader = mock.Mock()
+                reader.read.side_effect = [[], rows]
+                with fake_proc_reader(reader, windows), mock.patch("time.sleep") as sleep:
+                    rc, out, _ = run_main(["--procs-all"])
+                self.assertEqual(rc, 0)
+                self.assertEqual(json.loads(out), {"procs": rows, "count": 2})
+                self.assertEqual(reader.read.call_args_list, [
+                    mock.call(top=1, include_idle=True),
+                    mock.call(top=100000, include_idle=True),
+                ])
+                sleep.assert_called_once_with(0.5)
 
     def test_procs_all_does_not_build_app(self):
+        for windows in (False, True):
+            with self.subTest(windows=windows):
+                reader = mock.Mock()
+                reader.read.return_value = []
+                with fake_proc_reader(reader, windows), mock.patch("time.sleep"), \
+                        mock.patch("rog_monitor.app.App") as app:
+                    rc, out, _ = run_main(["--procs-all"])
+                self.assertEqual(rc, 0)
+                self.assertEqual(json.loads(out), {"procs": [], "count": 0})
+                app.assert_not_called()
+
+    def test_procs_all_uses_the_reader_of_the_running_os(self):
+        """Unpinned: the real IS_WINDOWS picks the reader (WinProcReader only on Windows)."""
+        from rog_monitor import winsys
         reader = mock.Mock()
         reader.read.return_value = []
-        with mock.patch("rog_monitor.procs.ProcReader", return_value=reader), \
-                mock.patch("time.sleep"), \
-                mock.patch("rog_monitor.app.App") as app:
+        with mock.patch("rog_monitor.procs.ProcReader", return_value=reader) as linux, \
+                mock.patch.object(winsys, "WinApi"), \
+                mock.patch.object(winsys, "WinProcReader", return_value=reader) as win, \
+                mock.patch("time.sleep"):
             rc, out, _ = run_main(["--procs-all"])
-        self.assertEqual(rc, 0)
-        self.assertEqual(json.loads(out), {"procs": [], "count": 0})
-        app.assert_not_called()
+        self.assertEqual((rc, json.loads(out)["count"]), (0, 0))
+        used, unused = (win, linux) if cli.IS_WINDOWS else (linux, win)
+        used.assert_called_once()
+        unused.assert_not_called()
 
+    @unittest.skipUnless(osinfo.IS_LINUX, "exercises the Linux /proc reader; Windows uses "
+                         "winsys.WinProcReader (tests.test_winsys, tests.test_winsys_live)")
     def test_procs_all_end_to_end_on_fake_proc_tree(self):
         """ProcReader real sobre un /proc falso: JSON válido y deltas correctos."""
         from rog_monitor import procs
@@ -359,7 +405,7 @@ class ProcsAll(unittest.TestCase):
             def bump(*_):
                 (root / "42" / "stat").write_text(_stat_line(42, "busy", 30, 0, 256))
 
-            with mock.patch.object(procs, "Path", fake_path), \
+            with pin_os(False), mock.patch.object(procs, "Path", fake_path), \
                     mock.patch.object(procs, "_total_jiffies", lambda: next(totals)), \
                     mock.patch("time.sleep", side_effect=bump):
                 rc, out, _ = run_main(["--procs-all"])
@@ -372,8 +418,10 @@ class ProcsAll(unittest.TestCase):
 
 
 class Desktop(unittest.TestCase):
+    # The launch tests pin the Linux branch: Popen is mocked, so start.sh (bash) never
+    # runs and the tests check the same argv on every OS. The Windows branch has its own test.
     def test_desktop_spawns_start_sh_detached_and_returns_0(self):
-        with mock.patch("subprocess.Popen") as popen, \
+        with pin_os(False), mock.patch("subprocess.Popen") as popen, \
                 mock.patch("rog_monitor.app.App") as app:
             rc, out, _ = run_main(["--desktop"])
         self.assertEqual(rc, 0)
@@ -393,19 +441,37 @@ class Desktop(unittest.TestCase):
         self.assertEqual(kw["stderr"], subprocess.DEVNULL)
 
     def test_desktop_script_directory_exists_in_repo_layout(self):
-        with mock.patch("subprocess.Popen") as popen:
+        with pin_os(False), mock.patch("subprocess.Popen") as popen:
             run_main(["--desktop"])
-        self.assertTrue(Path(popen.call_args.args[0][1]).parent.is_dir())
+        popen.assert_called_once()
+        script = Path(popen.call_args.args[0][1])
+        self.assertTrue(script.parent.is_dir())
+        self.assertTrue(script.is_file())
+
+    def test_desktop_on_windows_explains_and_exits_2_without_launching(self):
+        """The Electron app is Linux-only: on Windows --desktop starts nothing and points
+        to the terminal view."""
+        with pin_os(True), mock.patch("subprocess.Popen") as popen, \
+                mock.patch("rog_monitor.app.App") as app:
+            rc, out, err = run_main(["--desktop"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(out, "")
+        self.assertIn("Linux-only", err)
+        self.assertIn("py -m rog_monitor", err)
+        popen.assert_not_called()
+        app.assert_not_called()
 
     def test_procs_all_wins_over_desktop(self):
-        reader = mock.Mock()
-        reader.read.return_value = []
-        with mock.patch("rog_monitor.procs.ProcReader", return_value=reader), \
-                mock.patch("time.sleep"), mock.patch("subprocess.Popen") as popen:
-            rc, out, _ = run_main(["--procs-all", "--desktop"])
-        self.assertEqual(rc, 0)
-        popen.assert_not_called()
-        self.assertEqual(json.loads(out)["count"], 0)
+        for windows in (False, True):
+            with self.subTest(windows=windows):
+                reader = mock.Mock()
+                reader.read.return_value = []
+                with fake_proc_reader(reader, windows), mock.patch("time.sleep"), \
+                        mock.patch("subprocess.Popen") as popen:
+                    rc, out, _ = run_main(["--procs-all", "--desktop"])
+                self.assertEqual(rc, 0)
+                popen.assert_not_called()
+                self.assertEqual(json.loads(out)["count"], 0)
 
 
 class ModuleEntryPoint(unittest.TestCase):
