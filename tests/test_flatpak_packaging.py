@@ -254,6 +254,15 @@ class SmokeScript(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("network is shared", r.stderr)
 
+    def test_smoke_fails_when_the_config_folder_is_not_shared(self):
+        args = [a for a in MANIFEST["finish-args"] if not a.startswith("--filesystem=xdg-config/rog-monitor")]
+        bad = dict(MANIFEST, **{"finish-args": args})
+        path = Path(self.tmp.name) / "nocfg.json"
+        path.write_text(json.dumps(bad))
+        r = self.smoke(path)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("sandbox config/data folders", r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

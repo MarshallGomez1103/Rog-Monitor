@@ -46,11 +46,21 @@ echo "== Installed files"
 ' || fail "a file is missing from /app"
 echo "files OK"
 
-echo "== Shared config folder (sandbox XDG path -> ~/.config/rog-monitor)"
-link="$HOME/.var/app/$APP_ID/config/rog-monitor"
-[ -L "$link" ] || fail "$link is not a symlink"
-[ "$(readlink "$link")" = "$HOME/.config/rog-monitor" ] || fail "$link points to $(readlink "$link")"
-echo "config link OK"
+echo "== Shared config and data folders (sandbox XDG paths -> ~/.config and ~/.local/share)"
+# What matters is that the backend (XDG paths inside the sandbox) and Electron (the host's
+# ~/.config/rog-monitor) read the same files. Flatpak itself may bind the folder at the XDG
+# path, or flatpak-env.sh links it: check the behaviour, not the mechanism.
+"$FLATPAK" run --command=sh "$APP_ID" -c '
+  set -e
+  . /app/lib/rog-monitor/flatpak-env.sh
+  echo smoke > "${XDG_CONFIG_HOME:-$HOME/.config}/rog-monitor/.flatpak-smoke"
+  echo smoke > "${XDG_DATA_HOME:-$HOME/.local/share}/rog-monitor/.flatpak-smoke"
+' || fail "could not write in the sandbox config/data folders"
+for d in "$HOME/.config/rog-monitor" "$HOME/.local/share/rog-monitor"; do
+  [ "$(cat "$d/.flatpak-smoke" 2>/dev/null)" = smoke ] || fail "$d does not see what the sandbox wrote"
+  rm -f "$d/.flatpak-smoke"
+done
+echo "shared folders OK"
 
 echo "== Permissions stay monitoring-only"
 perms="$("$FLATPAK" info --show-permissions "$APP_ID")"

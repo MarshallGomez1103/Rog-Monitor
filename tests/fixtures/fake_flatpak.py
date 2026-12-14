@@ -26,7 +26,20 @@ def sandbox_env(app_id):
     return env
 
 
+XDG_BASE = {"xdg-config": ".config", "xdg-data": ".local/share", "xdg-cache": ".cache"}
+
+
+def create_exported_dirs():
+    # flatpak creates the host folder of a --filesystem=xdg-*/name:create permission
+    for arg in MANIFEST["finish-args"]:
+        if arg.startswith("--filesystem=") and arg.endswith(":create"):
+            base, _, name = arg[len("--filesystem="):-len(":create")].partition("/")
+            if base in XDG_BASE and name:
+                os.makedirs(os.path.join(os.environ["HOME"], XDG_BASE[base], name), exist_ok=True)
+
+
 def run(args):
+    create_exported_dirs()
     command = None
     while args and args[0].startswith("--"):
         if args[0].startswith("--command="):
