@@ -71,7 +71,7 @@ def _load_nvml() -> ctypes.CDLL:
         "/usr/local/lib/libnvidia-ml.so.1",
     ]
     if sys.platform == "win32":
-        # Windows: el driver instala nvml.dll en System32 (drivers recientes) o en NVSMI.
+        # Windows: the driver installs nvml.dll in System32 (recent drivers) or in NVSMI.
         root = os.environ.get("SystemRoot", r"C:\Windows")
         pf = os.environ.get("ProgramFiles", r"C:\Program Files")
         candidates = [

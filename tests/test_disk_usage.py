@@ -16,7 +16,7 @@ from rog_monitor.disk_usage import (DiskScanner, ScanError, allocated_size, exte
 
 def write(path: Path, size: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    # contenido real (no sparse) para que st_blocks refleje el tamaño
+    # real content (not sparse) so st_blocks reflects the size
     path.write_bytes(b'x' * size)
 
 
@@ -92,7 +92,7 @@ class ScanTree(unittest.TestCase):
         exts = {row['ext']: row for row in result['extensions']}
         self.assertEqual(exts['txt']['count'], 2)
         self.assertEqual(exts['bin']['count'], 1)
-        # el tamaño de cada carpeta es la suma de sus hijos más sus propios bloques
+        # each folder's size is the sum of its children plus its own blocks
         self.assertGreaterEqual(docs['size'], sum(c['size'] for c in docs['children']))
         json.dumps(result)  # serializable
 
@@ -108,7 +108,7 @@ class ScanTree(unittest.TestCase):
         os.symlink(self.root / 'missing', self.root / 'dangling')
         result = scan(str(self.root))
         self.assertFalse(result['partial'])
-        self.assertEqual(result['files'], 7)  # 4 archivos + 3 enlaces contados como enlaces
+        self.assertEqual(result['files'], 7)  # 4 files + 3 links counted as links
         loop = find(find(result['tree'], 'docs'), 'loop')
         self.assertEqual(loop['kind'], 'file')
         self.assertLess(find(result['tree'], 'link-to-big')['size'], 200_000)
@@ -137,7 +137,7 @@ class ScanTree(unittest.TestCase):
             result = scan(str(self.root))
         self.assertEqual(result['errors']['permission'], 1)
         self.assertEqual(result['error_samples'][0]['path'], locked)
-        self.assertEqual(result['files'], 3)  # c.log quedó dentro de la carpeta bloqueada
+        self.assertEqual(result['files'], 3)  # c.log stayed inside the locked folder
         self.assertFalse(result['partial'])
 
     @unittest.skipIf(hasattr(os, 'geteuid') and os.geteuid() == 0, 'root ignores directory permissions')
@@ -196,7 +196,7 @@ class ScanTree(unittest.TestCase):
         self.assertEqual(other['kind'], 'other')
         kept = node['children'][:5]
         self.assertEqual([c['name'] for c in kept], ['f29.dat', 'f28.dat', 'f27.dat', 'f26.dat', 'f25.dat'])
-        # 25 archivos + 3 carpetas (cada una con 1 archivo) caen en "other"
+        # 25 files + 3 folders (each with 1 file) fall into "other"
         self.assertEqual(other['count'], 25 + 3 * 2)
         self.assertEqual(node['size'], sum(c['size'] for c in node['children']) + os.lstat(many).st_blocks * 512)
 
@@ -239,7 +239,7 @@ class ScanTree(unittest.TestCase):
         self.assertIn('entries', seen[-1])
 
     def test_deep_tree_has_no_recursion_limit(self):
-        # más profundo que el límite de recursión por defecto (1000)
+        # deeper than the default recursion limit (1000)
         path = str(self.root / 'chain')
         try:
             os.mkdir(path)

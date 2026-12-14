@@ -1,7 +1,7 @@
-"""TUI en Windows, simulada: lectores de winsys.py con una WinAPI falsa.
+"""Windows TUI, simulated: winsys.py readers with a fake WinAPI.
 
-Corre en cualquier sistema. La prueba contra la WinAPI real está en
-tests/test_winsys_live.py y solo corre en Windows (job de CI windows-latest).
+Runs on any system. The test against the real WinAPI is in
+tests/test_winsys_live.py and only runs on Windows (windows-latest CI job).
 """
 
 import copy
@@ -30,7 +30,7 @@ GB = 1024 ** 3
 
 
 class FakeApi:
-    """Misma interfaz que winsys.WinApi, con contadores que avanzan por llamada."""
+    """Same interface as winsys.WinApi, with counters that advance on every call."""
 
     def __init__(self):
         self.tick = 0
@@ -44,13 +44,13 @@ class FakeApi:
     def system_times(self):
         self._maybe_fail("system_times")
         self.tick += 1
-        # cada llamada: 1000 unidades de kernel+user, 750 idle -> 25 % ocupado
+        # each call: 1000 units of kernel+user, 750 idle -> 25 % busy
         t = self.tick
         return 750 * t, 600 * t, 400 * t  # idle, kernel (incluye idle), user
 
     def per_cpu_times(self):
         t = self.tick
-        return [(500 * t, 600 * t, 400 * t), (900 * t, 950 * t, 50 * t)]  # 50 % y 10 %
+        return [(500 * t, 600 * t, 400 * t), (900 * t, 950 * t, 50 * t)]  # 50 % and 10 %
 
     def cpu_mhz(self):
         return [3400, 2600]
@@ -116,7 +116,7 @@ LHM_TREE = {
                       "Type": "Power"}]}]},
             {"Text": "NVIDIA GeForce RTX 4060 Laptop GPU", "ImageURL": "images_icon/nvidia.png",
              "Children": [{"Text": "Temperatures", "Children": [
-                 {"Text": "GPU Core", "Value": "58.0 °C"}]},  # versión vieja: sin SensorId/Type
+                 {"Text": "GPU Core", "Value": "58.0 °C"}]},  # old version: no SensorId/Type
                  {"Text": "Load", "Children": [{"Text": "GPU Core", "Value": "41.0 %"}]}]},
             {"Text": "Samsung SSD 990 PRO", "ImageURL": "images_icon/hdd.png", "Children": [
                 {"Text": "Temperatures", "Children": [
@@ -145,7 +145,7 @@ class FakeLhm(winsys.LhmSource):
 
 
 class Structures(unittest.TestCase):
-    def test_tamanos_iguales_a_los_de_windows_x64(self):
+    def test_sizes_match_windows_x64(self):
         self.assertEqual(ctypes.sizeof(winsys._IfRow2), 1352)
         self.assertEqual(winsys._IfRow2.InOctets.offset, 1208)
         self.assertEqual(winsys._IfRow2.OutOctets.offset, 1280)
@@ -161,13 +161,13 @@ class Structures(unittest.TestCase):
         arr = (ctypes.c_uint16 * 8)(*map(ord, "café"), 0, 65, 66)
         self.assertEqual(winsys._wstr(arr), "café")
 
-    def test_red_solo_cuenta_interfaces_de_hardware(self):
+    def test_network_only_counts_hardware_interfaces(self):
         rows = []
         for typ, flags, rx, tx in ((6, 0x01, 100, 10),      # Ethernet real
                                    (71, 0x01, 1000, 200),   # Wi-Fi real
-                                   (71, 0x03, 1000, 200),   # capa de filtro del mismo Wi-Fi
+                                   (71, 0x03, 1000, 200),   # filter layer of the same Wi-Fi
                                    (24, 0x00, 5000, 5000),  # loopback
-                                   (131, 0x00, 77, 77)):    # túnel / virtual
+                                   (131, 0x00, 77, 77)):    # tunnel / virtual
             r = winsys._IfRow2()
             r.Type, r.Flags, r.InOctets, r.OutOctets = typ, flags, rx, tx
             rows.append(r)
@@ -175,17 +175,17 @@ class Structures(unittest.TestCase):
 
 
 class Keys(unittest.TestCase):
-    def test_flechas_y_teclas_especiales_se_descartan(self):
+    def test_arrows_and_special_keys_are_dropped(self):
         self.assertEqual(keys._parse(keys._win_bytes("h\xe0Hq\x00;é")), (["h", "q"], b""))
 
-    def test_esc_solitario_queda_pendiente_para_get(self):
+    def test_lone_esc_stays_pending_for_get(self):
         self.assertEqual(keys._parse(keys._win_bytes("\x1b")), ([], b"\x1b"))
 
-    def test_ctrl_c_es_keyboardinterrupt(self):
+    def test_ctrl_c_is_keyboardinterrupt(self):
         with self.assertRaises(KeyboardInterrupt):
             keys._win_bytes("a\x03")
 
-    def test_keyreader_con_msvcrt_falso(self):
+    def test_keyreader_with_fake_msvcrt(self):
         queue = list("h\xe0Kv")
         fake = types.SimpleNamespace(kbhit=lambda: bool(queue), getwch=lambda: queue.pop(0))
         with mock.patch.object(keys, "msvcrt", fake), mock.patch.object(keys, "termios", None), \
@@ -195,19 +195,19 @@ class Keys(unittest.TestCase):
 
 
 class Lhm(unittest.TestCase):
-    def test_parse_con_y_sin_sensorid(self):
+    def test_parse_with_and_without_sensorid(self):
         rows = winsys.parse_lhm(LHM_TREE)
         gpu = [r for r in rows if r["kind"] == "gpu"]
         self.assertEqual({(r["type"], r["value"]) for r in gpu}, {("Temperature", 58.0), ("Load", 41.0)})
         self.assertIn({"kind": "cpu", "hw": "13th Gen Intel Core i7-13650HX", "type": "Power",
                        "name": "CPU Package", "value": 45.3, "sid": "/intelcpu/0/power/0"}, rows)
 
-    def test_valores_raros_no_rompen(self):
+    def test_odd_values_do_not_break(self):
         self.assertEqual(winsys.parse_lhm({"Children": [{"Text": "x", "Value": "-"}]}), [])
         self.assertEqual(winsys.parse_lhm(None), [])
         self.assertIsNone(winsys._value("abc °C"))
 
-    def test_sin_servidor_no_hay_sensores_y_no_bloquea(self):
+    def test_without_server_there_are_no_sensors_and_it_does_not_block(self):
         src = winsys.LhmSource(url="http://127.0.0.1:9/data.json", fetch=lambda url: None)
         self.assertEqual(src.sensors(), [])
         self.assertEqual(winsys.LhmSource(url="").sensors(), [])  # desactivado
@@ -217,30 +217,30 @@ class Readers(unittest.TestCase):
     def setUp(self):
         self.api = FakeApi()
 
-    def test_cpu_uso_total_por_nucleo_y_temperaturas_de_lhm(self):
+    def test_cpu_total_usage_per_core_and_lhm_temperatures(self):
         r = winsys.WinCpuReader(self.api, FakeLhm())
         out = r.read()
         self.assertEqual(out["usage"], 25.0)
         self.assertEqual([c["usage"] for c in out["core_grid"]], [50, 10])
         self.assertEqual(out["core_grid"][0]["ghz"], 3.4)
-        self.assertEqual(out["cores"], [61.0, 67.0])  # sin "Distance to TjMax"
+        self.assertEqual(out["cores"], [61.0, 67.0])  # no "Distance to TjMax"
         self.assertEqual((out["package"], out["avg"], out["max"]), (70.0, 64.0, 67.0))
         self.assertEqual(out["freq_ghz"], 3.0)
         self.assertEqual(set(out), set(app._cpu_unavailable()))
 
-    def test_cpu_sin_lhm_temperaturas_none(self):
+    def test_cpu_without_lhm_temperatures_none(self):
         out = winsys.WinCpuReader(self.api, FakeLhm(tree=None)).read()
         self.assertEqual((out["avg"], out["package"], out["hot90"]), (None, None, None))
         self.assertIsNotNone(out["usage"])
 
-    def test_cpu_si_la_api_falla_devuelve_none_no_ceros(self):
+    def test_cpu_if_the_api_fails_returns_none_not_zeros(self):
         self.api.fail.add("system_times")
         out = winsys.WinCpuReader(self.api, None).read()
         self.assertIsNone(out["usage"])
 
-    def test_sys_ram_paginacion_red_discos(self):
+    def test_sys_ram_page_file_network_disks(self):
         sysr = winsys.WinSysReader(self.api, FakeLhm(), disk_usage=usage)
-        sysr._net_ts -= 1.0  # un segundo de base
+        sysr._net_ts -= 1.0  # one second of baseline
         self.api.tick += 1
         with mock.patch.dict(os.environ, {"SystemDrive": "C:"}):
             sysr._system_drive = "C:\\"
@@ -253,42 +253,42 @@ class Readers(unittest.TestCase):
         self.assertEqual([d["mount"] for d in out["disks"]], ["C:\\", "D:\\"])  # EFI chica fuera
         self.assertTrue(out["disks"][0]["system"])
         self.assertEqual(out["disks"][1]["label"], "D: Juegos")
-        self.assertEqual(out["nvme_temps"], [44.0, 39.0])  # una por disco
+        self.assertEqual(out["nvme_temps"], [44.0, 39.0])  # one per disk
         self.assertEqual(out["dmi"]["product_name"], "ROG Strix G614JV")
         self.assertIsNone(out["load"])
         self.assertEqual(out["uptime_h"], 2.0)
         self.assertEqual(set(out), set(app._sys_unavailable()))
 
-    def test_sys_sin_memoria_es_none(self):
+    def test_sys_without_memory_is_none(self):
         self.api.fail.add("memory")
         out = winsys.WinSysReader(self.api, None, disk_usage=usage).read()
         self.assertIsNone(out["ram_total_gb"])
         self.assertIsNone(out["swap_percent"])
 
-    def test_bateria(self):
+    def test_battery(self):
         b = winsys.WinBatteryReader(self.api)
         self.assertEqual((b.read()["capacity"], b.read()["status"], b.read()["on_ac"]),
                          (76, "Charging", True))
         self.api.battery = {"ac": 0, "flag": 0, "percent": 40, "life_s": 3600}
         self.assertEqual((b.read()["status"], b.read()["on_ac"]), ("Discharging", False))
         self.api.battery = {"ac": 1, "flag": 128, "percent": 255, "life_s": 0}
-        self.assertIsNone(b.read())  # escritorio sin batería
+        self.assertIsNone(b.read())  # desktop without a battery
 
-    def test_procesos_cpu_y_memoria(self):
+    def test_processes_cpu_and_memory(self):
         clock = iter([0.0, 1.0])
         p = winsys.WinProcReader(self.api, clock=lambda: next(clock))
-        self.assertEqual(p.read(), [])  # sin base todavía
+        self.assertEqual(p.read(), [])  # no baseline yet
         self.api.tick += 1
         rows = p.read(top=5)
         ncpu = os.cpu_count() or 1
         self.assertEqual(rows[0]["name"], "game")
-        self.assertAlmostEqual(rows[0]["cpu_core"], 200.0, delta=0.2)  # 2 s de CPU en 1 s
+        self.assertAlmostEqual(rows[0]["cpu_core"], 200.0, delta=0.2)  # 2 s of CPU in 1 s
         self.assertAlmostEqual(rows[0]["cpu"], 200.0 / ncpu, delta=0.2)
-        self.assertNotIn("idle", [r["name"] for r in rows])  # 0 % sin include_idle
+        self.assertNotIn("idle", [r["name"] for r in rows])  # 0 % without include_idle
         self.assertEqual(p.top_memory(2)[0], {"pid": 1200, "name": "game", "mem_mb": 3072})
         self.assertEqual(p.by_core(), {})
 
-    def test_ventiladores_y_vatios_solo_lectura(self):
+    def test_fans_and_watts_read_only(self):
         lhm = FakeLhm()
         self.assertEqual(winsys.WinFanReader(lhm).read(),
                          [{"label": "CPU Fan", "rpm": 3400, "percent": None}])
@@ -297,22 +297,22 @@ class Readers(unittest.TestCase):
         self.assertEqual(power.read_watts(), 45.3)
         self.assertFalse(winsys.WinPowerReader(FakeLhm(tree=None)).available)
 
-    def test_gpu_sin_nvml_usa_lhm(self):
+    def test_gpu_without_nvml_uses_lhm(self):
         base = mock.Mock(enabled=True)
         base.read.return_value = {"mode": None, "pending": None, "pending_action": None,
                                   "supported": [], "active": None}
         out = winsys.WinGpuReader(base, FakeLhm()).read()["active"]
         self.assertEqual((out["vendor"], out["temp"], out["util"]), ("nvidia", 58.0, 41.0))
 
-    def test_gpu_nvml_sin_temperatura_la_completa_lhm(self):
+    def test_gpu_nvml_without_temperature_is_completed_by_lhm(self):
         base = mock.Mock(enabled=True)
         base.read.return_value = {"active": {"vendor": "nvidia", "temp": None, "util": 5.0}}
         self.assertEqual(winsys.WinGpuReader(base, FakeLhm()).read()["active"]["temp"], 58.0)
 
 
 class SimulatedWindowsTui(unittest.TestCase):
-    """App completa con IS_WINDOWS=True y la WinAPI falsa: sample(), la TUI a varios
-    tamaños y el JSON del backend."""
+    """Full App with IS_WINDOWS=True and the fake WinAPI: sample(), the TUI at several
+    sizes and the backend JSON."""
 
     def make_app(self, lhm=True):
         tmp = tempfile.TemporaryDirectory()
@@ -324,7 +324,7 @@ class SimulatedWindowsTui(unittest.TestCase):
             mock.patch.object(app, "Config", lambda: FakeConfig(**dict(copy.deepcopy(config.DEFAULTS), lang="es", notifications=False))),
             mock.patch.object(app, "ERROR_LOG", Path(tmp.name) / "error.log"),
             mock.patch("shutil.disk_usage", usage),
-            # la GPU base no debe lanzar nvidia-smi ni cargar NVML en la prueba
+            # the base GPU must not run nvidia-smi or load NVML in the test
             mock.patch.object(app.GpuReader, "read", return_value={
                 "mode": None, "pending": None, "pending_action": None, "supported": [],
                 "active": None}),
@@ -347,7 +347,7 @@ class SimulatedWindowsTui(unittest.TestCase):
         console.print(ui.build(state, t, width, height))
         return console.file.getvalue()
 
-    def test_sample_y_tui_con_lhm(self):
+    def test_sample_and_tui_with_lhm(self):
         a = self.make_app()
         self.assertIsInstance(a.cpu, winsys.WinCpuReader)
         a.sample()
@@ -362,12 +362,12 @@ class SimulatedWindowsTui(unittest.TestCase):
             out = self.render(state, a.t, w, h)
             self.assertIn("ROG MONITOR", out)
             self.assertNotIn("None", out)
-            self.assertNotIn("supergfxd", out)  # sin fila de modo GPU en Windows
+            self.assertNotIn("supergfxd", out)  # no GPU-mode row on Windows
         out = self.render(state, a.t, 160, 50)
         self.assertIn("C:", out)
-        self.assertIn("70", out)  # paquete de CPU
+        self.assertIn("70", out)  # CPU package
 
-    def test_sin_lhm_explica_como_ver_temperaturas(self):
+    def test_without_lhm_explains_how_to_see_temperatures(self):
         a = self.make_app(lhm=False)
         state = a.sample()
         self.assertFalse(state["rapl_available"])
@@ -375,23 +375,23 @@ class SimulatedWindowsTui(unittest.TestCase):
         self.assertIn("LibreHardwareMonitor", out)
         self.assertNotIn("enable-cpu-power.sh", out)
 
-    def test_teclas_p_y_g_no_ejecutan_nada_en_windows(self):
+    def test_keys_p_and_g_run_nothing_on_windows(self):
         a = self.make_app()
         state = a.sample()
         for key in ("p", "g"):
             self.assertTrue(a.handle_key(key, state))
             self.assertEqual(a.message, Translator("es")("unsupported_os"))
 
-    def test_json_del_backend_sigue_el_contrato(self):
+    def test_backend_json_follows_the_contract(self):
         import json
         a = self.make_app()
         data = json.loads(a.snapshot_json())
-        self.assertNotIn("os", data)  # dato de la TUI, no del contrato schema 1
+        self.assertNotIn("os", data)  # TUI data, not part of the schema 1 contract
         self.assertEqual(data["schema"], 1)
 
 
 class Strings(unittest.TestCase):
-    def test_claves_nuevas_en_todos_los_idiomas(self):
+    def test_new_keys_in_every_language(self):
         for lang in STRINGS:
             for key in ("unsupported_os", "na_sensor_win", "platform_profile"):
                 self.assertTrue(STRINGS[lang].get(key), (lang, key))

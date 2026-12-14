@@ -451,7 +451,7 @@
     'aura.apply':            { es: 'APLICAR', en: 'APPLY', fr: 'APPLIQUER', it: 'APPLICA', pt: 'APLICAR', zh: '应用', ja: '適用', ko: '적용' },
     'aura.music':            { es: 'MODO MÚSICA', en: 'MUSIC MODE', fr: 'MODE MUSIQUE', it: 'MODALITÀ MUSICA', pt: 'MODO MÚSICA', zh: '音乐模式', ja: 'ミュージックモード', ko: '뮤직 모드' },
     'aura.music_stop':       { es: 'PARAR MÚSICA', en: 'STOP MUSIC', fr: 'ARRÊTER MUSIQUE', it: 'FERMA MUSICA', pt: 'PARAR MÚSICA', zh: '停止音乐', ja: 'ミュージックを停止', ko: '음악 정지' },
-    /* ---- modo música: zonas, arcoíris, sensibilidad ---- */
+    /* ---- music mode: zones, rainbow, sensitivity ---- */
     'aura.music_opts_head':  { es: 'Modo música', en: 'Music mode', fr: 'Mode musique', it: 'Modalità musica', pt: 'Modo música', zh: '音乐模式', ja: 'ミュージックモード', ko: '뮤직 모드' },
     'aura.music_zones':      { es: 'Por zonas', en: 'By zones', fr: 'Par zones', it: 'Per zone', pt: 'Por zonas', zh: '分区', ja: 'ゾーン別', ko: '구역별' },
     'aura.music_rainbow':    { es: 'Arcoíris', en: 'Rainbow', fr: 'Arc-en-ciel', it: 'Arcobaleno', pt: 'Arco-íris', zh: '彩虹', ja: 'レインボー', ko: '무지개' },

@@ -1,8 +1,8 @@
-"""Zonas del teclado para el modo música (aura.zone_support y lecturas).
+"""Keyboard zones for music mode (aura.zone_support and reads).
 
-Todo pasa por el runner capturador de test_aura_payloads: nada se ejecuta de
-verdad y se comprueba que el descubrimiento de zonas SOLO lee (busctl
-get-property + `asusctl ... --help`), sin escribir al teclado.
+Everything goes through the capturing runner from test_aura_payloads: nothing really
+runs, and it checks that zone discovery ONLY reads (busctl
+get-property + `asusctl ... --help`), without writing to the keyboard.
 """
 
 import contextlib

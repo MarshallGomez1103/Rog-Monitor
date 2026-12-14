@@ -36,8 +36,8 @@ html[data-mode="dark"] {
   /* líneas de rejilla de las gráficas — en oscuro: igual que --hair (ya tenue) */
   --chart-grid: var(--hair);
 }
-/* Thomas — grafito frío y un solo acento «señal» (Thomas Design System): sin brillo,
-   el color queda para el estado (ámbar / rojo). */
+/* Thomas — cool graphite and a single "signal" accent (Thomas Design System): no glow,
+   colour is kept for state (amber / red). */
 html[data-mode="dark"][data-theme="thomas"] {
   --bg: #0e1011; --panel: #141719; --hair: #30373b;
   --accent: #4fb8c6; --accent2: #86d3dd; --chip: #212629;
@@ -146,7 +146,7 @@ html[data-mode="light"] {
      color-mix al 18% con transparent → casi invisibles, solo orientativas. */
   --chart-grid: color-mix(in srgb, var(--hair) 18%, transparent);
 }
-/* Thomas claro — blanco y grafito, acento señal profundo */
+/* Thomas light — white and graphite, deep signal accent */
 html[data-mode="light"][data-theme="thomas"] {
   --bg: #eff1f2; --panel: #ffffff; --hair: #a7aeb3;
   --accent: #136e7b; --accent2: #0c5560; --chip: #eff1f2;
@@ -696,12 +696,12 @@ main {
 /* El último bloque de cada columna se estira para llenar la altura → sin hueco. */
 .col > .block:last-child { flex: 1 1 auto; }
 
-/* Tablero que aprovecha el espacio (dashboard.js + layout-pack.js). Lo de arriba es la
-   maquetación de reserva (sin JS); con main.dash-packed todas las tarjetas pasan a una
-   sola rejilla de N pistas iguales y filas finas de --dash-unit: dashboard.js da a cada
-   tarjeta su pista (grid-column), su alto en filas (grid-row) y min-height para igualar
-   los fondos. Las columnas y el .split siguen en el DOM (orden guardado, arrastre) pero
-   no generan caja. */
+/* Dashboard that uses the space (dashboard.js + layout-pack.js). The rules above are the
+   fallback layout (no JS); with main.dash-packed all the cards move into a
+   single grid of N equal tracks and thin rows of --dash-unit: dashboard.js gives each
+   card its track (grid-column), its height in rows (grid-row) and min-height to even out
+   the bottoms. The columns and the .split stay in the DOM (saved order, dragging) but
+   generate no box. */
 main.dash-packed {
   grid-template-columns: repeat(var(--dash-tracks, 2), minmax(0, 1fr));
   grid-auto-rows: var(--dash-unit, 4px);
@@ -1482,7 +1482,7 @@ body::-webkit-scrollbar { width: 0; }
 .settings-grid label.f-fan { border-left-color: var(--cold); }
 .settings-grid label.f-time { border-left-color: var(--dim); }
 #events-help { margin-top: 8px; }
-/* "Mostrar 10 más": botón plano a lo ancho, sin color extra (mismo tono que el texto tenue) */
+/* "Show 10 more": flat full-width button, no extra colour (same tone as the dim text) */
 .list-more {
   display: block; width: 100%; margin-top: 6px; padding: 5px 8px;
   font-size: 12px; color: var(--dim); border: 1px dashed var(--hair);
@@ -1642,8 +1642,8 @@ body.hist-dragging, body.hist-dragging * { cursor: grabbing !important; user-sel
 
 /* Thomas Design System component overrides live in styles/thomas.css (loaded last). */
 
-/* Ventanas pequeñas: tarjetas más densas (menos margen y separación, mismo contenido).
-   Al final del archivo para ganar a las reglas base de .block/.bignum/.statgrid. */
+/* Small windows: denser cards (less margin and spacing, same content).
+   At the end of the file to win over the base rules of .block/.bignum/.statgrid. */
 @media (max-width: 1440px), (max-height: 820px) {
   main { gap: 12px; padding: 12px 16px; }
   .col { gap: 12px; }

@@ -38,9 +38,9 @@ THEME_CYCLE = list(ui.THEMES)
 ERROR_LOG = DATA_DIR / "error.log"
 # El escritorio muestra los procesos que quepan en su bloque (hasta PROCS_TOP); la TUI, 5.
 PROCS_TOP = 25
-BOUND_KEYS = frozenset("qhvtpgefiulsd[]")  # teclas con acción; cualquier otra se ignora
+BOUND_KEYS = frozenset("qhvtpgefiulsd[]")  # keys with an action; any other key is ignored
 EVENT_FILTERS = ("all", "warn", "crit")  # filtro de severidad del panel de eventos (f)
-LONG_HISTORY_TTL = 60.0  # s: la vista de 24 h (tecla l) relee SQLite como mucho una vez por minuto
+LONG_HISTORY_TTL = 60.0  # s: the 24 h view (key l) re-reads SQLite at most once a minute
 
 
 def _next_deadline(prev: float, interval: float, now: float) -> float:
@@ -121,12 +121,12 @@ class App:
             self.procs = ProcReader()
             self.aura = AuraManager()
             self.power = PowerControl(enabled=not args.no_gpu)
-        self.provenance = ProvenanceReader()  # TTL interno: «Mi sistema» es de baja frecuencia
+        self.provenance = ProvenanceReader()  # internal TTL: "My system" is low-frequency
         self.alerts = AlertEngine(self.config, self.t)
         self.platform_profile = PlatformProfileReader()
-        # Inventario de drivers (solo TUI, vista «d»): lento (pacman/rpm/dpkg, pci.ids), en
-        # segundo plano y cacheado 300 s; nunca entra en el snapshot JSON (el escritorio lo
-        # pide bajo demanda con rog_monitor.drivers --json).
+        # Driver inventory (TUI only, "d" view): slow (pacman/rpm/dpkg, pci.ids), in the
+        # background and cached 300 s; it never goes into the JSON snapshot (the desktop app
+        # asks for it on demand with rog_monitor.drivers --json).
         self.drivers = Cached(DriverInventory().read, ttl=300.0, sync_first=False)
 
         secs = int(self.config["history_seconds"])
@@ -159,16 +159,16 @@ class App:
         self._profile_results: queue.Queue = queue.Queue()
         self._resized = False  # bandera para SIGWINCH
         self._reader_errors: set[str] = set()  # lectores que fallan ahora (log único)
-        # Historial persistente: se abre solo en los bucles largos (run / run_json stream).
+        # Persistent history: opened only in the long loops (run / run_json stream).
         self.history: history_store.HistoryStore | None = None
         self._long_history = None
         self._long_history_at = 0.0
 
     def _init_windows_readers(self, args) -> None:
-        """Windows: solo lectura. CPU/RAM/discos/red/batería/procesos por WinAPI, GPU
-        NVIDIA por NVML (como en Linux) y, si LibreHardwareMonitor está abierto con su
-        servidor web, temperaturas, vatios de CPU y RPM. Sin perfiles, Aura ni
-        control de potencia: esas funciones dependen de interfaces de Linux."""
+        """Windows: read-only. CPU/RAM/disks/network/battery/processes through WinAPI, NVIDIA
+        GPU through NVML (as on Linux) and, if LibreHardwareMonitor is open with its
+        web server, temperatures, CPU watts and RPM. No profiles, Aura or
+        power control: those features depend on Linux interfaces."""
         from . import winsys
 
         api = winsys.WinApi()
@@ -215,9 +215,9 @@ class App:
         return value
 
     def _start_history(self) -> None:
-        """Abre el historial SQLite si config.history.enabled. Nunca lanza.
+        """Opens the SQLite history if config.history.enabled. Never raises.
 
-        Config real siempre trae el dict `history` (DEFAULTS); sin él (fakes) no se abre."""
+        A real Config always has the `history` dict (DEFAULTS); without it (fakes) nothing is opened."""
         hist = getattr(self, "config", None) and self.config.get("history")
         if not isinstance(hist, dict) or not hist.get("enabled", True):
             return
@@ -237,7 +237,7 @@ class App:
                 pass
 
     def _log_line(self, text: str) -> None:
-        """Una línea en error.log, sin aviso en pantalla (degradación silenciosa)."""
+        """One line in error.log, no on-screen notice (silent degradation)."""
         try:
             ERROR_LOG.parent.mkdir(parents=True, exist_ok=True)
             with open(ERROR_LOG, "a") as fh:
@@ -246,20 +246,20 @@ class App:
             pass
 
     def _record_history(self, cpu, active, sysd, fans, watts) -> None:
-        """Hook por tick: solo acumula en memoria (una fila por minuto la escribe el store)."""
+        """Per-tick hook: only accumulates in memory (the store writes one row per minute)."""
         store = getattr(self, "history", None)
         if store is None:
             return
         try:
             store.add(history_store.tick_values(cpu, active, sysd, fans, watts), now=time.time())
         except Exception:
-            # Un fallo del historial jamás tumba el tick: se registra una vez y se apaga.
+            # A history failure never takes down the tick: it is logged once and turned off.
             self.history = None
             self._log_line("history: unexpected error, history disabled\n"
                            + traceback.format_exc())
 
     def long_history(self, force: bool = False):
-        """Resumen de 24 h para la TUI (tecla l), cacheado LONG_HISTORY_TTL segundos."""
+        """24 h summary for the TUI (key l), cached LONG_HISTORY_TTL seconds."""
         now = time.monotonic()
         cached = getattr(self, "_long_history", None)
         if force or cached is None or now - getattr(self, "_long_history_at", 0.0) >= LONG_HISTORY_TTL:
@@ -314,7 +314,7 @@ class App:
             "os": "windows" if IS_WINDOWS else "linux",
             "asus_profile": active_profile,
             "ppd_profile": None if IS_WINDOWS else safe("ppd_profile", ppd_profile, None),
-            # platform_profile genérico (cualquier fabricante), solo lectura: choices y si hay asus-wmi.
+            # Generic platform_profile (any vendor), read-only: choices and whether asus-wmi is present.
             "platform_profile": None if IS_WINDOWS else safe("platform_profile", self.platform_profile.read, None),
             "battery": safe("battery", self.battery.read, None),
             "sys": sysd,
@@ -328,9 +328,9 @@ class App:
             "aura": safe("aura", self.aura.snapshot, None),
             "power_control": safe("power_control", self.power.snapshot, None),
             "fps": None if IS_WINDOWS else safe("fps", read_fps, None),
-            # 1% low del mismo log de MangoHud (aditivo; cacheado 2 s en fps.py)
+            # 1% low from the same MangoHud log (additive; cached 2 s in fps.py)
             "fps_low1": None if IS_WINDOWS else safe("fps_low1", read_fps_low1, None),
-            # «Mi sistema» (procedencia): aditivo, cacheado (60 s / 10 min / 1 h)
+            # "My system" (provenance): additive, cached (60 s / 10 min / 1 h)
             "provenance": None if IS_WINDOWS else safe("provenance", self.provenance.read, None),
             "series": self.series,
             "events": self.alerts.events,
@@ -349,7 +349,7 @@ class App:
         return state
 
     def _drivers_state(self):
-        """Inventario solo mientras la vista «d» está abierta (None = cargando)."""
+        """Inventory only while the "d" view is open (None = loading)."""
         if getattr(self, "detail_view", None) != "drivers" or not hasattr(self, "drivers"):
             return None
         return self._safe("drivers", self.drivers.get, None)
@@ -387,7 +387,7 @@ class App:
             target = {"i": "cpu", "u": "gpu", "s": "provenance", "d": "drivers"}[key]
             self.detail_view = None if getattr(self, "detail_view", None) == target else target
             self.help_visible = self.events_visible = False
-        elif key == "l":  # historial persistente: resumen de las últimas 24 h
+        elif key == "l":  # persistent history: summary of the last 24 h
             self.detail_page = 0
             self.detail_view = None if getattr(self, "detail_view", None) == "history" else "history"
             self.help_visible = self.events_visible = False
@@ -410,7 +410,7 @@ class App:
             self.config.data["theme"] = self.theme
             self.config.save()
         elif key in ("p", "g") and IS_WINDOWS:
-            self.flash(t("unsupported_os"))  # perfiles y modo GPU son de Linux
+            self.flash(t("unsupported_os"))  # profiles and GPU mode are Linux-only
         elif key == "p":
             self._request_profile_cycle(state)
         elif key == "g":
@@ -438,8 +438,8 @@ class App:
         self.flash(self.t("gpu_mode_sent", m=target))
 
     def _request_profile_cycle(self, state: dict) -> None:
-        """busctl puede tardar hasta su timeout con power-profiles-daemon ocupado: el cambio
-        corre en un hilo y la TUI sigue refrescando (antes la pantalla se congelaba)."""
+        """busctl can take up to its timeout with a busy power-profiles-daemon: the change
+        runs in a thread and the TUI keeps refreshing (the screen used to freeze)."""
         if self._profile_thread and self._profile_thread.is_alive():
             return
         current = state.get("ppd_profile")
@@ -503,7 +503,7 @@ class App:
             self.rapl.read_watts()
             time.sleep(0.5)
             if summary:
-                # --json-summary: resumen pequeño para widgets (packaging/plasma).
+                # --json-summary: small summary for widgets (packaging/plasma).
                 from .widget_summary import summarize
                 print(json.dumps(summarize(json.loads(self.snapshot_json())), allow_nan=False))
                 return
@@ -572,7 +572,7 @@ class App:
             ) as live:
                 running = True
                 deadline = time.monotonic()
-                # Sin SIGWINCH (Windows) el cambio de tamaño se detecta sondeando
+                # Without SIGWINCH (Windows) a resize is detected by polling
                 poll_size = not hasattr(signal, "SIGWINCH")
                 last_size = (console.width, console.height)
                 while running:

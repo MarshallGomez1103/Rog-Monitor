@@ -29,8 +29,8 @@ class TelemetryEncoder:
 
     def encode(self, snapshot: dict) -> dict:
         """Return an independent message; invalid inputs do not advance sequence."""
-        # Validar ya serializa el snapshot: se reutiliza ese texto como copia profunda
-        # (json en C) en vez de dos copy.deepcopy por tick, que eran el mayor costo del encoder.
+        # Validation already serializes the snapshot: that text is reused as a deep copy
+        # (C json) instead of two copy.deepcopy per tick, which were the biggest cost of the encoder.
         current = json.loads(self._validate(snapshot))
         message = {"schema": 2, "type": "snapshot", "stream": self.stream,
                    "seq": self._seq, "data": current}
@@ -52,7 +52,7 @@ class TelemetryEncoder:
                         patches[name] = {"replace": values}
             patches.update({name: {"remove": True} for name in previous if name not in series})
             message["series"] = patches
-        # Solo las series se comparan en el siguiente tick; sus valores son números o None.
+        # Only the series are compared on the next tick; their values are numbers or None.
         self._previous = {name: list(values) for name, values in snapshot["series"].items()}
         self._seq += 1
         return message

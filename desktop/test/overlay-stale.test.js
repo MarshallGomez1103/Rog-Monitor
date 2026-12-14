@@ -213,18 +213,18 @@ test('FPS: 0 es un valor real (no "—")', () => {
   assert.strictEqual(o.cell('fps')[1], '144');
 });
 
-/* Orden de filas y pieles: llegan por el mismo overlay-config, sin canal nuevo ---------------- */
-test('orden: la config reordena las filas pintadas; sin orden, el de siempre', () => {
+/* Row order and skins: they arrive through the same overlay-config, no new channel ---------------- */
+test('order: the config reorders the painted rows; without order, the original one', () => {
   const o = load();
   o.h.stats(snap({ cpu: { usage: 9, avg: 55 }, fps: 120, fans: [{ label: 'cpu_fan', rpm: 3000 }] }));
   assert.deepStrictEqual(o.painted().map((r) => r[0]), ['cpu', 'gpu', 'fps', 'fan']);
   o.h.config({ order: ['fan', 'fps'] });
   assert.deepStrictEqual(o.painted().map((r) => r[0]), ['fan', 'fps', 'cpu', 'gpu']);
-  o.h.config({ order: 'basura' }); // no es lista: se conserva el anterior
+  o.h.config({ order: 'basura' }); // not a list: the previous one is kept
   assert.deepStrictEqual(o.painted().map((r) => r[0]), ['fan', 'fps', 'cpu', 'gpu']);
 });
 
-test('piel: la config cambia solo la clase de la tarjeta; inválida -> clásica', () => {
+test('skin: the config only changes the card class; invalid -> classic', () => {
   const o = load();
   o.h.stats(snap());
   o.h.config({ skin: 'compact' });
@@ -233,11 +233,11 @@ test('piel: la config cambia solo la clase de la tarjeta; inválida -> clásica'
   assert.strictEqual(o.card.className, 'card ovc skin-plain');
   o.h.config({ skin: '<b>' });
   assert.strictEqual(o.card.className, 'card ovc skin-mango');
-  o.h.config({ metrics: ['cpu_temp'] }); // sin `skin` no se toca
+  o.h.config({ metrics: ['cpu_temp'] }); // without `skin` it is not touched
   assert.strictEqual(o.card.className, 'card ovc skin-mango');
 });
 
-test('disco y batería en el overlay: RD/WR en MB/s y % / W; sin batería "—"', () => {
+test('disk and battery in the overlay: RD/WR in MB/s and % / W; no battery "—"', () => {
   const o = load();
   o.h.config({ metrics: ['disk_read', 'disk_write', 'bat_pct', 'bat_power'] });
   o.h.stats(snap({ sys: { disk_io: [{ read_mbps: 3.25, write_mbps: 120 }] }, battery: { capacity: 8, watts: 21.5, on_ac: false } }));

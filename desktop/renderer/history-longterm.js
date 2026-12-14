@@ -1,13 +1,13 @@
-/* Historial a largo plazo (SQLite del backend, rog_monitor.history_store).
- * Modal con selector 24 h / 7 d / 30 d, gráficas con el drawChart de app.js y
- * exportación CSV. Datos bajo demanda por IPC (history-query / history-export):
- * nada se lee por tick. Helpers puros exportados para node:test. */
+/* Long-term history (backend SQLite, rog_monitor.history_store).
+ * Modal with a 24 h / 7 d / 30 d selector, charts with app.js's drawChart and
+ * CSV export. Data on demand over IPC (history-query / history-export):
+ * nothing is read per tick. Pure helpers exported for node:test. */
 (function (root) {
   'use strict';
 
   const RANGES = ['24h', '7d', '30d'];
   const RETENTION_CHOICES = [7, 30, 90, 365];
-  /* métrica -> [color CSS existente, opts de drawChart, clave i18n] (colores del catálogo) */
+  /* metric -> [existing CSS colour, drawChart opts, i18n key] (catalogue colours) */
   const CHARTS = [
     ['cpu_temp', '--cold', { unit: '°C' }, 'chart.cpu_temp'],
     ['gpu_temp', '--okstate', { unit: '°C' }, 'chart.gpu_temp'],
@@ -28,7 +28,7 @@
     return unit === 'rpm' ? String(Math.round(value)) : value.toFixed(1);
   }
 
-  /* Texto «hace …» para el cubo `back` posiciones antes del último (paso en segundos). */
+  /* "… ago" text for the bucket `back` positions before the last one (step in seconds). */
   function agoText(back, stepS, translate) {
     const t = tr(translate);
     const secs = Math.max(0, Math.round(back * stepS));
@@ -39,7 +39,7 @@
     return t('lt.ago_hm', { h: hours, m: Math.floor((secs % 3600) / 60) });
   }
 
-  /* Resultado de `history_store query` -> modelo de vista (sin DOM). */
+  /* `history_store query` result -> view model (no DOM). */
   function viewModel(result, range, translate) {
     const t = tr(translate);
     range = validRange(range);
@@ -141,7 +141,7 @@
 
   function isOpen() { return !!modal && !modal.classList.contains('hidden'); }
 
-  /* Repinta desde el último resultado crudo (así un cambio de idioma retraduce todo). */
+  /* Repaints from the last raw result (so a language change retranslates everything). */
   function render() {
     if (!lastResult) return;
     const t = tr();

@@ -1,19 +1,19 @@
 'use strict';
-/* Motor del modo música (proceso main): PCM -> niveles por zona -> escrituras.
+/* Music-mode engine (main process): PCM -> per-zone levels -> writes.
  *
- * El hardware se toca SOLO a través de dos funciones inyectadas (main.js):
- *   writeBrightness(level) -> Promise<boolean>      brillo global (busctl, ~20 ms)
+ * The hardware is touched ONLY through two injected functions (main.js):
+ *   writeBrightness(level) -> Promise<boolean>      global brightness (busctl, ~20 ms)
  *   writeColour({ zone, colour, brightness }) -> Promise<{ ok, zoneFailed }>
- *                                                   color estático (asusctl, ~1 s)
- * Cadencia: la MISMA que el modo música de siempre. Nunca hay dos escrituras en
- * vuelo, entre tandas pasan al menos minGapMs (90 ms) y cada tanda lleva como
- * mucho un brillo + UN color. Con N zonas se escribe una zona por tanda (la que
- * más se aleja de lo último escrito), así el teclado recibe exactamente el mismo
- * número de comandos por segundo que con una sola zona.
+ *                                                   static colour (asusctl, ~1 s)
+ * Cadence: the SAME as the usual music mode. There are never two writes in
+ * flight, at least minGapMs (90 ms) pass between batches and each batch carries at
+ * most one brightness + ONE colour. With N zones one zone is written per batch (the one
+ * furthest from what was last written), so the keyboard gets exactly the same
+ * number of commands per second as with a single zone.
  *
- * Si una escritura con --zone falla, las zonas se apagan para el resto de la
- * sesión (vuelve a 1 zona) y no se reintenta: nunca insistimos con un comando
- * que el teclado rechazó.
+ * If a write with --zone fails, zones are turned off for the rest of the
+ * session (back to 1 zone) and it is not retried: we never insist on a command
+ * the keyboard rejected.
  */
 const Z = require('./renderer/aura-zones-model');
 
@@ -68,13 +68,13 @@ function createMusicEngine(opts) {
     return st.edges;
   }
 
-  // Calcula el fotograma deseado: { brightness, colours[] } y avanza el estado DSP.
+  // Computes the desired frame: { brightness, colours[] } and advances the DSP state.
   function computeFrame(samples, peak, ts) {
     const dt = st.lastFrameTs === null ? 0 : ts - st.lastFrameTs;
     st.lastFrameTs = ts;
     const n = zoneCount();
 
-    // Comportamiento de siempre: 1 zona, color base, nivel = pico * sensibilidad.
+    // The usual behaviour: 1 zone, base colour, level = peak * sensitivity.
     if (n === 1 && !options.rainbow) {
       const f = Z.singleZoneFrame(peak * options.sensitivity, base.colour);
       return { brightness: f.brightness, colours: [f.colour] };
@@ -123,7 +123,7 @@ function createMusicEngine(opts) {
           st.written[idx] = frame.colours[idx];
           st.lastBrightness = frame.brightness;
         } else if (res && res.zoneFailed && zoneIds.length) {
-          // El teclado rechazó --zone: una sola zona desde ahora, sin reintentos.
+          // The keyboard rejected --zone: a single zone from now on, no retries.
           zoneIds = [];
           st.written = [];
           st.edges = null;
@@ -138,9 +138,9 @@ function createMusicEngine(opts) {
     }
   }
 
-  // Un bloque PCM (s16le mono). El análisis corre en cada bloque (suavizado y
-  // fase continuos); la escritura solo si la cadencia lo permite. Devuelve la
-  // promesa de la escritura o null si no tocaba escribir.
+  // One PCM block (s16le mono). The analysis runs on every block (continuous smoothing
+  // and phase); the write only if the cadence allows it. Returns the
+  // write's promise, or null if no write was due.
   function feed(buffer) {
     const ts = now();
     const { samples, peak } = readPcm(buffer, fftSize);

@@ -24,7 +24,7 @@ function result(extra = {}) {
     enabled: true, retention_days: 30, ...extra };
 }
 
-test('rangos válidos y formato numérico (rpm entero, resto un decimal, hueco --)', () => {
+test('valid ranges and number format (integer rpm, one decimal otherwise, gap --)', () => {
   assert.deepEqual(M.RANGES, ['24h', '7d', '30d']);
   assert.equal(M.validRange('7d'), '7d');
   for (const bad of ['1y', '', null, undefined, '__proto__']) assert.equal(M.validRange(bad), '24h');
@@ -34,13 +34,13 @@ test('rangos válidos y formato numérico (rpm entero, resto un decimal, hueco -
   assert.equal(M.fmt(NaN, 'W'), '--');
 });
 
-test('agoText usa el ancho de cubo: ahora, horas/minutos y días/horas', () => {
+test('agoText uses the bucket width: now, hours/minutes and days/hours', () => {
   assert.equal(M.agoText(0, 300, T), 'chart.now');
   assert.equal(M.agoText(13, 300, T), 'lt.ago_hm{"h":1,"m":5}');
   assert.equal(M.agoText(3, 3600 * 9, T), 'lt.ago_dh{"d":1,"h":3}');
 });
 
-test('viewModel: una gráfica por métrica, huecos como null, sin recorte y eje según rango', () => {
+test('viewModel: one chart per metric, gaps as null, no trimming and axis by range', () => {
   const view = M.viewModel(result(), '7d', T);
   assert.equal(view.ok, true);
   assert.equal(view.range, '7d');
@@ -60,11 +60,11 @@ test('viewModel: una gráfica por métrica, huecos como null, sin recorte y eje 
   assert.equal(gpu.statsText, 'lt.no_data');
   const fan = view.charts.find((c) => c.metric === 'fan_rpm');
   assert.match(fan.statsText, /"max":"52"/);
-  // las opciones del catálogo no se mutan entre llamadas
+  // the catalogue options are not mutated between calls
   assert.equal(M.CHARTS[0][2].keepAll, undefined);
 });
 
-test('viewModel: error, vacío, desactivado y valores no finitos', () => {
+test('viewModel: error, empty, disabled and non-finite values', () => {
   assert.deepEqual(M.viewModel({ ok: false, err: 'boom' }, '24h', T), { ok: false, error: 'boom', charts: [], rows: 0 });
   assert.equal(M.viewModel(null, '24h', T).ok, false);
   assert.equal(M.viewModel({ ok: false }, '24h', T).error, '?');
@@ -82,13 +82,13 @@ test('viewModel: error, vacío, desactivado y valores no finitos', () => {
   assert.deepEqual(view.charts[0].values, [null, null, 3]);
 });
 
-test('retentionOptions añade un valor configurado fuera de la lista, ordenado', () => {
+test('retentionOptions adds a configured value outside the list, sorted', () => {
   assert.deepEqual(M.retentionOptions(30), [7, 30, 90, 365]);
   assert.deepEqual(M.retentionOptions(45), [7, 30, 45, 90, 365]);
   assert.deepEqual(M.retentionOptions(undefined), [7, 30, 90, 365]);
 });
 
-test('todas las claves lt.* usadas existen en i18n.js con 8 idiomas', () => {
+test('every lt.* key used exists in i18n.js with 8 languages', () => {
   const src = fs.readFileSync(file, 'utf8');
   const keys = new Set([...src.matchAll(/'(lt\.[a-z0-9_]+)'/g)].map((m) => m[1]).filter((k) => !k.endsWith('_')));
   for (const r of M.RANGES) { keys.add('lt.range_' + r); keys.add('lt.axis_' + r); }
@@ -100,7 +100,7 @@ test('todas las claves lt.* usadas existen en i18n.js con 8 idiomas', () => {
   }
 });
 
-/* ---------------------------------------------------------------- controlador con DOM falso */
+/* ---------------------------------------------------------------- controller with a fake DOM */
 
 function browser({ query, exportRes, saveRes } = {}) {
   const nodes = new Map(), docListeners = {}, winListeners = {}, changes = [], drawn = [], wired = [];
@@ -158,7 +158,7 @@ function browser({ query, exportRes, saveRes } = {}) {
     async key(k) { for (const fn of docListeners.keydown || []) await fn({ key: k }); } };
 }
 
-test('controlador: el botón abre, consulta 24 h, dibuja 8 gráficas con color del tema y cablea el hover', async () => {
+test('controller: the button opens, queries 24 h, draws 8 charts with the theme colour and wires the hover', async () => {
   const b = browser();
   await b.trigger.dispatch('click');
   await b.flush();
@@ -177,7 +177,7 @@ test('controlador: el botón abre, consulta 24 h, dibuja 8 gráficas con color d
   assert.equal(b.node('range-24h').getAttribute('aria-pressed'), 'true');
 });
 
-test('controlador: cambiar de rango vuelve a consultar; cambio de idioma y resize repintan sin consultar', async () => {
+test('controller: changing the range queries again; language change and resize repaint without querying', async () => {
   const b = browser();
   b.window.RogLongHistory.open(b.trigger);
   await b.flush();
@@ -194,7 +194,7 @@ test('controlador: cambiar de rango vuelve a consultar; cambio de idioma y resiz
   assert.equal(b.calls.query.length, 2);
 });
 
-test('controlador: vacío, desactivado y error de lectura se muestran en el estado', async () => {
+test('controller: empty, disabled and read error are shown in the status', async () => {
   let b = browser({ query: () => result({ rows: 0 }) });
   b.window.RogLongHistory.open(); await b.flush();
   assert.equal(b.get('lt-status').textContent, 'lt.empty');
@@ -206,7 +206,7 @@ test('controlador: vacío, desactivado y error de lectura se muestran en el esta
   assert.match(b.get('lt-status').textContent, /lt\.load_failed.*ipc down/);
 });
 
-test('controlador: respuesta tardía tras cerrar no pinta; Escape y fondo cierran y devuelven el foco', async () => {
+test('controller: a late answer after closing does not paint; Escape and the backdrop close and return focus', async () => {
   const b = browser();
   b.window.RogLongHistory.open(b.trigger);
   b.window.RogLongHistory.close();
@@ -219,11 +219,11 @@ test('controlador: respuesta tardía tras cerrar no pinta; Escape y fondo cierra
   b.window.RogLongHistory.open(b.trigger); await b.flush();
   await b.modal().dispatch('click', { target: b.modal() });
   assert.equal(b.modal().classList.contains('hidden'), true);
-  await b.key('Escape');  // cerrado: no hace nada
+  await b.key('Escape');  // closed: does nothing
   b.window.RogLongHistory.close();
 });
 
-test('controlador: exportar CSV muestra ruta y filas; cancelar no muestra error; fallos sí', async () => {
+test('controller: CSV export shows path and rows; cancel shows no error; failures do', async () => {
   let b = browser();
   b.window.RogLongHistory.open(); await b.flush();
   await b.get('lt-export').dispatch('click');
@@ -244,7 +244,7 @@ test('controlador: exportar CSV muestra ruta y filas; cancelar no muestra error;
   assert.match(b.get('lt-status').textContent, /export_failed.*ipc/);
 });
 
-test('controlador: el interruptor y la retención guardan history en ajustes; un fallo se informa', async () => {
+test('controller: the switch and the retention save history in settings; a failure is reported', async () => {
   let b = browser();
   b.window.RogLongHistory.open(); await b.flush();
   b.get('lt-enabled').checked = false;

@@ -1,25 +1,25 @@
 'use strict';
-// Escaneo de espacio en disco bajo demanda (vista tipo WizTree). El escáner es
-// `python -m rog_monitor.disk_usage` en un proceso APARTE: el stream de telemetría
-// nunca espera. Aquí: validación de la carpeta (sin shell), un escaneo a la vez,
-// progreso NDJSON reenviado al renderer y cancelación (SIGTERM → resultado parcial;
-// SIGKILL si no sale a tiempo). Sin Electron: spawn, fs y temporizadores se inyectan.
+// On-demand disk space scan (WizTree-like view). The scanner is
+// `python -m rog_monitor.disk_usage` in a SEPARATE process: the telemetry stream
+// never waits. Here: folder validation (no shell), one scan at a time,
+// NDJSON progress forwarded to the renderer and cancellation (SIGTERM → partial result;
+// SIGKILL if it does not exit in time). No Electron: spawn, fs and timers are injected.
 const nodePath = require('path');
 const { StringDecoder } = require('string_decoder');
 const { createParserState, parseNdjson } = require('./backend-bridge');
 
 const VIRTUAL_ROOTS = ['/proc', '/sys', '/dev', '/run'];
 const MAX_PATH_LENGTH = 4096;
-const RESULT_MAX_BUFFER = 32 * 1024 * 1024; // el árbol recortado pesa < 1 MB; holgura amplia
+const RESULT_MAX_BUFFER = 32 * 1024 * 1024; // the trimmed tree weighs < 1 MB; ample headroom
 const KILL_GRACE_MS = 3000;
-const HARD_TIMEOUT_MS = 180000; // el escáner corta solo a los 120 s; esto es la red de seguridad
+const HARD_TIMEOUT_MS = 180000; // the scanner stops on its own at 120 s; this is the safety net
 
 function isVirtual(p) {
   return VIRTUAL_ROOTS.some((v) => p === v || p.startsWith(v + '/'));
 }
 
-// Valida la carpeta elegida: string, absoluta, sin NUL, existe y es un directorio
-// (el enlace simbólico de la raíz se resuelve UNA vez con realpath; dentro no se siguen).
+// Validates the chosen folder: string, absolute, no NUL, exists and is a directory
+// (the root symlink is resolved ONCE with realpath; symlinks inside are not followed).
 function validateScanPath(input, fs) {
   if (typeof input !== 'string' || !input) return { ok: false, reason: 'invalid_path' };
   if (input.length > MAX_PATH_LENGTH || input.includes('\0')) return { ok: false, reason: 'invalid_path' };
@@ -41,7 +41,7 @@ function validateScanPath(input, fs) {
   return { ok: true, path: real };
 }
 
-// Progreso para el renderer: solo números acotados y la ruta actual (texto plano).
+// Progress for the renderer: only bounded numbers and the current path (plain text).
 function cleanProgress(msg, id) {
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
   return {
@@ -52,7 +52,7 @@ function cleanProgress(msg, id) {
   };
 }
 
-// opts: spawn, command, baseArgs (antes de --root), env, cwd, fs, onProgress(p), onDone(d),
+// opts: spawn, command, baseArgs (before --root), env, cwd, fs, onProgress(p), onDone(d),
 // logger, setTimeout/clearTimeout, killGraceMs, hardTimeoutMs, maxBuffer.
 function createDiskScanManager(opts) {
   const {
@@ -96,7 +96,7 @@ function createDiskScanManager(opts) {
     const id = nextId++;
     let proc;
     try {
-      // argv sin shell: la ruta viaja como un argumento más, nunca se interpreta
+      // argv without a shell: the path travels as one more argument, never interpreted
       proc = spawn(command, [...baseArgs, '--root', v.path], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (err) {
       return { ok: false, reason: 'spawn_failed', err: String(err && err.message) };
@@ -108,7 +108,7 @@ function createDiskScanManager(opts) {
     proc.stdout.on('data', (chunk) => {
       const r = parseNdjson(parser, decoder.write(chunk), maxBuffer);
       parser = r.state;
-      if (r.overflow) logger.warn('[disk-usage] línea demasiado grande; descartada');
+      if (r.overflow) logger.warn('[disk-usage] line too large; dropped');
       for (const msg of r.messages) {
         if (msg.type === 'progress') onProgress(cleanProgress(msg, id));
         else if (msg.type === 'result' && msg.ok === true && msg.tree) job.result = msg;
@@ -122,16 +122,16 @@ function createDiskScanManager(opts) {
     return { ok: true, id, path: v.path };
   }
 
-  // SIGTERM: el escáner corta y aún imprime el árbol parcial. Si no sale en killGraceMs, SIGKILL.
+  // SIGTERM: the scanner stops and still prints the partial tree. If it does not exit within killGraceMs, SIGKILL.
   function cancel() {
     const job = current;
     if (!job) return { ok: false, reason: 'idle' };
     if (job.cancelled) return { ok: true, id: job.id };
     job.cancelled = true;
-    try { job.proc.kill('SIGTERM'); } catch (_) { /* ya salió */ }
+    try { job.proc.kill('SIGTERM'); } catch (_) { /* already exited */ }
     job.killTimer = timers.setTimeout(() => {
       job.killTimer = null;
-      try { job.proc.kill('SIGKILL'); } catch (_) { /* ya salió */ }
+      try { job.proc.kill('SIGKILL'); } catch (_) { /* already exited */ }
     }, killGraceMs);
     return { ok: true, id: job.id };
   }

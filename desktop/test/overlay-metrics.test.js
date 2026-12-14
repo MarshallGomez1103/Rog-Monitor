@@ -9,7 +9,7 @@ const M = require('../renderer/overlay-metrics.js');
 const LANGS = ['en', 'es', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
-test('catálogo: 8 filas (orden de catálogo); CPU y GPU con uso, temperatura, vatios y frecuencia; disco y batería', () => {
+test('catalogue: 8 rows (catalogue order); CPU and GPU with usage, temperature, watts and frequency; disk and battery', () => {
   assert.deepStrictEqual(M.ROWS.map((r) => r.id), ['cpu', 'gpu', 'ram', 'vram', 'fps', 'fan', 'disk', 'bat']);
   assert.deepStrictEqual(M.ROWS[0].metrics, ['cpu_usage', 'cpu_temp', 'cpu_power', 'cpu_freq']);
   assert.deepStrictEqual(M.ROWS[1].metrics, ['gpu_usage', 'gpu_temp', 'gpu_power', 'gpu_freq']);
@@ -69,32 +69,32 @@ const cellsOf = (rows, id) => (rows.find((r) => r.id === id) || { cells: [] }).c
 test('rows: cada métrica elegida es una celda con su unidad; valores del contrato F2-01', () => {
   const rows = plain(M.rows(FULL, M.METRICS));
   assert.deepStrictEqual(rows.map((r) => r.id), ['cpu', 'gpu', 'ram', 'vram', 'fps', 'fan', 'disk', 'bat']);
-  // FULL no trae disco ni batería: "—", nunca 0
+  // FULL has no disk or battery: "—", never 0
   assert.deepStrictEqual(cellsOf(rows, 'disk'), [['—', 'MB/s'], ['—', 'MB/s']]);
   assert.deepStrictEqual(cellsOf(rows, 'bat'), [['—', '%'], ['—', 'W']]);
   assert.deepStrictEqual(cellsOf(rows, 'cpu'), [['37', '%'], ['62', '°C'], ['28', 'W'], ['4.2', 'GHz']]);
   assert.deepStrictEqual(cellsOf(rows, 'gpu'), [['55', '%'], ['71', '°C'], ['95', 'W'], ['1830', 'MHz']]);
   assert.deepStrictEqual(cellsOf(rows, 'ram'), [['11.5', 'GB']]);
   assert.deepStrictEqual(cellsOf(rows, 'vram'), [['3.5', 'GB']]);
-  assert.deepStrictEqual(cellsOf(rows, 'fps'), [['144', ''], ['—', '']]); // FULL sin fps_low1
+  assert.deepStrictEqual(cellsOf(rows, 'fps'), [['144', ''], ['—', '']]); // FULL without fps_low1
   assert.deepStrictEqual(cellsOf(rows, 'fan'), [['3200', 'RPM'], ['0', 'RPM']]);
   assert.deepStrictEqual(rows.find((r) => r.id === 'fan').cells.map((c) => c.key), ['CPU', 'GPU']);
   assert.deepStrictEqual(rows[0].cells.map((c) => c.metric), ['cpu_usage', 'cpu_temp', 'cpu_power', 'cpu_freq']);
 });
 
-test('1% low: celda propia en la fila FPS con clave «1% LOW», entera, "—" sin dato; no va por defecto', () => {
+test('1% low: its own cell in the FPS row with the key "1% LOW", integer, "—" without data; not on by default', () => {
   assert.ok(!M.DEFAULT_METRICS.includes('fps_low1'));
   const fpsRow = (stats, metrics) => plain(M.rows(stats, metrics)).find((r) => r.id === 'fps');
   const row = fpsRow({ fps: 143.7, fps_low1: 97.6 }, ['fps', 'fps_low1']);
   assert.deepStrictEqual(row.cells.map((c) => [c.metric, c.key, c.text, c.unit, c.level]),
     [['fps', undefined, '144', '', null], ['fps_low1', '1% LOW', '98', '', null]]);
-  // solo el 1% low (sin FPS): la fila sigue siendo FPS, con una celda
+  // only the 1% low (no FPS): the row is still FPS, with one cell
   assert.deepStrictEqual(fpsRow({ fps_low1: 40 }, ['fps_low1']).cells.map((c) => c.text), ['40']);
   for (const bad of [null, undefined, NaN, 'x', Infinity]) {
     assert.strictEqual(fpsRow({ fps: 60, fps_low1: bad }, ['fps_low1']).cells[0].text, '—', String(bad));
   }
   assert.strictEqual(fpsRow({ fps_low1: 0 }, ['fps_low1']).cells[0].text, '0');
-  // el orden de filas elegido se respeta y la celda va detrás del FPS dentro de la fila
+  // the chosen row order is kept and the cell goes after the FPS inside the row
   const ids = plain(M.rows({ fps: 60, fps_low1: 45 }, ['fps_low1', 'cpu_temp', 'fps'], null, ['fps', 'cpu']));
   assert.deepStrictEqual(ids.map((r) => r.id), ['fps', 'cpu']);
   assert.deepStrictEqual(ids[0].cells.map((c) => c.metric), ['fps', 'fps_low1']);
@@ -143,11 +143,11 @@ test('contraste WCAG: valores, unidades, etiquetas y niveles >= 4.5:1 sobre el f
   const fgs = { value: M.PALETTE.value, unit: M.PALETTE.unit, ...M.PALETTE.levels };
   for (const r of M.ROWS) fgs[`label ${r.id}`] = r.color;
   fgs['label profile'] = M.PALETTE.profile;
-  // las 6 filas originales tienen cada una su color; las añadidas (disco, batería) no traen tono
-  // nuevo: usan el gris neutro de las unidades
+  // the 6 original rows each have their colour; the added ones (disk, battery) bring no new
+  // tone: they use the neutral grey of the units
   const hued = M.ROWS.filter((r) => r.color !== M.PALETTE.unit);
   assert.deepStrictEqual(hued.map((r) => r.id), ['cpu', 'gpu', 'ram', 'vram', 'fps', 'fan']);
-  assert.strictEqual(new Set(hued.map((r) => r.color.toLowerCase())).size, hued.length, 'cada fila con tono tiene el suyo');
+  assert.strictEqual(new Set(hued.map((r) => r.color.toLowerCase())).size, hued.length, 'each row with a hue has its own');
   for (const [name, fg] of Object.entries(fgs)) {
     const ratio = M.contrast(fg, worst);
     assert.ok(ratio >= 4.5, `${name} ${fg}: ${ratio.toFixed(2)}:1`);
@@ -182,22 +182,22 @@ test('i18n: los textos nuevos existen en los 8 idiomas', () => {
   for (const r of M.ROWS) for (const m of r.metrics) assert.ok(M.STRINGS[M.metricKey(m)], m);
 });
 
-/* ---- orden de filas, disco, batería y pieles ---------------------------------------------- */
+/* ---- row order, disk, battery and skins ---------------------------------------------- */
 
-test('normalizeOrder: conserva el orden guardado, quita desconocidos y repetidos, añade los que falten al final', () => {
+test('normalizeOrder: keeps the saved order, removes unknown and repeated ids, appends the missing ones at the end', () => {
   assert.deepStrictEqual(M.normalizeOrder(undefined), M.ROW_IDS);
   assert.deepStrictEqual(M.normalizeOrder('fps'), M.ROW_IDS);
   assert.deepStrictEqual(M.normalizeOrder(['fps', 'evil', 'fps', 'cpu', '__proto__']),
     ['fps', 'cpu', 'gpu', 'ram', 'vram', 'fan', 'disk', 'bat']);
-  // prefs de antes de disco/batería: las filas nuevas aparecen al final sin tocar lo elegido
+  // prefs from before disk/battery: the new rows appear at the end without touching the choice
   assert.deepStrictEqual(M.normalizeOrder(['fan', 'fps', 'vram', 'ram', 'gpu', 'cpu']),
     ['fan', 'fps', 'vram', 'ram', 'gpu', 'cpu', 'disk', 'bat']);
   const mine = ['bat', 'cpu'];
   M.normalizeOrder(mine);
-  assert.deepStrictEqual(mine, ['bat', 'cpu'], 'no muta la entrada');
+  assert.deepStrictEqual(mine, ['bat', 'cpu'], 'does not mutate the input');
 });
 
-test('moveRow: sube/baja un puesto; en el borde o con id/delta inválido no cambia nada', () => {
+test('moveRow: moves up/down one place; at the edge or with an invalid id/delta nothing changes', () => {
   assert.deepStrictEqual(M.moveRow(undefined, 'gpu', -1).slice(0, 3), ['gpu', 'cpu', 'ram']);
   assert.deepStrictEqual(M.moveRow(undefined, 'cpu', 1).slice(0, 3), ['gpu', 'cpu', 'ram']);
   assert.deepStrictEqual(M.moveRow(undefined, 'cpu', -1), M.ROW_IDS);
@@ -205,21 +205,21 @@ test('moveRow: sube/baja un puesto; en el borde o con id/delta inválido no camb
   assert.deepStrictEqual(M.moveRow(undefined, 'evil', 1), M.ROW_IDS);
   assert.deepStrictEqual(M.moveRow(undefined, 'gpu', 0), M.ROW_IDS);
   assert.deepStrictEqual(M.moveRow(undefined, 'gpu', 'x'), M.ROW_IDS);
-  // un delta grande sigue siendo un solo puesto (botones subir/bajar)
+  // a large delta is still a single place (up/down buttons)
   assert.deepStrictEqual(M.moveRow(undefined, 'fan', -5).indexOf('fan'), 4);
   let o = M.ROW_IDS.slice();
   for (let i = 0; i < 10; i++) o = M.moveRow(o, 'fps', -1);
   assert.strictEqual(o[0], 'fps');
 });
 
-test('rows: respeta el orden elegido de filas; dentro de la fila, orden de catálogo', () => {
+test('rows: keeps the chosen row order; inside the row, catalogue order', () => {
   const ids = (order) => M.rows(FULL, ['fan', 'cpu_temp', 'cpu_usage', 'fps'], null, order).map((r) => r.id);
   assert.deepStrictEqual(ids(undefined), ['cpu', 'fps', 'fan']);
   assert.deepStrictEqual(ids(['fan', 'fps']), ['fan', 'fps', 'cpu']);
   assert.deepStrictEqual(M.rows(FULL, ['cpu_temp', 'cpu_usage'], null, ['cpu'])[0].cells.map((c) => c.metric), ['cpu_usage', 'cpu_temp']);
 });
 
-test('disco: suma lectura/escritura de los discos completos (MB/s, claves RD/WR); sin lista -> "—"', () => {
+test('disk: sums read/write of the whole disks (MB/s, keys RD/WR); no list -> "—"', () => {
   const s = { sys: { disk_io: [{ dev: 'nvme0n1', read_mbps: 12.25, write_mbps: 1 }, { dev: 'sda', read_mbps: 0.5, write_mbps: 'x' }] } };
   const r = plain(M.rows(s, ['disk_read', 'disk_write']))[0];
   assert.strictEqual(r.label, 'DISK');
@@ -227,38 +227,38 @@ test('disco: suma lectura/escritura de los discos completos (MB/s, claves RD/WR)
   assert.strictEqual(M.diskSum({ sys: { disk_io: [] } }, 'read_mbps'), null);
   assert.strictEqual(M.diskSum({ sys: { disk_io: [{ read_mbps: null }] } }, 'read_mbps'), null);
   assert.strictEqual(M.diskSum({}, 'read_mbps'), null);
-  assert.strictEqual(M.diskSum({ sys: { disk_io: [{ read_mbps: 0 }] } }, 'read_mbps'), 0, '0 MB/s es un valor real');
+  assert.strictEqual(M.diskSum({ sys: { disk_io: [{ read_mbps: 0 }] } }, 'read_mbps'), 0, '0 MB/s is a real value');
 });
 
-test('batería: % y W del contrato; amarillo <= 20 % y rojo <= 10 % solo descargando', () => {
+test('battery: % and W from the contract; yellow <= 20 % and red <= 10 % only while discharging', () => {
   const cells = (battery) => M.rows({ battery }, ['bat_pct', 'bat_power'])[0].cells.map((c) => [c.text, c.unit, c.level]);
   assert.deepStrictEqual(cells({ capacity: 64, watts: 18.24, status: 'Discharging', on_ac: false }), [['64', '%', 'ok'], ['18.2', 'W', null]]);
   assert.deepStrictEqual(cells({ capacity: 18, watts: 9, status: 'Discharging' }).map((c) => c[2]), ['warn', null]);
   assert.deepStrictEqual(cells({ capacity: 9, watts: 9, on_ac: false }).map((c) => c[2]), ['crit', null]);
-  assert.deepStrictEqual(cells({ capacity: 9, watts: 0, status: 'Charging', on_ac: true }).map((c) => c[2]), ['ok', null], 'enchufada no alerta');
-  assert.deepStrictEqual(cells(null), [['—', '%', null], ['—', 'W', null]], 'sin batería (sobremesa): "—"');
-  assert.deepStrictEqual(cells({ capacity: 50, watts: 0 }), [['50', '%', 'ok'], ['0.0', 'W', null]], '0 W es un valor real');
+  assert.deepStrictEqual(cells({ capacity: 9, watts: 0, status: 'Charging', on_ac: true }).map((c) => c[2]), ['ok', null], 'plugged in: no alert');
+  assert.deepStrictEqual(cells(null), [['—', '%', null], ['—', 'W', null]], 'no battery (desktop): "—"');
+  assert.deepStrictEqual(cells({ capacity: 50, watts: 0 }), [['50', '%', 'ok'], ['0.0', 'W', null]], '0 W is a real value');
   assert.strictEqual(M.batteryLevel(20, { on_ac: false }), 'warn');
   assert.strictEqual(M.batteryLevel(21, { on_ac: false }), 'ok');
   assert.strictEqual(M.batteryLevel(10, { status: 'DISCHARGING' }), 'crit');
   assert.strictEqual(M.batteryLevel(null, { on_ac: false }), null);
 });
 
-test('pieles: clásico (por defecto), sin fondo y fila compacta; inválida -> clásico; clase CSS', () => {
+test('skins: classic (default), no background and compact row; invalid -> classic; CSS class', () => {
   assert.deepStrictEqual(M.SKIN_IDS, ['mango', 'plain', 'compact']);
   assert.strictEqual(M.DEFAULT_SKIN, 'mango');
   for (const bad of [undefined, null, 'neon', 3, '__proto__', 'constructor']) assert.strictEqual(M.normalizeSkin(bad), 'mango', String(bad));
   assert.strictEqual(M.normalizeSkin('compact'), 'compact');
   assert.strictEqual(M.skinClass('plain'), 'skin-plain');
   assert.strictEqual(M.skinClass('nope'), 'skin-mango');
-  // la piel por defecto es exactamente el look de antes (mismo panel)
+  // the default skin is exactly the previous look (same panel)
   assert.strictEqual(M.SKINS.mango.bg, M.PALETTE.bg);
   assert.strictEqual(M.SKINS.mango.bgAlpha, M.PALETTE.bgAlpha);
   assert.strictEqual(M.SKINS.compact.layout, 'row');
   assert.strictEqual(M.SKINS.plain.bg, null);
 });
 
-test('pieles: contraste >= 4.5:1 de todo texto en cada piel (panel sobre escena blanca; sin fondo, contra el contorno negro)', () => {
+test('skins: contrast >= 4.5:1 for all text in each skin (panel over a white scene; no background, against the black outline)', () => {
   for (const id of M.SKIN_IDS) {
     const pairs = M.skinContrast(id);
     assert.ok(pairs.length >= 12, id);
@@ -268,7 +268,7 @@ test('pieles: contraste >= 4.5:1 de todo texto en cada piel (panel sobre escena 
   assert.strictEqual(M.skinContrast('plain')[0].bg, '#000000');
 });
 
-test('SAMPLE_STATS (vista previa sin backend): cada métrica tiene un valor de ejemplo, ninguna "—"', () => {
+test('SAMPLE_STATS (preview without backend): every metric has a sample value, none "—"', () => {
   for (const r of M.rows(M.SAMPLE_STATS, M.METRICS)) {
     for (const c of r.cells) assert.notStrictEqual(c.text, '—', `${r.id}/${c.metric}`);
   }

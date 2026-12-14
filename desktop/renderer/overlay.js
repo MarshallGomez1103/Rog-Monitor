@@ -1,8 +1,8 @@
 /* ROG Monitor — overlay.js (S11b: estilo MangoHud)
-   Overlay siempre encima, click-through. Recibe stats del preload bridge y pinta una fila por
-   componente con las métricas elegidas, en el orden y con la piel elegidos (modelo en
-   overlay-metrics.js, nodos en overlay-view.js, ambos cargados antes; CSS en overlay-card.css).
-   Números blancos en negrita, etiqueta de color por fila; sin dato -> "—".
+   Always-on-top, click-through overlay. Receives stats from the preload bridge and paints one row per
+   component with the chosen metrics, in the chosen order and skin (model in
+   overlay-metrics.js, nodes in overlay-view.js, both loaded first; CSS in overlay-card.css).
+   Bold white numbers, a colour label per row; no data -> "—".
 */
 
 'use strict';
@@ -100,7 +100,7 @@ function applyScale(scale) {
   document.documentElement.style.setProperty('--scale', String(OM.scaleFactor(scale)));
 }
 
-/* ---- piel: solo cambia clases (disposición, fondo, tamaño); el ResizeObserver reajusta la ventana ---- */
+/* ---- skin: only changes classes (layout, background, size); the ResizeObserver refits the window ---- */
 function applySkin(skin) {
   const card = document.querySelector('.card');
   if (card) card.className = OV.cardClass(skin);

@@ -1,5 +1,5 @@
-// El puente Tauri (renderer/tauri-bridge.js) debe exponer EXACTAMENTE la API de preload.js
-// y mandar cada llamada al mismo canal IPC con los mismos argumentos.
+// The Tauri bridge (renderer/tauri-bridge.js) must expose EXACTLY the preload.js API
+// and send each call to the same IPC channel with the same arguments.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -33,7 +33,7 @@ function load({ withTauri = true, existing = undefined, zoom = null } = {}) {
   return { win, calls, listeners, store };
 }
 
-// Pares (método, canal, args) leídos de preload.js.
+// (method, channel, args) pairs read from preload.js.
 function preloadMap() {
   const out = {};
   for (const m of PRELOAD.matchAll(/^ {2}(\w+): \(([^)]*)\) => ipcRenderer\.(?:invoke|send)\('([\w-]+)'(?:, (.+))?\),?$/gm)) {
@@ -42,13 +42,13 @@ function preloadMap() {
   return out;
 }
 
-test('expone todas las claves de preload.js y nada más', () => {
+test('exposes every key of preload.js and nothing else', () => {
   const { win } = load();
   const want = [...PRELOAD.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]).sort();
   assert.deepStrictEqual([...Object.keys(win.rog)].sort(), want);
 });
 
-test('cada método va al mismo canal con los mismos argumentos', async () => {
+test('each method goes to the same channel with the same arguments', async () => {
   const map = preloadMap();
   assert.ok(Object.keys(map).length > 60);
   for (const [name, spec] of Object.entries(map)) {
@@ -59,7 +59,7 @@ test('cada método va al mismo canal con los mismos argumentos', async () => {
     assert.strictEqual(calls.length, 1, name);
     assert.strictEqual(calls[0].cmd, 'rog_call');
     assert.strictEqual(calls[0].channel, spec.channel, name);
-    // reconstruye lo que preload enviaría con esos mismos valores
+    // rebuilds what preload would send with those same values
     const expected = spec.args
       ? JSON.parse(JSON.stringify(vm.runInNewContext(`[${spec.args}]`, Object.fromEntries(params.map((p, i) => [p, values[i]])))))
       : [];
@@ -67,7 +67,7 @@ test('cada método va al mismo canal con los mismos argumentos', async () => {
   }
 });
 
-test('suscripciones: payload, sin payload y baja', async () => {
+test('subscriptions: payload, no payload and unsubscribe', async () => {
   const { win, listeners } = load();
   const got = [];
   const off = win.rog.onStats((p) => got.push(p));
@@ -81,7 +81,7 @@ test('suscripciones: payload, sin payload y baja', async () => {
   assert.strictEqual(listeners.stats, undefined);
 });
 
-test('zoom: limita -3..4, null reinicia y guarda en localStorage', () => {
+test('zoom: limits to -3..4, null resets and saves in localStorage', () => {
   const { win, calls, store } = load({ zoom: 3.5 });
   assert.deepStrictEqual(calls.at(-1), { cmd: 'rog_call', channel: 'zoom', args: [3.5] });
   win.rog.zoom(1);
@@ -92,7 +92,7 @@ test('zoom: limita -3..4, null reinicia y guarda en localStorage', () => {
   assert.strictEqual(store.zoomLevel, '-3');
 });
 
-test('en Electron (window.rog ya existe) o sin Tauri no hace nada', () => {
+test('in Electron (window.rog already exists) or without Tauri it does nothing', () => {
   const existing = { mine: true };
   assert.strictEqual(load({ existing }).win.rog, existing);
   assert.strictEqual(load({ withTauri: false }).win.rog, undefined);

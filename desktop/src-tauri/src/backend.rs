@@ -1,6 +1,6 @@
-//! Supervisor del backend Python (`python -m rog_monitor --json-stream`), port de
-//! desktop/backend-bridge.js: arranque, respawn, pausa SIGSTOP/SIGCONT con la ventana oculta
-//! (0 % CPU en bandeja), watchdog y parada limpia.
+//! Supervisor of the Python backend (`python -m rog_monitor --json-stream`), a port of
+//! desktop/backend-bridge.js: start-up, respawn, SIGSTOP/SIGCONT pause while the window is hidden
+//! (0 % CPU in the tray), watchdog and clean stop.
 
 use std::collections::HashMap;
 use std::process::Stdio;
@@ -53,7 +53,7 @@ pub struct Bridge {
 }
 
 fn signal(pid: i32, sig: i32) -> bool {
-    // SAFETY: kill(2) con un pid propio; no toca memoria.
+    // SAFETY: kill(2) with our own pid; does not touch memory.
     unsafe { libc::kill(pid, sig) == 0 }
 }
 
@@ -96,15 +96,15 @@ impl Bridge {
         self.spawn_child();
     }
 
-    /// Un proceso en SIGSTOP no atiende SIGTERM hasta reanudarse: siempre SIGCONT antes.
+    /// A process in SIGSTOP does not handle SIGTERM until it resumes: always SIGCONT first.
     fn terminate(pid: i32) {
         signal(pid, libc::SIGCONT);
         signal(pid, libc::SIGTERM);
     }
 
     fn spawn_child(self: &Arc<Self>) {
-        // Se puede llamar desde el hilo de GTK (setup, eventos de ventana): entra al runtime
-        // de Tauri para que tokio::process y los lectores tengan reactor.
+        // Can be called from the GTK thread (setup, window events): enters the Tauri
+        // runtime so that tokio::process and the readers have a reactor.
         let rt = tauri::async_runtime::handle();
         let _guard = rt.inner().enter();
         let generation = {
@@ -130,7 +130,7 @@ impl Bridge {
         let mut stdout = child.stdout.take().unwrap();
         let mut stderr = child.stderr.take().unwrap();
 
-        // stderr -> registro local
+        // stderr -> local log
         let me = Arc::clone(self);
         tauri::async_runtime::spawn(async move {
             let mut buf = [0u8; 8192];
@@ -164,7 +164,7 @@ impl Bridge {
                     Ok(n) => n,
                 };
                 if me.st.lock().unwrap().generation != generation {
-                    return; // proceso reemplazado
+                    return; // process replaced
                 }
                 let r = parser.feed(&buf[..n]);
                 if r.overflow {
@@ -204,7 +204,7 @@ impl Bridge {
                     }
                 }
             }
-            // EOF: esperar la salida real del proceso
+            // EOF: wait for the real exit of the process
             let code = child.wait().await.ok().and_then(|s| s.code());
             let same = {
                 let mut s = me.st.lock().unwrap();
@@ -222,7 +222,7 @@ impl Bridge {
         });
     }
 
-    /// Caída del backend: avisa y programa el respawn, pero solo si aún hay ventana.
+    /// Backend crash: notifies and schedules the respawn, but only if there is still a window.
     fn after_down(self: &Arc<Self>, code: Option<i32>, generation: u64) {
         self.st.lock().unwrap().paused = false;
         if !(self.has_window)() {
@@ -243,13 +243,13 @@ impl Bridge {
         });
     }
 
-    /// Reinicio explícito (recargar config, actualizar dependencias) o por watchdog.
+    /// Explicit restart (reload config, update dependencies) or by the watchdog.
     pub fn restart(self: &Arc<Self>) {
         let old = {
             let mut s = self.st.lock().unwrap();
             s.grace_pending = false;
             s.stopped = false;
-            s.generation += 1; // invalida lectores y respawns del proceso viejo
+            s.generation += 1; // invalidates readers and respawns of the old process
             s.pid.take()
         };
         if let Some(pid) = old {
@@ -258,7 +258,7 @@ impl Bridge {
         self.spawn_child();
     }
 
-    /// Parada limpia (salir de la app): sin respawn.
+    /// Clean stop (quitting the app): no respawn.
     pub fn stop(&self) {
         let old = {
             let mut s = self.st.lock().unwrap();
@@ -287,7 +287,7 @@ impl Bridge {
         }
     }
 
-    /// Ahorro de energía: con la ventana oculta y sin overlay, SIGSTOP; al volver, SIGCONT.
+    /// Power saving: with the window hidden and no overlay, SIGSTOP; on return, SIGCONT.
     pub fn update_power(&self) {
         let visible = self.st.lock().unwrap().main_visible;
         self.set_paused(!(visible || (self.overlay_needed)()));
@@ -320,9 +320,9 @@ impl Bridge {
         });
     }
 
-    /// Cubre el caso en que el SIGCONT nunca llegó porque el gestor de ventanas no emitió el
-    /// evento: con silencio > STALE cuando el backend debería correr, SIGCONT y, si tras GRACE
-    /// sigue sin datos, matar y respawnear.
+    /// Covers the case where the SIGCONT never arrived because the window manager did not emit the
+    /// event: with silence > STALE when the backend should be running, SIGCONT and, if after GRACE
+    /// there is still no data, kill and respawn.
     fn watchdog_tick(self: &Arc<Self>) {
         let should_run = self.st.lock().unwrap().main_visible || (self.overlay_needed)();
         if !should_run {

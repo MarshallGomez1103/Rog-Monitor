@@ -1,7 +1,7 @@
-/* «Mi sistema»: procedencia del equipo (informe anti-estafa). Solo presenta snapshot.provenance
- * (src/rog_monitor/provenance.py): cada campo con su valor, su fuente y su confianza
- * (reportado por el hardware / estimación del kernel-SO / no expuesto). No lee hardware.
- * Textos: misma tabla que src/rog_monitor/provenance_view.py (prov.*). */
+/* "My system": the machine's provenance (anti-scam report). Only presents snapshot.provenance
+ * (src/rog_monitor/provenance.py): each field with its value, its source and its confidence
+ * (reported by the hardware / kernel-OS estimate / not exposed). Does not read hardware.
+ * Texts: same table as src/rog_monitor/provenance_view.py (prov.*). */
 (function (root) {
   'use strict';
 
@@ -152,7 +152,7 @@
         '</dd></div>').join('') + '</dl>').join('');
   }
 
-  /* ---- Modal (mismo patrón que gpu-info.js) ---- */
+  /* ---- Modal (same pattern as gpu-info.js) ---- */
   let initialized = false, modal = null, latest = null, returnFocus = null;
   function refresh() {
     if (!modal) return;

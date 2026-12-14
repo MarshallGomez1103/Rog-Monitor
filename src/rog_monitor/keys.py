@@ -12,7 +12,7 @@ except ImportError:  # non-POSIX fallback
     termios = None
 
 try:
-    import msvcrt  # Windows: consola sin termios
+    import msvcrt  # Windows: console without termios
 except ImportError:
     msvcrt = None
 
@@ -61,13 +61,13 @@ def _parse(buf: bytes) -> tuple[list[str], bytes]:
     return keys, b""
 
 
-_WIN_SPECIAL = ("\x00", "\xe0")  # prefijo de flechas/F1-F12 en msvcrt.getwch()
+_WIN_SPECIAL = ("\x00", "\xe0")  # prefix of arrows/F1-F12 in msvcrt.getwch()
 
 
 def _win_bytes(chars: str) -> bytes:
-    """Caracteres leídos con msvcrt -> bytes para _parse(). Las teclas especiales
-    (prefijo \\x00 o \\xe0 + código) se descartan enteras; Ctrl-C sale como
-    KeyboardInterrupt igual que en POSIX; lo no ASCII se ignora."""
+    """Characters read with msvcrt -> bytes for _parse(). Special keys
+    (prefix \\x00 or \\xe0 + code) are dropped whole; Ctrl-C comes out as
+    KeyboardInterrupt just like on POSIX; non-ASCII input is ignored."""
     out = bytearray()
     i = 0
     while i < len(chars):
@@ -88,11 +88,11 @@ class KeyReader:
         self.fd = fd  # None -> stdin; se resuelve en __enter__
         self._saved = None
         self._queue: list[str] = []
-        self._win = False  # True: lectura por msvcrt (Windows)
+        self._win = False  # True: reading through msvcrt (Windows)
 
     def __enter__(self):
         if msvcrt is not None and termios is None:
-            # Windows: msvcrt lee la consola sin eco ni Enter; no hay modo que restaurar
+            # Windows: msvcrt reads the console without echo or Enter; there is no mode to restore
             self._win = sys.stdin is not None and sys.stdin.isatty()
             self.fd = None
             return self
@@ -122,11 +122,11 @@ class KeyReader:
             if not select.select([self.fd], [], [], timeout)[0]:
                 return b""
             return os.read(self.fd, 1024)
-        except (OSError, ValueError):  # fd cerrado o inválido (TUI-11): sin tecla
+        except (OSError, ValueError):  # closed or invalid fd (TUI-11): no key
             return b""
 
     def _win_read(self, timeout: float) -> bytes:
-        """Espera hasta `timeout` s a que haya teclas y las lee todas (sin bloquear)."""
+        """Waits up to `timeout` s for keys and reads them all (without blocking)."""
         end = time.monotonic() + timeout
         while not msvcrt.kbhit():
             left = end - time.monotonic()
@@ -142,7 +142,7 @@ class KeyReader:
         if self._win:
             if not self._queue:
                 keys, rest = _parse(self._win_read(timeout))
-                if rest:  # ESC solitario o secuencia VT partida: un instante más
+                if rest:  # lone ESC or split VT sequence: wait a moment longer
                     more = self._win_read(0.05)
                     more_keys, rest = _parse(rest + more)
                     keys += more_keys

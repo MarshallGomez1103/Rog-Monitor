@@ -432,9 +432,9 @@ class AmdHwmonTests(unittest.TestCase):
     def test_sin_sensores_temp_none(self):
         self.assertIsNone(self.reader()._read_amd()["temp"])
 
-    def test_ruta_de_class_hwmon_lee_el_dispositivo_pci(self):
-        # Como en el sysfs real: /sys/class/hwmon/hwmonN es un enlace y el chip trae
-        # hwmonN/device -> tarjeta PCI. gpu_busy_percent y la VRAM viven en la tarjeta.
+    def test_class_hwmon_path_reads_the_pci_device(self):
+        # As in real sysfs: /sys/class/hwmon/hwmonN is a link and the chip has
+        # hwmonN/device -> PCI card. gpu_busy_percent and the VRAM live on the card.
         root = Path(self._tmp.name)
         pci = root / "pci/0000:03:00.0"
         real_hw = pci / "hwmon/hwmon5"
@@ -452,7 +452,7 @@ class AmdHwmonTests(unittest.TestCase):
         self.assertEqual((out["util"], out["vram_used"], out["vram_total"]), (37, 2048, 8192))
         self.assertEqual(out["name"], "Radeon RX 7600S")
 
-    def test_igpu_y_dgpu_amd_elige_la_de_mas_vram(self):
+    def test_amd_igpu_and_dgpu_picks_the_one_with_more_vram(self):
         root = Path(self._tmp.name)
         chips = []
         for name, vram in (("igpu", 512), ("dgpu", 8192)):

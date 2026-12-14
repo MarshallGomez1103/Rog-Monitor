@@ -1,11 +1,11 @@
-/* Uso de espacio en disco (vista tipo WizTree), solo lectura.
- * Se abre desde el panel de Discos. El análisis empieza SOLO al pulsar el botón y elegir
- * carpeta (por defecto: home); corre en un proceso aparte (main → rog_monitor.disk_usage),
- * así el stream de telemetría no espera. Mapa "squarified" (rectángulos, esquinas rectas,
- * separación de 1 px, rellenos neutros por profundidad), clic/Enter para entrar, migas para
- * subir, lista de los archivos más grandes de la carpeta actual y totales por extensión,
- * ambas de 10 en 10. Esta vista NUNCA borra archivos.
- * Funciones puras (squarify, layoutTreemap, fmtBytes, …) exportadas para node:test. */
+/* Disk space usage (WizTree-style view), read-only.
+ * Opened from the Disks panel. The scan starts ONLY when the button is pressed and a
+ * folder is chosen (default: home); it runs in a separate process (main → rog_monitor.disk_usage),
+ * so the telemetry stream does not wait. "Squarified" map (rectangles, square corners,
+ * 1 px gaps, neutral fills by depth), click/Enter to go in, breadcrumbs to
+ * go up, a list of the largest files in the current folder and totals by extension,
+ * both 10 at a time. This view NEVER deletes files.
+ * Pure functions (squarify, layoutTreemap, fmtBytes, …) exported for node:test. */
 (function (root) {
   'use strict';
   const LANGS = ['es', 'en', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
@@ -59,7 +59,7 @@
     return base.replace(/\{(\w+)\}/g, (m, name) => (vars && vars[name] != null ? String(vars[name]) : m));
   }
 
-  /* ------------------------------------------------------------ funciones puras */
+  /* ------------------------------------------------------------ pure functions */
   const UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
   function fmtBytes(n) {
     let v = Number(n);
@@ -75,7 +75,7 @@
     return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
 
-  // Peor relación de aspecto de una fila (Bruls, Huizing, van Wijk 2000).
+  // Worst aspect ratio of a row (Bruls, Huizing, van Wijk 2000).
   function worst(row, sum, side) {
     if (!row.length || sum <= 0) return Infinity;
     let max = -Infinity; let min = Infinity;
@@ -84,8 +84,8 @@
     return Math.max((w2 * max) / s2, s2 / (w2 * min));
   }
 
-  // Treemap "squarified": valores → rectángulos que llenan rect, en el orden de entrada
-  // (índice i del valor). Los valores <= 0 o no numéricos no producen rectángulo.
+  // "Squarified" treemap: values → rectangles that fill rect, in input order
+  // (index i of the value). Values <= 0 or non-numeric values produce no rectangle.
   function squarify(values, rect) {
     const { x = 0, y = 0, w = 0, h = 0 } = rect || {};
     const items = [];
@@ -112,7 +112,7 @@
           yy += hh;
         });
         cx += colW; cw -= colW;
-      } else { // fila arriba
+      } else { // row on top
         const rowH = last ? ch : rowSum / cw;
         let xx = cx;
         row.forEach((it, k) => {
@@ -139,10 +139,10 @@
     return out;
   }
 
-  // Treemap anidado de un nodo: lista plana de bloques {node, path, depth, x, y, w, h, header}.
-  // path = índices dentro de children desde el nodo raíz de la vista. Cada bloque deja `gap`
-  // px a la derecha y abajo (líneas finas entre vecinos). Las carpetas con sitio reservan una
-  // franja de `header` px para su nombre y dibujan dentro a sus hijos hasta maxDepth.
+  // Nested treemap of a node: flat list of blocks {node, path, depth, x, y, w, h, header}.
+  // path = indices inside children from the view's root node. Each block leaves `gap`
+  // px on the right and below (thin lines between neighbours). Folders with room reserve a
+  // strip of `header` px for their name and draw their children inside, down to maxDepth.
   function layoutTreemap(node, rect, opts = {}) {
     const gap = opts.gap ?? 1;
     const header = opts.header ?? 16;
@@ -152,7 +152,7 @@
     const maxRects = opts.maxRects ?? 1500;
     const out = [];
     const queue = [{ node, rect, depth: 1, path: [] }];
-    // en anchura: si se agota maxRects se pierden primero los niveles más profundos
+    // breadth-first: if maxRects runs out, the deepest levels are lost first
     while (queue.length) {
       const { node: parent, rect: r, depth, path } = queue.shift();
       const kids = Array.isArray(parent && parent.children) ? parent.children : [];
@@ -185,21 +185,21 @@
     return n;
   }
 
-  // Ruta absoluta de un nodo a partir de la raíz del escaneo y la cadena de nombres.
+  // Absolute path of a node from the scan root and the chain of names.
   function joinPath(rootPath, names) {
     let p = String(rootPath || '');
     for (const name of names) p = p === '/' ? '/' + name : p + '/' + name;
     return p;
   }
 
-  // Archivos del top-50 que están dentro de `dir` (ya vienen ordenados de mayor a menor).
+  // Top-50 files that are inside `dir` (they already come sorted from largest to smallest).
   function filesUnder(topFiles, dir) {
     const prefix = dir === '/' ? '/' : dir + '/';
     return (topFiles || []).filter((f) => f && typeof f.path === 'string' && f.path.startsWith(prefix));
   }
 
-  // Paginador local mínimo (window.RogPagedList vive en otra rama): muestra `shown` filas
-  // y ofrece "Mostrar N más" con N = min(step, restantes).
+  // Minimal local pager (window.RogPagedList lives on another branch): shows `shown` rows
+  // and offers "Show N more" with N = min(step, remaining).
   function pageInfo(total, shown, step = 10) {
     const visible = Math.max(0, Math.min(total, shown));
     return { visible, remaining: total - visible, next: Math.min(step, total - visible) };
@@ -261,7 +261,7 @@
       if (state.phase === 'done' && state.view.length) { e.preventDefault(); goTo(state.view.length - 1); }
       return;
     }
-    if (e.key === 'Tab') { // foco atrapado dentro del modal
+    if (e.key === 'Tab') { // focus trapped inside the modal
       const focusables = [...modal.querySelectorAll('button:not([disabled]), [tabindex="0"]')].filter((n) => n.offsetParent !== null || n === document.activeElement);
       if (!focusables.length) return;
       const first = focusables[0]; const last = focusables[focusables.length - 1];
@@ -315,7 +315,7 @@
     if (mounts) add(text('mounts', { n: fmtCount(mounts) }));
     body.appendChild(notes);
 
-    // migas de pan
+    // breadcrumbs
     const names = [];
     let n = res.tree;
     const crumbs = el('nav', { class: 'du-crumbs', 'aria-label': text('path') });
@@ -376,7 +376,7 @@
       const tip = `${node.kind === 'other' ? blockLabel(node) + ' — ' + fullPath : fullPath}\n${fmtBytes(node.size)} · ${pct} %`
         + (node.truncated || node.collapsed ? '\n' + text('not_detailed') : '');
       const drillable = node.kind === 'dir' && Array.isArray(node.children) && node.children.length > 0;
-      // nivel 1: botones (Tab + Enter); niveles internos: solo ratón (el teclado entra por su padre)
+      // level 1: buttons (Tab + Enter); inner levels: mouse only (the keyboard goes in through the parent)
       const tag = b.depth === 1 ? 'button' : 'div';
       const blk = el(tag, {
         class: `du-blk du-${node.kind} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''}`,
@@ -436,7 +436,7 @@
         pages[key] += 10;
         const focusIndex = info.visible;
         render();
-        // el foco sigue en la primera fila nueva o en el nuevo botón
+        // focus stays on the first new row or on the new button
         const lists = modal.querySelectorAll('.du-list');
         const target = lists[key === 'files' ? 0 : lists.length - 1];
         const next = target && target.children[focusIndex] && target.children[focusIndex].querySelector('.du-name');
@@ -534,7 +534,7 @@
     if (f) f.focus();
   }
 
-  // Cerrar no deja un escaneo corriendo en segundo plano: se cancela.
+  // Closing does not leave a scan running in the background: it is cancelled.
   function close() {
     if (!modal || modal.classList.contains('hidden')) return;
     if (state.phase === 'scanning') cancelScan();

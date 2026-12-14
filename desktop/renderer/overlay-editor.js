@@ -1,9 +1,9 @@
 /* ROG Monitor — editor y acceso rápido del overlay (S11 / ADR-0007).
- * Solo cablea el DOM: botón OVERLAY de la barra (1 clic, Ctrl+Shift+O), modal de ajustes,
- * tamaño S/M/L/XL y métricas elegibles una a una (S11b), piel, orden de filas (botones subir/bajar,
- * accesibles con teclado), desplazamiento libre acotado al monitor, vista previa en vivo (los mismos
- * nodos que el overlay, overlay-view.js), modo compatibilidad (XWayland, pide reiniciar) y modo juego
- * (MangoHud). La lógica vive en overlay-metrics.js / overlay-prefs.js (renderer) y
+ * Only wires the DOM: OVERLAY button in the bar (1 click, Ctrl+Shift+O), settings modal,
+ * size S/M/L/XL and metrics chosen one by one (S11b), skin, row order (up/down buttons,
+ * keyboard accessible), free offset bounded to the monitor, live preview (the same
+ * nodes as the overlay, overlay-view.js), compatibility mode (XWayland, asks for a restart) and game mode
+ * (MangoHud). The logic lives in overlay-metrics.js / overlay-prefs.js (renderer) and
  * overlay-window.js / mangohud-block.js (main).
  * Se carga después de app.js: usa sus globales $, t, toast, rogChoiceDialog y closeControlMenus. */
 (function () {
@@ -14,12 +14,12 @@
   const VIEW = window.RogOverlayView;
   const overlayPrefs = OV.parse(localStorage.getItem('overlayPrefs'));
   let overlayReturnFocus = null;
-  let offsetRange = null;      // límites del desplazamiento que calcula main (list-displays)
-  let previewUnsub = null;     // escucha de stats solo con el modal abierto (sin IPC extra)
+  let offsetRange = null;      // offset limits computed by main (list-displays)
+  let previewUnsub = null;     // stats listener only while the modal is open (no extra IPC)
 
-  /* ---- vista previa: la misma tarjeta que el overlay, con las muestras que ya recibe la ventana ---- */
+  /* ---- preview: the same card as the overlay, with the samples the window already receives ---- */
   function currentStats() {
-    // lastStats es el global de app.js (última muestra); sin muestras aún -> datos de ejemplo
+    // lastStats is app.js's global (latest sample); no samples yet -> sample data
     return typeof lastStats !== 'undefined' && lastStats ? lastStats : null;
   }
 
@@ -115,9 +115,9 @@
     return b;
   }
 
-  // Botones S/M/L/XL, piel y una casilla por métrica, agrupadas por fila con la etiqueta de color
-  // del overlay, en el orden elegido y con subir/bajar al final. Se rehacen al abrir el modal (idioma
-  // actual) y al reordenar; los cambios llegan por delegación.
+  // S/M/L/XL buttons, skin and one checkbox per metric, grouped by row with the overlay's colour
+  // label, in the chosen order and with up/down at the end. Rebuilt when the modal opens (current
+  // language) and on reorder; changes arrive by delegation.
   function buildOverlayControls() {
     $('ov-scale').replaceChildren(...OM.scaleOptions().map((o) => segButton('scale', o.id, o.id, t('overlay.size_tip', { pct: o.pct }))));
     paintScale();
@@ -234,7 +234,7 @@
   const overlayField = (id, apply) => $(id).addEventListener('change', (e) => patchOverlay(apply(e.target)));
   overlayField('overlay-display', (el) => ({ monitor: Number(el.value), displayId: null }));
   overlayField('overlay-corner', (el) => ({ corner: el.value }));
-  // desplazamiento libre: se acota a lo que cabe en el monitor y el campo muestra el valor real
+  // free offset: bounded to what fits on the monitor and the field shows the real value
   const offsetField = (id, key, axis) => overlayField(id, (el) => {
     const v = OV.clampOffset(el.value, offsetRange, axis);
     el.value = v;
@@ -247,7 +247,7 @@
     $('overlay-offset-y').value = 0;
     patchOverlay({ offsetX: 0, offsetY: 0 });
   });
-  // tamaño y piel: se aplican en vivo (la ventana del overlay se reajusta a su tarjeta)
+  // size and skin: applied live (the overlay window refits to its card)
   $('ov-scale').addEventListener('click', (e) => {
     const b = e.target.closest('[data-scale]');
     if (b) { patchOverlay({ scale: b.dataset.scale }); paintScale(); }
@@ -256,7 +256,7 @@
     const b = e.target.closest('[data-skin]');
     if (b) { patchOverlay({ skin: b.dataset.skin }); paintSkin(); }
   });
-  // orden: subir/bajar; el foco se queda en el botón pulsado (o en el otro si llegó al borde)
+  // order: up/down; focus stays on the pressed button (or on the other one if it reached the edge)
   $('ov-metrics').addEventListener('click', (e) => {
     const b = e.target.closest('[data-move]');
     if (!b || b.disabled) return;

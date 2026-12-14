@@ -176,8 +176,8 @@
     });
   }
 
-  /* ---- Veredicto por run y sub-pruebas de CPU por tipo (mismas claves y textos que
-     src/rog_monitor/bench_view.py LABELS; tests/test_bench_view.py comprueba la paridad) ---- */
+  /* ---- Per-run verdict and CPU sub-tests by type (same keys and texts as
+     src/rog_monitor/bench_view.py LABELS; tests/test_bench_view.py checks the parity) ---- */
   if (window.i18n && typeof window.i18n.register === 'function') {
     window.i18n.register({
       'bench.v.title': { es: 'Veredicto', en: 'Verdict', fr: 'Verdict', it: 'Verdetto', pt: 'Veredito', zh: '结论', ja: '判定', ko: '판정' },
@@ -607,9 +607,9 @@
   }
 
   /* ============================================================
-     Veredicto (STABLE / THROTTLING / HEADROOM) y sub-pruebas de CPU
-     El veredicto lo calcula benchmarks.compute_verdict (Python, testeado);
-     aquí solo se presenta. Neutro salvo THROTTLING (ámbar; rojo si es crítico).
+     Verdict (STABLE / THROTTLING / HEADROOM) and CPU sub-tests
+     The verdict is computed by benchmarks.compute_verdict (Python, tested);
+     here it is only presented. Neutral except THROTTLING (amber; red if critical).
      ============================================================ */
   const VERDICT_KEYS = { stable: 'stable', throttling: 'throttling', headroom: 'headroom' };
   const GHZ_PARAMS = { clock_low: ['value', 'max'] };
@@ -659,7 +659,7 @@
     return `${fmtNum(Math.round(v), 0)} ${unit || ''}`.trim();
   }
 
-  /* Tabla grupo (P / E / todos) × tipo (entero / flotante / bulk), valores por hilo. */
+  /* Table group (P / E / all) × type (integer / float / bulk), values per thread. */
   function splitBlock(item) {
     const sp = item && item.cpu_split;
     if (!sp || !Array.isArray(sp.groups) || !sp.groups.length) return '';

@@ -1,8 +1,8 @@
-/* Profundidad de discos (presentación pura): temperatura de todos los discos, TRIM y la
- * última autoprueba SMART. Los datos vienen del backend (sys.disk_io[].temp_info, sys.trim,
- * smart_cached.self_test) o de una lectura SMART fresca (rog_self_test). Lanzar una
- * autoprueba exige root y la app NO lo hace (solo se muestra el comando para hacerlo a mano).
- * Textos: misma tabla que src/rog_monitor/provenance_view.py (disk.*). */
+/* Disk depth (pure presentation): temperature of every disk, TRIM and the
+ * last SMART self-test. The data comes from the backend (sys.disk_io[].temp_info, sys.trim,
+ * smart_cached.self_test) or from a fresh SMART read (rog_self_test). Starting a
+ * self-test needs root and the app does NOT do it (it only shows the command to run by hand).
+ * Texts: same table as src/rog_monitor/provenance_view.py (disk.*). */
 (function (root) {
   'use strict';
 
@@ -52,11 +52,11 @@
     if (s < 86400) return text('prov.age_h', translate, { n: Math.floor(s / 3600) });
     return text('prov.age_d', translate, { n: Math.floor(s / 86400) });
   }
-  // prov.age_* vive en sysinfo-view.js; si no está registrado, se usa un respaldo neutro.
+  // prov.age_* lives in sysinfo-view.js; if it is not registered, a neutral fallback is used.
   const AGE_FALLBACK = { 'prov.age_min': '{n} min', 'prov.age_h': '{n} h', 'prov.age_d': '{n} d', 'prov.ago': '{x}' };
   for (const [key, en] of Object.entries(AGE_FALLBACK)) if (!TEXT[key]) TEXT[key] = { en };
 
-  /* Temperatura de cada disco completo (montado o no) con su fuente. */
+  /* Temperature of each whole disk (mounted or not) with its source. */
   function temps(sys, translate) {
     const list = Array.isArray(sys && sys.disk_io) ? sys.disk_io : [];
     return list.filter((d) => d && typeof d === 'object' && d.temp_info && typeof d.temp_info === 'object')
@@ -73,7 +73,7 @@
       });
   }
 
-  // Los discos sin sensor van agrupados al final («no sensor: vda, vdb»), como en la TUI.
+  // Disks without a sensor are grouped at the end ("no sensor: vda, vdb"), as in the TUI.
   function tempLine(sys, translate) {
     const items = temps(sys, translate);
     if (!items.length) return '';
@@ -85,7 +85,7 @@
     return `${text('disk.temps', translate)}: ${parts.join(' · ')}`;
   }
 
-  /* TRIM periódico (fstrim.timer) + continuo (opción discard). '' sin datos. */
+  /* Periodic TRIM (fstrim.timer) + continuous (discard option). '' without data. */
   function trimLine(trim, translate) {
     if (!trim || typeof trim !== 'object') return '';
     const timer = trim.timer && typeof trim.timer === 'object' ? trim.timer : {};
@@ -109,8 +109,8 @@
     return `${text('disk.trim', translate)}: ${parts.join(' · ')}`;
   }
 
-  /* Última autoprueba: {text, passed}. currentHours = horas de uso de la misma lectura
-   * (para «hace N h encendido» cuando la entrada no trae hours_ago). */
+  /* Last self-test: {text, passed}. currentHours = power-on hours from the same read
+   * (for "N powered-on h ago" when the entry has no hours_ago). */
   function selfTest(st, translate, currentHours) {
     if (!st || typeof st !== 'object') return { text: text('disk.selftest_unknown', translate), passed: null };
     if (st.in_progress) {

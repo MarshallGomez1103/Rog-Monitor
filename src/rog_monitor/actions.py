@@ -20,7 +20,7 @@ def _run(cmd: list[str], timeout: float = 5.0) -> tuple[bool, str]:
 
 
 def next_profile(current: str | None) -> str:
-    """Perfil que sigue a `current` en el ciclo de la tecla p."""
+    """Profile that follows `current` in the p-key cycle."""
     try:
         idx = PROFILE_CYCLE.index(current or "balanced")
     except ValueError:

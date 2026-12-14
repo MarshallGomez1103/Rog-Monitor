@@ -1,11 +1,11 @@
-"""Profundidad de discos sin root: temperatura de TODOS los discos, TRIM y autopruebas SMART.
+"""Disk depth without root: temperature of EVERY disk, TRIM and SMART self-tests.
 
-- Temperatura: NVMe por hwmon (controlador), SATA por el módulo drivetemp (hwmon bajo el
-  dispositivo SCSI) y, si no hay sensor, la temperatura de la caché SMART con su edad.
-- TRIM: `systemctl show fstrim.timer` (sin root) para el último/próximo TRIM periódico y la
-  opción de montaje `discard` para el TRIM continuo. Cacheado 10 min.
-- Autoprueba SMART: se normaliza lo que la app de escritorio guardó en la caché SMART
-  (desktop/smart.js selfTest); lanzar una autoprueba exige root y NO se hace aquí.
+- Temperature: NVMe through hwmon (controller), SATA through the drivetemp module (hwmon under the
+  SCSI device) and, if there is no sensor, the SMART-cache temperature with its age.
+- TRIM: `systemctl show fstrim.timer` (no root) for the last/next periodic TRIM and the
+  `discard` mount option for continuous TRIM. Cached 10 min.
+- SMART self-test: normalizes what the desktop app saved in the SMART cache
+  (desktop/smart.js selfTest); starting a self-test needs root and is NOT done here.
 """
 
 import glob
@@ -15,8 +15,8 @@ import shutil
 import subprocess
 import time
 
-TRIM_TTL_S = 600         # TRIM como mucho cada 10 minutos (systemctl + /proc/mounts)
-HWMON_RESCAN_S = 60      # rutas hwmon por disco: se redescubren cada minuto (hotplug)
+TRIM_TTL_S = 600         # TRIM at most every 10 minutes (systemctl + /proc/mounts)
+HWMON_RESCAN_S = 60      # per-disk hwmon paths: rediscovered every minute (hotplug)
 _MAX_TOOL_OUTPUT = 65536
 _MAX_STR = 80
 
@@ -27,8 +27,8 @@ TRIM_SOURCE = ("systemctl show fstrim.timer -p LastTriggerUSec -p NextElapseUSec
 
 
 def run_tool(argv: list[str], timeout: float = 3.0) -> str | None:
-    """stdout de una herramienta del sistema (sin shell, sin stdin, LC_ALL=C) o None si
-    falta, falla, tarda demasiado o devuelve código distinto de 0."""
+    """stdout of a system tool (no shell, no stdin, LC_ALL=C), or None if it is
+    missing, fails, takes too long or returns a non-zero code."""
     if not shutil.which(argv[0]):
         return None
     try:
@@ -50,15 +50,15 @@ def _short(v):
 
 
 # ---------------------------------------------------------------------------
-# Autoprueba SMART (caché escrita por desktop/smart.js)
+# SMART self-test (cache written by desktop/smart.js)
 # ---------------------------------------------------------------------------
 def normalize_self_test(raw, power_on_hours=None) -> dict | None:
-    """Valida la clave `self_test` de una entrada de la caché SMART.
+    """Validates the `self_test` key of a SMART cache entry.
 
-    None = el JSON de smartctl no traía registro de autopruebas (desconocido, p. ej. caché
-    vieja o smartctl sin soporte). {"count": 0, "last": None} = registro vacío (ninguna).
-    hours_ago son horas ENCENDIDO desde la prueba (no horas de reloj: el disco no cuenta
-    el tiempo apagado), calculadas con las horas actuales de la misma lectura."""
+    None = the smartctl JSON had no self-test log (unknown, e.g. an old cache
+    or smartctl without support). {"count": 0, "last": None} = empty log (none).
+    hours_ago are POWER-ON hours since the test (not wall-clock hours: the disk does not count
+    the time it is off), computed with the current hours of the same read."""
     if not isinstance(raw, dict):
         return None
     count = raw.get("count")
@@ -86,7 +86,7 @@ def normalize_self_test(raw, power_on_hours=None) -> dict | None:
 
 
 # ---------------------------------------------------------------------------
-# Temperatura por disco
+# Per-disk temperature
 # ---------------------------------------------------------------------------
 def _read_milli(path: str) -> float | None:
     try:
@@ -95,12 +95,12 @@ def _read_milli(path: str) -> float | None:
     except (OSError, ValueError):
         return None
     c = raw / 1000
-    return c if -40 <= c <= 150 else None  # fuera de rango = sensor roto, no un dato
+    return c if -40 <= c <= 150 else None  # out of range = broken sensor, not a reading
 
 
 def _hwmon_for(dev: str, sys_root: str) -> tuple[str, str] | None:
-    """(ruta temp1_input, nombre del chip) bajo el dispositivo del disco, o None.
-    NVMe: block/nvme0n1/device (controlador) /hwmonN. SATA con drivetemp:
+    """(temp1_input path, chip name) under the disk's device, or None.
+    NVMe: block/nvme0n1/device (controller) /hwmonN. SATA with drivetemp:
     block/sda/device (SCSI) /hwmon/hwmonN."""
     base = f"{sys_root}/block/{dev}/device"
     for pattern in (f"{base}/hwmon*/temp1_input", f"{base}/hwmon/hwmon*/temp1_input"):
@@ -115,8 +115,8 @@ def _hwmon_for(dev: str, sys_root: str) -> tuple[str, str] | None:
 
 
 class DiskTemps:
-    """Temperatura de cada disco completo con su fuente. Las rutas hwmon se cachean
-    HWMON_RESCAN_S; el valor se lee en cada llamada (un archivo pequeño por disco)."""
+    """Temperature of each whole disk with its source. The hwmon paths are cached
+    HWMON_RESCAN_S; the value is read on every call (one small file per disk)."""
 
     def __init__(self, sys_root: str = "/sys", clock=time.monotonic):
         self.sys = sys_root
@@ -134,7 +134,7 @@ class DiskTemps:
 
     def info(self, dev: str, ctrl_temps: dict | None = None, smart_cached: dict | None = None) -> dict:
         """{c, source, path, age_s}. source: "hwmon" (NVMe), "drivetemp" (SATA),
-        "smart_cache" (último SMART leído por la app, con su edad) o None (sin dato)."""
+        "smart_cache" (last SMART read by the app, with its age) or None (no data)."""
         found = self._path(dev)
         if found:
             c = _read_milli(found[0])
@@ -143,7 +143,7 @@ class DiskTemps:
                 return {"c": round(c, 1), "source": source, "path": found[0], "age_s": None}
         m = re.match(r"(nvme\d+)n\d+$", dev)
         if m and ctrl_temps and ctrl_temps.get(m.group(1)) is not None:
-            # NVMe multipath: el hwmon cuelga del controlador, ya leído por hwmon.scan()
+            # NVMe multipath: the hwmon hangs off the controller, already read by hwmon.scan()
             return {"c": ctrl_temps[m.group(1)], "source": "hwmon",
                     "path": f"/sys/class/nvme/{m.group(1)}/hwmon*/temp1_input", "age_s": None}
         if isinstance(smart_cached, dict) and smart_cached.get("temp_c") is not None:
@@ -165,8 +165,8 @@ def _parse_show(text: str) -> dict[str, str]:
 
 
 def _stamp(raw: str | None) -> tuple[int | None, str | None]:
-    """(epoch, texto). `--timestamp=unix` da "@1765090801"; systemd viejo da texto
-    localizado (se conserva tal cual, sin adivinar la zona). Vacío/"n/a"/0 = nunca."""
+    """(epoch, text). `--timestamp=unix` gives "@1765090801"; old systemd gives localized
+    text (kept as is, without guessing the time zone). Empty/"n/a"/0 = never."""
     if not raw or raw in ("n/a", "0"):
         return None, None
     m = re.fullmatch(r"@(\d+)", raw)
@@ -181,7 +181,7 @@ def _has_systemd(root: str = "/") -> bool:
 
 
 def read_trim_timer(runner=run_tool, has_systemd=None) -> dict:
-    """Estado de fstrim.timer sin root. reason: None | no_systemd | not_found | error."""
+    """fstrim.timer state without root. reason: None | no_systemd | not_found | error."""
     base = {"available": False, "reason": None, "active_state": None, "unit_file_state": None,
             "last_epoch": None, "next_epoch": None, "last_raw": None, "next_raw": None,
             "source": TRIM_SOURCE}
@@ -191,7 +191,7 @@ def read_trim_timer(runner=run_tool, has_systemd=None) -> dict:
         return {**base, "reason": "no_systemd"}
     props = [arg for p in TRIM_PROPS for arg in ("-p", p)]
     out = runner(["systemctl", "show", "fstrim.timer", "--timestamp=unix", *props])
-    if out is None:  # systemd < 248 no conoce --timestamp: repetir sin él
+    if out is None:  # systemd < 248 does not know --timestamp: retry without it
         out = runner(["systemctl", "show", "fstrim.timer", *props])
     values = _parse_show(out)
     if not values:
@@ -211,7 +211,7 @@ _DISCARD = re.compile(r"(?:^|,)(discard(?:=[a-z]+)?)(?:,|$)")
 
 def continuous_trim(proc_root: str = "/proc", sys_root: str = "/sys",
                     real_fs=None, resolve=None) -> list[dict]:
-    """Montajes reales con TRIM continuo (opción discard o discard=async de btrfs)."""
+    """Real mounts with continuous TRIM (discard option or btrfs discard=async)."""
     from .sysinfo import SysReader, _block_device_for_mount, _unescape_mount
     real_fs = real_fs or SysReader.REAL_FS
     resolve = resolve or _block_device_for_mount
@@ -238,8 +238,8 @@ def continuous_trim(proc_root: str = "/proc", sys_root: str = "/sys",
 
 
 class TrimReader:
-    """TRIM periódico + continuo con TTL (TRIM_TTL_S). El reloj y el lanzador se
-    inyectan en los tests."""
+    """Periodic + continuous TRIM with a TTL (TRIM_TTL_S). The clock and the runner are
+    injected in the tests."""
 
     def __init__(self, proc_root="/proc", sys_root="/sys", runner=run_tool, has_systemd=None,
                  clock=time.monotonic, wall=time.time, ttl=TRIM_TTL_S):

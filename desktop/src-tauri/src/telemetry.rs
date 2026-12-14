@@ -1,7 +1,7 @@
-//! Parser NDJSON incremental y decodificador de telemetría schema 2 (port de
-//! desktop/backend-bridge.js `parseNdjson` y desktop/telemetry-protocol.js).
-//! Ver docs/telemetry-protocol.md: los deltas se aplican sobre el último snapshot y cualquier
-//! pérdida o línea rota invalida la secuencia hasta el siguiente snapshot periódico.
+//! Incremental NDJSON parser and schema 2 telemetry decoder (port of
+//! desktop/backend-bridge.js `parseNdjson` and desktop/telemetry-protocol.js).
+//! See docs/telemetry-protocol.md: deltas are applied on top of the last snapshot and any
+//! loss or broken line invalidates the sequence until the next periodic snapshot.
 
 use serde_json::{Map, Value};
 
@@ -9,7 +9,7 @@ pub const DEFAULT_MAX_BUFFER: usize = 1024 * 1024;
 const MAX_SERIES: usize = 128;
 const MAX_POINTS: usize = 86_400;
 
-/// Una línea del stream: Some(objeto) válido o None (línea rota/no objeto/desbordada).
+/// One line of the stream: Some(object) if valid, or None (broken line / not an object / overflow).
 pub type Frame = Option<Map<String, Value>>;
 
 #[derive(Default)]
@@ -30,8 +30,8 @@ impl NdjsonParser {
         NdjsonParser { buffer: Vec::new(), discarding: false, max_buffer }
     }
 
-    /// Alimenta bytes crudos (un carácter UTF-8 puede partirse entre trozos: se trabaja en bytes
-    /// y solo se decodifica cada línea completa).
+    /// Feeds raw bytes (a UTF-8 character may be split across chunks: it works on bytes
+    /// and only decodes each complete line).
     pub fn feed(&mut self, mut data: &[u8]) -> Parsed {
         let mut out = Parsed { frames: Vec::new(), bad: Vec::new(), overflow: false };
         if self.discarding {
@@ -125,11 +125,11 @@ pub struct TelemetryDecoder {
 }
 
 pub enum Accept {
-    /// Snapshot schema 1 completo, listo para la UI.
+    /// Full schema 1 snapshot, ready for the UI.
     Stats(Map<String, Value>),
-    /// Mensaje conocido pero inválido (la secuencia queda invalidada).
+    /// Known but invalid message (the sequence is invalidated).
     Invalid,
-    /// Versión/tipo desconocido: se ignora.
+    /// Unknown version/type: ignored.
     Ignored,
 }
 
@@ -287,13 +287,13 @@ mod tests {
         assert_eq!(s["series"]["cpu_temp"], json!([2, 3, 4]));
         assert_eq!(s["series"]["gpu_temp"], json!([null]));
         assert_eq!(s["cpu"]["usage"], 2);
-        // seq saltado -> inválido y sin publicar hasta el siguiente snapshot
+        // skipped seq -> invalid and nothing published until the next snapshot
         let gap = json!({"schema":2,"type":"delta","stream":"s","seq":3,
             "data":{"schema":1},"series":{}});
         assert!(matches!(d.accept(obj(gap)), Accept::Invalid));
         let next = json!({"schema":2,"type":"delta","stream":"s","seq":4,"data":{"schema":1},"series":{}});
         assert!(matches!(d.accept(obj(next)), Accept::Invalid));
-        // tipo desconocido se ignora; schema 1 pasa tal cual
+        // an unknown type is ignored; schema 1 passes through as is
         assert!(matches!(d.accept(obj(json!({"schema":3}))), Accept::Ignored));
         assert!(matches!(d.accept(obj(json!({"schema":1,"x":1}))), Accept::Stats(_)));
     }

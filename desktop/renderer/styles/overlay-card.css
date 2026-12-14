@@ -1,10 +1,10 @@
-/* ROG Monitor — tarjeta del overlay (S11b + pieles). La usan la ventana del overlay (overlay.html) y
-   la vista previa del editor (index.html), con los mismos nodos (overlay-view.js). Todo va bajo .ovc
-   y con variables propias (--ovc-*) para no chocar con los temas de la app.
-   Estilo MangoHud de alto contraste: valores blanco puro en negrita y monoespaciados, etiqueta de
-   color fijo por fila (overlay-metrics.js; contraste >= 4.5:1 comprobado en test y en
-   scripts/contrast-check.mjs), esquinas cuadradas, sin degradados ni brillos. Todo escala con
-   --scale (S/M/L/XL = 1/1.25/1.5/2). Las pieles solo cambian disposición, fondo y tamaño. */
+/* ROG Monitor — overlay card (S11b + skins). Used by the overlay window (overlay.html) and
+   the editor preview (index.html), with the same nodes (overlay-view.js). Everything sits under .ovc
+   and uses its own variables (--ovc-*) so it does not clash with the app themes.
+   High-contrast MangoHud style: bold, monospaced pure-white values, a fixed-colour
+   label per row (overlay-metrics.js; contrast >= 4.5:1 checked in the test and in
+   scripts/contrast-check.mjs), square corners, no gradients or glow. Everything scales with
+   --scale (S/M/L/XL = 1/1.25/1.5/2). Skins only change layout, background and size. */
 
 .ovc {
   --ovc-bg: rgba(0, 0, 0, 0.85);
@@ -38,7 +38,7 @@
   margin-bottom: calc(2px * var(--scale, 1.25));
 }
 
-/* una fila por componente (vertical, como MangoHud) */
+/* one row per component (vertical, like MangoHud) */
 .ovc .row {
   display: flex;
   align-items: baseline;
@@ -81,15 +81,15 @@
   white-space: nowrap;
 }
 
-/* ---- piel «Sin fondo»: sin panel ni borde; cada glifo lleva un contorno negro de 1 px (4 sombras
-   duras + una suave) para leerse sobre cualquier escena. ---- */
+/* ---- "No background" skin: no panel or border; each glyph has a 1 px black outline (4 hard
+   shadows + a soft one) so it reads over any scene. ---- */
 .ovc.skin-plain {
   --ovc-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000, 0 0 3px #000;
   background: transparent;
   border-color: transparent;
 }
 
-/* ---- piel «Fila compacta»: todo en una línea, números más pequeños, mismo panel ---- */
+/* ---- "Compact row" skin: everything on one line, smaller numbers, same panel ---- */
 .ovc.skin-compact {
   display: inline-flex;
   align-items: baseline;

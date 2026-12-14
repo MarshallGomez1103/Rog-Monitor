@@ -1255,8 +1255,8 @@ html:not([data-edit-mode="on"]) .block {
 /* ---------- filtros de eventos: separador entre ejes (fuente | severidad) ---------- */
 .event-chip-sep { width: 1px; align-self: stretch; margin: 0 4px; background: var(--hair); }
 
-/* Veredicto por run (benchmarks.compute_verdict) y tabla de sub-pruebas de CPU.
-   Neutro por defecto; solo THROTTLING usa --hot (ámbar) o --crit (rojo). */
+/* Per-run verdict (benchmarks.compute_verdict) and the CPU sub-test table.
+   Neutral by default; only THROTTLING uses --hot (amber) or --crit (red). */
 .benchd-verdict {
   border: 1px solid var(--hair);
   border-radius: var(--radius);
@@ -1286,7 +1286,7 @@ html:not([data-edit-mode="on"]) .block {
 .benchd-verdict.is-warn .benchd-verdict-v { color: var(--hot); }
 .benchd-verdict.is-crit { border-color: var(--crit); }
 .benchd-verdict.is-crit .benchd-verdict-v { color: var(--crit); }
-/* la 5.ª columna de .benchd-table resalta p95; en el split es un tipo más: neutra */
+/* the 5th column of .benchd-table highlights p95; in the split it is one more type: neutral */
 .benchd-split td:nth-child(5) { color: var(--ink); text-shadow: none; }
 .benchd-split thead th:nth-child(5) { color: var(--dim); text-shadow: none; }
 .benchd-split td { font-family: var(--mono); }

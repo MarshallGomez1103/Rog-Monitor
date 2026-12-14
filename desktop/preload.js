@@ -103,7 +103,7 @@ contextBridge.exposeInMainWorld('rog', {
   setBatteryLimit: (limit) => ipcRenderer.invoke('set-battery-limit', limit),
   // --- SMART bajo demanda (pkexec smartctl -j -a <device>) ---
   readSmart: (device) => ipcRenderer.invoke('readSmart', device),
-  // --- uso de espacio en disco (vista tipo WizTree, solo lectura, bajo demanda) ---
+  // --- disk space usage (WizTree-like view, read-only, on demand) ---
   diskUsagePickFolder: () => ipcRenderer.invoke('disk-usage-pick-folder'),
   diskUsageStart: (path) => ipcRenderer.invoke('disk-usage-start', { path }),
   diskUsageCancel: () => ipcRenderer.invoke('disk-usage-cancel'),

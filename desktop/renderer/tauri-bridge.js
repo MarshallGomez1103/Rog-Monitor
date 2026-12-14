@@ -1,5 +1,5 @@
-// Puente para el shell Tauri: define window.rog con la MISMA API que preload.js (Electron),
-// así el renderer no cambia. En Electron window.rog ya existe (contextBridge) y esto no hace nada.
+// Bridge for the Tauri shell: defines window.rog with the SAME API as preload.js (Electron),
+// so the renderer does not change. In Electron window.rog already exists (contextBridge) and this does nothing.
 (function () {
   'use strict';
   const T = window.__TAURI__;
@@ -8,7 +8,7 @@
   const call = (channel, ...args) => T.core.invoke('rog_call', { channel, args });
   const me = T.webviewWindow.getCurrentWebviewWindow();
 
-  // Suscripción a un evento dirigido a ESTA ventana; devuelve la baja (como preload.js).
+  // Subscription to an event aimed at THIS window; returns the unsubscribe (like preload.js).
   const subscribe = (channel, withPayload = true) => (callback) => {
     let off = null;
     let gone = false;
@@ -43,7 +43,7 @@
     zoomTo: (level) => setZoom(level),
   };
 
-  // El resto son invoke(canal, ...args) 1:1.
+  // The rest are invoke(channel, ...args) 1:1.
   const plain = {
     getGpuApis: 'get-gpu-apis', closeChoice: 'close-choice', setProfile: 'set-profile',
     setGpuMode: 'set-gpu-mode', checkUpdate: 'check-update', doUpdate: 'do-update',

@@ -1,5 +1,5 @@
-"""Linux de otros fabricantes y distros: NVMe con multipath nativo (Fedora), discos
-SATA con drivetemp y CPU sin coretemp/k10temp (zona térmica o SoC ARM)."""
+"""Linux from other vendors and distros: NVMe with native multipath (Fedora), SATA
+disks with drivetemp and CPUs without coretemp/k10temp (thermal zone or ARM SoC)."""
 
 import os
 import tempfile
@@ -51,9 +51,9 @@ class FakeSysfs(unittest.TestCase):
 
 
 class NvmeMapping(FakeSysfs):
-    def test_multipath_nvme0n1_cuelga_de_nvme1(self):
-        """Fedora con nvme_core.multipath=Y: el nombre del namespace no coincide
-        con el controlador y antes solo salía la temperatura de un disco."""
+    def test_multipath_nvme0n1_hangs_off_nvme1(self):
+        """Fedora with nvme_core.multipath=Y: the namespace name does not match
+        the controller, and only one disk's temperature used to show up."""
         hw = [self.nvme_hwmon("hwmon2", "nvme0", 39000), self.nvme_hwmon("hwmon3", "nvme1", 51000)]
         self.block("nvme0n1", multipath=["nvme0c1n1"])
         self.block("nvme1n1", multipath=["nvme1c0n1"])
@@ -63,19 +63,19 @@ class NvmeMapping(FakeSysfs):
         self.assertEqual(rd._temp_for("nvme0n1", temps), 51.0)
         self.assertEqual(rd._temp_for("nvme1n1", temps), 39.0)
 
-    def test_sin_multipath_usa_el_enlace_device(self):
+    def test_without_multipath_uses_the_device_link(self):
         hw = [self.nvme_hwmon("hwmon2", "nvme0", 44000)]
         self.block("nvme0n1", device_target="nvme0")
         rd = self.reader({"nvme": hw})
         self.assertEqual(rd._temp_for("nvme0n1", rd._nvme_temp_by_ctrl()), 44.0)
 
-    def test_solo_el_nombre_como_ultima_opcion(self):
+    def test_name_only_as_last_resort(self):
         hw = [self.nvme_hwmon("hwmon2", "nvme2", 47000)]
         rd = self.reader({"nvme": hw})
         self.assertEqual(rd._temp_for("nvme2n1", rd._nvme_temp_by_ctrl()), 47.0)
         self.assertIsNone(rd._temp_for("nvme5n1", rd._nvme_temp_by_ctrl()))
 
-    def test_sata_con_drivetemp(self):
+    def test_sata_with_drivetemp(self):
         dev = self.root / "hwmon" / "hwmon5"
         scsi = self.devices / "0:0:0:0"
         (scsi / "block" / "sda").mkdir(parents=True)
@@ -88,10 +88,10 @@ class NvmeMapping(FakeSysfs):
         self.assertEqual(rd._temp_for("sda", temps), 36.0)
         self.assertIsNone(rd._temp_for("sdb", temps))
 
-    def test_sensor_ilegible_no_rompe(self):
+    def test_unreadable_sensor_does_not_break(self):
         dev = self.root / "hwmon" / "hwmon6"
         write(dev / "name", "drivetemp\n")
-        write(dev / "temp1_input", "36000\n")  # sin enlace device
+        write(dev / "temp1_input", "36000\n")  # no device link
         rd = self.reader({"drivetemp": [dev]})
         self.assertEqual(rd._nvme_temp_by_ctrl(), {})
 
@@ -106,7 +106,7 @@ class CpuFallback(FakeSysfs):
                 write(dev / f"temp{i}_label", f"{label}\n")
         return dev
 
-    def test_zonas_de_respaldo(self):
+    def test_fallback_zones(self):
         for name in ("x86_pkg_temp", "cpu_thermal", "soc_thermal"):
             with self.subTest(name=name):
                 dev = self.chip(name, [(None, 58000)])
@@ -115,7 +115,7 @@ class CpuFallback(FakeSysfs):
                 self.assertEqual(out["package"], 58.0)
                 self.assertEqual(out["cores"], [58.0])
 
-    def test_coretemp_gana_al_respaldo(self):
+    def test_coretemp_wins_over_the_fallback(self):
         core = self.chip("coretemp", [("Package id 0", 70000), ("Core 0", 65000)])
         zone = self.chip("x86_pkg_temp", [(None, 10000)])
         rd = cpu.CpuReader({"coretemp": [core], "x86_pkg_temp": [zone]},
@@ -124,7 +124,7 @@ class CpuFallback(FakeSysfs):
 
 
 class RealFilesystems(unittest.TestCase):
-    def test_sistemas_de_archivos_de_otras_distros(self):
+    def test_filesystems_of_other_distros(self):
         for fs in ("btrfs", "xfs", "ext4", "bcachefs", "f2fs", "ntfs3", "fuseblk"):
             self.assertIn(fs, sysinfo.SysReader.REAL_FS, fs)
 

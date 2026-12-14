@@ -1,8 +1,8 @@
-"""«Mi sistema» (procedencia) y profundidad de discos: textos y filas para la TUI.
+"""'My system' (provenance) and disk depth: texts and rows for the TUI.
 
-Sin acceso a hardware: sólo presenta lo que trae el snapshot. Los textos (8 idiomas) son
-la misma tabla que desktop/renderer/sysinfo-view.js (prov.*) y disk-depth.js (disk.*);
-si cambias uno, cambia el otro (tests/test_provenance.py compara ambos).
+No hardware access: it only presents what the snapshot carries. The texts (8 languages) are
+the same table as desktop/renderer/sysinfo-view.js (prov.*) and disk-depth.js (disk.*);
+if you change one, change the other (tests/test_provenance.py compares both).
 """
 
 import math
@@ -11,7 +11,7 @@ import time
 LANGS = ("es", "en", "fr", "it", "pt", "zh", "ja", "ko")
 
 WORDS = {
-    # --- «Mi sistema» -------------------------------------------------------------------
+    # --- "My system" -------------------------------------------------------------------
     "prov.title": ["Mi sistema", "My system", "Mon système", "Il mio sistema", "O meu sistema", "我的系统", "マイシステム", "내 시스템"],
     "prov.menu": ["MI SISTEMA", "MY SYSTEM", "MON SYSTÈME", "IL MIO SISTEMA", "O MEU SISTEMA", "我的系统", "マイシステム", "내 시스템"],
     "prov.menu_tip": ["Procedencia del equipo: fabricante, señales de edad y horas de uso, cada una con su fuente",
@@ -89,7 +89,7 @@ WORDS = {
     "prov.note.may_be_unreported": ["0 puede significar que el firmware no lo reporta.", "0 can mean the firmware does not report it.", "0 peut signifier que le micrologiciel ne le rapporte pas.", "0 può significare che il firmware non lo riporta.", "0 pode significar que o firmware não o reporta.", "0 可能表示固件未报告。", "0 はファームウェアが報告していない可能性があります。", "0은 펌웨어가 보고하지 않는다는 뜻일 수 있습니다."],
     "prov.note.absent": ["No hay en este equipo.", "Not present on this machine.", "Absent sur cette machine.", "Non presente su questo computer.", "Não existe neste equipamento.", "本机不存在。", "このマシンにはありません。", "이 기기에 없습니다."],
     "prov.stale": ["OBSOLETO (>24 h)", "STALE (>24 h)", "PÉRIMÉ (>24 h)", "OBSOLETO (>24 h)", "DESATUALIZADO (>24 h)", "已过期（>24 小时）", "古いデータ（24時間超）", "오래됨 (24시간 초과)"],
-    # --- Profundidad de discos -----------------------------------------------------------
+    # --- Disk depth ----------------------------------------------------------------------
     "disk.temps": ["Temperaturas", "Temperatures", "Températures", "Temperature", "Temperaturas", "温度", "温度", "온도"],
     "disk.src_smart": ["caché SMART", "SMART cache", "cache SMART", "cache SMART", "cache SMART", "SMART 缓存", "SMART キャッシュ", "SMART 캐시"],
     "disk.temp_none": ["sin sensor", "no sensor", "pas de capteur", "nessun sensore", "sem sensor", "无传感器", "センサーなし", "센서 없음"],
@@ -133,7 +133,7 @@ def _finite(v) -> bool:
 
 
 def format_value(f: dict, t) -> str:
-    """Texto del valor según su `kind`. Sin valor: «—» (la confianza ya dice por qué)."""
+    """Value text according to its `kind`. No value: "—" (the confidence already says why)."""
     v, kind = f.get("value"), f.get("kind")
     if v is None or (kind != "text" and not _finite(v)):
         return "—"
@@ -161,8 +161,8 @@ def label(f: dict, t) -> str:
 
 
 def rows(state, t) -> list[tuple]:
-    """(clave, etiqueta, valor, fuente) por fila, con un encabezado por grupo; mismo
-    formato que cpu_info_view.rows (paginación de la vista de detalle)."""
+    """(key, label, value, source) per row, with one header per group; same
+    format as cpu_info_view.rows (paging of the detail view)."""
     prov = state.get("provenance") if isinstance(state, dict) else None
     fields = prov.get("fields") if isinstance(prov, dict) else None
     if not isinstance(fields, list):
@@ -188,15 +188,15 @@ def rows(state, t) -> list[tuple]:
 
 
 # ---------------------------------------------------------------------------
-# Profundidad de discos (líneas del panel SISTEMA de la TUI)
+# Disk depth (lines of the TUI SYSTEM panel)
 # ---------------------------------------------------------------------------
 def _date(epoch) -> str:
     return time.strftime("%Y-%m-%d", time.localtime(epoch))
 
 
 def temps_line(sysd: dict, t) -> str | None:
-    """«Temperaturas: nvme0n1 41°C · sda 35°C drivetemp · sdb 33°C caché SMART hace 2 h ·
-    sin sensor: sdc» para todos los discos completos (montados o no). None sin discos."""
+    """'Temperatures: nvme0n1 41°C · sda 35°C drivetemp · sdb 33°C SMART cache 2 h ago ·
+    no sensor: sdc' for every whole disk (mounted or not). None without disks."""
     disks = sysd.get("disk_io") if isinstance(sysd, dict) else None
     if not isinstance(disks, list) or not disks:
         return None
@@ -207,7 +207,7 @@ def temps_line(sysd: dict, t) -> str | None:
         info = d["temp_info"]
         name = str(d.get("dev") or "?")
         if not _finite(info.get("c")):
-            missing.append(name)  # agrupados al final: «sin sensor: vda, vdb»
+            missing.append(name)  # grouped at the end: 'no sensor: vda, vdb'
             continue
         text = f"{name} {info['c']:.0f}°C"
         if info.get("source") == "drivetemp":
@@ -250,7 +250,7 @@ def trim_line(sysd: dict, t) -> str | None:
 
 
 def self_test_text(st, t) -> str:
-    """Texto de la última autoprueba de una entrada smart_cached.self_test."""
+    """Text of the last self-test of a smart_cached.self_test entry."""
     if not isinstance(st, dict):
         return t("disk.selftest_unknown")
     if st.get("in_progress"):

@@ -1,7 +1,7 @@
-"""--json-summary (widget_summary.summarize): resumen pequeño para el plasmoide.
+"""--json-summary (widget_summary.summarize): small summary for the plasmoid.
 
-Usa el snapshot real grabado en tests/fixtures/snapshot-v1.json y variantes
-degradadas (sin GPU, sin sensores, valores basura). Función pura: nada lee /sys.
+Uses the real snapshot recorded in tests/fixtures/snapshot-v1.json and degraded
+variants (no GPU, no sensors, garbage values). Pure function: nothing reads /sys.
 """
 
 import copy
@@ -26,8 +26,8 @@ class Summarize(unittest.TestCase):
         self.assertEqual(s["profile"], "performance")
 
     def test_recorded_summary_fixture_matches(self):
-        # tests/fixtures/summary-v1.json es el contrato que lee el plasmoide
-        # (desktop/test/plasma-widget.test.js). Si cambia, regrabar los dos lados.
+        # tests/fixtures/summary-v1.json is the contract the plasmoid reads
+        # (desktop/test/plasma-widget.test.js). If it changes, re-record both sides.
         recorded = json.loads((FIXTURES / "summary-v1.json").read_text())
         self.assertEqual(summarize(FIXTURE), recorded)
 
@@ -52,7 +52,7 @@ class Summarize(unittest.TestCase):
         snap["cpu"]["avg"] = 50
         snap["limits"] = {"cpu": [30, 40, 45]}
         self.assertEqual(summarize(snap)["cpu"]["level"], "crit")
-        # gpu ausente en limits y cpu basura -> umbrales por defecto
+        # gpu missing in limits and garbage cpu -> default thresholds
         snap["limits"] = {"cpu": ["x", None]}
         self.assertEqual(summarize(snap)["cpu"]["level"], "ok")
         self.assertEqual(summarize(snap)["gpu"]["level"], "ok")

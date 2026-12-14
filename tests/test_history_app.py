@@ -1,4 +1,4 @@
-"""Cableado del historial persistente: App (hook por tick, tecla l), ajustes y panel TUI."""
+"""Persistent history wiring: App (per-tick hook, key l), settings and TUI panel."""
 
 import io
 import json
@@ -17,7 +17,7 @@ from rog_monitor.i18n import Translator
 
 try:
     from test_app_orchestration import AppCase
-except ImportError:  # pragma: no cover - depende de cómo se descubra
+except ImportError:  # pragma: no cover - depends on how the tests are discovered
     from tests.test_app_orchestration import AppCase
 
 
@@ -31,21 +31,21 @@ class HistoryInApp(AppCase):
         self.app = self.make_app(history={"enabled": True, "retention_days": 7})
         self.addCleanup(self.app._stop_history)
 
-    def test_sin_dict_history_en_config_no_se_abre(self):
+    def test_no_history_dict_in_config_does_not_open(self):
         a = self.make_app()
         a._start_history()
         self.assertIsNone(getattr(a, "history", None))
-        a._record_history({}, {}, {}, [], None)  # sin store: no hace nada
+        a._record_history({}, {}, {}, [], None)  # no store: does nothing
 
-    def test_desactivado_en_config_no_se_abre(self):
+    def test_disabled_in_config_does_not_open(self):
         a = self.make_app(history={"enabled": False})
         a._start_history()
         self.assertIsNone(getattr(a, "history", None))
 
-    def test_sample_acumula_y_escribe_una_fila_por_minuto(self):
+    def test_sample_accumulates_and_writes_one_row_per_minute(self):
         self.app._start_history()
         self.assertEqual(self.app.history.retention_days, 7)
-        self.clock.now = 1000.0 - 20  # time() = 1_700_000_000.12 - 20 -> inicio de minuto + 0.12 s
+        self.clock.now = 1000.0 - 20  # time() = 1_700_000_000.12 - 20 -> start of minute + 0.12 s
         for _ in range(70):
             self.app.sample()
             self.clock.now += 1
@@ -57,7 +57,7 @@ class HistoryInApp(AppCase):
         self.app._stop_history()
         self.assertIsNone(self.app.history)
 
-    def test_un_fallo_inesperado_apaga_el_historial_sin_tumbar_el_tick(self):
+    def test_unexpected_failure_turns_history_off_without_breaking_the_tick(self):
         self.app._start_history()
         self.app.history.add = mock.Mock(side_effect=RuntimeError("boom"))
         state = self.app.sample()
@@ -65,17 +65,17 @@ class HistoryInApp(AppCase):
         self.assertIsNone(self.app.history)
         self.assertIn("history: unexpected error", self.log.read_text())
 
-    def test_constructor_que_lanza_deja_historial_apagado(self):
+    def test_raising_constructor_leaves_history_off(self):
         with mock.patch.object(history_store, "HistoryStore", side_effect=OSError("x")):
             self.app._start_history()
         self.assertIsNone(self.app.history)
 
-    def test_stop_tolera_close_que_lanza(self):
+    def test_stop_tolerates_a_raising_close(self):
         self.app.history = mock.Mock(close=mock.Mock(side_effect=OSError("x")))
         self.app._stop_history()
         self.assertIsNone(self.app.history)
 
-    def test_aviso_del_store_va_a_error_log_sin_flash(self):
+    def test_store_notice_goes_to_error_log_without_flash(self):
         self.app._log_line("history: test")
         self.assertIn("history: test", self.log.read_text())
         self.assertEqual(self.app.message, "")
@@ -83,7 +83,7 @@ class HistoryInApp(AppCase):
                 mock.patch("builtins.open", side_effect=OSError):
             self.app._log_line("no se puede")  # no lanza
 
-    def test_run_json_stream_abre_y_cierra_el_historial(self):
+    def test_run_json_stream_opens_and_closes_the_history(self):
         calls = {"n": 0}
 
         def snap():
@@ -97,14 +97,14 @@ class HistoryInApp(AppCase):
         self.assertEqual(calls["n"], 1)
         self.assertIsNone(self.app.history)
 
-    def test_run_tui_cierra_el_historial_aunque_falle(self):
+    def test_run_tui_closes_the_history_even_if_it_fails(self):
         with mock.patch.object(app, "Console"), \
                 mock.patch.object(app.App, "_run_tui", side_effect=RuntimeError("x")):
             with self.assertRaises(RuntimeError):
                 self.app.run()
         self.assertIsNone(self.app.history)
 
-    def test_tecla_l_alterna_la_vista_y_lee_con_ttl(self):
+    def test_key_l_toggles_the_view_and_reads_with_ttl(self):
         state = {}
         with mock.patch.object(history_store, "summary", return_value={"ok": True, "rows": 3,
                                                                        "metrics": {}}) as summ:
@@ -114,7 +114,7 @@ class HistoryInApp(AppCase):
             self.assertTrue(state["long_history"]["enabled"])
             s1 = self.app.sample()
             self.assertEqual(s1["long_history"]["rows"], 3)
-            self.assertEqual(summ.call_count, 1)  # cacheado: el tick no relee SQLite
+            self.assertEqual(summ.call_count, 1)  # cached: the tick does not re-read SQLite
             self.clock.now += app.LONG_HISTORY_TTL
             self.app.sample()
             self.assertEqual(summ.call_count, 2)
@@ -123,12 +123,12 @@ class HistoryInApp(AppCase):
             self.assertIsNone(self.app.detail_view)
             self.assertNotIn("long_history", self.app.sample())
 
-    def test_resumen_que_lanza_da_vista_vacia(self):
+    def test_raising_summary_gives_an_empty_view(self):
         with mock.patch.object(history_store, "summary", side_effect=sqlite3.Error("x")):
             res = self.app.long_history(force=True)
         self.assertEqual((res["ok"], res["rows"]), (False, 0))
 
-    def test_l_es_tecla_con_accion(self):
+    def test_l_is_a_key_with_an_action(self):
         self.assertIn("l", app.BOUND_KEYS)
 
 
@@ -142,7 +142,7 @@ class HistorySettings(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def test_defaults_y_actualizacion_acotada(self):
+    def test_defaults_and_clamped_update(self):
         self.assertEqual(settings.get_settings()["history"], {"enabled": True, "retention_days": 30})
         res = settings.update_settings({"history": {"enabled": False, "retention_days": 9999}})
         self.assertTrue(res["ok"])
@@ -151,7 +151,7 @@ class HistorySettings(unittest.TestCase):
         res = settings.update_settings({"history": {"retention_days": 0}})
         self.assertEqual(res["history"], {"enabled": False, "retention_days": 1})
 
-    def test_valores_invalidos(self):
+    def test_invalid_values(self):
         self.assertFalse(settings.update_settings({"history": []})["ok"])
         self.assertFalse(settings.update_settings({"history": {"retention_days": "nan"}})["ok"])
         self.assertFalse(settings.update_settings({"history": {"retention_days": "x"}})["ok"])
@@ -165,7 +165,7 @@ class HistoryPanel(unittest.TestCase):
         console.print(ui.build(state, Translator(lang), width, 40))
         return console.export_text()
 
-    def test_con_datos_muestra_min_avg_max_y_sparkline(self):
+    def test_with_data_shows_min_avg_max_and_sparkline(self):
         metrics = {m: {"min": None, "avg": None, "max": None, "spark": [], "unit": u}
                    for m, u in history_store.UNITS.items()}
         metrics["cpu_temp"] = {"min": 41.0, "avg": 55.5, "max": 93.0, "spark": [41, 60, 93, None],
@@ -179,7 +179,7 @@ class HistoryPanel(unittest.TestCase):
         self.assertIn("1440 minutes stored", text)
         self.assertNotIn("GPU temp", text)
 
-    def test_vacio_y_desactivado(self):
+    def test_empty_and_disabled(self):
         self.assertIn("No saved history yet", self.render({"ok": True, "rows": 0, "metrics": {}}))
         self.assertIn("disabled", self.render({"ok": True, "rows": 0, "metrics": {}, "enabled": False}))
         self.assertIn("No saved history yet", self.render(None))

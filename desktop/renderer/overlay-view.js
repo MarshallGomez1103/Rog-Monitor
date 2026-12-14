@@ -1,8 +1,8 @@
-/* ROG Monitor — tarjeta del overlay (DOM), compartida por la ventana del overlay (overlay.js) y la
- * vista previa del editor (overlay-editor.js): las dos pintan exactamente los mismos nodos con las
- * mismas clases (styles/overlay-card.css), así la vista previa no puede desviarse del overlay real.
- * Recibe las filas ya calculadas por overlay-metrics.js (rows()) y un `document`; sin estado.
- * Script clásico: expone window.RogOverlayView y, bajo Node, module.exports. */
+/* ROG Monitor — overlay card (DOM), shared by the overlay window (overlay.js) and the
+ * editor preview (overlay-editor.js): both paint exactly the same nodes with the
+ * same classes (styles/overlay-card.css), so the preview cannot drift from the real overlay.
+ * Takes the rows already computed by overlay-metrics.js (rows()) and a `document`; stateless.
+ * Classic script: exposes window.RogOverlayView and, under Node, module.exports. */
 (function (root) {
   'use strict';
 
@@ -15,8 +15,8 @@
     return el;
   }
 
-  // Una fila: etiqueta de color + una celda (clave opcional, valor blanco, unidad) por métrica.
-  // El color de nivel (amarillo/naranja/rojo) solo aparece por encima de un umbral.
+  // One row: colour label + one cell (optional key, white value, unit) per metric.
+  // The level colour (yellow/orange/red) only appears above a threshold.
   function buildRow(doc, r) {
     const row = doc.createElement('div');
     row.className = 'row';
@@ -38,14 +38,14 @@
     return row;
   }
 
-  // ponytail: se reconstruye la lista entera en cada muestra (1 Hz, < 25 nodos); si algún día hay
-  // muchas más métricas, actualizar solo los textos.
+  // ponytail: the whole list is rebuilt on every sample (1 Hz, < 25 nodes); if one day there are
+  // many more metrics, update only the texts.
   function paint(host, rows, doc) {
     if (!host) return;
     host.replaceChildren(...(rows || []).map((r) => buildRow(doc, r)));
   }
 
-  // Clases de la tarjeta: `card` (lo que mide overlay.js), `ovc` (ámbito del CSS compartido) y la piel.
+  // Card classes: `card` (what overlay.js measures), `ovc` (scope of the shared CSS) and the skin.
   function cardClass(skin) {
     return `card ovc ${OM.skinClass(skin)}`;
   }

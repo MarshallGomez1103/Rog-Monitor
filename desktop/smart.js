@@ -6,7 +6,7 @@
 // resumen en ~/.cache/rog-monitor/smart.json para que el backend/TUI lo muestren
 // sin root. Formato: { "/dev/nvme0n1": {ts_epoch, ok, health_passed, temp_c,
 // percentage_used, power_on_hours, media_errors, critical_warning, err, power_cycles,
-// self_test}, ... } (las dos últimas son aditivas: entradas viejas no las traen).
+// self_test}, ... } (the last two are additive: old entries do not have them).
 // Lo lee src/rog_monitor/sysinfo.py (smart_cached). Sólo se guardan lecturas con
 // veredicto SMART: un fallo (pkexec cancelado, smartctl ausente) nunca pisa datos buenos.
 
@@ -23,18 +23,18 @@ function cachePath(env = process.env, home = os.homedir()) {
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null);
 
-// Resultado NVMe (self_test_result.value): 0 = sin error; 5..7 = fallo; 1..4, 8, 9 =
-// abortada (ni aprobada ni fallida). 15 = entrada sin usar.
+// NVMe result (self_test_result.value): 0 = no error; 5..7 = failure; 1..4, 8, 9 =
+// aborted (neither passed nor failed). 15 = unused entry.
 function nvmePassed(v) {
   if (v === 0) return true;
   if (v === 5 || v === 6 || v === 7) return false;
   return null;
 }
 
-// Registro de autopruebas de `smartctl -j -a` -> {count, in_progress, remaining_percent, last}
-// o null si el JSON no trae registro (smartctl viejo / sin soporte). smartctl lista la más
-// reciente primero. power_on_hours de `last` = horas de uso del disco cuando se ejecutó:
-// smartctl NO da la fecha de reloj de la prueba.
+// `smartctl -j -a` self-test log -> {count, in_progress, remaining_percent, last}
+// or null if the JSON has no log (old smartctl / no support). smartctl lists the most
+// recent first. `last`'s power_on_hours = the disk's usage hours when it ran:
+// smartctl does NOT give the wall-clock date of the test.
 function selfTest(json) {
   if (!json || typeof json !== 'object') return null;
   const nv = json.nvme_self_test_log;
@@ -102,7 +102,7 @@ function buildEntry(json, nowMs = Date.now()) {
     media_errors: num(nvme.media_errors),
     critical_warning: num(nvme.critical_warning),
     err: null,
-    // Aditivos (v22): sysinfo.smart_cached los trata como opcionales (cachés viejas sin ellos).
+    // Additive (v22): sysinfo.smart_cached treats them as optional (old caches without them).
     power_cycles: cycles,
     self_test: selfTest(json),
   };

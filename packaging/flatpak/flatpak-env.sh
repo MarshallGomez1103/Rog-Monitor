@@ -1,12 +1,12 @@
-# Entorno común de los lanzadores del Flatpak (se carga con `.`; sh POSIX).
+# Shared environment for the Flatpak launchers (sourced with `.`; POSIX sh).
 #
-# El manifiesto expone ~/.config/rog-monitor y ~/.local/share/rog-monitor del host
-# (--filesystem=xdg-config/rog-monitor:create y xdg-data/rog-monitor:create), los mismos
-# directorios que usa una instalación normal. Electron (desktop/main.js) ya escribe ahí,
-# pero el backend Python sigue XDG_CONFIG_HOME / XDG_DATA_HOME, que dentro del sandbox
-# apuntan a ~/.var/app/<id>/. Un enlace simbólico hace que los dos lean la misma config.
+# The manifest exposes the host's ~/.config/rog-monitor and ~/.local/share/rog-monitor
+# (--filesystem=xdg-config/rog-monitor:create and xdg-data/rog-monitor:create), the same
+# directories a normal install uses. Electron (desktop/main.js) already writes there,
+# but the Python backend follows XDG_CONFIG_HOME / XDG_DATA_HOME, which inside the sandbox
+# point to ~/.var/app/<id>/. A symlink makes both read the same config.
 rog_link_shared() {
-    # $1 = ruta que usará Python, $2 = directorio compartido con el host
+    # $1 = path Python will use, $2 = directory shared with the host
     [ "$1" = "$2" ] && return 0
     [ -e "$1" ] || [ -L "$1" ] && return 0
     mkdir -p "$(dirname "$1")" && ln -s "$2" "$1"

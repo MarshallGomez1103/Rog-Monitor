@@ -151,7 +151,7 @@ test('sin shell estático: crea un único diálogo y conserva el cierre', () => 
   assert.equal(f.get('modal').classList.contains('hidden'), true);
 });
 
-test('de 10 en 10: "Mostrar 10 más" amplía la lista y otro filtro vuelve a 10', () => {
+test('10 at a time: "Show 10 more" extends the list and another filter goes back to 10', () => {
   const f = fixture(true, true);
   const many = Array.from({ length: 25 }, (_, i) => [`10:00:${String(i).padStart(2, '0')}`, 'info', `Evento ${i}`, 'thermal']);
   f.render(many);
@@ -162,11 +162,11 @@ test('de 10 en 10: "Mostrar 10 más" amplía la lista y otro filtro vuelve a 10'
   f.more.dispatch('click');
   assert.equal(f.ul.children.length, 25);
   assert.equal(f.more.hidden, true);
-  f.render(many);   // el refresco del backend conserva lo que el usuario abrió
+  f.render(many);   // the backend refresh keeps what the user opened
   assert.equal(f.ul.children.length, 25);
 });
 
-test('sin paged-list.js ni botón se muestran todos los eventos', () => {
+test('without paged-list.js or the button, all events are shown', () => {
   const f = fixture();
   const many = Array.from({ length: 25 }, (_, i) => ['10:00:00', 'info', `Evento ${i}`, 'thermal']);
   f.render(many);

@@ -1,16 +1,16 @@
-//! Rutas, entorno y versión de la app (equivale a la cabecera de desktop/main.js).
+//! Paths, environment and app version (equivalent to the header of desktop/main.js).
 //!
-//! En desarrollo la raíz del repo es `desktop/src-tauri/../..`. Empaquetada (AppImage/deb/rpm),
-//! el núcleo Python, los scripts y VERSION viajan como recursos de Tauri. `ROG_REPO` permite
-//! apuntar a otra copia del repo sin recompilar.
+//! In development the repo root is `desktop/src-tauri/../..`. Packaged (AppImage/deb/rpm),
+//! the Python core, the scripts and VERSION travel as Tauri resources. `ROG_REPO` lets you
+//! point to another copy of the repo without recompiling.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::privb;
 
-/// Directorios del usuario: se AÑADEN al final del PATH, nunca al principio (un
-/// ~/.local/bin/git o /python3 plantado no debe ganar a /usr/bin).
+/// User directories: they are APPENDED to the end of PATH, never at the start (a
+/// planted ~/.local/bin/git or /python3 must not win over /usr/bin).
 fn user_path_dirs(home: &Path) -> Vec<String> {
     vec![
         home.join(".local/bin").to_string_lossy().into_owned(),
@@ -27,11 +27,11 @@ pub struct Ctx {
     pub python: String,
     pub home: PathBuf,
     pub version: String,
-    /// Entorno para procesos sin privilegios (PATH con el sistema primero).
+    /// Environment for unprivileged processes (PATH with the system first).
     pub app_env: HashMap<String, String>,
-    /// Igual que app_env + PYTHONPATH=<repo>/src.
+    /// Same as app_env + PYTHONPATH=<repo>/src.
     pub py_env: HashMap<String, String>,
-    /// Entorno para pkexec: solo el PATH del sistema.
+    /// Environment for pkexec: only the system PATH.
     pub priv_env: HashMap<String, String>,
     pub config_dir: PathBuf,
     pub data_dir: PathBuf,
@@ -41,7 +41,7 @@ fn has_core(dir: &Path) -> bool {
     dir.join("src/rog_monitor/__init__.py").is_file()
 }
 
-/// Raíz del repo/recursos: ROG_REPO > recursos empaquetados > árbol de desarrollo.
+/// Root of the repo/resources: ROG_REPO > packaged resources > development tree.
 pub fn resolve_repo(resource_dir: Option<PathBuf>) -> PathBuf {
     if let Ok(p) = std::env::var("ROG_REPO") {
         let p = PathBuf::from(p);
@@ -77,7 +77,7 @@ impl Ctx {
         app_env.insert("PATH".into(), path);
         let mut py_env = app_env.clone();
         py_env.insert("PYTHONPATH".into(), repo.join("src").to_string_lossy().into_owned());
-        // Python sin buffer de bloque en el stream: cada línea llega al instante.
+        // Python without block buffering on the stream: each line arrives at once.
         py_env.insert("PYTHONUNBUFFERED".into(), "1".into());
         let mut priv_env: HashMap<String, String> = std::env::vars().collect();
         priv_env.insert("PATH".into(), privb::SYSTEM_PATH.join(":"));

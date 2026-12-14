@@ -1,5 +1,5 @@
-//! Despachador IPC: los mismos canales que `ipcMain.handle` en desktop/main.js, con las mismas
-//! formas de respuesta, para que el renderer funcione sin cambios sobre window.rog.
+//! IPC dispatcher: the same channels as `ipcMain.handle` in desktop/main.js, with the same
+//! response shapes, so the renderer works unchanged on top of window.rog.
 
 use std::path::Path;
 use std::sync::atomic::Ordering;
@@ -241,7 +241,7 @@ fn tail_chars(s: &str, n: usize) -> &str {
     &s[idx..]
 }
 
-/// Rango del historial validado contra una lista fija antes de pasarlo a Python.
+/// History range validated against a fixed list before it is passed to Python.
 fn history_range(v: &Value) -> &'static str {
     match v.as_str() {
         Some("7d") => "7d",
@@ -315,7 +315,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             None => err("El límite debe ser un entero entre 20 y 100."),
             Some(v) => priv_json(&run_priv(ctx, "rog-ctl.sh", &sv(&["battery-limit", &v.to_string()]), 30000).await),
         },
-        // ---- ventiladores (fans.rs: misma lógica que main.js) ----
+        // ---- fans (fans.rs: same logic as main.js) ----
         "get-fan-config" => {
             let profile = s(&a0);
             let store = fans::read_store(&ctx.fan_curves_json());
@@ -392,7 +392,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             let lines = overlay::game_mode_lines(&st.overlay_cfg.lock().unwrap());
             overlay::write_block(&ctx.mangohud_conf(), &overlay::GAME_MARKERS, overlay::truthy(&a0).then_some(lines.as_slice()))
         }
-        // ---- exportar / importar configuración ----
+        // ---- export / import configuration ----
         "export-config" => {
             let mut configs = Map::new();
             for name in CONFIG_FILES {
@@ -438,7 +438,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             st.restart_backend();
             json!({"ok": true, "items": imported})
         }
-        // ---- reportes y registro ----
+        // ---- reports and log ----
         "report-issue" => {
             let remote = run_app(ctx, "git", &sv(&["remote", "get-url", "origin"]), 10000).await;
             if !remote.ok || remote.out.is_empty() {
@@ -476,7 +476,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             json!({"ok": true, "path": ctx.error_log().to_string_lossy()})
         }
         "get-error-log" => json!({"ok": true, "path": ctx.error_log().to_string_lossy(), "text": read_error_log_tail(ctx, 120)}),
-        // ---- discos ----
+        // ---- disks ----
         "disk-health" => {
             let res = run_priv(ctx, "rog-ctl.sh", &sv(&["smart-summary"]), 30000).await;
             if !res.0.ok {
@@ -522,7 +522,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             let cached = smart::record_smart(&smart::cache_path(&ctx.home), &device, &j, now);
             merge(json!({"ok": true}), merge(j, json!({"rog_ts_epoch": now / 1000, "rog_cached": cached})))
         }
-        // ---- ajustes ----
+        // ---- settings ----
         "get-settings" => run_json_module(ctx, "rog_monitor.settings", &sv(&["get"]), 6000).await,
         "save-settings" => {
             let res = run_json_module(ctx, "rog_monitor.settings", &sv(&["update", "--json", &a0.to_string()]), 6000).await;
@@ -567,10 +567,10 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             let on_stop: Arc<dyn Fn() + Send + Sync> = Arc::new(move || app::send_to_main(&handle, "music-stopped", ()));
             st.music.start(st.ctx.clone(), a0["state"].clone(), a0["options"].clone(), on_stop).await
         }
-        // ---- benchmarks y sesiones de juego ----
+        // ---- benchmarks and game sessions ----
         "cpu-benchmark" => run_benchmark(ctx, "cpu", &a0, &arg(&args, 1)).await,
         "gpu-benchmark" => run_benchmark(ctx, "gpu", &a0, &arg(&args, 1)).await,
-        // WebKitGTK no frena los temporizadores de una ventana minimizada como Chromium.
+        // WebKitGTK does not throttle the timers of a minimized window the way Chromium does.
         "set-recording" => json!({"ok": true}),
         "game-session-start" => run_json_module(ctx, "rog_monitor.game_session", &sv(&["start"]), 8000).await,
         "game-session-sample" => run_json_module(ctx, "rog_monitor.game_session", &sv(&["sample", "--id", &s(&a0)]), 12000).await,
@@ -601,7 +601,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             }
             json!({"ok": true, "path": path.to_string_lossy(), "csvPath": csv_path})
         }
-        // ---- procesos ----
+        // ---- processes ----
         "kill-process" => {
             let uid = unsafe { libc::getuid() };
             let lang = lang_for(&st);
@@ -613,7 +613,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 })
                 .await
         }
-        // ---- drivers, historial persistente y uso de disco (mismos contratos que main.js) ----
+        // ---- drivers, persistent history and disk usage (same contracts as main.js) ----
         "get-drivers" => run_json_module(ctx, "rog_monitor.drivers", &sv(&["--json"]), 20000).await,
         "history-query" => run_json_module(ctx, "rog_monitor.history_store", &sv(&["query", "--range", history_range(&a0)]), 15000).await,
         "history-export" => {
@@ -645,7 +645,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             }
         }
         "app-info" => json!({"appVersion": ctx.version, "coreVersion": ctx.version, "repo": ctx.repo.to_string_lossy(), "shell": "tauri"}),
-        // ---- autoarranque y mantenimiento ----
+        // ---- autostart and maintenance ----
         "get-autostart" => json!({"ok": true, "enabled": ctx.autostart_desktop().exists()}),
         "set-autostart" => {
             let file = ctx.autostart_desktop();
@@ -765,7 +765,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             st.disk_scan.kill_now();
             app.restart();
         }
-        // ---- ventana y cierre ----
+        // ---- window and closing ----
         "app-quit" => {
             app::real_quit(&app);
             json!({"ok": true})
@@ -785,7 +785,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             }
             json!({"ok": true})
         }
-        // ---- control de potencia ----
+        // ---- power control ----
         "get-power-control" => run_json_module(ctx, "rog_monitor.power_control", &sv(&["state"]), 8000).await,
         "get-device-docs" => match std::fs::read_to_string(ctx.repo.join("src/rog_monitor/device_docs.json"))
             .map_err(|e| e.to_string())
@@ -869,7 +869,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             }
             run_json_module(ctx, "rog_monitor.power_control", &sv(&["state"]), 8000).await
         }
-        // ---- guardián térmico ----
+        // ---- thermal guard ----
         "get-thermal-guardian" => {
             let active = run_app(ctx, "systemctl", &sv(&["is-active", GUARDIAN_SERVICE]), 4000).await;
             let enabled = run_app(ctx, "systemctl", &sv(&["is-enabled", GUARDIAN_SERVICE]), 4000).await;
@@ -908,7 +908,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 "cpuCeiling": cpu, "gpuCeiling": gpu, "ceiling": gpu, "mode": mode, "dry": dry})
         }
         "zoom" => {
-            // nivel de Chromium: factor = 1.2^nivel (mismo almacenamiento en localStorage)
+            // Chromium level: factor = 1.2^level (same storage in localStorage)
             let level = a0.as_f64().unwrap_or(0.0).clamp(-3.0, 4.0);
             if let Some(w) = app.get_webview_window(&sender) {
                 let _ = w.set_zoom(1.2f64.powf(level));
@@ -942,7 +942,7 @@ async fn install_system_integration(app: &AppHandle, ctx: &Ctx) -> Value {
     run(privb::PKEXEC, &["/usr/bin/bash".to_string(), installer.to_string_lossy().into_owned()], 180000, &ctx.priv_env, &ctx.repo).await.to_json()
 }
 
-/// Aplica el perfil Aura de arranque con reintentos (asusd puede tardar en subir).
+/// Applies the start-up Aura profile with retries (asusd may take a while to come up).
 pub async fn aura_startup_with_retry(ctx: Arc<Ctx>) {
     for attempt in 1..=6 {
         let res = run_json_module(&ctx, "rog_monitor.aura", &sv(&["apply-startup"]), 10000).await;

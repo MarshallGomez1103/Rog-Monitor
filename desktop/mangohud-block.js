@@ -73,9 +73,9 @@ function gameModeLines(prefs) {
   return lines;
 }
 
-// Filas del overlay que el modo juego no refleja: MangoHud no tiene RPM de ventiladores ASUS, su
-// io_read/io_write es del proceso (no del disco), la batería no se emite y el 1% low depende de la
-// versión de MangoHud (ver MANGO_KEYS).
+// Overlay rows that game mode does not reflect: MangoHud has no ASUS fan RPM, its
+// io_read/io_write is per process (not per disk), the battery is not emitted and the 1% low depends on the
+// MangoHud version (see MANGO_KEYS).
 function missingRows(metrics) {
   const on = OM.normalizeMetrics(metrics);
   const out = [];

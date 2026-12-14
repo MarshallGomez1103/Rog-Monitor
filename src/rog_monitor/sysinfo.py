@@ -253,7 +253,7 @@ def smart_cached(entry, now: float | None = None) -> dict | None:
         "media_errors": _num_or_none(entry.get("media_errors")),
         "critical_warning": _num_or_none(entry.get("critical_warning")),
         "err": err if isinstance(err, str) else None,
-        # Aditivos (v22): las cachés viejas no los traen -> None
+        # Additive (v22): old caches do not have them -> None
         "power_cycles": _num_or_none(entry.get("power_cycles")),
         "self_test": normalize_self_test(entry.get("self_test"),
                                          _num_or_none(entry.get("power_on_hours"))),
@@ -282,7 +282,7 @@ class SysReader:
         # I/O rate tracking: {block_dev: (reads, sectors_r, writes, sectors_w, io_ticks)}
         self._io_last = _diskstats(self.proc)
         self._io_ts = time.monotonic()
-        # Profundidad de discos: temperatura de todos los discos y TRIM (TTL 10 min)
+        # Disk depth: temperature of every disk and TRIM (TTL 10 min)
         self.disk_temps = DiskTemps(self.sys)
         self.trim = TrimReader(self.proc, self.sys)
 
@@ -309,8 +309,8 @@ class SysReader:
         return prev, io_now, dt
 
     def _nvme_temp_by_ctrl(self) -> dict[str, float]:
-        """{'nvme0': °C, 'sda': °C} desde hwmon: NVMe (Composite) por controlador y
-        SATA/SAS con el módulo `drivetemp` por disco. Sin sensor no aparece."""
+        """{'nvme0': °C, 'sda': °C} from hwmon: NVMe (Composite) per controller and
+        SATA/SAS with the `drivetemp` module per disk. Without a sensor it does not appear."""
         out = {}
         for dev in self.nvme_devs:
             temp = hwmon.temps(dev).get("Composite")
@@ -320,7 +320,7 @@ class SysReader:
             temp = next(iter(hwmon.temps(dev).values()), None)
             if temp is None:
                 continue
-            try:  # hwmonN/device -> dispositivo SCSI, que contiene block/sdX
+            try:  # hwmonN/device -> SCSI device, which contains block/sdX
                 names = os.listdir(os.path.join(os.path.realpath(dev / "device"), "block"))
             except OSError:
                 continue
@@ -329,12 +329,12 @@ class SysReader:
         return out
 
     def _nvme_controllers(self, block_dev: str) -> list[str]:
-        """Controladores NVMe (nvmeN) de un espacio de nombres. Con multipath nativo
-        (Fedora y otras lo activan) nvme0n1 puede colgar de nvme1: se lee de sysfs y
-        el nombre solo es la última opción."""
+        """NVMe controllers (nvmeN) of a namespace. With native multipath
+        (Fedora and others turn it on) nvme0n1 can hang off nvme1: it is read from sysfs and
+        the name is only the last resort."""
         base = f"{self.sys}/block/{block_dev}"
         ctrls = []
-        try:  # cabecera multipath: multipath/nvme<subsys>c<ctrl>n<ns>
+        try:  # multipath head: multipath/nvme<subsys>c<ctrl>n<ns>
             for entry in sorted(os.listdir(f"{base}/multipath")):
                 m = re.match(r"nvme\d+c(\d+)n\d+$", entry)
                 if m:
@@ -350,7 +350,7 @@ class SysReader:
         return ctrls
 
     def _temp_for(self, block_dev: str, temps: dict[str, float]) -> float | None:
-        if block_dev in temps:  # SATA con drivetemp
+        if block_dev in temps:  # SATA with drivetemp
             return temps[block_dev]
         if not block_dev.startswith("nvme"):
             return None
@@ -537,10 +537,10 @@ class SysReader:
             d["temp_info"] = self.disk_temps.info(d["dev"], temps, d["smart_cached"])
         try:
             trim = self.trim.read()
-        except Exception:  # noqa: BLE001 - TRIM es informativo: nunca tumba `sys`
+        except Exception:  # noqa: BLE001 - TRIM is informational: it never takes down `sys`
             trim = None
 
-        nvme_temps = []  # lista antigua (solo NVMe); se reusa la lectura de arriba
+        nvme_temps = []  # old list (NVMe only); the read above is reused
         for dev in self.nvme_devs:
             temp = temps.get(os.path.basename(os.path.realpath(dev / "device")))
             if temp is not None:

@@ -1,10 +1,10 @@
-//! Uso de espacio en disco bajo demanda (vista tipo WizTree), port de disk-usage-runner.js.
+//! On-demand disk space usage (WizTree-style view), a port of disk-usage-runner.js.
 //!
-//! El escáner es `python -m rog_monitor.disk_usage` en un proceso APARTE: el stream de
-//! telemetría nunca espera. Aquí: validación de la carpeta (sin shell), un escaneo a la vez,
-//! progreso NDJSON reenviado al renderer ('disk-usage-progress') y el resultado al terminar
-//! ('disk-usage-done'). Cancelar = SIGTERM (el escáner aún imprime el árbol parcial) y SIGKILL
-//! si no sale a tiempo. Nunca borra nada.
+//! The scanner is `python -m rog_monitor.disk_usage` in a SEPARATE process: the telemetry
+//! stream never waits. Here: folder validation (no shell), one scan at a time,
+//! NDJSON progress forwarded to the renderer ('disk-usage-progress') and the result at the end
+//! ('disk-usage-done'). Cancel = SIGTERM (the scanner still prints the partial tree) and SIGKILL
+//! if it does not exit in time. Never deletes anything.
 
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
@@ -19,17 +19,17 @@ use crate::ctx::Ctx;
 
 pub const VIRTUAL_ROOTS: [&str; 4] = ["/proc", "/sys", "/dev", "/run"];
 const MAX_PATH_LENGTH: usize = 4096;
-/// El árbol recortado pesa < 1 MB; una línea mayor se descarta (como el parser NDJSON de Electron).
+/// The trimmed tree weighs < 1 MB; a larger line is dropped (like Electron's NDJSON parser).
 const RESULT_MAX_LINE: usize = 32 * 1024 * 1024;
 const KILL_GRACE: Duration = Duration::from_millis(3000);
-/// El escáner corta solo a los 120 s; esto es la red de seguridad.
+/// The scanner stops on its own at 120 s; this is the safety net.
 const HARD_TIMEOUT: Duration = Duration::from_millis(180_000);
 
 pub fn is_virtual(p: &str) -> bool {
     VIRTUAL_ROOTS.iter().any(|v| p == *v || p.starts_with(&format!("{v}/")))
 }
 
-/// path.normalize de Node para rutas absolutas: quita `.`, resuelve `..` y barras dobles.
+/// Node's path.normalize for absolute paths: removes `.`, resolves `..` and double slashes.
 fn normalize(p: &Path) -> PathBuf {
     let mut out = PathBuf::from("/");
     for c in p.components() {
@@ -44,8 +44,8 @@ fn normalize(p: &Path) -> PathBuf {
     out
 }
 
-/// Valida la carpeta elegida: texto, absoluta, sin NUL, existe y es un directorio. El enlace
-/// simbólico de la raíz se resuelve UNA vez con realpath; dentro no se siguen.
+/// Validates the chosen folder: text, absolute, no NUL, exists and is a directory. The root
+/// symlink is resolved ONCE with realpath; links inside are not followed.
 pub fn validate_scan_path(input: &Value) -> Result<PathBuf, &'static str> {
     let Some(raw) = input.as_str().filter(|s| !s.is_empty()) else { return Err("invalid_path") };
     if raw.len() > MAX_PATH_LENGTH || raw.contains('\0') {
@@ -66,7 +66,7 @@ pub fn validate_scan_path(input: &Value) -> Result<PathBuf, &'static str> {
     Ok(real)
 }
 
-/// Progreso para el renderer: solo números acotados y la ruta actual (texto plano).
+/// Progress for the renderer: only bounded numbers and the current path (plain text).
 pub fn clean_progress(msg: &Value, id: u64) -> Value {
     let num = |k: &str| msg[k].as_f64().filter(|v| v.is_finite() && *v >= 0.0).map(|v| json!(v)).unwrap_or(json!(0));
     let current: String = msg["current"].as_str().map(|s| s.chars().take(1024).collect()).unwrap_or_default();
@@ -78,7 +78,7 @@ pub fn clean_progress(msg: &Value, id: u64) -> Value {
     })
 }
 
-/// Lo que se manda en 'disk-usage-done' según cómo terminó el escáner (finish() de Electron).
+/// What is sent in 'disk-usage-done' depending on how the scanner ended (Electron's finish()).
 pub fn done_payload(id: u64, cancelled: bool, result: Option<Value>, error: Option<Value>, stderr: &str, code: Option<i32>) -> Value {
     if let Some(r) = result {
         return json!({"id": id, "ok": true, "cancelled": cancelled, "result": r});
@@ -104,7 +104,7 @@ pub fn done_payload(id: u64, cancelled: bool, result: Option<Value>, error: Opti
     })
 }
 
-/// Clasifica una línea NDJSON del escáner.
+/// Classifies one NDJSON line from the scanner.
 pub enum Line {
     Progress(Value),
     Result(Value),
@@ -138,7 +138,7 @@ pub struct DiskScan {
 
 fn signal(pid: Option<u32>, sig: i32) {
     if let Some(pid) = pid {
-        // SAFETY: kill(2) a nuestro propio hijo; si ya salió, ESRCH y no pasa nada.
+        // SAFETY: kill(2) on our own child; if it already exited, ESRCH and nothing happens.
         unsafe { libc::kill(pid as i32, sig) };
     }
 }
@@ -158,7 +158,7 @@ impl DiskScan {
             *n += 1;
             *n
         };
-        // argv sin shell: la ruta viaja como un argumento más, nunca se interpreta
+        // argv without a shell: the path travels as one more argument, it is never interpreted
         let spawned = Command::new(&ctx.python)
             .args(["-m", "rog_monitor.disk_usage", "--root"])
             .arg(&path)
@@ -201,7 +201,7 @@ impl DiskScan {
                         Ok(_) => {}
                     }
                     if line.len() > RESULT_MAX_LINE {
-                        eprintln!("[disk-usage] línea demasiado grande; descartada");
+                        eprintln!("[disk-usage] line too large; dropped");
                         continue;
                     }
                     match classify(&String::from_utf8_lossy(&line)) {
@@ -216,7 +216,7 @@ impl DiskScan {
                 Ok(Ok(st)) => st.code(),
                 Ok(Err(_)) => None,
                 Err(_) => {
-                    // red de seguridad: como cancel() y, si no sale, SIGKILL
+                    // safety net: like cancel() and, if it does not exit, SIGKILL
                     me.cancel();
                     match tokio::time::timeout(KILL_GRACE, child.wait()).await {
                         Ok(Ok(st)) => st.code(),
@@ -241,7 +241,7 @@ impl DiskScan {
         json!({"ok": true, "id": id, "path": path.to_string_lossy()})
     }
 
-    /// SIGTERM: el escáner corta y aún imprime el árbol parcial. Si no sale en KILL_GRACE, SIGKILL.
+    /// SIGTERM: the scanner stops and still prints the partial tree. If it does not exit within KILL_GRACE, SIGKILL.
     pub fn cancel(self: &Arc<Self>) -> Value {
         let mut cur = self.current.lock().unwrap();
         let Some(job) = cur.as_mut() else { return json!({"ok": false, "reason": "idle"}) };
@@ -263,7 +263,7 @@ impl DiskScan {
         json!({"ok": true, "id": id})
     }
 
-    /// Al salir de la app: nada de escáneres huérfanos.
+    /// On app exit: no orphaned scanners.
     pub fn kill_now(&self) {
         if let Some(j) = self.current.lock().unwrap().as_ref() {
             signal(j.pid, libc::SIGKILL);

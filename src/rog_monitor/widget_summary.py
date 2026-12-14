@@ -1,16 +1,16 @@
-"""Resumen pequeño y estable de un snapshot para widgets (Plasma, paneles, scripts).
+"""Small, stable summary of a snapshot for widgets (Plasma, panels, scripts).
 
-`rog-monitor --json-summary` imprime este dict en vez del snapshot completo (~14 KB):
-el plasmoide de packaging/plasma lo lee cada pocos segundos y no tiene que conocer la
-forma interna del snapshot. Función pura: no lee /sys, relojes ni configuración.
+`rog-monitor --json-summary` prints this dict instead of the full snapshot (~14 KB):
+the packaging/plasma plasmoid reads it every few seconds and does not need to know the
+internal shape of the snapshot. Pure function: does not read /sys, clocks or config.
 
-Forma (schema 1; añadir claves no rompe, quitar/renombrar sí):
+Shape (schema 1; adding keys does not break it, removing/renaming does):
     {"schema": 1, "version": str|None, "ts": float|None,
      "cpu": {"temp": float|None, "usage": float|None, "level": LEVEL},
      "gpu": {"name": str|None, "temp": float|None, "usage": float|None, "level": LEVEL},
      "profile": str|None}
-LEVEL es "na" (sin dato), "ok", "hot" (>= 2º umbral de temp_colors) o "crit" (>= 3º),
-la misma escala que la app usa para pintar ámbar/rojo.
+LEVEL is "na" (no data), "ok", "hot" (>= 2nd temp_colors threshold) or "crit" (>= 3rd),
+the same scale the app uses to paint amber/red.
 """
 
 import math
@@ -20,7 +20,7 @@ _DEFAULT_LIMITS = {"cpu": (70, 85, 92), "gpu": (60, 75, 83)}
 
 
 def _num(value):
-    """Número finito o None (bool no cuenta como número)."""
+    """Finite number or None (bool does not count as a number)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return round(float(value), 1) if math.isfinite(value) else None
@@ -34,7 +34,7 @@ def _limits(raw, key):
 
 
 def level(temp, limits):
-    """'na' | 'ok' | 'hot' | 'crit' según los umbrales [verde<, amarillo<, naranja<]."""
+    """'na' | 'ok' | 'hot' | 'crit' according to the thresholds [green<, yellow<, orange<]."""
     t = _num(temp)
     if t is None:
         return "na"
@@ -47,8 +47,8 @@ def level(temp, limits):
 
 
 def _profile(snapshot):
-    # Igual que la barra de la app: power-profiles-daemon manda; 'quiet' = power-saver.
-    # Si ppd no responde, platform_profile del kernel (asus_profile) como respaldo.
+    # Same as the app's bar: power-profiles-daemon wins; 'quiet' = power-saver.
+    # If ppd does not answer, the kernel platform_profile (asus_profile) as a fallback.
     for key in ("ppd_profile", "asus_profile"):
         value = snapshot.get(key)
         if isinstance(value, str) and value.strip():
@@ -58,14 +58,14 @@ def _profile(snapshot):
 
 
 def summarize(snapshot) -> dict:
-    """Snapshot schema-1 (dict) -> resumen para widgets. Tolera claves ausentes o nulas."""
+    """Schema-1 snapshot (dict) -> summary for widgets. Tolerates missing or null keys."""
     snap = snapshot if isinstance(snapshot, dict) else {}
     cpu = snap.get("cpu") if isinstance(snap.get("cpu"), dict) else {}
     gpu = snap.get("gpu") if isinstance(snap.get("gpu"), dict) else {}
     active = gpu.get("active") if isinstance(gpu.get("active"), dict) else {}
     limits = snap.get("limits")
 
-    # La app usa cpu.avg para la temperatura; package como respaldo (algunos equipos solo lo exponen).
+    # The app uses cpu.avg for the temperature; package as a fallback (some machines only expose that one).
     cpu_temp = _num(cpu.get("avg"))
     if cpu_temp is None:
         cpu_temp = _num(cpu.get("package"))

@@ -21,11 +21,11 @@ DEFAULT_LOG_DIR = Path.home() / ".local" / "share" / "rog-monitor" / "mangohud-l
 FRESH_SECONDS = 5.0
 _TAIL_BYTES = 4096
 
-# 1% low: ventana reciente acotada (ver read_fps_low1).
-LOW1_WINDOW_S = 10.0     # ventana objetivo
-LOW1_MAX_SPAN_S = 60.0   # nunca más atrás que esto, aunque falten filas
-LOW1_MIN_ROWS = 100      # con menos filas el «1 %» no significa nada -> None
-LOW1_TTL_S = 2.0         # a lo sumo un glob + una lectura cada 2 s
+# 1% low: bounded recent window (see read_fps_low1).
+LOW1_WINDOW_S = 10.0     # target window
+LOW1_MAX_SPAN_S = 60.0   # never further back than this, even if rows are missing
+LOW1_MIN_ROWS = 100      # with fewer rows the "1 %" means nothing -> None
+LOW1_TTL_S = 2.0         # at most one glob + one read every 2 s
 _LOW1_TAIL_BYTES = 32768
 _low1_cache: dict = {}
 
@@ -153,13 +153,13 @@ def _low1_from_csv(path: Path) -> float | None:
 
     lines = tail.split("\n")
     if not tail.endswith("\n"):
-        lines.pop()  # última fila a medio escribir
+        lines.pop()  # last row half-written
     if start > 0:
         if lines:
-            lines.pop(0)  # el tail empieza a mitad de fila
+            lines.pop(0)  # the tail starts mid-row
     else:
-        # archivo entero en el tail: solo cuentan las filas tras la cabecera
-        # (el preámbulo de sistema puede tener números en esa columna)
+        # whole file in the tail: only the rows after the header count
+        # (the system preamble can have numbers in that column)
         for i, line in enumerate(lines):
             if [c.strip().lower() for c in line.split(",")] == header:
                 lines = lines[i + 1:]
@@ -192,7 +192,7 @@ def _low1_from_csv(path: Path) -> float | None:
         for t, ft in reversed(samples):
             age = (last - t) / 1e9
             if age < 0 or age > LOW1_MAX_SPAN_S:
-                break  # fuera de orden o demasiado viejo
+                break  # out of order or too old
             if age > LOW1_WINDOW_S and len(window) >= LOW1_MIN_ROWS:
                 break
             window.append(ft)

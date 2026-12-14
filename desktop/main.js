@@ -267,7 +267,7 @@ async function runJsonModule(module, args, timeoutMs = 10000) {
 // Lista COMPLETA de procesos bajo demanda (modal "ver todos"): el stream 1 Hz
 // solo trae el top 5; esto spawnea un one-shot ligero que muestrea dos veces.
 ipcMain.handle('get-gpu-apis', () => runJsonModule('rog_monitor.gpu_info', ['--json', '--apis'], 12000));
-// Inventario de drivers de solo lectura bajo demanda (modal DRIVERS): nunca instala nada.
+// Read-only driver inventory on demand (DRIVERS modal): never installs anything.
 ipcMain.handle('get-drivers', () => runJsonModule('rog_monitor.drivers', ['--json'], 20000));
 
 ipcMain.handle('list-all-procs', () =>
@@ -814,10 +814,10 @@ ipcMain.handle('readSmart', async (_e, device) => {
   };
 });
 
-/* ---------- uso de espacio en disco (vista tipo WizTree, solo lectura) ----------
-   Solo al pulsar un botón y elegir carpeta. El escáner corre en otro proceso Python
-   (rog_monitor.disk_usage, nice 10): el stream de telemetría nunca espera. Progreso por
-   'disk-usage-progress', resultado por 'disk-usage-done'. Nunca borra nada. */
+/* ---------- disk space usage (WizTree-like view, read-only) ----------
+   Only when a button is pressed and a folder picked. The scanner runs in another Python
+   process (rog_monitor.disk_usage, nice 10): the telemetry stream never waits. Progress via
+   'disk-usage-progress', result via 'disk-usage-done'. Never deletes anything. */
 const diskScan = createDiskScanManager({
   spawn, fs, command: PYTHON, env: PY_ENV, cwd: REPO,
   onProgress: (p) => sendToWin('disk-usage-progress', p),
@@ -851,9 +851,9 @@ ipcMain.handle('save-settings', async (_e, payload) => {
   return res;
 });
 
-/* ---------- historial persistente (SQLite, rog_monitor.history_store) ----------
-   El backend escribe una fila por minuto; aquí solo se lee bajo demanda (modal
-   «Largo plazo»). Rango validado contra una lista fija antes de pasarlo a Python. */
+/* ---------- persistent history (SQLite, rog_monitor.history_store) ----------
+   The backend writes one row per minute; here it is only read on demand ("Long-term"
+   modal). The range is validated against a fixed list before it is passed to Python. */
 
 const HISTORY_RANGES = new Set(['24h', '7d', '30d']);
 const historyRange = (range) => (HISTORY_RANGES.has(range) ? range : '24h');
@@ -937,10 +937,10 @@ function auraPath() {
 
 const BRIGHTNESS_NUM = { off: 0, low: 1, med: 2, high: 3 };
 
-// Escritores del motor de música (desktop/aura-music.js). Son los MISMOS dos
-// caminos de siempre, sin root y sin escrituras USB: brillo por D-Bus de asusd
-// y color estático por `rog_monitor.aura apply` (asusctl). Con zonas, el color
-// lleva --zone N, solo para zonas que asusd anunció (CLI `aura zones`).
+// Music engine writers (desktop/aura-music.js). They are the SAME two
+// usual paths, without root and without USB writes: brightness over asusd D-Bus
+// and static colour through `rog_monitor.aura apply` (asusctl). With zones, the colour
+// carries --zone N, only for zones asusd announced (CLI `aura zones`).
 async function musicWriteBrightness(brightness) {
   const path = auraPath();
   if (!path || !(brightness in BRIGHTNESS_NUM)) return false;
@@ -1003,8 +1003,8 @@ function pickAudioCapture(sink) {
 async function startMusicMode(baseState, rawOptions) {
   if (musicProc) await stopMusicMode(false);
   const options = rawOptions && typeof rawOptions === 'object' ? rawOptions : {};
-  // Las zonas salen del backend (lecturas D-Bus + ayuda de asusctl), nunca del
-  // renderer: así solo se mandan zonas que asusd anunció.
+  // The zones come from the backend (D-Bus reads + asusctl help), never from the
+  // renderer: that way only zones asusd announced are sent.
   let zoneIds = [];
   if (options.zones === true) {
     const info = await runJsonModule('rog_monitor.aura', ['zones'], 8000);
@@ -1030,7 +1030,7 @@ async function startMusicMode(baseState, rawOptions) {
     zoneIds,
     writeBrightness: musicWriteBrightness,
     writeColour: musicWriteColour,
-    // El teclado rechazó --zone: el motor sigue con 1 zona; queda en el log.
+    // The keyboard rejected --zone: the engine continues with 1 zone; it stays in the log.
     onZonesDisabled: () => appendErrorLog('music-zones-disabled', { zones: zoneIds }),
   });
   musicMode = { active: true, baseState: baseState || {}, engine };
@@ -1046,7 +1046,7 @@ async function startMusicMode(baseState, rawOptions) {
     if (pending) pending.catch(() => {});
   });
   proc.on('exit', () => {
-    // Un proceso viejo que muere tras reiniciar el modo no apaga el nuevo.
+    // An old process that dies after the mode restarts does not turn off the new one.
     if (musicProc !== proc) return;
     musicProc = null;
     musicMode.active = false;
@@ -1078,8 +1078,8 @@ ipcMain.handle('set-music-mode', async (_e, { enabled, state, options }) => {
 
 // opts opcional {warmup, reps}: enteros acotados (el CLI Python aplica los mismos defaults).
 // Plazo = reps × (warm-up + medido + enfriamiento 10 s) + margen de arranque.
-// CPU: tras la fase medida corren las sub-pruebas int/float/bulk por grupo de núcleos
-// (≤ 2 grupos P/E × 3 tipos × (1 s arranque + BENCH_SPLIT_SECONDS + ~1 s de spawn/stop)).
+// CPU: after the measured phase the int/float/bulk sub-tests run per core group
+// (≤ 2 P/E groups × 3 types × (1 s start-up + BENCH_SPLIT_SECONDS + ~1 s of spawn/stop)).
 const BENCH_SPLIT_SECONDS = 3;
 const BENCH_SPLIT_BUDGET_S = 2 * 3 * (1 + BENCH_SPLIT_SECONDS + 1) + 5;
 function runBenchmarkModule(kind, seconds, opts) {
@@ -1310,8 +1310,8 @@ function createOverlay() {
   overlay.on('closed', () => { overlay = null; });
 }
 
-// El overlay pinta las métricas elegidas a la escala S/M/L/XL (S11b), en el orden de filas y con la
-// piel elegidos (mismo canal overlay-config: nada nuevo por tick).
+// The overlay paints the chosen metrics at the S/M/L/XL scale (S11b), in the chosen row order and
+// skin (same overlay-config channel: nothing new per tick).
 function pushOverlayConfig() {
   if (overlay && !overlay.isDestroyed()) {
     overlay.webContents.send('overlay-config', {
@@ -1347,7 +1347,7 @@ ipcMain.handle('list-displays', () => {
   const primaryId = screen.getPrimaryDisplay().id;
   const all = screen.getAllDisplays();
   const pick = overlayWin.pickDisplay(all, overlayCfg, primaryId);
-  // límites del desplazamiento para el editor (tamaño medido de la tarjeta, o el por defecto)
+  // offset limits for the editor (measured card size, or the default one)
   const offsetRange = pick ? overlayWin.offsetRange(pick.display.bounds, overlayWin.fitSize(overlayFitSize), overlayCfg.corner) : null;
   return { ok: true, displays: overlayWin.displaySummary(all, primaryId), current: overlayCfg,
     active: pick && pick.index, fallback: !!(pick && pick.fallback), mode: overlayMode(), offsetRange };
@@ -1492,7 +1492,7 @@ function realQuit() {
   isQuitting = true;
   if (overlay && !overlay.isDestroyed()) { try { overlay.close(); } catch (_) {} }
   bridge.stop(); // SIGCONT antes de SIGTERM si estaba congelado; sin respawn
-  diskScan.cancel(); // un escaneo de disco en curso no sobrevive a la app
+  diskScan.cancel(); // a running disk scan does not outlive the app
   stopMusicMode(false);
   if (tray) { try { tray.destroy(); } catch (_) {} tray = null; }
   app.quit();

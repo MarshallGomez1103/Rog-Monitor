@@ -1,4 +1,4 @@
-/* Modal DRIVERS (drivers-info.js) y opciones del perfil de plataforma genérico. */
+/* DRIVERS modal (drivers-info.js) and the options of the generic platform profile. */
 .drivers-card { width: min(760px, 94vw); max-height: 86vh; overflow-y: auto; }
 .drivers-list { margin: 0 0 12px; }
 .drivers-row {

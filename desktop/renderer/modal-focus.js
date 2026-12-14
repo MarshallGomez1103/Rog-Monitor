@@ -1,15 +1,15 @@
 'use strict';
-/* Foco accesible en los modales (pase de accesibilidad, roadmap P3).
+/* Accessible focus in modals (accessibility pass, roadmap P3).
  *
- * Todos los modales son [role="dialog"][aria-modal="true"] que se abren quitando .hidden.
- * Este módulo, sin tocar cada modal:
- *  - al abrir uno, recuerda qué tenía el foco y, si el propio modal no movió el foco adentro,
- *    enfoca el diálogo (tabindex=-1: sin anillo visible, ver styles/a11y.css);
- *  - Tab / Mayús+Tab dan la vuelta dentro del diálogo de arriba (trampa de foco);
- *  - si el foco cae fuera de todo diálogo abierto, vuelve al de arriba;
- *  - al cerrar, devuelve el foco a donde estaba antes de abrir (o al botón del menú
- *    desplegable que contenía ese elemento, si el menú ya se cerró).
- * La lógica pura (isOpen, focusables, nextFocus, topmost) se prueba en Node con un DOM falso.
+ * Every modal is [role="dialog"][aria-modal="true"] and opens by removing .hidden.
+ * This module, without touching each modal:
+ *  - when one opens, remembers what had focus and, if the modal itself did not move focus inside,
+ *    focuses the dialog (tabindex=-1: no visible ring, see styles/a11y.css);
+ *  - Tab / Shift+Tab wrap around inside the top dialog (focus trap);
+ *  - if focus lands outside every open dialog, it goes back to the top one;
+ *  - when it closes, returns focus to where it was before opening (or to the button of the
+ *    dropdown menu that held that element, if the menu has already closed).
+ * The pure logic (isOpen, focusables, nextFocus, topmost) is tested in Node with a fake DOM.
  */
 (function (root) {
   const DIALOG = '[role="dialog"][aria-modal="true"]';
@@ -22,7 +22,7 @@
     return Boolean(dialog) && !dialog.hidden && !hasClass(dialog, 'hidden');
   }
 
-  // Visible dentro del diálogo: ni él ni sus padres (hasta el diálogo) ocultos.
+  // Visible inside the dialog: neither it nor its parents (up to the dialog) hidden.
   function visibleWithin(el, dialog) {
     for (let n = el; n && n !== dialog; n = n.parentNode) {
       if (n.hidden || hasClass(n, 'hidden') || attr(n, 'aria-hidden') === 'true') return false;
@@ -36,7 +36,7 @@
       !el.disabled && attr(el, 'tabindex') !== '-1' && !(el.type === 'hidden') && visibleWithin(el, dialog));
   }
 
-  // Qué enfocar al pulsar Tab: null = dejar que el navegador avance (no estamos en un borde).
+  // What to focus on Tab: null = let the browser advance (we are not at an edge).
   function nextFocus(list, current, backwards) {
     if (!list.length) return null;
     const i = list.indexOf(current);
@@ -47,7 +47,7 @@
     return null;
   }
 
-  // El de arriba: el último abierto que siga abierto; si no hay historial, el último en el DOM.
+  // The top one: the last opened that is still open; if there is no history, the last one in the DOM.
   function topmost(open, stack) {
     for (let i = stack.length - 1; i >= 0; i -= 1) if (open.includes(stack[i])) return stack[i];
     return open.length ? open[open.length - 1] : null;
@@ -72,7 +72,7 @@
       if (open && idx === -1) {
         stack.push(dialog);
         returnTo.set(dialog, doc.activeElement);
-        // El código del modal suele enfocar su campo/botón justo después de abrir: se le deja.
+        // The modal's code usually focuses its field/button right after opening: leave it.
         later(() => { if (isOpen(dialog) && !dialog.contains(doc.activeElement)) focusDialog(dialog); });
       } else if (!open && idx !== -1) {
         stack.splice(idx, 1);
@@ -82,8 +82,8 @@
         const lost = !active || active === doc.body || dialog.contains(active);
         if (!lost || !back || back === doc.body || back.isConnected === false || typeof back.focus !== 'function') return;
         back.focus();
-        // El botón que abrió el modal suele vivir en un menú desplegable ya cerrado (oculto, no
-        // enfocable): entonces el foco va al botón de ese menú.
+        // The button that opened the modal usually lives in a dropdown menu that is already closed (hidden, not
+        // focusable): then focus goes to that menu's button.
         if (doc.activeElement !== back) {
           const menu = back.closest ? back.closest('.control-menu') : null;
           const toggle = menu && menu.querySelector('[data-menu-toggle]');
@@ -102,7 +102,7 @@
 
     function onKeydown(e) {
       if (e.key !== 'Tab' || e.defaultPrevented) return;
-      scan(); // modales creados por JS después del arranque
+      scan(); // modals created by JS after start-up
       const open = openDialogs();
       if (!open.length) return;
       const top = topmost(open, stack);
@@ -119,7 +119,7 @@
     }
 
     scan();
-    // Los modales que crean los módulos (cores, gpu-info, diagnóstico...) se cuelgan de <body>.
+    // The modals that modules create (cores, gpu-info, diagnostics...) are attached to <body>.
     new Observer((records) => {
       for (const r of records) {
         for (const n of r.addedNodes || []) {

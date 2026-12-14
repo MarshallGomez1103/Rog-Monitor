@@ -1,16 +1,16 @@
-"""Lectores de solo lectura para Windows (ctypes + WinAPI, sin dependencias nuevas).
+"""Read-only readers for Windows (ctypes + WinAPI, no new dependencies).
 
-La TUI de Windows muestra CPU (uso total y por núcleo, frecuencia), RAM y archivo
-de paginación, discos fijos, red, batería, procesos y la GPU NVIDIA (NVML, el
-mismo código que en Linux). Windows no expone temperaturas del CPU sin un driver
-de kernel; si LibreHardwareMonitor está abierto con su servidor web activado
-(Options -> Remote Web Server, puerto 8085), se leen de ahí: temperaturas de CPU,
-GPU y discos, vatios del paquete de CPU y RPM de ventiladores (solo lectura).
+The Windows TUI shows CPU (total and per-core usage, frequency), RAM and page
+file, fixed disks, network, battery, processes and the NVIDIA GPU (NVML, the
+same code as on Linux). Windows does not expose CPU temperatures without a kernel
+driver; if LibreHardwareMonitor is open with its web server turned on
+(Options -> Remote Web Server, port 8085), they are read from there: CPU,
+GPU and disk temperatures, CPU package watts and fan RPM (read-only).
 
-Nada aquí escribe en el sistema ni pide permisos de administrador.
+Nothing here writes to the system or asks for administrator rights.
 
-Diseño para poder probarlo en Linux: toda llamada a la WinAPI vive en `WinApi`;
-los lectores reciben un objeto con la misma interfaz, así los tests usan uno falso.
+Designed to be testable on Linux: every WinAPI call lives in `WinApi`;
+the readers take an object with the same interface, so the tests use a fake one.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ import urllib.request
 from .cached import Cached
 
 # ---------------------------------------------------------------------------
-# Estructuras (tamaños fijos, verificables en cualquier plataforma)
+# Structures (fixed sizes, verifiable on any platform)
 # ---------------------------------------------------------------------------
 
 _u8, _u16, _u32, _u64 = ctypes.c_uint8, ctypes.c_uint16, ctypes.c_uint32, ctypes.c_uint64
@@ -47,14 +47,14 @@ class _PowerStatus(ctypes.Structure):
 
 
 class _ProcPerf(ctypes.Structure):
-    """SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION (48 bytes en x64)."""
+    """SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION (48 bytes on x64)."""
     _fields_ = [("IdleTime", ctypes.c_int64), ("KernelTime", ctypes.c_int64),
                 ("UserTime", ctypes.c_int64), ("DpcTime", ctypes.c_int64),
                 ("InterruptTime", ctypes.c_int64), ("InterruptCount", _u32)]
 
 
 class _ProcPower(ctypes.Structure):
-    """PROCESSOR_POWER_INFORMATION (CallNtPowerInformation, clase 11)."""
+    """PROCESSOR_POWER_INFORMATION (CallNtPowerInformation, class 11)."""
     _fields_ = [("Number", _u32), ("MaxMhz", _u32), ("CurrentMhz", _u32),
                 ("MhzLimit", _u32), ("MaxIdleState", _u32), ("CurrentIdleState", _u32)]
 
@@ -64,8 +64,8 @@ class _Guid(ctypes.Structure):
 
 
 class _IfRow2(ctypes.Structure):
-    """MIB_IF_ROW2 (1352 bytes). WCHAR como uint16 para que el tamaño sea el de
-    Windows también al probarlo en Linux (donde c_wchar mide 4 bytes)."""
+    """MIB_IF_ROW2 (1352 bytes). WCHAR as uint16 so the size matches
+    Windows also when tested on Linux (where c_wchar is 4 bytes)."""
     _fields_ = [
         ("InterfaceLuid", _u64), ("InterfaceIndex", _u32), ("InterfaceGuid", _Guid),
         ("Alias", _u16 * 257), ("Description", _u16 * 257),
@@ -105,7 +105,7 @@ class _ProcMemCounters(ctypes.Structure):
 
 IF_TYPE_SOFTWARE_LOOPBACK = 24
 IF_FLAG_HARDWARE = 0x01   # InterfaceAndOperStatusFlags.HardwareInterface
-IF_FLAG_FILTER = 0x02     # FilterInterface: capa de filtro que duplica contadores
+IF_FLAG_FILTER = 0x02     # FilterInterface: filter layer that duplicates counters
 DRIVE_FIXED = 3
 TH32CS_SNAPPROCESS = 0x2
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -114,7 +114,7 @@ PROCESSOR_INFORMATION = 11
 
 
 def _wstr(arr) -> str:
-    """Array de uint16 (WCHAR) terminado en 0 -> str."""
+    """0-terminated uint16 (WCHAR) array -> str."""
     data = bytearray()
     for code in arr:
         if code == 0:
@@ -124,16 +124,16 @@ def _wstr(arr) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Capa WinAPI (solo se instancia en Windows)
+# WinAPI layer (only instantiated on Windows)
 # ---------------------------------------------------------------------------
 
 
 class WinApi:
-    """Llamadas a kernel32/ntdll/powrprof/iphlpapi/psapi. Cada método devuelve
-    valores de Python o lanza OSError; nunca escribe en el sistema."""
+    """Calls to kernel32/ntdll/powrprof/iphlpapi/psapi. Each method returns
+    Python values or raises OSError; it never writes to the system."""
 
     def __init__(self):
-        wd = ctypes.WinDLL  # solo existe en Windows
+        wd = ctypes.WinDLL  # only exists on Windows
         self.k32 = wd("kernel32", use_last_error=True)
         self.ntdll = wd("ntdll")
         self.powrprof = wd("powrprof")
@@ -156,7 +156,7 @@ class WinApi:
 
     # -- CPU --------------------------------------------------------------
     def system_times(self) -> tuple[int, int, int]:
-        """(idle, kernel, user) acumulados en unidades de 100 ns. kernel incluye idle."""
+        """(idle, kernel, user) accumulated in 100 ns units. kernel includes idle."""
         idle, kernel, user = _u64(), _u64(), _u64()
         if not self.k32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel),
                                        ctypes.byref(user)):
@@ -184,7 +184,7 @@ class WinApi:
 
     @staticmethod
     def _reg(path: str, names: tuple[str, ...]) -> dict[str, str | None]:
-        import winreg  # noqa: PLC0415 (solo Windows)
+        import winreg  # noqa: PLC0415 (Windows only)
         out: dict[str, str | None] = dict.fromkeys(names)
         try:
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path) as key:
@@ -207,7 +207,7 @@ class WinApi:
                          ("SystemManufacturer", "SystemProductName", "BaseBoardManufacturer",
                           "BaseBoardProduct", "BIOSVersion"))
 
-    # -- Memoria, energía, tiempo ----------------------------------------
+    # -- Memory, power, time ----------------------------------------
     def memory(self) -> dict[str, int]:
         st = _MemoryStatusEx()
         st.dwLength = ctypes.sizeof(st)
@@ -226,7 +226,7 @@ class WinApi:
     def uptime_s(self) -> float:
         return self.k32.GetTickCount64() / 1000.0
 
-    # -- Discos y red -------------------------------------------------------
+    # -- Disks and network --------------------------------------------------
     def fixed_drives(self) -> list[dict]:
         out = []
         for letter in string.ascii_uppercase:
@@ -253,7 +253,7 @@ class WinApi:
         finally:
             self.iphlp.FreeMibTable(table)
 
-    # -- Procesos -----------------------------------------------------------
+    # -- Processes ----------------------------------------------------------
     def processes(self) -> list[tuple[int, str]]:
         snap = self.k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
         if snap in (None, ctypes.c_void_p(-1).value):
@@ -271,8 +271,8 @@ class WinApi:
         return out
 
     def process_stats(self, pid: int) -> tuple[int, int] | None:
-        """(tiempo de CPU kernel+usuario en 100 ns, working set en bytes) o None si
-        el proceso no se deja abrir (protegido, de otro usuario o ya terminó)."""
+        """(kernel+user CPU time in 100 ns, working set in bytes) or None if
+        the process cannot be opened (protected, another user's or already finished)."""
         handle = self.k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid)
         if not handle:
             return None
@@ -295,8 +295,8 @@ class WinApi:
 
 
 def sum_if_octets(rows) -> tuple[int, int]:
-    """(rx, tx) sumando solo interfaces de hardware reales: sin loopback ni capas
-    de filtro (Windows lista la misma tarjeta varias veces con los mismos bytes)."""
+    """(rx, tx) summing only real hardware interfaces: no loopback or filter
+    layers (Windows lists the same card several times with the same bytes)."""
     rx = tx = 0
     for row in rows:
         if row.Type == IF_TYPE_SOFTWARE_LOOPBACK:
@@ -309,11 +309,11 @@ def sum_if_octets(rows) -> tuple[int, int]:
 
 
 # ---------------------------------------------------------------------------
-# LibreHardwareMonitor (opcional): temperaturas, vatios y RPM de solo lectura
+# LibreHardwareMonitor (optional): read-only temperatures, watts and RPM
 # ---------------------------------------------------------------------------
 
 LHM_URL = "http://127.0.0.1:8085/data.json"
-_HW_KINDS = (  # (fragmento de SensorId o ImageURL, tipo de hardware)
+_HW_KINDS = (  # (SensorId or ImageURL fragment, hardware type)
     ("intelcpu", "cpu"), ("amdcpu", "cpu"), ("cpu.png", "cpu"),
     ("gpu-nvidia", "gpu"), ("gpu-amd", "gpu"), ("gpu-intel", "gpu"),
     ("nvidia.png", "gpu"), ("ati.png", "gpu"), ("amd.png", "gpu"), ("intel.png", "gpu"),
@@ -331,7 +331,7 @@ def _kind_of(text: str) -> str | None:
 
 
 def _value(raw) -> float | None:
-    """"64,0 °C" / "45.2 W" / "1234 RPM" -> número (coma decimal incluida)."""
+    """"64,0 °C" / "45.2 W" / "1234 RPM" -> number (decimal comma included)."""
     if isinstance(raw, (int, float)) and not isinstance(raw, bool):
         return float(raw)
     if not isinstance(raw, str):
@@ -348,8 +348,8 @@ _UNIT_TYPES = {"°C": "Temperature", "W": "Power", "RPM": "Fan", "%": "Load",
 
 
 def parse_lhm(data) -> list[dict]:
-    """Árbol data.json de LibreHardwareMonitor -> lista plana de sensores
-    {kind, hw, type, name, value, index}. Tolera versiones sin SensorId/Type."""
+    """LibreHardwareMonitor data.json tree -> flat list of sensors
+    {kind, hw, type, name, value, index}. Tolerates versions without SensorId/Type."""
     out: list[dict] = []
 
     def walk(node, kind, hw, depth):
@@ -389,9 +389,9 @@ def _fetch_lhm(url: str) -> list[dict] | None:
 
 
 class LhmSource:
-    """Sensores de LibreHardwareMonitor por HTTP local. Se consulta en segundo
-    plano (el tick nunca espera); si no está abierto, reintenta cada minuto.
-    $ROG_LHM_URL cambia la dirección; vacío lo desactiva."""
+    """LibreHardwareMonitor sensors over local HTTP. Queried in the
+    background (the tick never waits); if it is not open, it retries every minute.
+    $ROG_LHM_URL changes the address; empty turns it off."""
 
     def __init__(self, url: str | None = None, fetch=None):
         self.url = os.environ.get("ROG_LHM_URL", LHM_URL) if url is None else url
@@ -403,8 +403,8 @@ class LhmSource:
         return (self._cached.get() if self._cached else None) or []
 
     def pick(self, kind: str, stype: str, *names: str) -> float | None:
-        """Primer sensor de ese hardware/tipo cuyo nombre empieza por alguno de `names`
-        (en orden de preferencia)."""
+        """First sensor of that hardware/type whose name starts with any of `names`
+        (in order of preference)."""
         rows = [s for s in self.sensors() if s["kind"] == kind and s["type"] == stype]
         for name in names:
             for s in rows:
@@ -417,12 +417,12 @@ class LhmSource:
 
 
 # ---------------------------------------------------------------------------
-# Lectores con la misma forma que los de Linux
+# Readers with the same shape as the Linux ones
 # ---------------------------------------------------------------------------
 
 
 def _delta_pct(prev, now) -> float | None:
-    """% ocupado entre dos (idle, kernel, user); kernel incluye idle (como Windows)."""
+    """% busy between two (idle, kernel, user) samples; kernel includes idle (as on Windows)."""
     if prev is None or now is None:
         return None
     di = now[0] - prev[0]
@@ -503,8 +503,8 @@ class WinCpuReader:
 
 
 class WinPowerReader:
-    """Vatios del paquete de CPU: solo con LibreHardwareMonitor (Windows no tiene RAPL
-    accesible sin driver)."""
+    """CPU package watts: only with LibreHardwareMonitor (Windows has no RAPL
+    accessible without a driver)."""
 
     def __init__(self, sensors: LhmSource | None):
         self.sensors = sensors
@@ -521,7 +521,7 @@ class WinPowerReader:
 
 
 class WinFanReader:
-    """RPM de ventiladores en solo lectura (LibreHardwareMonitor). No controla nada."""
+    """Read-only fan RPM (LibreHardwareMonitor). Controls nothing."""
 
     def __init__(self, sensors: LhmSource | None):
         self.sensors = sensors
@@ -542,8 +542,8 @@ class WinFanReader:
 
 
 class WinGpuReader:
-    """La GPU NVIDIA sale de NVML (gpu.GpuReader, igual que en Linux). Sin NVIDIA,
-    o si NVML no da temperatura, se completa con LibreHardwareMonitor."""
+    """The NVIDIA GPU comes from NVML (gpu.GpuReader, same as on Linux). Without NVIDIA,
+    or if NVML gives no temperature, it is filled in from LibreHardwareMonitor."""
 
     def __init__(self, base, sensors: LhmSource | None):
         self.base, self.sensors = base, sensors
@@ -587,8 +587,8 @@ class WinGpuReader:
 
 
 class WinBatteryReader:
-    """GetSystemPowerStatus. Sin batería (BatteryFlag 128) devuelve None, igual
-    que en Linux."""
+    """GetSystemPowerStatus. Without a battery (BatteryFlag 128) returns None, same
+    as on Linux."""
 
     NO_BATTERY, UNKNOWN, CHARGING = 128, 255, 8
 
@@ -621,7 +621,7 @@ class WinBatteryReader:
 
 class WinSysReader:
     NET_MIN_DT = 0.05
-    MIN_DISK_BYTES = 5e9  # igual que Linux: sin particiones de sistema pequeñas
+    MIN_DISK_BYTES = 5e9  # same as Linux: no small system partitions
 
     def __init__(self, api, sensors: LhmSource | None = None, disk_usage=None):
         self.api, self.sensors = api, sensors
@@ -658,7 +658,7 @@ class WinSysReader:
         temps, seen = [], set()
         for s in self.sensors.sensors():
             if s["kind"] == "disk" and s["type"] == "Temperature" and s["hw"] not in seen:
-                seen.add(s["hw"])  # primera temperatura de cada disco (la principal)
+                seen.add(s["hw"])  # first temperature of each disk (the main one)
                 temps.append(s["value"])
         return temps
 
@@ -720,8 +720,8 @@ class WinSysReader:
             ram.update(ram_total_gb=m["total_phys"] / gib, ram_used_gb=used / gib,
                        ram_percent=round(used * 100 / m["total_phys"]),
                        ram_available_gb=m["avail_phys"] / gib)
-            # Archivo de paginación = límite de compromiso - RAM física (aprox., como
-            # el Administrador de tareas); nunca negativo.
+            # Page file = commit limit - physical RAM (approx., like
+            # Task Manager); never negative.
             page_total = max(0, m["total_page"] - m["total_phys"])
             page_used = max(0, (m["total_page"] - m["avail_page"]) - used)
             page_used = min(page_used, page_total)
@@ -744,12 +744,12 @@ class WinSysReader:
             "uptime_s": uptime,
             "uptime_h": None if uptime is None else uptime / 3600,
             "dmi": self._dmi_info(),
-            "trim": None,  # TRIM periódico es de systemd/fstrim: en Windows no se lee
+            "trim": None,  # periodic TRIM belongs to systemd/fstrim: not read on Windows
         }
 
 
 class WinProcReader:
-    """Procesos por uso de CPU (delta de GetProcessTimes) y memoria (working set)."""
+    """Processes by CPU usage (GetProcessTimes delta) and memory (working set)."""
 
     def __init__(self, api, clock=time.monotonic):
         self.api, self._clock = api, clock
@@ -765,7 +765,7 @@ class WinProcReader:
             return []
         rows = []
         for pid, name in procs:
-            if pid in (0, 4):  # «Idle» y «System»: no son procesos de usuario
+            if pid in (0, 4):  # "Idle" and "System": not user processes
                 continue
             stats = self.api.process_stats(pid)
             if stats is not None:
@@ -789,7 +789,7 @@ class WinProcReader:
             prev = self._last.get(pid)
             if prev is None or not dt or dt <= 0 or cpu_time < prev:
                 continue
-            # 100 ns -> s; % de TODO el CPU (cpu_core: 100 = un núcleo, como top)
+            # 100 ns -> s; % of the WHOLE CPU (cpu_core: 100 = one core, like top)
             cpu = (cpu_time - prev) / 1e7 / dt / ncpu * 100
             if cpu <= 0 and not include_idle:
                 continue
@@ -803,10 +803,10 @@ class WinProcReader:
 
     @staticmethod
     def by_core(per_core: int = 5) -> dict:
-        return {}  # Windows no da el último núcleo de cada proceso sin trazas ETW
+        return {}  # Windows does not give each process's last core without ETW traces
 
     def top_memory(self, top: int = 8) -> list[dict]:
-        return self._mem[:top]  # del último read(): un solo recorrido por tick
+        return self._mem[:top]  # from the last read(): a single pass per tick
 
 
 class NoAura:

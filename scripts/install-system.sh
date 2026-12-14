@@ -167,9 +167,9 @@ if [[ -f "$UNITS/rog-power-source.service" ]]; then
     act install -m 0644 "$REPO/systemd/rog-power-source.service" "$UNITS/rog-power-source.service"
 fi
 
-# 3b) Política polkit: una contraseña cubre varias acciones seguidas (auth_admin_keep) y
-#     solo para los ayudantes exactos de $LIBEXEC. polkit solo lee /usr/share/polkit-1/actions;
-#     en sistemas con /usr de solo lectura (Fedora Atomic) se omite y pkexec pide como siempre.
+# 3b) polkit policy: one password covers several actions in a row (auth_admin_keep), and
+#     only for the exact helpers in $LIBEXEC. polkit only reads /usr/share/polkit-1/actions;
+#     on systems with a read-only /usr (Fedora Atomic) it is skipped and pkexec asks as usual.
 POLKIT_DIR="$PREFIX/usr/share/polkit-1/actions"
 POLKIT_FILE="org.rogmonitor.helpers.policy"
 if (( DRY )); then

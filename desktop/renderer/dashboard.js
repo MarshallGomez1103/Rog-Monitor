@@ -467,24 +467,24 @@
     }
   }
 
-  /* ---- tablero que aprovecha el espacio (roadmap «Smarter, space-aware layout») ----
-   * El modelo (cuántas pistas, dónde va cada tarjeta) está en layout-pack.js. Aquí solo
-   * se mide y se aplica, con CSS grid de filas finas (main.dash-packed en style.css).
-   * Cuándo se recoloca: al cambiar el ancho de <main> (con espera), el orden, los ocultos,
-   * el tema/idioma, el estado de un bloque (vacío ↔ con datos) o cuando una tarjeta crece
-   * más que su sitio. NUNCA en cada refresco de 1 s: si una tarjeta encoge o crece dentro
-   * de su sitio no se mueve nada (min-height reserva su hueco). */
+  /* ---- dashboard that uses the space (roadmap "Smarter, space-aware layout") ----
+   * The model (how many tracks, where each card goes) is in layout-pack.js. Here it is only
+   * measured and applied, with a CSS grid of thin rows (main.dash-packed in style.css).
+   * When it relayouts: when the width of <main> changes (debounced), the order, the hidden cards,
+   * the theme/language, a block's state (empty ↔ with data) or when a card grows
+   * beyond its slot. NEVER on every 1 s refresh: if a card shrinks or grows within
+   * its slot nothing moves (min-height reserves its space). */
   const RESIZE_DEBOUNCE_MS = 120;
   const allocated = new Map(); // article -> alto reservado (px)
   let relayoutTimer = null;
   let relayoutFrame = 0;
   let packReady = false;
-  let lastChoice = null; // { nMax, n, wide, tracks: { key: pista } } de la última recolocación
-  let keepPending = true; // la recolocación pendiente solo viene de tarjetas que crecen
+  let lastChoice = null; // { nMax, n, wide, tracks: { key: track } } of the last relayout
+  let keepPending = true; // the pending relayout only comes from cards that grow
 
-  /* keep: una tarjeta creció (dato nuevo): se mantienen pistas, anchas y la pista de cada
-     tarjeta de la última elección para no cambiar la forma del tablero; solo bajan las
-     tarjetas de debajo. Si cambió el conjunto de tarjetas, layout-pack ignora lo fijo. */
+  /* keep: a card grew (new data): the tracks, the wide cards and each card's track from
+     the last choice are kept so the dashboard's shape does not change; only the
+     cards below move down. If the set of cards changed, layout-pack ignores what is fixed. */
   function relayout(opts) {
     const keep = !!(opts && opts.keep) && keepPending;
     keepPending = true;
@@ -503,9 +503,9 @@
     const nMax = pack.trackCount(width, { gap });
     const visible = layout.order.filter(({ key }) => blockEl(key) && !layout.hidden.has(key));
 
-    /* Mide las tarjetas con n pistas (ancho final, sin alto reservado → alto natural) y
-       las coloca. Un único reflow por candidato y todo antes de pintar: no se ve nada
-       intermedio. */
+    /* Measures the cards with n tracks (final width, no reserved height → natural height) and
+       places them. A single reflow per candidate and all before painting: nothing
+       intermediate is visible. */
     const tryTracks = ({ n, wide }) => {
       main.style.setProperty('--dash-tracks', String(n));
       const tw = pack.trackWidth(width, n, gap);
@@ -523,9 +523,9 @@
       const fixed = keep && lastChoice && lastChoice.n === n ? lastChoice.tracks : null;
       return { n, wide, items, res: pack.pack(items, n, { gap, unit, fixed }) };
     };
-    /* Se prueban unas pocas variantes (pistas y tarjetas anchas) y layout-pack.js elige
-       (choose: sin tramos vacíos grandes y lo más baja posible). Solo pasa al cambiar
-       tamaño/orden/ocultos, nunca en el refresco de 1 s. */
+    /* A few variants (tracks and wide cards) are tried and layout-pack.js picks one
+       (choose: no large empty stretches and as low as possible). Only happens when the
+       size/order/hidden cards change, never on the 1 s refresh. */
     const cands = (keep ? pack.candidatesKeeping(nMax, lastChoice) : pack.candidates(nMax)).map((c) => {
       const cand = tryTracks(c);
       cand.score = pack.score(cand.res);
@@ -534,7 +534,7 @@
     });
     let best = pack.choose(cands);
     const last = cands[cands.length - 1];
-    // El último medido puede no ser el elegido: volver a sus anchos (y a sus altos).
+    // The last one measured may not be the chosen one: go back to its widths (and heights).
     if (best !== last) best = tryTracks(best);
     const { n, items, res } = best;
     const tracks = {};
@@ -555,14 +555,14 @@
     });
   }
 
-  /* delay 0 = en el próximo frame (una tarjeta ya no cabe); si no, con espera. */
+  /* delay 0 = on the next frame (a card no longer fits); otherwise, debounced. */
   function scheduleRelayout(delay) {
     if (!packReady) return;
     if (!delay) {
       if (!relayoutFrame) relayoutFrame = requestAnimationFrame(() => { relayoutFrame = 0; relayout({ keep: true }); });
       return;
     }
-    keepPending = false; // tamaño/orden/estado: elección completa aunque llegue antes el frame
+    keepPending = false; // size/order/state: full choice even if the frame comes first
     clearTimeout(relayoutTimer);
     relayoutTimer = setTimeout(relayout, delay);
   }
@@ -570,21 +570,21 @@
   function initSpaceAware() {
     const pack = window.RogLayoutPack;
     const main = mainEl();
-    if (!pack || !main) return; // sin el modelo queda la maquetación CSS de dos columnas
+    if (!pack || !main) return; // without the model the two-column CSS layout stays
     packReady = true;
     const blocks = [...main.querySelectorAll('[data-block]')];
     if (typeof ResizeObserver === 'function') {
       let lastWidth = main.clientWidth;
       new ResizeObserver(() => {
         const w = main.clientWidth;
-        if (Math.abs(w - lastWidth) < 1) return; // solo el ancho cambia la maquetación
+        if (Math.abs(w - lastWidth) < 1) return; // only the width changes the layout
         lastWidth = w;
         scheduleRelayout(RESIZE_DEBOUNCE_MS);
       }).observe(main);
       const roBlocks = new ResizeObserver((entries) => {
         for (const e of entries) {
           const alloc = allocated.get(e.target);
-          if (alloc === undefined) continue; // oculta o sin colocar aún
+          if (alloc === undefined) continue; // hidden or not placed yet
           if (pack.onResize(e.target.getBoundingClientRect().height, alloc) === 'relayout') {
             scheduleRelayout(0);
             return;
@@ -595,7 +595,7 @@
     } else {
       window.addEventListener('resize', () => scheduleRelayout(RESIZE_DEBOUNCE_MS));
     }
-    /* vacío ↔ con datos cambia mucho el alto (también al encoger, que el RO no avisa) */
+    /* empty ↔ with data changes the height a lot (also when shrinking, which the RO does not report) */
     const stateMo = new MutationObserver((recs) => {
       if (recs.some((r) => r.target.getAttribute(r.attributeName) !== r.oldValue)) scheduleRelayout(60);
     });
@@ -648,8 +648,8 @@
       art.addEventListener('dragend',   onDragEnd);
     });
 
-    /* v23: las tarjetas se colocan en una sola rejilla (layout-pack.js); el destino se
-       busca en <main> por cercanía en 2D, no por columna. */
+    /* v23: the cards are placed in a single grid (layout-pack.js); the target is
+       looked up in <main> by 2D proximity, not by column. */
     const main = mainEl();
     if (main) {
       main.addEventListener('dragover',  onDragOver);
@@ -682,8 +682,8 @@
       a.classList.remove('dash-drag-over'));
   }
 
-  /* Tarjeta visible más cercana al cursor (distancia al rectángulo) y si se suelta
-     antes o después de ella (mitad superior/inferior). */
+  /* Visible card closest to the cursor (distance to the rectangle) and whether it is dropped
+     before or after it (top/bottom half). */
   function dropTarget(e) {
     const blocks = [...document.querySelectorAll('main [data-block]:not(.dash-dragging):not(.dash-hidden)')];
     let best = null;
@@ -710,7 +710,7 @@
   }
 
   function onDragLeave(e) {
-    /* Solo ocultar si realmente salimos de <main> (no hacia un hijo) */
+    /* Only hide if we really left <main> (not towards a child) */
     if (!this.contains(e.relatedTarget)) hideDropIndicator();
   }
 
@@ -728,8 +728,8 @@
     hideDropIndicator();
   }
 
-  /* Línea de inserción sobre (o bajo) la tarjeta destino. El indicador es position:fixed:
-     coordenadas de viewport. */
+  /* Insertion line above (or below) the target card. The indicator is position:fixed:
+     viewport coordinates. */
   function showDropIndicator(rect, after) {
     if (!dropIndicator) return;
     dropIndicator.style.display = 'block';
@@ -896,7 +896,7 @@
         /* Re-renderizar panel */
         updateConfigPanel();
         applyEditModeVisual();
-        /* otro idioma = otros altos de texto */
+        /* another language = other text heights */
         scheduleRelayout(60);
       });
     }
