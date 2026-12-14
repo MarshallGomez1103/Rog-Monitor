@@ -1260,7 +1260,8 @@ from .tui_i18n import LABELS as TUI_LABELS
 from .tui_update import LABELS as UPDATE_LABELS
 from .tui_disk import LABELS as DISK_LABELS
 from .tui_procs import LABELS as PROCS_LABELS
-for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS | PROVENANCE_LABELS | DRIVERS_LABELS | BENCH_LABELS | TUI_LABELS | UPDATE_LABELS | DISK_LABELS | PROCS_LABELS).items():
+from .fleet_tui import LABELS as FLEET_LABELS
+for _key, _translations in (CPU_INFO_LABELS | GPU_INFO_LABELS | HISTORY_LABELS | PROVENANCE_LABELS | DRIVERS_LABELS | BENCH_LABELS | TUI_LABELS | UPDATE_LABELS | DISK_LABELS | PROCS_LABELS | FLEET_LABELS).items():
     for _lang, _value in _translations.items():
         STRINGS[_lang][_key] = _value
 for _lang, _strings in STRINGS.items():
