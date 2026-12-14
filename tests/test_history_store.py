@@ -264,7 +264,7 @@ class Lock(Base):
         self.assertTrue(a.writer)
         self.assertFalse(b.writer)
         self.assertEqual([(r["ts"], r["cpu_temp_avg"]) for r in rows(self.path)], [(T0, 10.0)])
-        # b puede leer mientras a escribe
+        # b can read while a writes
         self.assertEqual(hs.query("24h", self.path, now=T0 + 120)["rows"], 1)
         a.close()
         self.fill(b, T0 + 61, 60, values=lambda i: vals(cpu=90.0))  # b retries the lock when the minute changes

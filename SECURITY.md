@@ -72,7 +72,8 @@ which asks first and runs the same script through `pkexec`):
   `/etc/polkit-1/rules.d/49-rog-monitor.rules` (`root:root`, 0644). The rule answers YES
   only for `rog-ctl.sh`, `apply-power-control.sh` and `apply-gpu-clocks.sh`, run by pkexec
   at their exact path in `/usr/local/libexec/rog-monitor/`, for a member of the group in the
-  local active session; everything else falls back to the policy above. Risk: any program
+  local active session; everything else falls back to the policy above. Note that
+  `rog-ctl.sh` covers reapplying the saved fan curves (`fans-restart`), the thermal guardian (on/off, mode and limits), the battery charge limit and SMART reads of any disk. Risk: any program
   running as a member of that group in the local active session can call those three root
   helpers without a password. The helpers still validate their arguments and only accept the
   allowlisted actions, values and limits, they are root-owned, and fan calibration, asusd

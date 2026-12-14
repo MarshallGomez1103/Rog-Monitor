@@ -81,7 +81,7 @@ class HistoryInApp(AppCase):
         self.assertEqual(self.app.message, "")
         with mock.patch.object(app, "ERROR_LOG", Path(self.tmp.name) / "f" / "x"), \
                 mock.patch("builtins.open", side_effect=OSError):
-            self.app._log_line("no se puede")  # no lanza
+            self.app._log_line("no se puede")  # does not raise
 
     def test_run_json_stream_opens_and_closes_the_history(self):
         calls = {"n": 0}
