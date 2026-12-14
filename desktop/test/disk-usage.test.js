@@ -510,6 +510,28 @@ test('UI: a folder can be moved from inside it; refusals are explained and nothi
   assert.equal(old.q('#du-status').textContent, 'T:du.err_unavailable');
 });
 
+test('UI: "Show in folder" opens the selected item in the file manager and explains a failure', async () => {
+  const shown = [];
+  const answers = [{ ok: true, method: 'filemanager1' }, { ok: false, reason: 'missing' }, { ok: false, reason: 'no_opener' }];
+  const b = await scanned({ diskUsageReveal: async (p) => { shown.push(p); return answers.shift(); } });
+  await b.qa('.du-pick')[0].dispatch('click');
+  await b.q('.du-reveal').dispatch('click');
+  assert.deepEqual(shown, ['/r/a/a1/x.bin']);
+  assert.equal(b.q('.du-reveal-err'), null);
+  await b.q('.du-reveal').dispatch('click');
+  assert.equal(b.q('.du-reveal-err').textContent, 'T:du.err_reveal_missing');
+  await b.q('.du-reveal').dispatch('click');
+  assert.equal(b.qa('.du-reveal-err').length, 1);
+  assert.equal(b.q('.du-reveal-err').textContent, 'T:du.err_reveal');
+  // the types view has no path to show; an app without the call shows no button
+  await b.qa('.du-view')[1].dispatch('click');
+  await b.qa('.du-map button')[0].dispatch('mouseover');
+  assert.equal(b.q('.du-reveal'), null);
+  const old = await scanned({});
+  await old.qa('.du-pick')[0].dispatch('click');
+  assert.equal(old.q('.du-reveal'), null);
+});
+
 test('helpers: file type of a name, bar widths and the disks offered as shortcuts', () => {
   assert.equal(M.extensionOf('Movie.MKV'), 'mkv');
   assert.equal(M.extensionOf('.bashrc'), '');

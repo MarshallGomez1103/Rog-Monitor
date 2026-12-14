@@ -220,10 +220,14 @@ Mostly done (owner's call, Dec 2026): what is left is listed in each item.
   next periodic TRIM (`systemctl show fstrim.timer`, no root; cached 10 min) plus continuous
   TRIM (`discard` mount option), and the last SMART self-test result from the cached
   `smartctl` JSON (shown at its power-on hour: smartctl gives no wall-clock date), in the
-  disks panel and the TUI. **Missing:** starting SMART self-tests from the app (needs a new
-  root action in `rog-ctl.sh`; the panel shows the `sudo smartctl -t short` command instead),
-  predictive-failure alerts, per-disk temperature history and "open in file manager" from
-  the treemap (live read-only stats + on-demand SMART shipped in v18). **Also done:** an
+  disks panel and the TUI; "Show in folder" from the treemap (opens the system file manager
+  on the item, read-only); per-disk temperature history in the 24 h view (SQLite, one row per
+  disk per minute); and predictive-failure alerts from the cached SMART (spare blocks, wear,
+  reallocated, pending or unreadable sectors, critical-warning bits), shown in the disks
+  panel and raised once per episode as a desktop alert. **Missing:** starting SMART
+  self-tests from the app (needs a new root action in `rog-ctl.sh`; the panel shows the
+  `sudo smartctl -t short` command instead). Live read-only stats + on-demand SMART shipped
+  in v18. **Also done:** an
   on-demand, read-only disk space view (WizTree-like squarified treemap with drill-down,
   largest files and per-extension totals) from the Disks panel; the scan runs in a
   separate process.

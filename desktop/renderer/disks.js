@@ -34,6 +34,21 @@
         'disks.write':          'Escritura',
         'disks.busy':           'ocupado',
         'disks.smart_btn':      'Salud SMART',
+        'disks.risk_crit': 'SMART: señales de falla, haz una copia de seguridad ya',
+        'disks.risk_warn': 'SMART: primeras señales de desgaste, conviene una copia de seguridad',
+        'disks.risk_stale': '(lectura SMART de hace más de un día)',
+        'disks.r.health_failed': 'SMART dice que falla',
+        'disks.r.read_only': 'quedó en solo lectura',
+        'disks.r.degraded': 'fiabilidad degradada',
+        'disks.r.spare_low': 'sin bloques de reserva',
+        'disks.r.worn_out': 'desgaste al 100 %',
+        'disks.r.uncorrectable': 'sectores ilegibles',
+        'disks.r.pending': 'sectores pendientes',
+        'disks.r.reallocated': 'sectores reasignados',
+        'disks.r.media_errors': 'errores de medio',
+        'disks.r.wear_high': 'desgaste ≥ 90 %',
+        'disks.r.nvme_temp': 'aviso de temperatura',
+        'disks.r.backup_failed': 'falla del respaldo interno',
         'disks.smart_loading':  'Leyendo SMART…',
         'disks.smart_passed':   'APROBADO',
         'disks.smart_failed':   'FALLIDO',
@@ -71,6 +86,21 @@
         'disks.write':          'Write',
         'disks.busy':           'busy',
         'disks.smart_btn':      'SMART Health',
+        'disks.risk_crit': 'SMART: signs of failure, back it up now',
+        'disks.risk_warn': 'SMART: early signs of wear, a backup is a good idea',
+        'disks.risk_stale': '(SMART reading older than a day)',
+        'disks.r.health_failed': 'SMART says it is failing',
+        'disks.r.read_only': 'now read-only',
+        'disks.r.degraded': 'reliability degraded',
+        'disks.r.spare_low': 'out of spare blocks',
+        'disks.r.worn_out': '100 % worn',
+        'disks.r.uncorrectable': 'unreadable sectors',
+        'disks.r.pending': 'pending sectors',
+        'disks.r.reallocated': 'reallocated sectors',
+        'disks.r.media_errors': 'media errors',
+        'disks.r.wear_high': '≥ 90 % worn',
+        'disks.r.nvme_temp': 'temperature warning',
+        'disks.r.backup_failed': 'internal backup failed',
         'disks.smart_loading':  'Reading SMART…',
         'disks.smart_passed':   'PASSED',
         'disks.smart_failed':   'FAILED',
@@ -108,6 +138,21 @@
         'disks.write':          'Écriture',
         'disks.busy':           'occupé',
         'disks.smart_btn':      'Santé SMART',
+        'disks.risk_crit': 'SMART : signes de panne, sauvegardez maintenant',
+        'disks.risk_warn': 'SMART : premiers signes d’usure, une sauvegarde est conseillée',
+        'disks.risk_stale': '(lecture SMART de plus d’un jour)',
+        'disks.r.health_failed': 'SMART indique une panne',
+        'disks.r.read_only': 'passé en lecture seule',
+        'disks.r.degraded': 'fiabilité dégradée',
+        'disks.r.spare_low': 'plus de blocs de réserve',
+        'disks.r.worn_out': 'usure à 100 %',
+        'disks.r.uncorrectable': 'secteurs illisibles',
+        'disks.r.pending': 'secteurs en attente',
+        'disks.r.reallocated': 'secteurs réalloués',
+        'disks.r.media_errors': 'erreurs de support',
+        'disks.r.wear_high': 'usure ≥ 90 %',
+        'disks.r.nvme_temp': 'alerte de température',
+        'disks.r.backup_failed': 'sauvegarde interne en échec',
         'disks.smart_loading':  'Lecture SMART…',
         'disks.smart_passed':   'OK',
         'disks.smart_failed':   'ÉCHEC',
@@ -145,6 +190,21 @@
         'disks.write':          'Scrittura',
         'disks.busy':           'occupato',
         'disks.smart_btn':      'Salute SMART',
+        'disks.risk_crit': 'SMART: segni di guasto, fai subito un backup',
+        'disks.risk_warn': 'SMART: primi segni di usura, conviene un backup',
+        'disks.risk_stale': '(lettura SMART di oltre un giorno fa)',
+        'disks.r.health_failed': 'SMART segnala un guasto',
+        'disks.r.read_only': 'passato in sola lettura',
+        'disks.r.degraded': 'affidabilità ridotta',
+        'disks.r.spare_low': 'senza blocchi di riserva',
+        'disks.r.worn_out': 'usura al 100 %',
+        'disks.r.uncorrectable': 'settori illeggibili',
+        'disks.r.pending': 'settori in attesa',
+        'disks.r.reallocated': 'settori riallocati',
+        'disks.r.media_errors': 'errori del supporto',
+        'disks.r.wear_high': 'usura ≥ 90 %',
+        'disks.r.nvme_temp': 'avviso di temperatura',
+        'disks.r.backup_failed': 'backup interno guasto',
         'disks.smart_loading':  'Lettura SMART…',
         'disks.smart_passed':   'OK',
         'disks.smart_failed':   'GUASTO',
@@ -182,6 +242,21 @@
         'disks.write':          'Escrita',
         'disks.busy':           'ocupado',
         'disks.smart_btn':      'Saúde SMART',
+        'disks.risk_crit': 'SMART: sinais de falha, faça já uma cópia de segurança',
+        'disks.risk_warn': 'SMART: primeiros sinais de desgaste, convém uma cópia de segurança',
+        'disks.risk_stale': '(leitura SMART com mais de um dia)',
+        'disks.r.health_failed': 'o SMART indica falha',
+        'disks.r.read_only': 'ficou só de leitura',
+        'disks.r.degraded': 'fiabilidade degradada',
+        'disks.r.spare_low': 'sem blocos de reserva',
+        'disks.r.worn_out': 'desgaste a 100 %',
+        'disks.r.uncorrectable': 'setores ilegíveis',
+        'disks.r.pending': 'setores pendentes',
+        'disks.r.reallocated': 'setores realocados',
+        'disks.r.media_errors': 'erros de suporte',
+        'disks.r.wear_high': 'desgaste ≥ 90 %',
+        'disks.r.nvme_temp': 'aviso de temperatura',
+        'disks.r.backup_failed': 'falha da cópia interna',
         'disks.smart_loading':  'A ler SMART…',
         'disks.smart_passed':   'OK',
         'disks.smart_failed':   'FALHA',
@@ -219,6 +294,21 @@
         'disks.write':          '写入',
         'disks.busy':           '繁忙',
         'disks.smart_btn':      'SMART健康',
+        'disks.risk_crit': 'SMART：出现故障迹象，请立即备份',
+        'disks.risk_warn': 'SMART：出现早期磨损迹象，建议备份',
+        'disks.risk_stale': '（SMART 读数超过一天）',
+        'disks.r.health_failed': 'SMART 报告故障',
+        'disks.r.read_only': '已变为只读',
+        'disks.r.degraded': '可靠性下降',
+        'disks.r.spare_low': '备用块耗尽',
+        'disks.r.worn_out': '磨损 100%',
+        'disks.r.uncorrectable': '不可读扇区',
+        'disks.r.pending': '待处理扇区',
+        'disks.r.reallocated': '重新分配的扇区',
+        'disks.r.media_errors': '介质错误',
+        'disks.r.wear_high': '磨损 ≥ 90%',
+        'disks.r.nvme_temp': '温度警告',
+        'disks.r.backup_failed': '内部备份失败',
         'disks.smart_loading':  '读取SMART…',
         'disks.smart_passed':   '通过',
         'disks.smart_failed':   '失败',
@@ -256,6 +346,21 @@
         'disks.write':          '書き込み',
         'disks.busy':           'ビジー',
         'disks.smart_btn':      'SMART健全性',
+        'disks.risk_crit': 'SMART：故障の兆候。今すぐバックアップしてください',
+        'disks.risk_warn': 'SMART：摩耗の初期兆候。バックアップをおすすめします',
+        'disks.risk_stale': '（1 日以上前の SMART 読み取り）',
+        'disks.r.health_failed': 'SMART が故障と判定',
+        'disks.r.read_only': '読み取り専用になった',
+        'disks.r.degraded': '信頼性低下',
+        'disks.r.spare_low': '予備ブロック不足',
+        'disks.r.worn_out': '摩耗 100%',
+        'disks.r.uncorrectable': '読めないセクター',
+        'disks.r.pending': '保留中のセクター',
+        'disks.r.reallocated': '代替処理済みセクター',
+        'disks.r.media_errors': 'メディアエラー',
+        'disks.r.wear_high': '摩耗 90% 以上',
+        'disks.r.nvme_temp': '温度警告',
+        'disks.r.backup_failed': '内部バックアップの失敗',
         'disks.smart_loading':  'SMARTを読み込み中…',
         'disks.smart_passed':   '合格',
         'disks.smart_failed':   '不合格',
@@ -293,6 +398,21 @@
         'disks.write':          '쓰기',
         'disks.busy':           '사용 중',
         'disks.smart_btn':      'SMART 상태',
+        'disks.risk_crit': 'SMART: 고장 징후, 지금 백업하세요',
+        'disks.risk_warn': 'SMART: 초기 마모 징후, 백업을 권장합니다',
+        'disks.risk_stale': '(하루 이상 지난 SMART 읽기)',
+        'disks.r.health_failed': 'SMART가 고장으로 판정',
+        'disks.r.read_only': '읽기 전용이 됨',
+        'disks.r.degraded': '신뢰성 저하',
+        'disks.r.spare_low': '예비 블록 부족',
+        'disks.r.worn_out': '마모 100%',
+        'disks.r.uncorrectable': '읽을 수 없는 섹터',
+        'disks.r.pending': '대기 중인 섹터',
+        'disks.r.reallocated': '재할당된 섹터',
+        'disks.r.media_errors': '미디어 오류',
+        'disks.r.wear_high': '마모 90% 이상',
+        'disks.r.nvme_temp': '온도 경고',
+        'disks.r.backup_failed': '내부 백업 실패',
         'disks.smart_loading':  'SMART 읽는 중…',
         'disks.smart_passed':   '정상',
         'disks.smart_failed':   '불량',
@@ -583,6 +703,11 @@
           const tempVal = getTempForDisk(d, rootTemp);
           temp.textContent = tempVal != null ? `${t('disks.temp')}: ${tempVal}°C` : '';
         }
+        const risk = row.querySelector('.disk-risk');
+        if (risk) {
+          risk.className = 'disk-risk' + riskClass(d);
+          risk.textContent = riskText(d);
+        }
         syncSmartPanel(device, container);
       });
     }
@@ -597,6 +722,25 @@
       return Math.round(rootTemp);
     }
     return null;
+  }
+
+  /* Early signs of failure from the cached SMART (backend smart_risk); empty when healthy. */
+  const RISK_CODES = ['health_failed', 'read_only', 'degraded', 'spare_low', 'worn_out', 'uncorrectable',
+    'pending', 'reallocated', 'media_errors', 'wear_high', 'nvme_temp', 'backup_failed'];
+  function riskOf(d) {
+    const r = d && d.smart_risk;
+    return r && (r.level === 'warn' || r.level === 'crit') ? r : null;
+  }
+  function riskClass(d) {
+    const r = riskOf(d);
+    return r ? ' risk-' + r.level : ' hidden';
+  }
+  function riskText(d) {
+    const r = riskOf(d);
+    if (!r) return '';
+    const why = (Array.isArray(r.reasons) ? r.reasons : []).filter((c) => RISK_CODES.includes(c))
+      .slice(0, 4).map((c) => t('disks.r.' + c)).join(', ');
+    return t('disks.risk_' + r.level) + (why ? ` (${why})` : '') + (r.stale ? ' ' + t('disks.risk_stale') : '');
   }
 
   function buildIoText(d) {
@@ -621,6 +765,7 @@
     const modelHtml = d.model ? `<span class="disk-model">${escapeHtml(d.model)}</span>` : '';
     const fstypeHtml = d.fstype ? `<span class="disk-fstype">${escapeHtml(d.fstype)}</span>` : '';
     const ioHtml = `<span class="disk-io">${buildIoText(d)}</span>`;
+    const riskHtml = `<div class="disk-risk${riskClass(d)}">${escapeHtml(riskText(d))}</div>`;
     return `
 <div class="disk-row" data-device="${escapeHtml(device)}">
   <div class="disk-header">
@@ -636,10 +781,11 @@
     ${ioHtml}
     <button class="ghost disk-smart-btn" data-device="${escapeHtml(device)}">${t('disks.smart_btn')}</button>
   </div>
+  ${riskHtml}
   <div class="disk-smart-panel hidden" id="${escapeHtml(panelId)}"></div>
 </div>`;
   }
 
   /* ---- Expose ---- */
-  window.disksModule = { render: renderDisks };
+  window.disksModule = { render: renderDisks, riskText, riskClass };
 }());

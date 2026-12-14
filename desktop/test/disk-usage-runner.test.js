@@ -199,12 +199,14 @@ test('main.js: IPC channels wired to the manager (no shell, default folder = hom
     ipcMain: { handle: (key, fn) => { handlers[key] = fn; } },
     runJsonModule: async (module, args, ms) => { modules.push([module, args, ms]); return { ok: true, path: args[3] }; },
   });
-  assert.deepEqual(Object.keys(handlers).sort(), ['disk-usage-cancel', 'disk-usage-pick-folder', 'disk-usage-start', 'disk-usage-trash']);
+  assert.deepEqual(Object.keys(handlers).sort(), ['disk-usage-cancel', 'disk-usage-pick-folder', 'disk-usage-reveal', 'disk-usage-start', 'disk-usage-trash']);
   // nothing can go to the trash before a scan has finished, nor a bad path
   assert.equal((await handlers['disk-usage-trash']({}, { path: '/home/tester/x' })).reason, 'no_scan');
   assert.equal((await handlers['disk-usage-trash']({}, { path: '' })).reason, 'invalid_path');
   assert.equal((await handlers['disk-usage-trash']({}, { path: 'a\0b' })).reason, 'invalid_path');
   assert.equal((await handlers['disk-usage-trash']({}, 7)).reason, 'invalid_path');
+  assert.equal((await handlers['disk-usage-reveal']({}, { path: '/home/tester/x' })).reason, 'no_scan');
+  assert.equal((await handlers['disk-usage-reveal']({}, { path: 'a\0b' })).reason, 'invalid_path');
   assert.equal(modules.length, 0);
   assert.deepEqual({ ...(await handlers['disk-usage-pick-folder']({})) }, { ok: false, cancelled: true });
   assert.equal(dialogOpts.defaultPath, '/home/tester');
@@ -231,4 +233,7 @@ test('main.js: IPC channels wired to the manager (no shell, default folder = hom
   const out = await handlers['disk-usage-trash']({}, { path: dir + '/x', root: '/' });
   assert.equal(out.ok, true);
   assert.equal(JSON.stringify(modules), JSON.stringify([['rog_monitor.disk_trash', ['--root', dir, '--path', dir + '/x'], 30000]]));
+  // "Show in folder": the same root from main, to disk_reveal
+  assert.equal((await handlers['disk-usage-reveal']({}, { path: dir + '/y', root: '/' })).ok, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(modules[1])), ['rog_monitor.disk_reveal', ['--root', dir, '--path', dir + '/y'], 15000]);
 });

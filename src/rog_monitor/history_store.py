@@ -21,7 +21,12 @@ Design notes:
 * Bounded: retention (``history.retention_days``, default 30, max 365) plus a hard row
   cap, pruned at most once per hour, with incremental vacuum and a WAL size limit.
 
-Read side: :func:`query` (24 h / 7 d / 30 d, downsampled to <= ~300 buckets),
+Per-disk temperature: a second table (``disk_minutes``: minute, kernel disk name, model, avg and
+max °C) filled the same way from the live sensors only (NVMe hwmon, SATA ``drivetemp``; never the
+SMART cache, which can be hours old). At most ``MAX_DISKS`` disks per minute.
+
+Read side: :func:`query` (24 h / 7 d / 30 d, downsampled to <= ~300 buckets; ``disks`` holds the
+per-disk series),
 :func:`export_csv` and :func:`summary` (TUI). CLI for the desktop app::
 
     python -m rog_monitor.history_store query --range 24h
@@ -75,6 +80,11 @@ PRUNE_EVERY_S = 3600
 WAL_LIMIT_BYTES = 4 * 1024 * 1024
 
 
+MAX_DISKS = 16
+_DISK_NAME_MAX = 32
+_MODEL_MAX = 64
+
+
 def default_path() -> Path:
     return DATA_DIR / DB_NAME
 
@@ -97,6 +107,28 @@ def tick_values(cpu: dict, gpu_active: dict, sysd: dict, fans, watts) -> tuple:
                 rpm = r
     return (cpu.get("avg"), gpu_active.get("temp"), cpu.get("usage"), gpu_active.get("util"),
             sysd.get("ram_percent"), watts, gpu_active.get("power"), rpm)
+
+
+def disk_tick(disk_io) -> dict:
+    """{kernel name: (model, °C)} of the whole disks with a LIVE temperature this tick.
+    Only hwmon / drivetemp readings count (a SMART-cache value can be hours old). Cheap: no I/O."""
+    out = {}
+    for d in disk_io or ():
+        if not isinstance(d, dict) or len(out) >= MAX_DISKS:
+            continue
+        name, temp = d.get("dev"), d.get("temp")
+        info = d.get("temp_info") if isinstance(d.get("temp_info"), dict) else {}
+        if (not isinstance(name, str) or not name or len(name) > _DISK_NAME_MAX
+                or not all(c.isalnum() or c in "-_" for c in name)):
+            continue
+        if info.get("source") not in ("hwmon", "drivetemp"):
+            continue
+        if not isinstance(temp, (int, float)) or isinstance(temp, bool) or temp != temp \
+                or not -40 <= temp <= 150:
+            continue
+        model = d.get("model") if isinstance(d.get("model"), str) else ""
+        out[name] = (model.strip()[:_MODEL_MAX], float(temp))
+    return out
 
 
 _COLUMNS = [f"{m}_{k}" for m in METRICS for k in ("avg", "max")]
@@ -122,6 +154,15 @@ def _merge_sql() -> str:
 
 
 _UPSERT = _merge_sql()
+
+_CREATE_DISKS = ("CREATE TABLE IF NOT EXISTS disk_minutes (ts INTEGER NOT NULL, disk TEXT NOT NULL, "
+                 "model TEXT, n INTEGER NOT NULL, temp_avg REAL, temp_max REAL, PRIMARY KEY (ts, disk))")
+_UPSERT_DISK = ("INSERT INTO disk_minutes (ts, disk, model, n, temp_avg, temp_max) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(ts, disk) DO UPDATE SET "
+                "temp_avg = (disk_minutes.temp_avg * disk_minutes.n + excluded.temp_avg * excluded.n) "
+                "/ (disk_minutes.n + excluded.n), "
+                "temp_max = MAX(disk_minutes.temp_max, excluded.temp_max), "
+                "n = disk_minutes.n + excluded.n, model = excluded.model")
 
 
 def _is_corrupt(exc: BaseException) -> bool:
@@ -155,9 +196,11 @@ class HistoryStore:
         self._sum = [0.0] * n
         self._cnt = [0] * n
         self._max = [None] * n
+        self._disks = {}  # name -> [model, n, sum, max]
 
-    def add(self, values, now: float | None = None) -> None:
-        """Accumulates one tick (values in METRICS order). Writes only when the minute changes."""
+    def add(self, values, now: float | None = None, disks: dict | None = None) -> None:
+        """Accumulates one tick (values in METRICS order; disks from disk_tick()). Writes only
+        when the minute changes."""
         if self.disabled:
             return
         now = time.time() if now is None else now
@@ -176,6 +219,17 @@ class HistoryStore:
             c[i] += 1
             if mx[i] is None or v > mx[i]:
                 mx[i] = v
+        for name, (model, temp) in (disks or {}).items():
+            acc = self._disks.get(name)
+            if acc is None:
+                if len(self._disks) >= MAX_DISKS:
+                    continue
+                acc = self._disks[name] = [model, 0, 0.0, None]
+            acc[0] = model or acc[0]
+            acc[1] += 1
+            acc[2] += temp
+            if acc[3] is None or temp > acc[3]:
+                acc[3] = temp
 
     # ---------------------------------------------------------------- once per minute
 
@@ -189,6 +243,8 @@ class HistoryStore:
         for i in range(len(METRICS)):
             row.append(round(self._sum[i] / self._cnt[i], 2) if self._cnt[i] else None)
             row.append(round(self._max[i], 2) if self._max[i] is not None else None)
+        disk_rows = [(self._minute, name, model or None, n, round(total / n, 2), round(hi, 2))
+                     for name, (model, n, total, hi) in self._disks.items() if n]
         self._reset()
         if not self._ensure_writer():
             return False
@@ -196,6 +252,8 @@ class HistoryStore:
             try:
                 with self._db:  # transaction: commit or rollback, never half-done
                     self._db.execute(_UPSERT, row)
+                    if disk_rows:
+                        self._db.executemany(_UPSERT_DISK, disk_rows)
                 break
             except sqlite3.Error as exc:
                 if attempt == 1 and _is_corrupt(exc):
@@ -318,6 +376,7 @@ class HistoryStore:
                 raise sqlite3.OperationalError(f"schema {version} is newer than {SCHEMA_VERSION}")
             with db:
                 db.execute(_CREATE)
+                db.execute(_CREATE_DISKS)  # added later; older readers simply ignore it
                 db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         except BaseException:
             db.close()
@@ -369,10 +428,20 @@ def prune(db: sqlite3.Connection, now: float, retention_days: int) -> int:
         removed += db.execute(
             "DELETE FROM minutes WHERE ts <= (SELECT ts FROM minutes ORDER BY ts DESC "
             "LIMIT 1 OFFSET ?)", (MAX_ROWS,)).rowcount
+        if _has_disk_table(db):
+            removed += db.execute("DELETE FROM disk_minutes WHERE ts < ?", (cutoff,)).rowcount
+            removed += db.execute(
+                "DELETE FROM disk_minutes WHERE ts <= (SELECT ts FROM disk_minutes ORDER BY ts DESC "
+                "LIMIT 1 OFFSET ?)", (MAX_ROWS * MAX_DISKS,)).rowcount
     if removed:
         db.execute("PRAGMA incremental_vacuum")
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     return removed
+
+
+def _has_disk_table(db: sqlite3.Connection) -> bool:
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'disk_minutes'"
+                      ).fetchone() is not None
 
 
 # ==================================================================== read side
@@ -406,7 +475,8 @@ def query(range_key: str = "24h", path: Path | None = None, now: float | None = 
     """Downsampled, dense series (gaps = None) for 24h / 7d / 30d.
 
     Returns {ok, range, bucket_s, start, t: [...], series: {<m>_avg: [...], <m>_max: [...]},
-    stats: {<m>: {min, avg, max}}, rows, units}."""
+    stats: {<m>: {min, avg, max}}, rows, units, disks: [{disk, model, avg: [...], max: [...],
+    stats: {min, avg, max}}]} (disks: per-disk temperature in °C, same buckets as t)."""
     if range_key not in RANGES:
         return {"ok": False, "err": f"unknown range {range_key!r}"}
     path = Path(path) if path else default_path()
@@ -420,7 +490,7 @@ def query(range_key: str = "24h", path: Path | None = None, now: float | None = 
     stats = {m: {"min": None, "avg": None, "max": None} for m in METRICS}
     out = {"ok": True, "range": range_key, "bucket_s": step, "start": start, "t": t,
            "series": series, "stats": stats, "rows": 0, "units": UNITS,
-           "metrics": list(METRICS)}
+           "metrics": list(METRICS), "disks": []}
     db = _connect_ro(path)
     if db is None:
         return out
@@ -436,6 +506,19 @@ def query(range_key: str = "24h", path: Path | None = None, now: float | None = 
                 f"MIN({m}_avg), SUM({m}_avg * n) / NULLIF(SUM(CASE WHEN {m}_avg IS NOT NULL "
                 f"THEN n END), 0), MAX({m}_max)" for m in METRICS)
             + " FROM minutes WHERE ts >= ? AND ts < ?", (start, end + step)).fetchone()
+        disk_rows, models, disk_stats = [], {}, {}
+        if _has_disk_table(db):
+            disk_rows = db.execute(
+                "SELECT disk, (ts / ?) * ?, SUM(temp_avg * n) / NULLIF(SUM(n), 0), MAX(temp_max) "
+                "FROM disk_minutes WHERE ts >= ? AND ts < ? GROUP BY 1, 2 ORDER BY 1, 2",
+                (step, step, start, end + step)).fetchall()
+            disk_stats = {r[0]: r[1:] for r in db.execute(
+                "SELECT disk, MIN(temp_avg), SUM(temp_avg * n) / NULLIF(SUM(n), 0), MAX(temp_max) "
+                "FROM disk_minutes WHERE ts >= ? AND ts < ? GROUP BY disk", (start, end + step))}
+            models = dict(db.execute(  # the newest model name seen for each disk in the range
+                "SELECT disk, model FROM (SELECT disk, model, MAX(ts) FROM disk_minutes "
+                "WHERE ts >= ? AND ts < ? AND model IS NOT NULL GROUP BY disk)",
+                (start, end + step)).fetchall())
     except sqlite3.Error as exc:
         return {**out, "ok": False, "err": str(exc)}
     finally:
@@ -453,6 +536,25 @@ def query(range_key: str = "24h", path: Path | None = None, now: float | None = 
         stats[m] = {"min": None if lo is None else round(lo, 1),
                     "avg": None if avg is None else round(avg, 1),
                     "max": None if hi is None else round(hi, 1)}
+    per_disk = {}
+    for name, ts, avg, hi in disk_rows:
+        i = (ts - start) // step
+        if not 0 <= i < len(t) or avg is None:
+            continue
+        d = per_disk.get(name)
+        if d is None:
+            if len(per_disk) >= MAX_DISKS:
+                continue
+            d = per_disk[name] = {"disk": name, "model": models.get(name), "avg": [None] * len(t),
+                                  "max": [None] * len(t)}
+        d["avg"][i] = round(avg, 1)
+        d["max"][i] = None if hi is None else round(hi, 1)
+    for name, d in per_disk.items():
+        lo, av, hi = disk_stats.get(name, (None, None, None))
+        d["stats"] = {"min": None if lo is None else round(lo, 1),
+                      "avg": None if av is None else round(av, 1),
+                      "max": None if hi is None else round(hi, 1)}
+        out["disks"].append(d)
     return out
 
 
