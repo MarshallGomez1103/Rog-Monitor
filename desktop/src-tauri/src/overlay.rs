@@ -227,7 +227,11 @@ pub fn offset_range(b: &Display, size: (f64, f64), anchor: &str) -> Value {
     let base = overlay_position(b, size, anchor, (0.0, 0.0));
     let span = |lo: f64, hi: f64| {
         let r = (clamp(lo, -OFFSET_MAX, OFFSET_MAX), clamp(hi, -OFFSET_MAX, OFFSET_MAX));
-        if r.0 > r.1 { (0.0, 0.0) } else { r }
+        if r.0 > r.1 {
+            (0.0, 0.0)
+        } else {
+            r
+        }
     };
     let x = span(b.x - base.0, b.x + b.width - w - base.0);
     let y = span(b.y - base.1, b.y + b.height - h - base.1);
