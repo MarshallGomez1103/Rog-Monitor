@@ -226,6 +226,7 @@ const TODO_MAP = [
   { id: 'crowd', state: 'todo', phase: 'P3', md: /Crowdsourced device profiles/, js: /^Crowdsourced/ },
   { id: 'plasma', state: 'partial', phase: 'P3', md: /\*\*Plasma widget\*\*/, js: /^Plasma widget/ },
   { id: 'windows', state: 'todo', phase: 'P3', md: /\*\*Windows app\*\*/, js: /^Windows app$/ },
+  { id: 'macos', state: 'partial', phase: 'P3', md: /\*\*macOS\*\*/, js: /^macOS support$/ },
 ];
 
 for (const it of TODO_MAP) {

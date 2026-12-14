@@ -38,6 +38,12 @@ function subsection(text, title) {
   return next ? rest.slice(0, next.index) : rest;
 }
 
+// Hechos propios de la release 22.0.0 (criterio del vigilante de ventiladores, aviso NO DATA):
+// se comprueban en SU sección, no en la de cada versión posterior, que no tiene por qué
+// repetirlos. Las reglas de estructura (secciones, límites conocidos, parcial/futuro) siguen
+// aplicándose a la versión actual de VERSION.
+const V22 = '22.0.0';
+
 export const RULES = [
   // ---------------------------------------------------------------- README
   { id: 'readme-requirements', file: 'README', ok: has(/^## Requirements\s*$/m), why: 'falta la sección "## Requirements"' },
@@ -84,9 +90,9 @@ export const RULES = [
     }, why: 'la sección de la versión actual debe tener Security/Fixed/Changed/Added/Tests & CI/Performance/Docs con contenido' },
   { id: 'changelog-electron44', file: 'CHANGELOG', ok: (t, c) => /Electron 44/.test(releaseSection(t, c.version)) && !/Electron 42/.test(releaseSection(t, c.version)),
     why: 'la versión actual debe decir Electron 44 y no "Electron 42"' },
-  { id: 'changelog-watchdog-criterion', file: 'CHANGELOG', ok: (t, c) => { const u = releaseSection(t, c.version); return /3000 rpm/.test(u) && /25 ?%/.test(u) && !/1200 ?RPM/i.test(u); },
+  { id: 'changelog-watchdog-criterion', file: 'CHANGELOG', ok: (t) => { const u = releaseSection(t, V22); return /3000 rpm/.test(u) && /25 ?%/.test(u) && !/1200 ?RPM/i.test(u); },
     why: 'criterio del vigilante: ≥3000 rpm y margen max(900 rpm, 25 %), no ">1200 RPM"' },
-  { id: 'changelog-states-stale', file: 'CHANGELOG', ok: (t, c) => { const u = releaseSection(t, c.version); return /NO DATA/.test(u) && /stale/i.test(u); },
+  { id: 'changelog-states-stale', file: 'CHANGELOG', ok: (t) => { const u = releaseSection(t, V22); return /NO DATA/.test(u) && /stale/i.test(u); },
     why: 'falta el aviso NO DATA / estado stale' },
   { id: 'changelog-coverage', file: 'CHANGELOG', ok: (t, c) => { const u = releaseSection(t, c.version); return /80 ?%/.test(u) && /90 ?%/.test(u); }, why: 'falta la cobertura (80 % / 90 %)' },
   { id: 'changelog-known-limits', file: 'CHANGELOG', ok: (t, c) => {

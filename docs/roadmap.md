@@ -23,7 +23,7 @@ separate:
 The differentiator is the **combination + safety + UX**: everything in one place,
 English-first public docs and an 8-language UI, with a guardian nobody else ships.
 
-## Current (done) — through v22
+## Current (done) — through v24
 
 * [x] Unified CPU/GPU smart guardian with separate thermal ceilings.
 * [x] Guardian modes: **Protection** and **Gaming** (fans-only, no throttling). *(v14)*
@@ -79,6 +79,23 @@ English-first public docs and an 8-language UI, with a guardian nobody else ship
   8-point curve per profile and its own sensor (CPU fan: package; GPU fan: dGPU, and the
   CPU from 88 °C; mid and extra fans: the hotter of the two), read at a smoothed mean with
   up-at-once / down-after-hold hysteresis, plus the rpm cap and the measured calibration.
+
+## Done — v24.0.0 (unreleased)
+
+Not published yet. The work after 22.0.0 (never released as 23) ships as 24.0.0; the
+items marked *partial* below say what is still missing.
+
+* [x] **TUI on macOS** (read-only, no root): CPU total and per core, RAM, swap, load,
+  uptime, local volumes, network, battery (charge, watts, cycles, health), processes and
+  GPU usage through `libSystem` and IOKit. Temperatures, fan RPM and CPU watts are shown as
+  not exposed. CI: `tui-macos` (real calls on `macos-latest`) and `tauri-macos` (the Tauri
+  shell compiles on macOS).
+* [x] **TUI on Windows** (read-only): WinAPI readers, NVML, optional LibreHardwareMonitor
+  for temperatures, watts and fan RPM; CI job on `windows-latest`.
+* [x] TUI on other Linux machines: NVMe/SATA temperatures, CPU temperature fallbacks, AMD
+  GPU fixes and more filesystems; Fedora and Arch CI containers.
+* [x] Tauri 2 desktop shell as an opt-in preview with the same renderer and backend.
+* [x] Default **Thomas** theme and a polkit policy for the root-owned helpers.
 
 ## Done — v22.0.0
 
@@ -260,6 +277,11 @@ The standout features that make ROG Monitor unique.
   "Platform profile" when the ASUS interface is missing. **Missing:** changing the profile
   (needs root and the single privileged helper), testing the widget in a real Plasma session,
   and broader OEM support tested on real hardware (Lenovo Legion, HP Omen, Acer Predator, MSI).
+* [~] **macOS** — *partial*. **Done:** a read-only TUI on macOS (CPU total and per core, RAM,
+  swap, volumes, network, battery with cycles and health, processes and GPU usage, no root)
+  and the Tauri shell compiles on macOS in CI. **Missing:** temperatures, fans and watts
+  (macOS only gives them with root through `powermetrics` or the private SMC), a tested and
+  packaged macOS desktop app, and testing on a real Mac.
 * [ ] **Windows app**: a companion build for Windows to control the same machine
   (power / fans / RGB / overlay) where the vendor tools are heavy or intrusive —
   reusing the Python sensor core and the desktop UI, with a Windows-native privileged
