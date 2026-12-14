@@ -106,7 +106,7 @@ def _grid() -> Table:
 
 
 # Labels are dropped in this order (key letter kept) when the bar is wider than the terminal.
-KEYS_DROP_ORDER = ("d", "s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q", "c")  # h keeps its label
+KEYS_DROP_ORDER = ("w", "d", "s", "l", "u", "i", "f", "e", "t", "g", "p", "v", "q", "c")  # h keeps its label
 
 
 def keys_bar(t, th, message: str = "", width: int | None = None) -> Text:
@@ -968,6 +968,13 @@ def build(state, t, console_width: int, console_height: int | None = None):
             Panel(Text(t("help_body")), title=Text(f" {t('help_title')} ", style=th["title"]),
                   border_style=th["border"]),
         )
+
+    if state.get("disk_view"):
+        from .tui_disk import disk_panel
+        used = 1 + _height(bar_line, console_width)
+        return Group(header, bar_line, disk_panel(
+            state["disk_view"], t, th, console_width,
+            None if console_height is None else console_height - used))
 
     if state.get("settings_view"):
         from .tui_settings import settings_panel
