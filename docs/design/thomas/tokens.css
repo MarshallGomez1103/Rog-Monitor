@@ -1,0 +1,113 @@
+/* =====================================================================
+   Thomas Design System: token reference
+   ---------------------------------------------------------------------
+   REFERENCE ONLY. The desktop app does not import this file. The live
+   values are in desktop/renderer/style.css (palette blocks
+   html[data-mode][data-theme="thomas"], the :root state colors and the
+   html[data-mode] level colors) and desktop/renderer/styles/tokens.css
+   (spacing, type sizes, radius, focus ring). Every value below is copied
+   from those files; if they change, update this file to match.
+
+   Variable names are the app's own (--bg, --panel, --ink, ...), so a
+   block copied from here drops straight into style.css.
+
+   How the app selects the theme: <html data-theme="thomas"
+   data-mode="dark|light">. "System" mode is resolved to dark or light
+   in JavaScript (desktop/renderer/app.js, applyAppearance()).
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. Palette: dark mode
+   --------------------------------------------------------------------- */
+html[data-mode="dark"][data-theme="thomas"] {
+  --bg:      #0e1011;   /* window canvas; modal card background */
+  --panel:   #141719;   /* cards (.block), top bar, theme cards */
+  --chip:    #212629;   /* buttons, segmented controls, inputs */
+  --hair:    #30373b;   /* 1 px borders, table rules, dividers */
+  --ink:     #e7e9ea;   /* primary text and values */
+  --dim:     #a9b0b5;   /* labels, units, secondary text */
+  --accent:  #4fb8c6;   /* the one accent: selection, active control, sorted column */
+  --accent2: #86d3dd;   /* lighter accent; used as the keyboard focus ring */
+  --glow:    transparent; /* no glow color for this theme */
+}
+
+/* ---------------------------------------------------------------------
+   2. Palette: light mode
+   --------------------------------------------------------------------- */
+html[data-mode="light"][data-theme="thomas"] {
+  --bg:      #eff1f2;
+  --panel:   #ffffff;
+  --chip:    #eff1f2;
+  --hair:    #a7aeb3;
+  --ink:     #14181b;
+  --dim:     #49525a;
+  --accent:  #136e7b;
+  --accent2: #0c5560;   /* focus ring in light mode */
+  --glow:    transparent; /* inherited from html[data-mode="light"] */
+}
+
+/* ---------------------------------------------------------------------
+   3. Alert colors (shared by every theme, defined in :root of style.css)
+   Thomas uses exactly two alert colors:
+     --crit  red    critical (events, values over the critical threshold)
+     --hot   amber  warning  (events, values over the warning threshold)
+   --------------------------------------------------------------------- */
+:root {
+  --crit: #e23b3b;
+  --hot:  #e8833a;
+
+  /* Shared state colors that the Thomas rules do NOT allow for alerts.
+     They still exist in the shared component layer (lamps, big numbers,
+     some badges) and are listed under "Known gaps" in README.md. */
+  --cold:    #3b9dd9;   /* blue "cold" temperature state */
+  --okstate: #34a853;   /* green "normal" state */
+  /* desktop/renderer/styles/tokens.css also defines --state-warn: #ffcc33
+     (yellow), used by the warning toast and the alert-settings dots. */
+}
+
+/* Level colors for large numbers (style.css, html[data-mode] blocks).
+   Thomas does not override them. */
+html[data-mode="dark"] {
+  --lvl-cold: #4db8ff;
+  --lvl-ok:   #3ce087;
+  --lvl-hot:  #ffb13c;
+  --lvl-crit: #ff4d4d;
+}
+html[data-mode="light"] {
+  --lvl-cold: #0a6dc2;
+  --lvl-ok:   #157a3f;
+  --lvl-hot:  #b35a00;
+  --lvl-crit: #c01818;
+}
+
+/* ---------------------------------------------------------------------
+   4. Type, spacing, shape, focus (shared by every theme)
+   --------------------------------------------------------------------- */
+:root {
+  /* Font stacks. No web fonts are bundled: the first installed family wins. */
+  --mono: "JetBrains Mono", "Fira Code", "Cascadia Mono", monospace;
+  --sans: "Inter", "Noto Sans", "Segoe UI", system-ui, sans-serif;
+
+  /* Type scale (styles/tokens.css). The body is 15px. */
+  --font-size-xs:   11px;  /* stat labels (uppercase, 1px tracking) */
+  --font-size-sm:   12px;
+  --font-size-md:   13px;
+  --font-size-base: 15px;
+  --font-size-lg:   18px;
+
+  /* Spacing scale, 4 px base (styles/tokens.css). */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Shape: the only corner radius. */
+  --radius: 2px;
+
+  /* Keyboard focus: 2px outline in --accent2, drawn inside the element
+     (outline-offset: -2px) because most controls are clipped. */
+  --focus-ring: var(--accent2);
+  --focus-ring-width: 2px;
+}

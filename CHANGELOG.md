@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Docs: the Thomas design system (principles, tokens, components, how to add a theme) is documented in `docs/design/thomas/`; the other 12 palettes are unchanged and stay selectable.
+- Desktop: the Tauri shell is now the default when it is built. `desktop/start.sh` runs `desktop/src-tauri/target/release/rog-monitor` if it exists and falls back to Electron otherwise; `ROG_SHELL=electron` forces Electron and `ROG_SHELL=tauri` fails with a build hint when it is missing. `scripts/install-desktop.sh` builds it when `cargo` and the WebKitGTK 4.1 headers are present (`--electron` skips it) and never fails the install over it. Measured under Xvfb without a GPU: 249 MB vs 427 MB PSS for the whole process tree.
+- Security / UX: opt-in passwordless helpers. `sudo bash scripts/install-system.sh --passwordless` (or yes to its one question, default No) adds you to a new `rog-monitor` group and installs `/etc/polkit-1/rules.d/49-rog-monitor.rules`, so power limits, GPU clock offsets and `rog-ctl.sh` system settings stop asking for the password in the local active session. asusd setup, safe mode and fan calibration still ask. `--no-passwordless` and safe-mode uninstall remove the rule. Run `sudo bash scripts/install-system.sh --passwordless` again to get it (`VERSION` is unchanged).
 - Overlay: new **1% low** reading in the FPS row (off by default; tick it in the overlay settings, the live preview shows it). The backend computes it from the `frametime` column of the same MangoHud log as the FPS: 1000 / the mean of the slowest 1 % of the recent rows (last 10 s, extended to at least 100 rows but never past 60 s; cached 2 s). With fewer than 100 rows, or a log without `frametime`, it shows `—`. MangoHud logs one row per `log_interval` (500 ms with the logging the app sets up), not every frame, so it approximates the per-frame 1% low. New additive snapshot key `fps_low1` (`null` on Windows). MangoHud's own game mode does not show it.
 
 - App: space-aware dashboard. Cards now sit in one grid of equal tracks that follows the window width (1 to 6), hardware first and then data in your saved order; the app picks the arrangement with the fewest gaps and evens out the bottoms, so the stretched Lighting/Processes cards and the empty strip under the shorter column are gone (e2e smoke at 1600×1000 and 1280×800: longest empty run from up to 655 px to at most 106 px; the board went from ~1380–1460 px tall to 632–1056 px). History and Processes take two tracks only when one is too narrow, small windows get denser cards, and nothing moves on the 1 s refresh: it re-lays out only on resize, order or hidden-card changes, and a card that outgrows its slot only pushes the cards below it in its own track. Saved order, hidden cards and drag-and-drop keep working.
@@ -13,7 +16,7 @@
 - CI: new Windows job (real WinAPI tests, `--once`, `--json`, `--procs-all`) and Fedora/Arch container jobs; workflow token is read-only.
 - Tauri 2 desktop shell (preview, opt-in) in `desktop/src-tauri/`: same renderer, same
   backend and the same 67 IPC channels as the Electron shell; ~240 MB vs ~437 MB PSS in
-  the same Xvfb test. Electron stays the default.
+  the same Xvfb test. (Now the default shell when built; see the entry above.)
 - CI: new `tauri-shell` job (rustfmt, clippy with warnings as errors, Rust tests, release
   build, launch under Xvfb with a RAM check).
 - App: los eventos y el modal de todos los procesos muestran 10 filas y un botón "Mostrar 10 más"; cambiar de filtro, de orden o reabrir vuelve a 10, y el refresco de cada pocos segundos conserva lo que ya abriste. Los eventos usan los 60 que guarda el backend (antes 30). El orden por CPU, RAM, PID o nombre sigue en las cabeceras.
