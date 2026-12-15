@@ -1,0 +1,40 @@
+name: pages
+
+# Publishes site/ (the project page) to GitHub Pages. Pages must be set to
+# "GitHub Actions" in the repository settings (Settings > Pages > Source).
+on:
+  push:
+    branches: [master]
+    paths: ["site/**", "assets/screenshots/00-dashboard.png", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/img
+          cp site/index.html site/style.css site/site.js _site/
+          cp desktop/assets/icon.svg _site/img/icon.svg
+          cp assets/screenshots/00-dashboard.png _site/img/dashboard.png
+          cp site/img/tui.png _site/img/tui.png
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
