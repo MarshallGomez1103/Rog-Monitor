@@ -28,10 +28,9 @@ jobs:
       - name: Assemble the site
         run: |
           mkdir -p _site/img
-          cp site/index.html site/style.css site/site.js _site/
+          cp site/index.html site/site.js _site/
+          cp site/img/*.png _site/img/
           cp desktop/assets/icon.svg _site/img/icon.svg
-          cp assets/screenshots/00-dashboard.png _site/img/dashboard.png
-          cp site/img/tui.png _site/img/tui.png
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

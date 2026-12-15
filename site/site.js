@@ -1,50 +1,36 @@
 (() => {
-  const en = {
-    nav_features: "Features", nav_install: "Install",
-    lead: "Real-time hardware monitor and control center for ASUS ROG laptops on Linux. Desktop app, terminal UI and SSH server monitoring.",
-    tag1: "No telemetry", tag2: "Monitoring without root", tag3: "8 languages", tag4: "Open source",
-    cta: "Install on Linux", features: "What it does",
-    f1t: "Everything at a glance", f1: "CPU, GPU, fans, RAM, disks, network and battery live, with long history and 13 themes.",
-    f2t: "Terminal", f2: "The <code>monitor</code> command opens a light terminal UI: full-screen charts, sortable processes you can end, and btop-style mouse. Works over SSH or on a TTY.",
-    f3t: "Fans", f3: "Reactive curves in all three profiles, calibrated to real RPM, with a watchdog that re-applies them if the firmware leaves a fan stuck.",
-    f4t: "Disks in depth", f4: "Temperature of every disk, SMART only when you ask, and a space map with coloured folders and files to see what fills your disk.",
-    f5t: "Lights and music", f5: "Music mode that follows the beat on the laptop keyboard and on external RGB keyboards and mice.",
-    f6t: "Servers over SSH", f6: "Watch many servers at once from the terminal: CPU, RAM, disks, temperature and processes, with alarms per server. SSH keys only, never passwords.",
-    f7t: "Benchmarks", f7: "CPU (AVX2 and AVX-512) and Vulkan GPU tests to compare your machine before and after a change.",
-    f8t: "Windows and macOS", f8: "Linux first. On Windows and macOS the terminal UI runs read-only, and there is an early unsigned Windows installer.",
-    install: "Install on Linux", install_p: "You need git and Python 3.10 or newer. Node.js 22 is optional, for the desktop app.",
-    copy: "Copy", install_after: "The installer creates the <code>monitor</code> command without sudo. At the end it asks once whether you want system integration (fan service and permissions); you can say no.",
-    install_more: "Windows, macOS, Flatpak and uninstalling: see the README.",
-    foot: "Early release, improving fast. Tested mostly on ASUS ROG hardware; other machines fall back to read-only instead of guessing.",
+  const CMDS = {"linux": "git clone https://github.com/MarshallGomez1103/Rog-Monitor.git && cd Rog-Monitor && bash install.sh", "win": "git clone https://github.com/MarshallGomez1103/Rog-Monitor.git; cd Rog-Monitor; py -m pip install rich; $env:PYTHONPATH = \"src\"; py -m rog_monitor", "mac": "git clone https://github.com/MarshallGomez1103/Rog-Monitor.git && cd Rog-Monitor && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && PYTHONPATH=src .venv/bin/python -m rog_monitor"}, NOTES = {"es": {"linux": "Necesitas git y Python 3. Al final pregunta una vez si quieres el control de ventiladores (pide sudo); puedes decir que no.", "win": "En PowerShell, con git y Python 3. Abre la terminal, solo lectura.", "mac": "En Terminal, con git y Python 3. Abre la terminal, solo lectura. Sin sudo."}, "en": {"linux": "You need git and Python 3. At the end it asks once whether you want fan control (needs sudo); you can say no.", "win": "In PowerShell, with git and Python 3. Opens the terminal UI, read-only.", "mac": "In Terminal, with git and Python 3. Opens the terminal UI, read-only. No sudo."}}, EN = {"Funciones": "Features", "Instalar": "Install", "Créditos": "Credits", "Temperaturas, potencia, ventiladores y procesos de tu portátil ASUS ROG, en una ventana o en la terminal.": "Temperatures, power, fans and processes of your ASUS ROG laptop, in a window or in the terminal.", "Qué mide": "What it measures", "Memoria": "Memory", "Discos": "Disks", "Red": "Network", "Ventiladores": "Fans", "Batería y energía": "Battery and power", "Eventos": "Events", "Temas": "Themes", "Claro": "Light", "Oscuro": "Dark", "Neón": "Neon", "Uso por núcleo, reloj, potencia del paquete y las tres temperaturas, con cuál creer.": "Per-core usage, clock, package power and the three temperatures, with which one to trust.", "RAM, VRAM, swap y zram, con lo que está en uso, en caché y libre.": "RAM, VRAM, swap and zram: in use, cached and free.", "La integrada y la dedicada por separado: uso, VRAM, video, temperatura y potencia.": "Integrated and dedicated apart: usage, VRAM, video, temperature and power.", "Cada NVMe con actividad, temperatura, horas de uso y salud.": "Every NVMe with activity, temperature, power-on hours and health.", "Wi-Fi, Ethernet y cada VPN, con IPv4, IPv6, puerta de enlace y chip.": "Wi-Fi, Ethernet and every VPN, with IPv4, IPv6, gateway and chip.", "Una curva por ventilador, con la zona de riesgo marcada.": "One curve per fan, with the risk zone marked.", "Carga, salud, límite de carga y qué procesos gastan más.": "Charge, health, charge limit and which processes use the most.", "Apagados y juegos que se cierran, con los 5 minutos de antes.": "Shutdowns and game crashes, with the 5 minutes before.", "Cada ventilador tiene su curva. El resumen muestra a qué velocidad va cada uno frente al límite que le pusiste.": "Every fan has its own curve. The summary shows how fast each one runs against the limit you set.", "Cuando un juego se cierra": "When a game crashes", "Rog-Monitor guarda los últimos minutos de temperaturas, potencia y memoria. Un botón los junta con el registro del sistema en un .zip para revisarlo tú o pasárselo a una IA.": "Rog-Monitor keeps the last minutes of temperatures, power and memory. One button packs them with the system log into a .zip to review yourself or hand to an AI.", "Todos los discos de una vez": "Every disk at once", "El uso del disco recorre todas las unidades y particiones a la vez. Haz clic en una carpeta para ver qué la llena.": "Disk usage walks every drive and partition at once. Click a folder to see what fills it.", "Ventana y terminal. Control de ventiladores, energía, GPU y luces.": "Window and terminal. Fan, power, GPU and lighting control.", "Terminal, solo lectura. Hay un instalador de escritorio temprano y sin firma en las versiones de prueba.": "Terminal, read-only. An early unsigned desktop installer is in the test builds.", "Terminal, solo lectura. Apple Silicon e Intel.": "Terminal, read-only. Apple Silicon and Intel.", "Probado sobre todo en portátiles ASUS ROG": "Tested mostly on ASUS ROG laptops", "Sin root ni sudo": "No root, no sudo", "Copiar comando": "Copy command", "Copiar": "Copy", "Copiado": "Copied", "Código": "Code", "Cambios": "Changelog", "Reportar un problema": "Report a problem", "Rog-Monitor · Licencia MIT": "Rog-Monitor · MIT License"}, CRED_EN = "The design is inspired by <a href=\"https://missioncenter.io\" style=\"color: #1c71d8\">Mission Center</a>, <a href=\"https://github.com/nokyan/resources\" style=\"color: #1c71d8\">Resources</a> and <a href=\"https://tmog.org\" style=\"color: #1c71d8\">TMOG</a>, and the Neon theme by <a href=\"https://github.com/aristocratos/btop\" style=\"color: #1c71d8\">btop</a>. Thanks to the people who make them.";
+  const N = { linux: 'Linux', win: 'Windows', mac: 'macOS' };
+  let os = 'linux';
+  const u = (navigator.userAgent || '') + ' ' + (navigator.platform || '');
+  if (/Win/i.test(u)) os = 'win'; else if (/Mac/i.test(u)) os = 'mac';
+  const auto = os;
+  let lang = 'es';
+  try { lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('lang') || ((navigator.language || '').startsWith('es') ? 'es' : 'en'); } catch (_) {}
+  const ES = new Map();
+  const nodes = [...document.querySelectorAll('h1, h2, h3, p, span, a, button, figcaption')].filter((el) => el.children.length === 0 && el.textContent.trim());
+  nodes.forEach((el) => ES.set(el, el.textContent));
+  const cred = document.getElementById('cred'); const credEs = cred.innerHTML;
+  const t = (es) => (lang === 'en' && EN[es]) || es;
+  const render = () => {
+    nodes.forEach((el) => { const es = ES.get(el); if (EN[es] !== undefined || lang === 'es') el.textContent = t(es); });
+    cred.innerHTML = lang === 'en' ? CRED_EN : credEs;
+    document.getElementById('cmd').textContent = CMDS[os];
+    document.getElementById('note').textContent = NOTES[lang][os];
+    document.getElementById('detected').textContent = os === auto ? (lang === 'en' ? 'Detected: ' : 'Detectamos ') + N[auto] : '';
+    document.querySelectorAll('[data-os]').forEach((b) => b.classList.toggle('on', b.dataset.os === os));
+    document.documentElement.lang = lang;
+    document.getElementById('lang').textContent = lang === 'en' ? 'ES' : 'EN';
   };
-  const es = {};
-  document.querySelectorAll("[data-i18n]").forEach((el) => { es[el.dataset.i18n] = el.innerHTML; });
-  const setLang = (l) => {
-    const d = l === "en" ? en : es;
-    document.querySelectorAll("[data-i18n]").forEach((el) => { if (d[el.dataset.i18n]) el.innerHTML = d[el.dataset.i18n]; });
-    document.documentElement.lang = l;
-    document.getElementById("lang").textContent = l === "en" ? "ES" : "EN";
-    try { localStorage.setItem("lang", l); } catch (_) {}
+  const copy = (k, btn) => {
+    try { navigator.clipboard.writeText(CMDS[k]); } catch (_) {}
+    os = k; render();
+    const lbl = btn.querySelector('.copied') || btn; const old = lbl.textContent;
+    lbl.textContent = t('Copiado'); setTimeout(() => { lbl.textContent = old; }, 1600);
   };
-  const themes = { "neon-nights": "Neon Nights", neon: "Neón" };
-  const setTheme = (t) => {
-    document.documentElement.dataset.theme = t;
-    document.getElementById("theme").textContent = themes[t === "neon" ? "neon-nights" : "neon"];
-    try { localStorage.setItem("theme", t); } catch (_) {}
-  };
-  let lang = "es", theme = "neon-nights";
-  try {
-    lang = localStorage.getItem("lang") || ((navigator.language || "es").startsWith("es") ? "es" : "en");
-    theme = localStorage.getItem("theme") || theme;
-  } catch (_) {}
-  setLang(lang === "en" ? "en" : "es");
-  setTheme(themes[theme] ? theme : "neon-nights");
-  document.getElementById("lang").addEventListener("click", () => setLang(document.documentElement.lang === "en" ? "es" : "en"));
-  document.getElementById("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "neon" ? "neon-nights" : "neon"));
-  const copyBtn = document.getElementById("copy");
-  copyBtn.addEventListener("click", () => {
-    const text = document.getElementById("cmd").textContent;
-    const done = () => { const old = copyBtn.textContent; copyBtn.textContent = "✓"; setTimeout(() => { copyBtn.textContent = old; }, 1200); };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => {});
-  });
+  document.querySelectorAll('[data-os]').forEach((b) => b.addEventListener('click', () => { os = b.dataset.os; render(); }));
+  document.getElementById('copy').addEventListener('click', (e) => copy(os, e.currentTarget));
+  document.querySelectorAll('[data-copyos]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.copyos, b)));
+  document.getElementById('lang').addEventListener('click', () => { lang = lang === 'en' ? 'es' : 'en'; try { localStorage.setItem('lang', lang); } catch (_) {} render(); });
+  render();
 })();
