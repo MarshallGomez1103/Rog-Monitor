@@ -2064,6 +2064,9 @@ function update(stats) {
     v25Shell.updateSnapshot(stats);
     updateV25Thumbnails(stats);
   }
+  if (typeof v25Summary !== 'undefined' && v25Summary) {
+    v25Summary.update(stats);
+  }
   document.querySelectorAll('#gpu-seg button').forEach((b) => {
     setSegActive(b, b.dataset.gpu === gpu.mode);
     b.classList.toggle('busy', gpuBusy);
@@ -4050,6 +4053,7 @@ $('gpu-block').addEventListener('keydown', (event) => {
 const v25ThumbSeries = {};
 const v25ThumbCtrls = {};
 let v25Shell = null;
+let v25Summary = null;
 
 function mountV25Thumbnails() {
   if (!v25Shell || !window.RogV25Graph || !window.RogV25Shell) return;
@@ -4157,11 +4161,48 @@ function updateV25Thumbnails(stats) {
     }
   }
   mountV25Thumbnails();
-  v25Shell.onThemeChanged(document.documentElement.dataset.theme || 'neon');
+  let initialTheme = document.documentElement.dataset.theme || 'neon';
+  let demoMode = false;
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const qTheme = params.get('theme');
+    if (qTheme && ['neon', 'dark', 'light'].includes(qTheme)) {
+      initialTheme = qTheme;
+      document.documentElement.dataset.theme = qTheme;
+      delete document.documentElement.dataset.mode;
+    }
+    demoMode = params.get('fixture') === 'v25-demo';
+  } catch (_) { /* ignore */ }
+  v25Shell.onThemeChanged(initialTheme);
+
+  const sumHost = $('page-sum');
+  if (sumHost && window.RogV25Summary) {
+    v25Summary = window.RogV25Summary.createSummary({
+      container: sumHost,
+      t,
+      onNavigate(pageId) {
+        if (v25Shell) v25Shell.navigate(pageId);
+      },
+    });
+    if (demoMode) {
+      const fx = window.RogV25Summary.buildDemoFixture();
+      if (fx && Array.isArray(fx.snapshots) && fx.snapshots.length) {
+        const lastSnap = fx.snapshots[fx.snapshots.length - 1];
+        v25Shell.updateSnapshot(lastSnap);
+        if (lastSnap.ppd_profile) v25Shell.setProfile(lastSnap.ppd_profile, true);
+        for (const s of fx.snapshots) updateV25Thumbnails(s);
+      }
+    }
+  }
+
   if (window.i18n && typeof window.i18n.onChange === 'function') {
-    window.i18n.onChange(() => { if (v25Shell) v25Shell.refreshLabels(); });
+    window.i18n.onChange(() => {
+      if (v25Shell) v25Shell.refreshLabels();
+      if (v25Summary) v25Summary.refreshLabels();
+    });
   }
   document.addEventListener('DOMContentLoaded', () => {
     if (v25Shell) v25Shell.refreshLabels();
+    if (v25Summary) v25Summary.refreshLabels();
   });
 }());

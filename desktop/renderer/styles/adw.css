@@ -577,3 +577,295 @@ body:has(.v25-app) {
   padding: 0;
   max-width: none;
 }
+
+/* v25 Summary layout (12-column responsive grid, fits 1366x768 without vertical scroll) */
+.v25-sum-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.v25-sum-col-3 { grid-column: span 3; display: flex; min-width: 0; }
+.v25-sum-col-4 { grid-column: span 4; display: flex; min-width: 0; }
+.v25-sum-col-5 { grid-column: span 5; display: flex; min-width: 0; }
+.v25-sum-col-12 { grid-column: span 12; display: flex; min-width: 0; }
+
+.v25-sum-card {
+  padding: 12px 14px;
+  gap: 8px;
+}
+
+.v25-sum-chead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.v25-sum-model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.v25-sum-temprow {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.v25-sum-tempwrap {
+  display: inline-flex;
+  align-items: baseline;
+  line-height: .95;
+  font-weight: 800;
+}
+
+.v25-sum-temp {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: .95;
+  font-variant-numeric: tabular-nums;
+}
+
+.v25-sum-unit {
+  font-size: 16px;
+  font-weight: 600;
+  margin-left: 1px;
+}
+
+.v25-sum-tempmeta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-bottom: 2px;
+  min-width: 0;
+}
+
+.v25-sum-templbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.v25-sum-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  cursor: help;
+  vertical-align: -2px;
+}
+
+.v25-sum-stats3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: auto;
+}
+
+.v25-sum-stats2 {
+  display: flex;
+  gap: 20px;
+}
+
+.v25-sum-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.v25-sum-sval {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v25-sum-kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+  gap: 8px;
+}
+
+.v25-sum-tab {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v25-sum-batrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v25-sum-baticon {
+  display: inline-flex;
+  flex: none;
+}
+
+.v25-sum-batpct {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.v25-sum-batmeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.v25-sum-batsrc {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.v25-sum-hgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+
+.v25-sum-hcell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.v25-sum-hhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.v25-sum-hlbl {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.v25-sum-hval {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.v25-sum-rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 6px;
+}
+
+.v25-sum-row-btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 8px;
+  cursor: pointer;
+  width: calc(100% + 12px);
+}
+
+.v25-sum-row-btn:hover,
+.v25-sum-row-btn:focus-visible {
+  background: var(--hov);
+}
+
+.v25-sum-fan-row {
+  display: grid;
+  grid-template-columns: 48px 74px minmax(0, 1fr) 38px;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.v25-sum-fan-name {
+  font-weight: 600;
+}
+
+.v25-sum-fan-rpm {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.v25-sum-fan-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.v25-sum-disk-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.v25-sum-disk-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v25-sum-disk-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v25-sum-disk-size {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v25-sum-disk-bot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v25-sum-netgraph {
+  margin-top: auto;
+}
+
+@media (max-width: 1100px) {
+  .v25-sum-col-3,
+  .v25-sum-col-4,
+  .v25-sum-col-5 {
+    grid-column: span 6;
+  }
+  .v25-sum-hgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .v25-sum-col-3,
+  .v25-sum-col-4,
+  .v25-sum-col-5,
+  .v25-sum-col-12 {
+    grid-column: span 12;
+  }
+  .v25-sum-hgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
