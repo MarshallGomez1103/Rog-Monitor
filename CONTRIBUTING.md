@@ -4,6 +4,10 @@ Thanks for your interest. ROG Monitor is a Linux hardware monitor and control
 center for ASUS ROG laptops, built without telemetry and without cloud
 dependencies.
 
+- Testing & coverage gates: [TESTING.md](TESTING.md)
+- Architecture docs: [docs/architecture/](docs/architecture/)
+- Operational runbooks: [docs/runbooks/](docs/runbooks/)
+
 ## Project rules
 
 - **No telemetry or background network calls**, except the explicit update button
