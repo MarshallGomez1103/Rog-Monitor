@@ -1,0 +1,332 @@
+{
+  "schema": 1,
+  "version": "22.0.0",
+  "ts": 1700000000.0,
+  "cpu": {
+    "model": "Generic x86_64 Laptop CPU",
+    "cores": [
+      58.0,
+      56.0,
+      61.0,
+      59.0
+    ],
+    "core_grid": [
+      {
+        "cpu": 0,
+        "usage": 14,
+        "ghz": 2.4,
+        "temp": 58.0,
+        "core_id": 0,
+        "usage_ok": true
+      },
+      {
+        "cpu": 1,
+        "usage": 6,
+        "ghz": 1.8,
+        "temp": 56.0,
+        "core_id": 1,
+        "usage_ok": true
+      },
+      {
+        "cpu": 2,
+        "usage": 18,
+        "ghz": 3.1,
+        "temp": 61.0,
+        "core_id": 2,
+        "usage_ok": true
+      },
+      {
+        "cpu": 3,
+        "usage": 9,
+        "ghz": 2.0,
+        "temp": 59.0,
+        "core_id": 3,
+        "usage_ok": true
+      }
+    ],
+    "avg": 58.5,
+    "max": 61.0,
+    "min": 56.0,
+    "package": 61.0,
+    "hot90": 0,
+    "freq_ghz": 2.33,
+    "governor": "powersave",
+    "driver": "intel_pstate",
+    "epp": "balance_performance",
+    "throttle_count": 0,
+    "throttle_ms": 0,
+    "throttle_delta": 0,
+    "throttle_ms_delta": 0,
+    "throttled_now": false,
+    "usage": 11.8,
+    "iowait": 0.4,
+    "steal": 0.0
+  },
+  "limits": {
+    "cpu": [],
+    "gpu": []
+  },
+  "gpu": {
+    "mode": "Hybrid",
+    "pending": null,
+    "pending_action": null,
+    "supported": [
+      "Integrated",
+      "Hybrid",
+      "AsusMuxDgpu"
+    ],
+    "active": {
+      "vendor": "nvidia",
+      "name": "Generic Mobile GPU",
+      "temp": 48.0,
+      "util": 8,
+      "power": 16.5,
+      "vram_used": 512,
+      "vram_total": 8192,
+      "clock_mhz": 960,
+      "vram_clock_mhz": 6000
+    }
+  },
+  "ppd_profile": "balanced",
+  "asus_profile": "balanced",
+  "platform_profile": {
+    "available": true,
+    "current": "balanced",
+    "choices": [
+      "quiet",
+      "balanced",
+      "performance"
+    ],
+    "providers": [
+      "asus-nb-wmi"
+    ],
+    "asus_wmi": true,
+    "source": "platform_profile",
+    "writable": true
+  },
+  "rapl_available": true,
+  "cpu_watts": 12.4,
+  "fps": null,
+  "fps_low1": null,
+  "power_control": {
+    "ok": true,
+    "available": true,
+    "device": "default",
+    "session": "none",
+    "controls": {},
+    "baseline": {}
+  },
+  "aura": {
+    "available": true,
+    "asus": true,
+    "openrgb": false,
+    "music": false,
+    "peripherals": [],
+    "profiles": [],
+    "apply_on_startup": false,
+    "startup_profile": null,
+    "current": {
+      "mode": "static",
+      "color": "#ffffff"
+    },
+    "config_path": "/etc/rog-monitor/aura.json",
+    "mode_grid": []
+  },
+  "fans": [
+    {
+      "label": "cpu_fan",
+      "rpm": 2400,
+      "percent": 36,
+      "cap": 6700
+    },
+    {
+      "label": "gpu_fan",
+      "rpm": 2200,
+      "percent": 33,
+      "cap": 6700
+    }
+  ],
+  "fan_meta": {
+    "schema_version": 1,
+    "active_profile": "balanced",
+    "guardian": {
+      "mode": "auto",
+      "running": false
+    }
+  },
+  "battery": {
+    "capacity": 80,
+    "status": "Not charging",
+    "watts": 0.0,
+    "charge_limit": 80,
+    "on_ac": true,
+    "energy_full_wh": 84.0,
+    "energy_full_design_wh": 90.0,
+    "energy_now_wh": 67.2,
+    "health_percent": 93,
+    "cycle_count": 28
+  },
+  "sys": {
+    "ram_total_gb": 32.0,
+    "ram_used_gb": 10.4,
+    "ram_percent": 33,
+    "ram_available_gb": 21.6,
+    "ram_buffers_gb": 0.4,
+    "ram_cached_gb": 4.2,
+    "swap_used_gb": 0.0,
+    "swap_total_gb": 8.0,
+    "swap_percent": 0,
+    "rx_mbps": 2.4,
+    "tx_mbps": 0.6,
+    "load": [
+      0.85,
+      0.72,
+      0.65
+    ],
+    "uptime_s": 5400.0,
+    "uptime_h": 1.5,
+    "dmi": {
+      "board_vendor": "Generic",
+      "board_name": "Board",
+      "bios_version": "1.0",
+      "product_name": "Laptop"
+    },
+    "nvme_temps": [
+      42.0
+    ],
+    "smart_block_devices": [
+      "nvme0n1"
+    ],
+    "disks": [
+      {
+        "mount": "/",
+        "label": "root",
+        "used_gb": 140.0,
+        "total_gb": 500.0,
+        "percent": 28,
+        "fstype": "ext4",
+        "model": "Generic NVMe SSD",
+        "block_dev": "nvme0n1",
+        "read_mbps": 0.5,
+        "write_mbps": 0.2,
+        "read_iops": 12.0,
+        "write_iops": 4.0,
+        "busy_pct": 1.2,
+        "removable": false,
+        "temp": 42.0,
+        "smart": {
+          "smartctl": true,
+          "type": "nvme",
+          "has_cache": true
+        },
+        "smart_cached": {
+          "ts_epoch": 1700000000,
+          "age_s": 60.0,
+          "stale": false,
+          "ok": true,
+          "health_passed": true,
+          "temp_c": 42,
+          "percentage_used": 2,
+          "power_on_hours": 500,
+          "media_errors": 0,
+          "critical_warning": 0,
+          "err": null
+        }
+      }
+    ],
+    "disk_io": [
+      {
+        "dev": "nvme0n1",
+        "model": "Generic NVMe SSD",
+        "removable": false,
+        "temp": 42.0,
+        "read_mbps": 0.5,
+        "write_mbps": 0.2,
+        "read_iops": 12.0,
+        "write_iops": 4.0,
+        "busy_pct": 1.2,
+        "smart": {
+          "smartctl": true,
+          "type": "nvme",
+          "has_cache": true
+        },
+        "smart_cached": null
+      }
+    ]
+  },
+  "procs": [
+    {
+      "pid": 1200,
+      "name": "worker",
+      "cpu": 2.4,
+      "cpu_core": 9.6,
+      "mem_mb": 256,
+      "last_cpu": 2
+    }
+  ],
+  "procs_by_core": {
+    "2": [
+      {
+        "pid": 1200,
+        "name": "worker",
+        "cpu": 2.4,
+        "cpu_core": 9.6,
+        "mem_mb": 256
+      }
+    ]
+  },
+  "procs_mem": [
+    {
+      "pid": 1200,
+      "name": "worker",
+      "mem_mb": 256
+    }
+  ],
+  "procs_vram": {
+    "available": true,
+    "reason": null,
+    "vendor": "nvidia",
+    "procs": []
+  },
+  "series": {
+    "cpu_temp": [
+      58.5
+    ],
+    "gpu_temp": [
+      48.0
+    ],
+    "cpu_power": [
+      12.4
+    ],
+    "gpu_power": [
+      16.5
+    ],
+    "cpu_usage": [
+      11.8
+    ],
+    "ram_used": [
+      33
+    ],
+    "swap_used": [
+      0
+    ]
+  },
+  "events": [
+    [
+      "12:00:00",
+      "info",
+      "Sample telemetry event",
+      "info",
+      {
+        "source": "system",
+        "type": "telemetry",
+        "category": "info",
+        "value": null,
+        "threshold": null,
+        "ts_epoch": 1700000000.0,
+        "count": 1,
+        "key": null
+      }
+    ]
+  ]
+}
