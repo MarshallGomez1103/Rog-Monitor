@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="styles/gpu-info.css" />
   <link rel="stylesheet" href="styles/history-longterm.css" />
   <link rel="stylesheet" href="styles/drivers-info.css" />
+  <link rel="stylesheet" href="styles/fleet.css" />
   <link rel="stylesheet" href="styles/battery.css" />
   <link rel="stylesheet" href="styles/disks.css" />
   <link rel="stylesheet" href="styles/sysinfo.css" />
@@ -73,6 +74,7 @@
           <button id="power-btn" class="ghost primary-action" data-i18n="topbar.power" data-i18n-attr="title:tip.power" title="Power Center: CPU/GPU power limits (password required to apply)">PODER</button>
           <button id="alerts-btn" class="ghost" data-i18n="topbar.alerts" data-i18n-attr="title:topbar.alerts_title" title="Alertas / Umbrales: avisos y colores por temperatura y potencia">ALERTAS</button>
           <button id="overlay-btn" class="ghost" data-i18n="topbar.overlay" data-i18n-attr="title:tip.overlay" title="Always-on-top stats overlay for gaming (pick the monitor)">OVERLAY</button>
+          <button id="servers-btn" class="ghost" data-i18n="topbar.servers" data-i18n-attr="title:fleet.tip" title="Vigila tus servidores por SSH: CPU, RAM, discos, temperatura, procesos y alarmas">SERVIDORES</button>
           <button id="diag-btn" class="ghost" data-i18n="topbar.diag" data-i18n-attr="title:tip.diag" title="Hub de diagnóstico: info del hardware y tests de teclado, sonido y pantalla">DIAGNÓSTICO</button>
         </div>
       </div>
@@ -990,6 +992,7 @@
   <script src="cpu-info.js"></script>
   <script src="gpu-info.js"></script>
   <script src="drivers-info.js"></script>
+  <script src="fleet-view.js"></script>
   <script src="capability-reasons.js"></script>
   <script src="process-action-view.js"></script>
   <script src="battery.js"></script>

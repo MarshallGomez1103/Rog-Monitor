@@ -3,8 +3,9 @@
 Status: sprint F1 (the safe core, `src/rog_monitor/fleet.py`) and sprint F2 (connections,
 `fleet_runner.py`; the collector, `fleet_collector.py`; the TUI view, `fleet_tui.py`;
 the commands, `fleet_cli.py`), sprint F3 (alarms, `fleet_alarms.py`) and sprint F4 (the
-basic mode without Python, `fleet_basic.py`, and the 50-server benchmark) are done. The
-desktop app tab (F5) comes next.
+basic mode without Python, `fleet_basic.py`, and the 50-server benchmark) and sprint F5 (the
+desktop app's Servers view, `fleet_json.py`, `desktop/fleet-stream.js`,
+`desktop/src-tauri/src/fleet.rs`, `desktop/renderer/fleet-view.js`) are done.
 
 ## Using it
 
@@ -23,6 +24,21 @@ In the view: arrows (or h j k l) move, Enter opens a server (CPU, RAM, disks, to
 processes), `a` on a new server shows its fingerprint (y accepts, n cancels), `r` tries
 again, `m` silences a server (1 h, 8 h, until 9:00 tomorrow, off), Esc, space or a
 right click go back, `q` quits.
+
+## In the desktop app
+
+**Tools > Servers** opens the same fleet as cards: state, CPU, RAM, fullest disk, hottest
+sensor, load, uptime, active alarms and, for a server you click, its disks and top processes.
+Each card has **Retry** (for a server that is not online) and **Silence** (1 h, 8 h, until
+9:00 tomorrow, off). Adding servers and checking a new host key stay in the terminal
+(`monitor --fleet-add`, then `monitor --fleet` and `a`), so the app never accepts a key for you.
+
+Behind it, both shells (Electron `fleet-stream.js`, Tauri `fleet.rs`) start
+`python -m rog_monitor --fleet-json --interval 2` only while the view is open and stop it when
+it closes or the app quits (closing its stdin stops every SSH link). Each stdout line is
+`{"schema": 1, "t": …, "servers": [...]}` built only from checked fields (`fleet_json.py`); the
+shells check its shape again (4 MiB a line, 500 servers) and accept only two stdin commands,
+`{"cmd": "retry" | "silence", "alias": "…"}`.
 
 ## Alarms
 

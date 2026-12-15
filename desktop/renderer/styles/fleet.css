@@ -1,0 +1,40 @@
+/* Servers view (fleet over SSH). Theme tokens only; levels use the universal --lvl-* colours. */
+.fleet-modal-card { width: min(1180px, 96vw); max-height: 90vh; overflow-y: auto; }
+.fleet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.fleet-card { background: var(--panel); border: 1px solid var(--hair); border-radius: var(--radius); padding: 12px 14px;
+  cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+.fleet-card:hover, .fleet-card:focus-visible { border-color: var(--accent); box-shadow: var(--neon-line, none); outline: none; }
+.fleet-card.open { grid-column: 1 / -1; }
+.fleet-card header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fleet-card header strong { font-family: var(--mono); font-size: 14px; color: var(--ink); }
+.fleet-state { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+.state-online .fleet-state { color: var(--lvl-ok); }
+.state-unreachable .fleet-state, .state-error .fleet-state, .state-no_python .fleet-state { color: var(--lvl-hot); }
+.state-host_key_changed { border-color: var(--lvl-crit); }
+.state-host_key_changed .fleet-state, .state-auth_failed .fleet-state { color: var(--lvl-crit); font-weight: 700; }
+.state-host_key_unknown .fleet-state { color: var(--accent2); }
+.fleet-host, .fleet-meta { color: var(--dim); font-size: 11.5px; overflow-wrap: anywhere; }
+.fleet-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 4px 12px; margin: 2px 0; }
+.fleet-metrics dt { font-size: 10.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+.fleet-metrics dd { font-family: var(--mono); font-size: 13px; color: var(--ink); margin: 0; }
+.fleet-metrics .lvl-hot dd { color: var(--lvl-hot); }
+.fleet-metrics .lvl-crit dd { color: var(--lvl-crit); }
+.fleet-bar { display: block; height: 3px; background: var(--chip); border-radius: 2px; margin-top: 3px; overflow: hidden; }
+.fleet-bar span { display: block; height: 100%; background: var(--accent); }
+.fleet-bar .lvl-hot { background: var(--lvl-hot); }
+.fleet-bar .lvl-crit { background: var(--lvl-crit); }
+.fleet-hint { font-size: 12px; color: var(--ink); background: var(--chip); border-left: 2px solid var(--accent2); padding: 6px 8px; margin: 0; }
+.state-host_key_changed .fleet-hint { border-left-color: var(--lvl-crit); }
+.fleet-alarm { font-size: 12.5px; color: var(--lvl-crit); font-weight: 600; margin: 0; }
+.has-alarm { border-color: color-mix(in srgb, var(--lvl-crit) 60%, var(--hair)); }
+.fleet-actions { display: flex; gap: 6px; margin-top: 2px; }
+.fleet-actions button { font-size: 11px; padding: 3px 8px; }
+.fleet-card h4 { font-size: 11.5px; color: var(--accent2); margin: 8px 0 2px; text-transform: uppercase; letter-spacing: .05em; }
+.fleet-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+.fleet-table td { padding: 2px 6px; border-bottom: 1px solid var(--hair); color: var(--ink); }
+.fleet-table td.num { text-align: right; white-space: nowrap; }
+.fleet-table .lvl-hot { color: var(--lvl-hot); }
+.fleet-table .lvl-crit { color: var(--lvl-crit); }
+.fleet-empty { color: var(--ink); }
+.fleet-cmd { background: var(--panel); border: 1px solid var(--hair); padding: 10px 12px; font-family: var(--mono); font-size: 12.5px; }
+.fleet-note, #fleet-status { color: var(--dim); font-size: 11.5px; margin-top: 10px; }

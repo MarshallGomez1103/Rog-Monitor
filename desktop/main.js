@@ -25,6 +25,7 @@ const { text: processActionText } = require('./renderer/process-action-view');
 const overlayWin = require('./overlay-window');
 const mango = require('./mangohud-block');
 const { createDiskScanManager } = require('./disk-usage-runner');
+const { createFleetStream } = require('./fleet-stream');
 
 // En dev: la raíz del repo es el padre de desktop/. Empaquetado (AppImage): el
 // backend Python, scripts y VERSION viajan como extraResources en resourcesPath.
@@ -860,6 +861,19 @@ ipcMain.handle('readSmart', async (_e, device) => {
     rog_self_test: smartCache.selfTest(json),
   };
 });
+
+/* ---------- servers over SSH (fleet, read-only) ----------
+   Only while the Servers view is open: one `rog_monitor --fleet-json` process holds the SSH
+   links (keys only, strict host keys) and sends a frame every 2 s; closing the view stops it. */
+const fleetStream = createFleetStream({
+  spawn, command: PYTHON, env: PY_ENV, cwd: REPO,
+  onFrame: (f) => sendToWin('fleet-update', f),
+  onState: (s) => sendToWin('fleet-state', s),
+});
+ipcMain.handle('fleet-start', () => fleetStream.start());
+ipcMain.handle('fleet-stop', () => fleetStream.stop());
+ipcMain.handle('fleet-command', (_e, payload) =>
+  fleetStream.send(payload && payload.cmd, payload && payload.alias));
 
 /* ---------- disk space usage (WizTree-like view, read-only) ----------
    Only when a button is pressed and a folder picked. The scanner runs in another Python
@@ -1831,7 +1845,7 @@ if (gotSingleInstanceLock) {
 
 // Cualquier ruta de salida (Cmd+Q, logout, etc.) marca isQuitting para que el
 // handler de `close` no vuelva a esconder la ventana e impida cerrar.
-app.on('before-quit', () => { isQuitting = true; });
+app.on('before-quit', () => { isQuitting = true; fleetStream.stop(); });
 
 app.on('window-all-closed', () => {
   bridge.stop();

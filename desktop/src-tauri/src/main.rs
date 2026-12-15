@@ -11,6 +11,7 @@ mod ctx;
 mod disk_scan;
 mod disk_usage;
 mod external_rgb;
+mod fleet;
 #[cfg(unix)]
 mod fans;
 #[cfg(windows)]
@@ -110,6 +111,7 @@ fn main() {
                 quitting: AtomicBool::new(false),
                 music: Arc::new(music::Music::default()),
                 disk_scan: Arc::new(disk_usage::DiskScan::default()),
+                fleet: Arc::new(fleet::FleetStream::default()),
                 killer: procs::Killer::default(),
                 x11_forced,
             });

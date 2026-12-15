@@ -30,6 +30,7 @@ pub struct AppState {
     pub quitting: AtomicBool,
     pub music: Arc<Music>,
     pub disk_scan: Arc<crate::disk_usage::DiskScan>,
+    pub fleet: Arc<crate::fleet::FleetStream>,
     pub killer: Killer,
     pub x11_forced: bool,
 }
@@ -165,6 +166,7 @@ pub fn real_quit(app: &AppHandle) {
     }
     st.music.kill_now();
     st.disk_scan.kill_now();
+    st.fleet.stop();
     app.exit(0);
 }
 

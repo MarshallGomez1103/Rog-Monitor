@@ -74,6 +74,9 @@ def main(args, out=sys.stdout, err=sys.stderr, path=fleet.FLEET_FILE, known_host
             tags = f"  [{', '.join(s.tags)}]" if s.tags else ""
             print(f"{s.alias}\t{s.user}@{s.host}:{s.port}{tags}", file=out)
         return 0
-    from .fleet_tui import run
     from .i18n import Translator
+    if getattr(args, "fleet_json", False):
+        from .fleet_json import run as run_json
+        return run_json(Translator(args.lang), servers, interval=args.interval or 2.0)
+    from .fleet_tui import run
     return run(Translator(args.lang), servers, interval=args.interval or 2.0)
