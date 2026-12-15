@@ -1,0 +1,222 @@
+name: Security
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ["python", "javascript-typescript"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          languages: ${{ matrix.language }}
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  dependency-review:
+    name: Dependency Review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  audits-and-sbom:
+    name: Dependency Audits, SBOM & Helperd Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install Python deps and pip-audit (CI only)
+        run: |
+          python -m pip install --quiet -r requirements-lock.txt pip-audit
+
+      - name: Python dependency audit (pip-audit)
+        run: pip-audit -r requirements-lock.txt
+
+      - name: Node dependency audit (desktop production deps)
+        working-directory: desktop
+        run: npm audit --omit=dev
+
+      - name: Install cargo-audit (CI only)
+        run: command -v cargo-audit >/dev/null || cargo install cargo-audit --locked
+
+      - name: Rust dependency audit (cargo audit)
+        working-directory: desktop/src-tauri
+        run: cargo audit
+
+      - name: Generate lightweight SPDX dependency manifest
+        run: |
+          mkdir -p "$RUNNER_TEMP/sbom"
+          python - <<'PY'
+          import datetime
+          import json
+          import os
+          import pathlib
+          import re
+          import tomllib
+
+          version = pathlib.Path("VERSION").read_text(encoding="utf-8").strip()
+          sha = os.environ.get("GITHUB_SHA", "unknown")
+          repo = os.environ.get("GITHUB_REPOSITORY", "rog-monitor")
+          created = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+          packages = [
+              {
+                  "SPDXID": "SPDXRef-Package-rog-monitor",
+                  "name": "rog-monitor",
+                  "versionInfo": version,
+                  "downloadLocation": f"https://github.com/{repo}",
+                  "filesAnalyzed": False,
+                  "licenseConcluded": "MIT",
+              }
+          ]
+          relationships = [
+              {
+                  "spdxElementId": "SPDXRef-DOCUMENT",
+                  "relationshipType": "DESCRIBES",
+                  "relatedSpdxElement": "SPDXRef-Package-rog-monitor",
+              }
+          ]
+
+          seen = set()
+
+          def add_pkg(ecosystem, name, ver, license_str="NOASSERTION", purl_prefix=None):
+              safe_id = re.sub(r"[^A-Za-z0-9.-]", "-", f"{ecosystem}-{name}-{ver}")
+              spdx_id = f"SPDXRef-{safe_id}"
+              if spdx_id in seen:
+                  return
+              seen.add(spdx_id)
+              pkg = {
+                  "SPDXID": spdx_id,
+                  "name": name,
+                  "versionInfo": ver,
+                  "downloadLocation": "NOASSERTION",
+                  "filesAnalyzed": False,
+                  "licenseConcluded": license_str or "NOASSERTION",
+              }
+              if purl_prefix:
+                  pkg["externalRefs"] = [
+                      {
+                          "referenceCategory": "PACKAGE-MANAGER",
+                          "referenceType": "purl",
+                          "referenceLocator": f"{purl_prefix}/{name}@{ver}",
+                      }
+                  ]
+              packages.append(pkg)
+              relationships.append(
+                  {
+                      "spdxElementId": "SPDXRef-Package-rog-monitor",
+                      "relationshipType": "DEPENDS_ON",
+                      "relatedSpdxElement": spdx_id,
+                  }
+              )
+
+          for raw in pathlib.Path("requirements-lock.txt").read_text(encoding="utf-8").splitlines():
+              line = raw.strip()
+              if not line or line.startswith("#") or "==" not in line:
+                  continue
+              name, ver = line.split("==", 1)
+              add_pkg("pypi", name.strip(), ver.strip(), purl_prefix="pkg:pypi")
+
+          npm_lock = json.loads(pathlib.Path("desktop/package-lock.json").read_text(encoding="utf-8"))
+          for pkg_path, meta in sorted(npm_lock.get("packages", {}).items()):
+              if not pkg_path:
+                  continue
+              name = meta.get("name") or pkg_path.split("node_modules/")[-1]
+              ver = meta.get("version")
+              if name and ver:
+                  add_pkg("npm", name, ver, meta.get("license", "NOASSERTION"), purl_prefix="pkg:npm")
+
+          cargo_lock = tomllib.loads(pathlib.Path("desktop/src-tauri/Cargo.lock").read_text(encoding="utf-8"))
+          for meta in cargo_lock.get("package", []):
+              name = meta.get("name")
+              ver = meta.get("version")
+              if name and ver and name != "rog-monitor":
+                  add_pkg("cargo", name, ver, purl_prefix="pkg:cargo")
+
+          doc = {
+              "spdxVersion": "SPDX-2.3",
+              "dataLicense": "CC0-1.0",
+              "SPDXID": "SPDXRef-DOCUMENT",
+              "name": f"rog-monitor-{version}",
+              "documentNamespace": f"https://github.com/{repo}/spdx/{sha}",
+              "creationInfo": {
+                  "created": created,
+                  "creators": ["Tool: rog-monitor-security-workflow"],
+              },
+              "packages": packages,
+              "relationships": relationships,
+          }
+          out_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "sbom" / "rog-monitor-spdx.json"
+          out_path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+          print(f"Generated SPDX manifest with {len(packages)} packages at {out_path}")
+          PY
+
+      - name: Upload dependency manifest (SPDX)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rog-monitor-sbom
+          path: ${{ runner.temp }}/sbom/rog-monitor-spdx.json
+          if-no-files-found: error
+
+      - name: Helperd security & fuzz tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -p "test_helperd*.py" -v

@@ -9,6 +9,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  - package-ecosystem: cargo
+    directory: /desktop/src-tauri
+    schedule:
+      interval: monthly
   - package-ecosystem: github-actions
     directory: /
     schedule:
