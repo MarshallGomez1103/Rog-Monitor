@@ -1,0 +1,1080 @@
+#!/usr/bin/env python3
+"""Headless visual regression harness for the v25 renderer UI.
+
+Serves ``desktop/renderer/`` over an ephemeral read-only ``127.0.0.1:0`` HTTP
+server, renders the 9 theme/viewport/page scenarios using Chromium CDP or
+WebKitGTK, enforces DOM/layout/zero-scroll assertions, and compares PNGs using
+a pure-Python stdlib PNG decoder and pixel differ.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+from dataclasses import dataclass
+from functools import partial
+import hashlib
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+import zlib
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+RENDERER_DIR = REPO_ROOT / "desktop" / "renderer"
+DEFAULT_BASELINE_ROOT = REPO_ROOT / "tests" / "visual-baselines"
+PNG_SIG = b"\x89PNG\r\n\x1a\n"
+THEMES = ("neon", "dark", "light")
+
+PRELOAD_STUB_JS = """
+(() => {
+  try { localStorage.setItem('wizardDone', '1'); } catch (_) {}
+  window.__v25Errors = [];
+  window.addEventListener('error', (ev) => {
+    const msg = ev && (ev.message || (ev.error && ev.error.message) || 'uncaught error');
+    window.__v25Errors.push(String(msg));
+  });
+  window.addEventListener('unhandledrejection', (ev) => {
+    const reason = ev && ev.reason;
+    const msg = (reason && reason.message) ? reason.message : String(reason || 'unhandled rejection');
+    window.__v25Errors.push(String(msg));
+  });
+  const origErr = console.error ? console.error.bind(console) : null;
+  if (origErr) {
+    console.error = (...args) => {
+      window.__v25Errors.push(args.map((a) => String(a)).join(' '));
+      return origErr(...args);
+    };
+  }
+  if (window.rog) return;
+  const noop = () => {};
+  const handlers = {
+    appInfo: () => Promise.resolve({ appVersion: '0.0.0', coreVersion: '0.0.0', repo: '' }),
+    getSettings: () => Promise.resolve({ ok: false }),
+    getAuraState: () => Promise.resolve({ ok: true, aura: { available: false } }),
+    setOverlay: () => Promise.resolve({ ok: true }),
+    zoom: noop,
+    zoomTo: noop,
+    overlayFit: noop,
+    recordError: noop,
+    openExternal: () => Promise.resolve({ ok: false }),
+  };
+  window.rog = new Proxy(handlers, {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      if (typeof prop === 'string' && prop.startsWith('on')) return () => noop;
+      return () => Promise.resolve({ ok: false, entries: [], items: [], devices: [], rows: [], sessions: [] });
+    },
+  });
+})();
+""".strip()
+
+
+@dataclass(frozen=True)
+class Scenario:
+    name: str
+    page: str
+    theme: str
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class DiffResult:
+    passed: bool
+    diff_pct: float
+    changed_pixels: int
+    total_pixels: int
+    size_mismatch: bool
+    reason: str
+    diff_png: bytes | None = None
+
+
+@dataclass
+class RenderOutcome:
+    scenario: Scenario
+    png_bytes: bytes
+    metrics: dict
+    extra_errors: list[str]
+
+
+class EngineUnavailableError(RuntimeError):
+    """Raised when the requested rendering engine is unavailable."""
+
+
+def build_scenarios() -> list[Scenario]:
+    """Return the exact 9 v25 visual regression scenarios."""
+    cases: list[Scenario] = []
+    for theme in THEMES:
+        for width, height in ((1366, 768), (1920, 1080)):
+            cases.append(Scenario(f"sum-{theme}-{width}x{height}", "sum", theme, width, height))
+    for theme in THEMES:
+        cases.append(Scenario(f"cred-{theme}-1366x768", "cred", theme, 1366, 768))
+    return cases
+
+
+class _ReadOnlyRendererHandler(SimpleHTTPRequestHandler):
+    verbose_logs = False
+
+    def log_message(self, format: str, *args: object) -> None:
+        if self.verbose_logs:
+            super().log_message(format, *args)
+
+    def _reject(self) -> None:
+        self.send_error(405, "Method Not Allowed")
+
+    do_POST = _reject
+    do_PUT = _reject
+    do_DELETE = _reject
+    do_PATCH = _reject
+
+
+def start_static_server(directory: Path, verbose: bool = False) -> tuple[ThreadingHTTPServer, int, threading.Thread]:
+    """Start an ephemeral read-only HTTP server on 127.0.0.1:0."""
+    if not directory.is_dir():
+        raise FileNotFoundError(f"renderer directory not found: {directory}")
+
+    class _BoundHandler(_ReadOnlyRendererHandler):
+        verbose_logs = verbose
+
+    handler = partial(_BoundHandler, directory=str(directory))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = int(server.server_address[1])
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, port, thread
+
+
+def _paeth(a: int, b: int, c: int) -> int:
+    p = a + b - c
+    pa = abs(p - a)
+    pb = abs(p - b)
+    pc = abs(p - c)
+    if pa <= pb and pa <= pc:
+        return a
+    if pb <= pc:
+        return b
+    return c
+
+
+def _unfilter_scanlines(raw: bytes, width: int, height: int, bpp: int) -> bytes:
+    stride = width * bpp
+    expected = height * (stride + 1)
+    if len(raw) < expected:
+        raise ValueError(f"truncated PNG image data: got {len(raw)} bytes, expected {expected}")
+    out = bytearray(height * stride)
+    prev = bytearray(stride)
+    pos = 0
+    for row_idx in range(height):
+        flt = raw[pos]
+        pos += 1
+        row = raw[pos : pos + stride]
+        pos += stride
+        recon = bytearray(stride)
+        if flt == 0:
+            recon[:] = row
+        elif flt == 1:
+            for i in range(stride):
+                left = recon[i - bpp] if i >= bpp else 0
+                recon[i] = (row[i] + left) & 0xFF
+        elif flt == 2:
+            for i in range(stride):
+                recon[i] = (row[i] + prev[i]) & 0xFF
+        elif flt == 3:
+            for i in range(stride):
+                left = recon[i - bpp] if i >= bpp else 0
+                recon[i] = (row[i] + ((left + prev[i]) >> 1)) & 0xFF
+        elif flt == 4:
+            for i in range(stride):
+                left = recon[i - bpp] if i >= bpp else 0
+                up = prev[i]
+                up_left = prev[i - bpp] if i >= bpp else 0
+                recon[i] = (row[i] + _paeth(left, up, up_left)) & 0xFF
+        else:
+            raise ValueError(f"unsupported PNG filter type: {flt}")
+        start = row_idx * stride
+        out[start : start + stride] = recon
+        prev = recon
+    return bytes(out)
+
+
+def _to_rgba(pixels: bytes, width: int, height: int, color_type: int, plte: bytes, trns: bytes) -> bytes:
+    count = width * height
+    if color_type == 6:
+        return pixels
+    out = bytearray(count * 4)
+    if color_type == 2:
+        for i in range(count):
+            si, di = i * 3, i * 4
+            out[di] = pixels[si]
+            out[di + 1] = pixels[si + 1]
+            out[di + 2] = pixels[si + 2]
+            out[di + 3] = 255
+        return bytes(out)
+    if color_type == 0:
+        for i in range(count):
+            g, di = pixels[i], i * 4
+            out[di] = out[di + 1] = out[di + 2] = g
+            out[di + 3] = 255
+        return bytes(out)
+    if color_type == 4:
+        for i in range(count):
+            si, di = i * 2, i * 4
+            g = pixels[si]
+            out[di] = out[di + 1] = out[di + 2] = g
+            out[di + 3] = pixels[si + 1]
+        return bytes(out)
+    if color_type == 3:
+        if not plte:
+            raise ValueError("indexed PNG missing PLTE chunk")
+        n_pal = len(plte) // 3
+        for i in range(count):
+            idx = pixels[i]
+            if idx >= n_pal:
+                raise ValueError(f"palette index out of range: {idx}")
+            pi, di = idx * 3, i * 4
+            out[di] = plte[pi]
+            out[di + 1] = plte[pi + 1]
+            out[di + 2] = plte[pi + 2]
+            out[di + 3] = trns[idx] if idx < len(trns) else 255
+        return bytes(out)
+    raise ValueError(f"unsupported PNG color type: {color_type}")
+
+
+def decode_png(data: bytes) -> tuple[int, int, bytes]:
+    """Decode an 8-bit PNG into ``(width, height, rgba_bytes)``."""
+    if not data.startswith(PNG_SIG):
+        raise ValueError("invalid PNG signature")
+    pos = len(PNG_SIG)
+    width = height = bit_depth = color_type = 0
+    saw_ihdr = False
+    plte = b""
+    trns = b""
+    idat_parts: list[bytes] = []
+
+    while pos + 8 <= len(data):
+        length = struct.unpack(">I", data[pos : pos + 4])[0]
+        ctype = data[pos + 4 : pos + 8]
+        chunk_start = pos + 8
+        chunk_end = chunk_start + length
+        if chunk_end + 4 > len(data):
+            raise ValueError("truncated PNG chunk")
+        chunk = data[chunk_start:chunk_end]
+        pos = chunk_end + 4
+
+        if ctype == b"IHDR":
+            if length != 13:
+                raise ValueError("invalid IHDR length")
+            width, height, bit_depth, color_type, comp, flt, interlace = struct.unpack(">IIBBBBB", chunk)
+            if width <= 0 or height <= 0:
+                raise ValueError("invalid PNG dimensions")
+            if bit_depth != 8:
+                raise ValueError(f"unsupported PNG bit depth: {bit_depth}")
+            if comp != 0 or flt != 0 or interlace != 0:
+                raise ValueError("unsupported PNG compression/filter/interlace mode")
+            saw_ihdr = True
+        elif ctype == b"PLTE":
+            plte = chunk
+        elif ctype == b"tRNS":
+            trns = chunk
+        elif ctype == b"IDAT":
+            idat_parts.append(chunk)
+        elif ctype == b"IEND":
+            break
+
+    if not saw_ihdr or not idat_parts:
+        raise ValueError("incomplete PNG (missing IHDR or IDAT)")
+
+    bpp_map = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+    if color_type not in bpp_map:
+        raise ValueError(f"unsupported PNG color type: {color_type}")
+    raw = zlib.decompress(b"".join(idat_parts))
+    unfiltered = _unfilter_scanlines(raw, width, height, bpp_map[color_type])
+    rgba = _to_rgba(unfiltered, width, height, color_type, plte, trns)
+    return width, height, rgba
+
+
+def _png_chunk(ctype: bytes, payload: bytes) -> bytes:
+    crc = zlib.crc32(ctype)
+    crc = zlib.crc32(payload, crc) & 0xFFFFFFFF
+    return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
+
+
+def encode_rgba_png(width: int, height: int, rgba: bytes) -> bytes:
+    """Encode flat RGBA bytes into a valid 8-bit PNG."""
+    stride = width * 4
+    if len(rgba) != height * stride:
+        raise ValueError("RGBA buffer length mismatch")
+    rows = bytearray(height * (stride + 1))
+    for y in range(height):
+        src = y * stride
+        dst = y * (stride + 1)
+        rows[dst] = 0
+        rows[dst + 1 : dst + 1 + stride] = rgba[src : src + stride]
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    idat = zlib.compress(bytes(rows), level=6)
+    return PNG_SIG + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", idat) + _png_chunk(b"IEND", b"")
+
+
+def diff_png_bytes(
+    candidate_png: bytes,
+    baseline_png: bytes,
+    threshold_pct: float = 1.0,
+    channel_tolerance: int = 3,
+    write_diff: bool = False,
+) -> DiffResult:
+    """Compare two PNGs pixel-by-pixel with per-channel tolerance."""
+    cw, ch, crgba = decode_png(candidate_png)
+    bw, bh, brgba = decode_png(baseline_png)
+    if (cw, ch) != (bw, bh):
+        return DiffResult(
+            passed=False,
+            diff_pct=100.0,
+            changed_pixels=cw * ch,
+            total_pixels=max(cw * ch, bw * bh),
+            size_mismatch=True,
+            reason=f"size mismatch: candidate {cw}x{ch} != baseline {bw}x{bh}",
+        )
+
+    total_pixels = cw * ch
+    if crgba == brgba:
+        return DiffResult(True, 0.0, 0, total_pixels, False, "exact match")
+
+    changed = 0
+    tol = channel_tolerance
+    diff_buf = bytearray(len(crgba)) if write_diff else None
+
+    for i in range(0, len(crgba), 4):
+        dr = abs(crgba[i] - brgba[i])
+        dg = abs(crgba[i + 1] - brgba[i + 1])
+        db = abs(crgba[i + 2] - brgba[i + 2])
+        da = abs(crgba[i + 3] - brgba[i + 3])
+        is_diff = dr > tol or dg > tol or db > tol or da > tol
+        if is_diff:
+            changed += 1
+        if diff_buf is not None:
+            if is_diff:
+                diff_buf[i] = 255
+                diff_buf[i + 1] = 0
+                diff_buf[i + 2] = 128
+                diff_buf[i + 3] = 255
+            else:
+                diff_buf[i] = crgba[i] // 3
+                diff_buf[i + 1] = crgba[i + 1] // 3
+                diff_buf[i + 2] = crgba[i + 2] // 3
+                diff_buf[i + 3] = 255
+
+    diff_pct = (changed / total_pixels) * 100.0 if total_pixels else 0.0
+    passed = diff_pct <= threshold_pct
+    reason = "ok" if passed else f"diff {diff_pct:.3f}% > threshold {threshold_pct:.3f}%"
+    diff_png = encode_rgba_png(cw, ch, bytes(diff_buf)) if (diff_buf is not None and changed > 0) else None
+    return DiffResult(passed, diff_pct, changed, total_pixels, False, reason, diff_png)
+
+
+def build_dom_probe_js(page: str, settle_ms: int = 250) -> str:
+    """Return async JS snippet that waits for fonts + settle and inspects DOM metrics."""
+    page_json = json.dumps(page)
+    return f"""
+    (async () => {{
+      if (document.fonts && document.fonts.ready) {{
+        await document.fonts.ready;
+      }}
+      await new Promise((r) => setTimeout(r, {int(settle_ms)}));
+      const main = document.getElementById('v25-main');
+      const pageEl = document.getElementById('page-' + {page_json}) || document.querySelector('.v25-page');
+      const isVisible = (el) => {{
+        if (!el || el.hidden || el.classList.contains('hidden')) return false;
+        const st = getComputedStyle(el);
+        return st.display !== 'none' && st.visibility !== 'hidden' && el.getBoundingClientRect().height > 0;
+      }};
+      const svgs = document.querySelectorAll('#page-sum .v25-svg, #page-sum .v25-graph-box svg');
+      const credCards = Array.from(document.querySelectorAll('#page-cred .v25-card'))
+        .filter((card) => Boolean(card.querySelector('a[href^="https://"]')));
+      return JSON.stringify({{
+        has_v25_main: Boolean(main),
+        main_scroll_height: main ? main.scrollHeight : 0,
+        main_client_height: main ? main.clientHeight : 0,
+        doc_scroll_height: document.documentElement ? document.documentElement.scrollHeight : 0,
+        inner_height: window.innerHeight || 0,
+        page_active: isVisible(pageEl),
+        page_text_len: pageEl ? (pageEl.textContent || '').trim().length : 0,
+        svg_chart_count: svgs.length,
+        cred_link_cards: credCards.length,
+        errors: Array.isArray(window.__v25Errors) ? window.__v25Errors : [],
+      }});
+    }})()
+    """.strip()
+
+
+def evaluate_dom_assertions(
+    scenario: Scenario,
+    metrics: dict,
+    extra_errors: list[str] | None = None,
+) -> tuple[bool, list[str]]:
+    """Validate zero-scroll, console/page errors, and page-specific DOM invariants."""
+    reasons: list[str] = []
+    all_errors = list(metrics.get("errors") or []) + list(extra_errors or [])
+    if all_errors:
+        reasons.append(f"console/page errors ({len(all_errors)}): {all_errors[0]}")
+
+    if not metrics.get("has_v25_main"):
+        reasons.append("missing #v25-main")
+    else:
+        m_scroll = int(metrics.get("main_scroll_height") or 0)
+        m_client = int(metrics.get("main_client_height") or 0)
+        if m_client <= 0 or m_scroll > m_client:
+            reasons.append(f"#v25-main vertical overflow ({m_scroll} > {m_client})")
+
+    d_scroll = int(metrics.get("doc_scroll_height") or 0)
+    inner_h = int(metrics.get("inner_height") or 0)
+    if inner_h <= 0 or d_scroll > inner_h:
+        reasons.append(f"document vertical overflow ({d_scroll} > {inner_h})")
+
+    if not metrics.get("page_active") or int(metrics.get("page_text_len") or 0) <= 0:
+        reasons.append(f"inactive or empty #page-{scenario.page}")
+
+    if scenario.page == "sum" and int(metrics.get("svg_chart_count") or 0) < 1:
+        reasons.append("missing SVG charts on sum page")
+    if scenario.page == "cred" and int(metrics.get("cred_link_cards") or 0) != 4:
+        reasons.append(f"expected 4 link cards on cred page, got {metrics.get('cred_link_cards', 0)}")
+
+    return len(reasons) == 0, reasons
+
+
+def find_chromium_binary(explicit_bin: str | None = None) -> Path | None:
+    """Locate a headless Chromium binary from CLI, env, Playwright cache, or PATH."""
+    raw = explicit_bin or os.environ.get("ROG_CHROME_BIN")
+    if raw:
+        candidate = Path(raw).expanduser()
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate
+        resolved = shutil.which(raw)
+        return Path(resolved) if resolved else None
+
+    pw_root = Path.home() / ".cache" / "ms-playwright"
+    if pw_root.is_dir():
+        patterns = (
+            "chromium_headless_shell*/chrome-headless-shell*/chrome-headless-shell",
+            "chromium_headless_shell*/chrome-headless-shell",
+            "chromium*/chrome-linux*/chrome",
+        )
+        for pat in patterns:
+            matches = sorted(pw_root.glob(pat), reverse=True)
+            for m in matches:
+                if m.is_file() and os.access(m, os.X_OK):
+                    return m
+
+    for name in ("google-chrome", "chromium", "chromium-browser", "chrome"):
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+    return None
+
+
+class _CdpClient:
+    """Minimal stdlib RFC-6455 WebSocket client for Chrome DevTools Protocol."""
+
+    def __init__(self, ws_url: str, timeout: float = 20.0) -> None:
+        m = re.match(r"^ws://([^/:]+):(\d+)(/.*)$", ws_url)
+        if not m:
+            raise ValueError(f"unsupported CDP WebSocket URL: {ws_url}")
+        host, port_s, path = m.group(1), m.group(2), m.group(3)
+        self._sock = socket.create_connection((host, int(port_s)), timeout=timeout)
+        self._sock.settimeout(timeout)
+        self._buf = bytearray()
+        self._next_id = 1
+        self.events: list[dict] = []
+        self._handshake(host, port_s, path)
+
+    def _recv_exact(self, n: int) -> bytes:
+        while len(self._buf) < n:
+            chunk = self._sock.recv(65536)
+            if not chunk:
+                raise ConnectionError("CDP WebSocket closed unexpectedly")
+            self._buf.extend(chunk)
+        out = bytes(self._buf[:n])
+        del self._buf[:n]
+        return out
+
+    def _handshake(self, host: str, port: str, path: str) -> None:
+        key = base64.b64encode(os.urandom(16)).decode("ascii")
+        req = (
+            f"GET {path} HTTP/1.1\r\n"
+            f"Host: {host}:{port}\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\n"
+            "Sec-WebSocket-Version: 13\r\n\r\n"
+        ).encode("ascii")
+        self._sock.sendall(req)
+        while b"\r\n\r\n" not in self._buf:
+            chunk = self._sock.recv(4096)
+            if not chunk:
+                raise ConnectionError("WebSocket handshake failed")
+            self._buf.extend(chunk)
+        idx = self._buf.index(b"\r\n\r\n") + 4
+        header = bytes(self._buf[:idx]).decode("latin-1")
+        del self._buf[:idx]
+        if "101" not in header.splitlines()[0]:
+            raise ConnectionError(f"unexpected WebSocket upgrade response: {header.splitlines()[0]}")
+        expected = base64.b64encode(
+            hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("ascii")).digest()
+        ).decode("ascii")
+        if expected not in header:
+            raise ConnectionError("invalid Sec-WebSocket-Accept header")
+
+    def _send_frame(self, opcode: int, payload: bytes) -> None:
+        header = bytearray([0x80 | opcode])
+        length = len(payload)
+        if length < 126:
+            header.append(0x80 | length)
+        elif length < 65536:
+            header.append(0x80 | 126)
+            header.extend(struct.pack(">H", length))
+        else:
+            header.append(0x80 | 127)
+            header.extend(struct.pack(">Q", length))
+        mask = os.urandom(4)
+        header.extend(mask)
+        masked = bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
+        self._sock.sendall(bytes(header) + masked)
+
+    def _recv_message(self) -> str:
+        fragments: list[bytes] = []
+        while True:
+            b1, b2 = self._recv_exact(2)
+            fin = (b1 & 0x80) != 0
+            opcode = b1 & 0x0F
+            masked = (b2 & 0x80) != 0
+            length = b2 & 0x7F
+            if length == 126:
+                length = struct.unpack(">H", self._recv_exact(2))[0]
+            elif length == 127:
+                length = struct.unpack(">Q", self._recv_exact(8))[0]
+            mask = self._recv_exact(4) if masked else b""
+            payload = self._recv_exact(length)
+            if masked:
+                payload = bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
+            if opcode == 0x8:
+                raise ConnectionError("CDP WebSocket closed by browser")
+            if opcode == 0x9:
+                self._send_frame(0xA, payload)
+                continue
+            if opcode in (0x1, 0x0):
+                fragments.append(payload)
+                if fin:
+                    return b"".join(fragments).decode("utf-8")
+
+    def call(self, method: str, params: dict | None = None, deadline_s: float = 20.0) -> dict:
+        msg_id = self._next_id
+        self._next_id += 1
+        self._send_frame(0x1, json.dumps({"id": msg_id, "method": method, "params": params or {}}).encode("utf-8"))
+        end = time.monotonic() + deadline_s
+        while time.monotonic() < end:
+            msg = json.loads(self._recv_message())
+            if msg.get("id") == msg_id:
+                if "error" in msg:
+                    raise RuntimeError(f"CDP {method} failed: {msg['error']}")
+                return msg.get("result", {})
+            self.events.append(msg)
+        raise TimeoutError(f"CDP {method} timed out")
+
+    def wait_event(self, method: str, deadline_s: float = 15.0) -> dict:
+        for i, ev in enumerate(self.events):
+            if ev.get("method") == method:
+                return self.events.pop(i)
+        end = time.monotonic() + deadline_s
+        while time.monotonic() < end:
+            msg = json.loads(self._recv_message())
+            if msg.get("method") == method:
+                return msg
+            self.events.append(msg)
+        raise TimeoutError(f"timed out waiting for CDP event {method}")
+
+    def drain_errors(self) -> list[str]:
+        errs: list[str] = []
+        for ev in self.events:
+            m = ev.get("method")
+            p = ev.get("params") or {}
+            if m == "Runtime.exceptionThrown":
+                det = p.get("exceptionDetails") or {}
+                ex = det.get("exception") or {}
+                errs.append(str(ex.get("description") or det.get("text") or "Runtime.exceptionThrown"))
+            elif m == "Runtime.consoleAPICalled" and p.get("type") == "error":
+                txt = " ".join(str(a.get("value") or a.get("description") or "") for a in p.get("args") or [])
+                errs.append(txt or "console.error")
+            elif m == "Log.entryAdded" and (p.get("entry") or {}).get("level") == "error":
+                errs.append(str((p.get("entry") or {}).get("text") or "Log.entryAdded error"))
+        self.events.clear()
+        return errs
+
+    def close(self) -> None:
+        try:
+            self._send_frame(0x8, b"")
+        except OSError:
+            pass
+        try:
+            self._sock.close()
+        except OSError:
+            pass
+
+
+def _wait_for_cdp_port(user_data_dir: Path, stderr_lines: list[str], proc: subprocess.Popen, timeout: float = 15.0) -> int:
+    active_port = user_data_dir / "DevToolsActivePort"
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if proc.poll() is not None:
+            raise RuntimeError(f"Chromium exited early (rc={proc.returncode}): {''.join(stderr_lines[-10:])}")
+        if active_port.is_file():
+            lines = active_port.read_text(encoding="utf-8", errors="ignore").splitlines()
+            if lines and lines[0].strip().isdigit():
+                return int(lines[0].strip())
+        for line in list(stderr_lines):
+            m = re.search(r"DevTools listening on ws://127\.0\.0\.1:(\d+)/", line)
+            if m:
+                return int(m.group(1))
+        time.sleep(0.05)
+    raise TimeoutError("timed out waiting for Chromium DevTools port")
+
+
+def _wait_for_page_ws(port: int, timeout: float = 10.0) -> str:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=2.0) as resp:
+                targets = json.loads(resp.read().decode("utf-8"))
+            for t in targets:
+                if t.get("type") == "page" and t.get("webSocketDebuggerUrl"):
+                    return str(t["webSocketDebuggerUrl"])
+        except Exception:
+            pass
+        time.sleep(0.05)
+    raise TimeoutError("timed out waiting for Chromium page target")
+
+
+def run_chromium(
+    scenarios: list[Scenario],
+    base_url: str,
+    chrome_bin: Path,
+    verbose: bool = False,
+) -> list[RenderOutcome]:
+    """Render all scenarios in a single headless Chromium session via CDP."""
+    outcomes: list[RenderOutcome] = []
+    with tempfile.TemporaryDirectory(prefix="rog-vr-chrome-") as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        user_data = tmp_path / "profile"
+        home_dir = tmp_path / "home"
+        user_data.mkdir()
+        home_dir.mkdir()
+        cmd = [
+            str(chrome_bin),
+            "--headless",
+            "--remote-debugging-port=0",
+            f"--user-data-dir={user_data}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-gpu",
+            "--disable-dev-shm-usage",
+            "--disable-background-networking",
+            "--window-size=1920,1080",
+        ]
+        if os.environ.get("CI"):
+            cmd.append("--no-sandbox")
+        cmd.append("about:blank")
+
+        env = os.environ.copy()
+        env["HOME"] = str(home_dir)
+        env["XDG_CONFIG_HOME"] = str(home_dir / ".config")
+        env["XDG_DATA_HOME"] = str(home_dir / ".local" / "share")
+
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env,
+        )
+        stderr_lines: list[str] = []
+
+        def _read_stderr() -> None:
+            assert proc.stderr is not None
+            for line in proc.stderr:
+                stderr_lines.append(line)
+                if verbose:
+                    sys.stderr.write(f"[chrome] {line}")
+
+        threading.Thread(target=_read_stderr, daemon=True).start()
+        client: _CdpClient | None = None
+        try:
+            port = _wait_for_cdp_port(user_data, stderr_lines, proc)
+            ws_url = _wait_for_page_ws(port)
+            client = _CdpClient(ws_url)
+            client.call("Page.enable")
+            client.call("Runtime.enable")
+            client.call("Log.enable")
+            client.call("Page.addScriptToEvaluateOnNewDocument", {"source": PRELOAD_STUB_JS})
+
+            for sc in scenarios:
+                client.events.clear()
+                client.call(
+                    "Emulation.setDeviceMetricsOverride",
+                    {"width": sc.width, "height": sc.height, "deviceScaleFactor": 1, "mobile": False},
+                )
+                url = f"{base_url}/?fixture=v25-demo&theme={sc.theme}&page={sc.page}"
+                client.call("Page.navigate", {"url": url})
+                client.wait_event("Page.loadEventFired", deadline_s=15.0)
+                eval_res = client.call(
+                    "Runtime.evaluate",
+                    {
+                        "expression": build_dom_probe_js(sc.page),
+                        "awaitPromise": True,
+                        "returnByValue": True,
+                    },
+                )
+                if eval_res.get("exceptionDetails"):
+                    raise RuntimeError(f"DOM probe threw: {eval_res['exceptionDetails']}")
+                metrics = json.loads(eval_res["result"]["value"])
+                shot = client.call("Page.captureScreenshot", {"format": "png", "fromSurface": True})
+                png_bytes = base64.b64decode(shot["data"])
+                extra_errs = client.drain_errors()
+                outcomes.append(RenderOutcome(sc, png_bytes, metrics, extra_errs))
+        finally:
+            if client is not None:
+                client.close()
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=3)
+    return outcomes
+
+
+def _import_webkitgtk():
+    if os.environ.get("DISPLAY"):
+        os.environ.setdefault("GDK_BACKEND", "x11")
+    os.environ.setdefault("GDK_SCALE", "1")
+    os.environ.setdefault("GDK_DPI_SCALE", "1")
+    os.environ.setdefault("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
+    os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+    try:
+        try:
+            import gi
+        except ImportError:
+            dist_pkgs = "/usr/lib/python3/dist-packages"
+            if os.path.isdir(dist_pkgs) and dist_pkgs not in sys.path:
+                sys.path.append(dist_pkgs)
+            import gi
+        try:
+            gi.require_version("WebKit2", "4.1")
+        except ValueError:
+            gi.require_version("WebKit2", "4.0")
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import GLib, Gtk, WebKit2
+        import cairo
+    except Exception as exc:
+        raise EngineUnavailableError(f"WebKitGTK unavailable: {exc}") from exc
+
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        raise EngineUnavailableError("WebKitGTK requires DISPLAY or WAYLAND_DISPLAY (run under xvfb-run)")
+    ok, _ = Gtk.init_check([])
+    if not ok:
+        raise EngineUnavailableError("Gtk.init_check failed: no usable display")
+    gtk_settings = Gtk.Settings.get_default()
+    if gtk_settings is not None:
+        gtk_settings.set_property("gtk-xft-dpi", 96 * 1024)
+    return GLib, Gtk, WebKit2, cairo
+
+
+def run_webkitgtk(scenarios: list[Scenario], base_url: str, verbose: bool = False) -> list[RenderOutcome]:
+    """Render all scenarios using offscreen WebKitGTK."""
+    GLib, Gtk, WebKit2, cairo = _import_webkitgtk()
+    ucm = WebKit2.UserContentManager()
+    ucm.add_script(
+        WebKit2.UserScript(
+            PRELOAD_STUB_JS,
+            WebKit2.UserContentInjectedFrames.TOP_FRAME,
+            WebKit2.UserScriptInjectionTime.START,
+            None,
+            None,
+        )
+    )
+    settings = WebKit2.Settings()
+    settings.set_enable_javascript(True)
+    if hasattr(WebKit2, "HardwareAccelerationPolicy") and hasattr(settings, "set_hardware_acceleration_policy"):
+        settings.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
+    webview = WebKit2.WebView.new_with_user_content_manager(ucm)
+    webview.set_settings(settings)
+    webview.set_zoom_level(1.0)
+    win = Gtk.OffscreenWindow()
+    win.add(webview)
+    win.show_all()
+
+    outcomes: list[RenderOutcome] = []
+    try:
+        for sc in scenarios:
+            win.resize(sc.width, sc.height)
+            webview.set_size_request(sc.width, sc.height)
+            while Gtk.events_pending():
+                Gtk.main_iteration()
+
+            loop = GLib.MainLoop()
+            state: dict[str, object] = {}
+
+            def _on_snapshot(view, res, _data=None):
+                try:
+                    surface = view.get_snapshot_finish(res)
+                    buf = io.BytesIO()
+                    surface.write_to_png(buf)
+                    state["png"] = buf.getvalue()
+                except Exception as exc:
+                    state["error"] = exc
+                loop.quit()
+
+            def _on_eval(view, res, _data=None):
+                try:
+                    if hasattr(view, "evaluate_javascript_finish"):
+                        val = view.evaluate_javascript_finish(res)
+                        raw_json = val.to_string()
+                    else:
+                        js_res = view.run_javascript_finish(res)
+                        raw_json = js_res.get_js_value().to_string()
+                    state["metrics"] = json.loads(raw_json)
+                    view.get_snapshot(
+                        WebKit2.SnapshotRegion.VISIBLE,
+                        WebKit2.SnapshotOptions.NONE,
+                        None,
+                        _on_snapshot,
+                    )
+                except Exception as exc:
+                    state["error"] = exc
+                    loop.quit()
+
+            def _after_settle():
+                probe_sync = (
+                    "(() => { const m = document.getElementById('v25-main');"
+                    f" const p = document.getElementById('page-{sc.page}') || document.querySelector('.v25-page');"
+                    " const vis = (e) => !!e && !e.hidden && !e.classList.contains('hidden')"
+                    " && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0;"
+                    " return JSON.stringify({"
+                    " has_v25_main: !!m,"
+                    " main_scroll_height: m ? m.scrollHeight : 0,"
+                    " main_client_height: m ? m.clientHeight : 0,"
+                    " doc_scroll_height: document.documentElement ? document.documentElement.scrollHeight : 0,"
+                    " inner_height: window.innerHeight || 0,"
+                    " page_active: vis(p),"
+                    " page_text_len: p ? (p.textContent || '').trim().length : 0,"
+                    " svg_chart_count: document.querySelectorAll('#page-sum .v25-svg, #page-sum .v25-graph-box svg').length,"
+                    " cred_link_cards: Array.from(document.querySelectorAll('#page-cred .v25-card')).filter(c => !!c.querySelector('a[href^=\"https://\"]')).length,"
+                    " errors: Array.isArray(window.__v25Errors) ? window.__v25Errors : []"
+                    " }); })()"
+                )
+                if hasattr(webview, "evaluate_javascript"):
+                    webview.evaluate_javascript(probe_sync, -1, None, None, None, _on_eval)
+                else:
+                    webview.run_javascript(probe_sync, None, _on_eval)
+                return False
+
+            def _on_load_changed(_view, load_event):
+                if load_event == WebKit2.LoadEvent.FINISHED:
+                    GLib.timeout_add(300, _after_settle)
+
+            def _on_timeout():
+                state["error"] = TimeoutError(f"WebKitGTK timed out on {sc.name}")
+                loop.quit()
+                return False
+
+            hid = webview.connect("load-changed", _on_load_changed)
+            tid = GLib.timeout_add_seconds(20, _on_timeout)
+            try:
+                url = f"{base_url}/?fixture=v25-demo&theme={sc.theme}&page={sc.page}"
+                if verbose:
+                    sys.stderr.write(f"[webkitgtk] loading {url} ({sc.width}x{sc.height})\n")
+                webview.load_uri(url)
+                loop.run()
+            finally:
+                webview.disconnect(hid)
+                GLib.source_remove(tid)
+
+            if "error" in state:
+                raise RuntimeError(str(state["error"]))
+            outcomes.append(
+                RenderOutcome(
+                    sc,
+                    bytes(state["png"]),  # type: ignore[arg-type]
+                    dict(state["metrics"]),  # type: ignore[arg-type]
+                    [],
+                )
+            )
+    finally:
+        win.destroy()
+    return outcomes
+
+
+def process_outcomes(
+    outcomes: list[RenderOutcome],
+    engine_name: str,
+    baseline_dir: Path,
+    out_dir: Path | None,
+    update_baselines: bool,
+    allow_missing_baselines: bool,
+    threshold_pct: float,
+    write_diffs: bool,
+) -> tuple[bool, list[dict]]:
+    """Persist outputs, run DOM + pixel comparisons, and build summary rows."""
+    if update_baselines:
+        baseline_dir.mkdir(parents=True, exist_ok=True)
+    if out_dir is not None:
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+    all_ok = True
+    rows: list[dict] = []
+
+    for item in outcomes:
+        sc = item.scenario
+        dom_ok, dom_reasons = evaluate_dom_assertions(sc, item.metrics, item.extra_errors)
+        if out_dir is not None:
+            (out_dir / f"{sc.name}.png").write_bytes(item.png_bytes)
+        if update_baselines:
+            (baseline_dir / f"{sc.name}.png").write_bytes(item.png_bytes)
+
+        diff_str = "-"
+        status = "PASS"
+        detail = ""
+
+        if not dom_ok:
+            all_ok = False
+            status = "DOM_FAIL"
+            detail = "; ".join(dom_reasons)
+        elif update_baselines:
+            status = "UPDATED"
+        else:
+            bpath = baseline_dir / f"{sc.name}.png"
+            if not bpath.is_file():
+                if allow_missing_baselines:
+                    status = "BASELINE_MISSING"
+                else:
+                    all_ok = False
+                    status = "BASELINE_MISSING"
+                    detail = f"missing {bpath}"
+            else:
+                res = diff_png_bytes(
+                    item.png_bytes,
+                    bpath.read_bytes(),
+                    threshold_pct=threshold_pct,
+                    write_diff=write_diffs and out_dir is not None,
+                )
+                diff_str = f"{res.diff_pct:.3f}%"
+                if not res.passed:
+                    all_ok = False
+                    status = "DIFF_FAIL"
+                    detail = res.reason
+                    if write_diffs and out_dir is not None and res.diff_png is not None:
+                        (out_dir / f"{sc.name}.diff.png").write_bytes(res.diff_png)
+
+        rows.append(
+            {
+                "name": sc.name,
+                "engine": engine_name,
+                "scroll_ok": "OK" if dom_ok else "FAIL",
+                "diff_pct": diff_str,
+                "status": status,
+                "detail": detail,
+            }
+        )
+    return all_ok, rows
+
+
+def print_summary_table(rows: list[dict]) -> None:
+    print(f"{'name':<24} {'engine':<10} {'scroll_ok':<10} {'diff_pct':<10} {'status'}")
+    print("-" * 74)
+    for r in rows:
+        extra = f" ({r['detail']})" if r["detail"] else ""
+        print(f"{r['name']:<24} {r['engine']:<10} {r['scroll_ok']:<10} {r['diff_pct']:<10} {r['status']}{extra}")
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Headless visual regression harness for v25 UI.")
+    parser.add_argument("--engine", choices=("auto", "chromium", "webkitgtk"), default="auto")
+    parser.add_argument("--chrome-bin", default=None, help="Explicit path to Chromium/headless-shell binary")
+    parser.add_argument("--out", type=Path, default=None, help="Output directory for rendered PNGs")
+    parser.add_argument("--baseline-dir", type=Path, default=None, help="Directory holding baseline PNGs")
+    parser.add_argument("--update-baselines", action="store_true", help="Write rendered PNGs to baseline-dir")
+    parser.add_argument("--compare", action="store_true", help="Compare against baselines (default)")
+    parser.add_argument("--allow-missing-baselines", action="store_true", help="Warn instead of failing on missing baselines")
+    parser.add_argument("--threshold", type=float, default=1.0, help="Max allowed pixel diff percentage (default: 1.0)")
+    parser.add_argument("--write-diffs", action="store_true", help="Write *.diff.png into --out on mismatch")
+    parser.add_argument("--verbose", action="store_true", help="Enable HTTP and browser verbose logging")
+    return parser.parse_args(argv)
+
+
+def _select_engine(args: argparse.Namespace) -> tuple[str, Path | None]:
+    if args.engine == "chromium":
+        chrome = find_chromium_binary(args.chrome_bin)
+        if chrome is None:
+            raise EngineUnavailableError("Chromium binary not found (set --chrome-bin or ROG_CHROME_BIN)")
+        return "chromium", chrome
+    if args.engine == "webkitgtk":
+        _import_webkitgtk()
+        return "webkitgtk", None
+    chrome = find_chromium_binary(args.chrome_bin)
+    if chrome is not None:
+        return "chromium", chrome
+    try:
+        _import_webkitgtk()
+        return "webkitgtk", None
+    except EngineUnavailableError as exc:
+        raise EngineUnavailableError(f"no headless engine available (Chromium not found; {exc})") from exc
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        engine_name, chrome_bin = _select_engine(args)
+    except EngineUnavailableError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    baseline_dir = args.baseline_dir or (DEFAULT_BASELINE_ROOT / engine_name)
+    scenarios = build_scenarios()
+    server, port, _thread = start_static_server(RENDERER_DIR, verbose=args.verbose)
+    base_url = f"http://127.0.0.1:{port}"
+    try:
+        if engine_name == "chromium":
+            assert chrome_bin is not None
+            outcomes = run_chromium(scenarios, base_url, chrome_bin, verbose=args.verbose)
+        else:
+            outcomes = run_webkitgtk(scenarios, base_url, verbose=args.verbose)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    all_ok, rows = process_outcomes(
+        outcomes=outcomes,
+        engine_name=engine_name,
+        baseline_dir=baseline_dir,
+        out_dir=args.out,
+        update_baselines=args.update_baselines,
+        allow_missing_baselines=args.allow_missing_baselines,
+        threshold_pct=args.threshold,
+        write_diffs=args.write_diffs,
+    )
+    print_summary_table(rows)
+    return 0 if all_ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

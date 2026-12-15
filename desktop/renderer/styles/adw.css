@@ -522,6 +522,9 @@ body:has(.v25-app) {
 }
 
 .v25-main {
+  display: block;
+  grid-template-columns: none;
+  padding: 0;
   flex: 1;
   min-width: 0;
   overflow-y: auto;

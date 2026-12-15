@@ -4153,12 +4153,14 @@ function updateV25Thumbnails(stats) {
     },
   });
   const host = $('legacy-workspace');
+  const legacyFooter = $('statusbar');
   if (host) {
     if (legacyBanner) host.appendChild(legacyBanner);
     if (legacyMain) {
       legacyMain.setAttribute('role', 'presentation');
       host.appendChild(legacyMain);
     }
+    if (legacyFooter) host.appendChild(legacyFooter);
   }
   mountV25Thumbnails();
   let initialTheme = document.documentElement.dataset.theme || 'neon';
