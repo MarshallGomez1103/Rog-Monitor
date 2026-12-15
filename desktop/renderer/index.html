@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="styles/gpu-info.css" />
   <link rel="stylesheet" href="styles/history-longterm.css" />
   <link rel="stylesheet" href="styles/drivers-info.css" />
+  <link rel="stylesheet" href="styles/fleet.css" />
   <link rel="stylesheet" href="styles/battery.css" />
   <link rel="stylesheet" href="styles/disks.css" />
   <link rel="stylesheet" href="styles/sysinfo.css" />
@@ -100,6 +101,9 @@
           <button id="about-btn" class="ghost" data-i18n="topbar.about" data-i18n-attr="title:tip.about" title="Versión instalada y carpeta de la app">ACERCA DE</button>
         </div>
       </div>
+
+      <!-- Servidores: botón pequeño, siempre visible, abre la vista de servidores conectados -->
+      <button id="servers-btn" class="ghost topbar-servers" type="button" data-i18n="topbar.servers" data-i18n-attr="title:fleet.tip" title="Vigila tus servidores por SSH: CPU, RAM, discos, temperatura, procesos y alarmas">SERVIDORES</button>
 
       <!-- 🌐 Idioma: siempre visible en la barra, fuente única = #lang-modal -->
       <button id="lang-btn" class="ghost topbar-globe" type="button" data-i18n-attr="title:topbar.lang,aria-label:topbar.lang" title="Idioma / Language" aria-label="Idioma / Language">🌐</button>
@@ -990,6 +994,7 @@
   <script src="cpu-info.js"></script>
   <script src="gpu-info.js"></script>
   <script src="drivers-info.js"></script>
+  <script src="fleet-view.js"></script>
   <script src="capability-reasons.js"></script>
   <script src="process-action-view.js"></script>
   <script src="battery.js"></script>

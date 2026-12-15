@@ -734,6 +734,14 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             st.disk_scan.start(ctx, &input, emit)
         }
         "disk-usage-cancel" => st.disk_scan.cancel(),
+        // ---- servers over SSH (fleet-stream.js / fleet.rs) ----
+        "fleet-start" => {
+            let handle = app.clone();
+            let emit: crate::fleet::Emit = Arc::new(move |ch, v| app::send_to_main(&handle, ch, v));
+            st.fleet.start(ctx, emit)
+        }
+        "fleet-stop" => st.fleet.stop(),
+        "fleet-command" => st.fleet.send(&a0),
         "disk-usage-trash" => match crate::disk_usage::trash_args(&a0, st.disk_scan.last_root().as_deref()) {
             Ok(args) => run_json_module(ctx, "rog_monitor.disk_trash", &args, 30000).await,
             Err(reason) => json!({"ok": false, "reason": reason}),
@@ -875,6 +883,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             }
             st.music.kill_now();
             st.disk_scan.kill_now();
+            st.fleet.stop();
             app.restart();
         }
         // ---- window and closing ----

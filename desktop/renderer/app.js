@@ -2668,6 +2668,7 @@ $('alerts-btn').addEventListener('click', openAlertsModal);
 $('diag-btn').addEventListener('click', () => { closeControlMenus(); if (window.openDiag) window.openDiag(); });
 $('commands-btn').addEventListener('click', () => { closeControlMenus(); if (window.openCommands) window.openCommands(); });
 $('drivers-btn')?.addEventListener('click', (event) => { closeControlMenus(); if (window.RogDrivers) window.RogDrivers.open(event.currentTarget); });
+$('servers-btn')?.addEventListener('click', (event) => { closeControlMenus(); if (window.RogFleet) window.RogFleet.open(event.currentTarget); });
 $('alerts-close').addEventListener('click', () => $('alerts-modal').classList.add('hidden'));
 $('alerts-modal').addEventListener('click', (e) => {
   if (e.target === $('alerts-modal')) $('alerts-modal').classList.add('hidden');

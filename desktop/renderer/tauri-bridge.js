@@ -37,6 +37,9 @@
     onOverlayState: subscribe('overlay-state'),
     onDiskUsageProgress: subscribe('disk-usage-progress'),
     onDiskUsageDone: subscribe('disk-usage-done'),
+    onFleetUpdate: subscribe('fleet-update'),
+    onFleetState: subscribe('fleet-state'),
+    fleetCommand: (cmd, alias) => call('fleet-command', { cmd, alias }),
     diskUsageStart: (p) => call('disk-usage-start', { path: p }),
     diskUsageTrash: (p) => call('disk-usage-trash', { path: p }),
     diskUsageReveal: (p) => call('disk-usage-reveal', { path: p }),
@@ -76,6 +79,7 @@
     getAmdGpu: 'get-amdgpu', setAmdGpu: 'set-amdgpu', readSmart: 'readSmart',
     getDrivers: 'get-drivers', historyQuery: 'history-query', historyExport: 'history-export',
     diskUsagePickFolder: 'disk-usage-pick-folder', diskUsageCancel: 'disk-usage-cancel',
+    fleetStart: 'fleet-start', fleetStop: 'fleet-stop',
   };
   for (const [name, channel] of Object.entries(plain)) api[name] = (...args) => call(channel, ...args);
 

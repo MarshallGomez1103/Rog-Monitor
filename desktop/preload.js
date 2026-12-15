@@ -116,4 +116,10 @@ contextBridge.exposeInMainWorld('rog', {
   diskUsageReveal: (path) => ipcRenderer.invoke('disk-usage-reveal', { path }),
   onDiskUsageProgress: subscribe('disk-usage-progress'),
   onDiskUsageDone: subscribe('disk-usage-done'),
+  // --- servers over SSH (fleet, read-only; only while the view is open) ---
+  fleetStart: () => ipcRenderer.invoke('fleet-start'),
+  fleetStop: () => ipcRenderer.invoke('fleet-stop'),
+  fleetCommand: (cmd, alias) => ipcRenderer.invoke('fleet-command', { cmd, alias }),
+  onFleetUpdate: subscribe('fleet-update'),
+  onFleetState: subscribe('fleet-state'),
 });

@@ -16,6 +16,7 @@ mod fans;
 #[cfg(windows)]
 #[path = "fans_windows.rs"]
 mod fans;
+mod fleet;
 mod helperd;
 mod js;
 mod messages;
@@ -110,6 +111,7 @@ fn main() {
                 quitting: AtomicBool::new(false),
                 music: Arc::new(music::Music::default()),
                 disk_scan: Arc::new(disk_usage::DiskScan::default()),
+                fleet: Arc::new(fleet::FleetStream::default()),
                 killer: procs::Killer::default(),
                 x11_forced,
             });
