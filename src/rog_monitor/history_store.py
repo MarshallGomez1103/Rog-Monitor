@@ -44,6 +44,7 @@ import math
 import os
 import sqlite3
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -453,10 +454,19 @@ def _connect_ro(path: Path) -> sqlite3.Connection | None:
         return None
     # mode=ro fails on a closed WAL DB (no -shm); rw opens without creating the file and never
     # writes here; immutable=1 covers a read-only directory.
-    for uri in (f"file:{path}?mode=ro", f"file:{path}?mode=rw", f"file:{path}?immutable=1"):
+    has_shm = path.with_name(path.name + "-shm").exists()
+    uris = (
+        (f"file:{path}?mode=ro", f"file:{path}?mode=rw", f"file:{path}?immutable=1")
+        if has_shm or not os.access(path, os.W_OK)
+        else (f"file:{path}?mode=rw", f"file:{path}?mode=ro", f"file:{path}?immutable=1")
+    )
+    for uri in uris:
         db = None
         try:
             db = sqlite3.connect(uri, uri=True, timeout=2.0)
+            db.execute("PRAGMA cache_size = -16000")
+            db.execute("PRAGMA temp_store = MEMORY")
+            db.execute("PRAGMA mmap_size = 67108864")
             db.execute("SELECT 1 FROM minutes LIMIT 1")
             return db
         except sqlite3.Error:
@@ -468,6 +478,31 @@ def _connect_ro(path: Path) -> sqlite3.Connection | None:
 def bucket_seconds(range_s: int, max_points: int = MAX_POINTS) -> int:
     """Bucket width (a multiple of 60 s) so the range fits in <= max_points."""
     return max(60, math.ceil(range_s / max_points / 60) * 60)
+
+
+def _query_disks(db: sqlite3.Connection, step: int, start: int, end_hi: int) -> tuple[list, dict]:
+    if not _has_disk_table(db):
+        return [], {}
+    disk_rows = db.execute(
+        "SELECT disk, (ts / ?) * ?, SUM(temp_avg * n), "
+        "SUM(CASE WHEN temp_avg IS NOT NULL THEN n END), MIN(temp_avg), MAX(temp_max), "
+        "MAX(CASE WHEN model IS NOT NULL AND model != '' THEN ts END) "
+        "FROM disk_minutes WHERE ts >= ? AND ts < ? GROUP BY 1, 2 ORDER BY 1, 2",
+        (step, step, start, end_hi)).fetchall()
+    latest_model_ts = {}
+    for row in disk_rows:
+        name, model_ts = row[0], row[6]
+        if model_ts is not None and (name not in latest_model_ts or model_ts > latest_model_ts[name]):
+            latest_model_ts[name] = model_ts
+    disk_models = {}
+    for name, model_ts in latest_model_ts.items():
+        mrow = db.execute(
+            "SELECT model FROM disk_minutes WHERE ts = ? AND disk = ?",
+            (model_ts, name),
+        ).fetchone()
+        if mrow and mrow[0]:
+            disk_models[name] = mrow[0]
+    return disk_rows, disk_models
 
 
 def query(range_key: str = "24h", path: Path | None = None, now: float | None = None,
@@ -494,63 +529,160 @@ def query(range_key: str = "24h", path: Path | None = None, now: float | None = 
     db = _connect_ro(path)
     if db is None:
         return out
-    avg_sel = ", ".join(
-        f"SUM({m}_avg * n) / NULLIF(SUM(CASE WHEN {m}_avg IS NOT NULL THEN n END), 0), "
-        f"MAX({m}_max)" for m in METRICS)
+    agg_sel = ", ".join(
+        f"SUM({m}_avg * n), COUNT({m}_avg), MIN({m}_avg), MAX({m}_max)" for m in METRICS)
+    min_sql = (
+        f"SELECT ts / ?, COUNT(*), SUM(n), {agg_sel} FROM minutes "
+        f"WHERE ts >= ? AND ts < ? GROUP BY 1 ORDER BY 1"
+    )
+    disk_box = []
+    min_box = []
+    disk_thread = None
+    min_thread = None
+    split_minutes = span >= 7 * 86400 and len(t) >= 4
+    mid = start + (len(t) // 2) * step if split_minutes else end + step
+
+    def _run_disks():
+        ddb = None
+        try:
+            ddb = _connect_ro(path)
+            if ddb is None:
+                disk_box.append(sqlite3.OperationalError("failed to open read-only connection"))
+                return
+            disk_box.append(_query_disks(ddb, step, start, end + step))
+        except Exception as exc:
+            disk_box.append(exc)
+        finally:
+            if ddb is not None:
+                ddb.close()
+
+    def _run_min_hi():
+        mdb = None
+        try:
+            mdb = _connect_ro(path)
+            if mdb is None:
+                min_box.append(sqlite3.OperationalError("failed to open read-only connection"))
+                return
+            min_box.append(mdb.execute(min_sql, (step, mid, end + step)).fetchall())
+        except Exception as exc:
+            min_box.append(exc)
+        finally:
+            if mdb is not None:
+                mdb.close()
+
+    partial_wcnt = {}
     try:
-        rows = db.execute(
-            f"SELECT (ts / ?) * ?, COUNT(*), {avg_sel} FROM minutes WHERE ts >= ? AND ts < ? "
-            f"GROUP BY 1 ORDER BY 1", (step, step, start, end + step)).fetchall()
-        st = db.execute(
-            "SELECT " + ", ".join(
-                f"MIN({m}_avg), SUM({m}_avg * n) / NULLIF(SUM(CASE WHEN {m}_avg IS NOT NULL "
-                f"THEN n END), 0), MAX({m}_max)" for m in METRICS)
-            + " FROM minutes WHERE ts >= ? AND ts < ?", (start, end + step)).fetchone()
-        disk_rows, models, disk_stats = [], {}, {}
-        if _has_disk_table(db):
-            disk_rows = db.execute(
-                "SELECT disk, (ts / ?) * ?, SUM(temp_avg * n) / NULLIF(SUM(n), 0), MAX(temp_max) "
-                "FROM disk_minutes WHERE ts >= ? AND ts < ? GROUP BY 1, 2 ORDER BY 1, 2",
-                (step, step, start, end + step)).fetchall()
-            disk_stats = {r[0]: r[1:] for r in db.execute(
-                "SELECT disk, MIN(temp_avg), SUM(temp_avg * n) / NULLIF(SUM(n), 0), MAX(temp_max) "
-                "FROM disk_minutes WHERE ts >= ? AND ts < ? GROUP BY disk", (start, end + step))}
-            models = dict(db.execute(  # the newest model name seen for each disk in the range
-                "SELECT disk, model FROM (SELECT disk, model, MAX(ts) FROM disk_minutes "
-                "WHERE ts >= ? AND ts < ? AND model IS NOT NULL GROUP BY disk)",
-                (start, end + step)).fetchall())
+        if span >= 7 * 86400:
+            disk_thread = threading.Thread(target=_run_disks, daemon=True)
+            disk_thread.start()
+        if split_minutes:
+            min_thread = threading.Thread(target=_run_min_hi, daemon=True)
+            min_thread.start()
+        rows = db.execute(min_sql, (step, start, mid)).fetchall()
+        if min_thread is not None:
+            min_thread.join()
+            if not min_box:
+                raise sqlite3.OperationalError("minutes worker produced no result")
+            res_min = min_box[0]
+            if isinstance(res_min, BaseException):
+                raise res_min if isinstance(res_min, sqlite3.Error) else sqlite3.OperationalError(str(res_min))
+            rows = rows + res_min
+        for row in rows:
+            row_cnt = row[1]
+            b_ts = row[0] * step
+            if not 0 <= (b_ts - start) // step < len(t):
+                continue
+            for k, m in enumerate(METRICS):
+                cnt = row[4 + 4 * k]
+                if 0 < cnt < row_cnt:
+                    partial_wcnt[(b_ts, k)] = db.execute(
+                        f"SELECT SUM(CASE WHEN {m}_avg IS NOT NULL THEN n END) "
+                        f"FROM minutes WHERE ts >= ? AND ts < ?",
+                        (b_ts, b_ts + step)).fetchone()[0] or 0
+        if disk_thread is None:
+            disk_rows, disk_models = _query_disks(db, step, start, end + step)
+        else:
+            disk_thread.join()
+            if not disk_box:
+                raise sqlite3.OperationalError("disk worker produced no result")
+            res_disk = disk_box[0]
+            if isinstance(res_disk, BaseException):
+                raise res_disk if isinstance(res_disk, sqlite3.Error) else sqlite3.OperationalError(str(res_disk))
+            disk_rows, disk_models = res_disk
     except sqlite3.Error as exc:
         return {**out, "ok": False, "err": str(exc)}
     finally:
+        if min_thread is not None and min_thread.is_alive():
+            min_thread.join()
+        if disk_thread is not None and disk_thread.is_alive():
+            disk_thread.join()
         db.close()
+    n_metrics = len(METRICS)
+    stat_lo = [None] * n_metrics
+    stat_wsum = [0.0] * n_metrics
+    stat_wcnt = [0] * n_metrics
+    stat_hi = [None] * n_metrics
     for row in rows:
-        i = (row[0] - start) // step
+        b_ts = row[0] * step
+        i = (b_ts - start) // step
         if not 0 <= i < len(t):
             continue
-        out["rows"] += row[1]
-        for j, col in enumerate(_COLUMNS):
-            v = row[2 + j]
-            series[col][i] = None if v is None else round(v, 1)
+        row_cnt, sum_n = row[1], row[2]
+        out["rows"] += row_cnt
+        for k, m in enumerate(METRICS):
+            wsum, cnt, lo, hi = row[3 + 4 * k:7 + 4 * k]
+            if cnt == row_cnt:
+                wcnt = sum_n
+            elif cnt == 0:
+                wcnt = 0
+            else:
+                wcnt = partial_wcnt[(b_ts, k)]
+            if wsum is not None and wcnt:
+                series[f"{m}_avg"][i] = round(wsum / wcnt, 1)
+                stat_wsum[k] += wsum
+                stat_wcnt[k] += wcnt
+            if lo is not None and (stat_lo[k] is None or lo < stat_lo[k]):
+                stat_lo[k] = lo
+            if hi is not None:
+                series[f"{m}_max"][i] = round(hi, 1)
+                if stat_hi[k] is None or hi > stat_hi[k]:
+                    stat_hi[k] = hi
     for k, m in enumerate(METRICS):
-        lo, avg, hi = st[3 * k:3 * k + 3]
+        lo = stat_lo[k]
+        avg = stat_wsum[k] / stat_wcnt[k] if stat_wcnt[k] else None
+        hi = stat_hi[k]
         stats[m] = {"min": None if lo is None else round(lo, 1),
                     "avg": None if avg is None else round(avg, 1),
                     "max": None if hi is None else round(hi, 1)}
     per_disk = {}
-    for name, ts, avg, hi in disk_rows:
+    disk_agg = {}
+    for name, ts, wsum, wcnt, lo, hi, _ in disk_rows:
         i = (ts - start) // step
-        if not 0 <= i < len(t) or avg is None:
+        if not 0 <= i < len(t):
+            continue
+        agg = disk_agg.get(name)
+        if agg is None:
+            agg = disk_agg[name] = [None, 0.0, 0, None]  # lo, wsum, wcnt, hi
+        if lo is not None and (agg[0] is None or lo < agg[0]):
+            agg[0] = lo
+        if wsum is not None and wcnt:
+            agg[1] += wsum
+            agg[2] += wcnt
+        if hi is not None and (agg[3] is None or hi > agg[3]):
+            agg[3] = hi
+        if wsum is None or not wcnt:
             continue
         d = per_disk.get(name)
         if d is None:
             if len(per_disk) >= MAX_DISKS:
                 continue
-            d = per_disk[name] = {"disk": name, "model": models.get(name), "avg": [None] * len(t),
-                                  "max": [None] * len(t)}
-        d["avg"][i] = round(avg, 1)
+            d = per_disk[name] = {"disk": name, "model": disk_models.get(name),
+                                  "avg": [None] * len(t), "max": [None] * len(t)}
+        d["avg"][i] = round(wsum / wcnt, 1)
         d["max"][i] = None if hi is None else round(hi, 1)
     for name, d in per_disk.items():
-        lo, av, hi = disk_stats.get(name, (None, None, None))
+        lo, wsum, wcnt, hi = disk_agg[name]
+        av = wsum / wcnt if wcnt else None
         d["stats"] = {"min": None if lo is None else round(lo, 1),
                       "avg": None if av is None else round(av, 1),
                       "max": None if hi is None else round(hi, 1)}
