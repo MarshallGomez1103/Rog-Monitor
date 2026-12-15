@@ -1,0 +1,1032 @@
+/*
+ * v25 Single-screen Summary view: 4 top telemetry cards (CPU, GPU, Memory, Power),
+ * 3x2 live history graphs (1m / 3m / 15m), and bottom Fans / Disks / Network row.
+ * Classic IIFE exposing window.RogV25Summary and CommonJS module.exports.
+ */
+(function (root) {
+  'use strict';
+
+  const FALLBACK_GRAPH = typeof require === 'function' ? (() => {
+    try { return require('./v25-graph.js'); } catch (_) { return null; }
+  })() : null;
+  const FALLBACK_SHELL = typeof require === 'function' ? (() => {
+    try { return require('./v25-shell.js'); } catch (_) { return null; }
+  })() : null;
+
+  const WIN_KEYS = ['1m', '3m', '15m'];
+  const WIN_MINUTES = { '1m': 1, '3m': 3, '15m': 15 };
+  const HISTORY_CAPACITY = 900;
+  const NET_CAPACITY = 180;
+  const NET_WINDOW = 90;
+
+  const I18N_FALLBACKS = {
+    'summary.cpu': { en: 'CPU', es: 'CPU' },
+    'summary.gpu': { en: 'GPU', es: 'GPU' },
+    'summary.memory': { en: 'Memory', es: 'Memoria' },
+    'summary.power': { en: 'Power', es: 'Energía' },
+    'summary.history': { en: 'History', es: 'Historial' },
+    'summary.fans': { en: 'Fans', es: 'Ventiladores' },
+    'summary.disks': { en: 'Disks', es: 'Discos' },
+    'summary.network': { en: 'Network', es: 'Red' },
+    'summary.ram': { en: 'RAM', es: 'RAM' },
+    'summary.vram': { en: 'VRAM', es: 'VRAM' },
+    'summary.swap_line': { en: 'Swap {used} / {total} GiB{zram}', es: 'Swap {used} / {total} GiB{zram}' },
+    'summary.zram_tag': { en: ' · zram', es: ' · zram' },
+    'summary.package': { en: 'Package', es: 'Paquete' },
+    'summary.max': { en: 'Max', es: 'Máx.' },
+    'summary.avg': { en: 'Avg', es: 'Prom.' },
+    'summary.gpu_core': { en: 'Core', es: 'Núcleo' },
+    'summary.hotspot': { en: 'Hotspot {temp} °C', es: 'Punto caliente {temp} °C' },
+    'summary.avg_max': { en: 'Avg {avg} · Max {max}', es: 'Promedio {avg} · Máx. {max}' },
+    'summary.temp_tip': {
+      en: 'Package: sensor used by the CPU to throttle (100 °C limit). Max: hottest core. Avg: mean across cores.',
+      es: 'Paquete: sensor que usa el procesador para limitar frecuencia (límite 100 °C). Máx.: núcleo más caliente. Promedio: media de los núcleos.',
+    },
+    'summary.gpu_temp_tip': {
+      en: 'Core: primary GPU sensor. Hotspot: warmest spot on the die when reported.',
+      es: 'Núcleo: sensor principal de la GPU. Punto caliente: zona más caliente del chip si está disponible.',
+    },
+    'summary.usage': { en: 'Usage', es: 'Uso' },
+    'summary.watt': { en: 'Power', es: 'Potencia' },
+    'summary.clock': { en: 'Clock', es: 'Reloj' },
+    'summary.on_ac': { en: 'On AC', es: 'Con cargador' },
+    'summary.on_battery': { en: 'On battery', es: 'En batería' },
+    'summary.limit_fmt': { en: 'limit {pct} %', es: 'límite {pct} %' },
+    'summary.health_epp': { en: 'Health {health} · EPP {epp}', es: 'Salud {health} · EPP {epp}' },
+    'summary.fan_limit_hint': { en: 'The mark shows your curve limit', es: 'La raya marca el límite de tu curva' },
+    'summary.fan_limit_title': { en: 'Curve limit {pct} %', es: 'Límite de curva {pct} %' },
+    'summary.recv': { en: 'Receive', es: 'Recibe' },
+    'summary.send': { en: 'Send', es: 'Envía' },
+    'summary.win_1m': { en: '1 min', es: '1 min' },
+    'summary.win_3m': { en: '3 min', es: '3 min' },
+    'summary.win_15m': { en: '15 min', es: '15 min' },
+    'summary.ago_fmt': { en: '{m} min ago', es: 'hace {m} min' },
+    'summary.now': { en: 'now', es: 'ahora' },
+    'summary.cpu_temp': { en: 'CPU Temperature', es: 'Temperatura CPU' },
+    'summary.cpu_power': { en: 'CPU Power', es: 'Potencia CPU' },
+    'summary.cpu_usage': { en: 'CPU Usage', es: 'Uso CPU' },
+    'summary.gpu_temp': { en: 'GPU Temperature', es: 'Temperatura GPU' },
+    'summary.gpu_power': { en: 'GPU Power', es: 'Potencia GPU' },
+    'summary.gpu_usage': { en: 'GPU Usage', es: 'Uso GPU' },
+    'summary.rpm_fmt': { en: '{rpm} rpm', es: '{rpm} rpm' },
+    'summary.no_data': { en: '—', es: '—' },
+    'summary.fan_cpu': { en: 'CPU', es: 'CPU' },
+    'summary.fan_gpu': { en: 'GPU', es: 'GPU' },
+    'summary.fan_mid': { en: 'Mid', es: 'Medio' },
+    'summary.disk_io': { en: '↓ {read} · ↑ {write} MB/s', es: '↓ {read} · ↑ {write} MB/s' },
+    'summary.mem_pair': { en: '{used} / {total} GiB · {pct} %', es: '{used} de {total} GiB · {pct} %' },
+    'summary.disk_pair': { en: '{used} / {total} GB', es: '{used} de {total} GB' },
+    'profile.power_saver': { en: 'Silent', es: 'Silencioso' },
+    'profile.balanced': { en: 'Balanced', es: 'Balanceado' },
+    'profile.performance': { en: 'Performance', es: 'Rendimiento' },
+  };
+
+  function isNum(v) {
+    return typeof v === 'number' && Number.isFinite(v);
+  }
+
+  function numOrNull(v) {
+    return isNum(v) ? (v === 0 ? 0 : v) : null;
+  }
+
+  function clampPct(v) {
+    if (!isNum(v)) return 0;
+    return Math.max(0, Math.min(100, Math.round(v)));
+  }
+
+  function esc(value) {
+    if (root && root.RogUiUtils && typeof root.RogUiUtils.escapeHtml === 'function') {
+      return root.RogUiUtils.escapeHtml(value);
+    }
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  function currentLang(doc) {
+    try {
+      if (root && root.i18n && typeof root.i18n.get === 'function') {
+        const l = root.i18n.get();
+        if (l) return String(l).slice(0, 2).toLowerCase();
+      }
+      if (root && root.RogI18n && typeof root.RogI18n.getLang === 'function') {
+        const l = root.RogI18n.getLang();
+        if (l) return String(l).slice(0, 2).toLowerCase();
+      }
+      const d = doc || (typeof document !== 'undefined' ? document : null);
+      const lang = d && d.documentElement && d.documentElement.lang;
+      if (lang) return String(lang).slice(0, 2).toLowerCase();
+    } catch (_) { /* ignore */ }
+    return 'en';
+  }
+
+  function formatVars(template, vars) {
+    if (!vars || typeof vars !== 'object') return String(template);
+    return String(template).replace(/\{(\w+)\}/g, (m, k) => (
+      vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m
+    ));
+  }
+
+  function tr(translateFn, key, vars, doc) {
+    const lang = currentLang(doc);
+    const entry = I18N_FALLBACKS[key];
+    const fallback = typeof entry === 'string'
+      ? entry
+      : ((entry && (entry[lang] || entry.en)) || '');
+    if (typeof translateFn === 'function') {
+      const out = translateFn(key, vars && typeof vars === 'object' ? vars : undefined);
+      if (typeof out === 'string' && out && out !== key) return formatVars(out, vars);
+    }
+    return fallback ? formatVars(fallback, vars) : key;
+  }
+
+  function iconSvg(shell, name, size) {
+    if (shell && typeof shell.iconSvg === 'function') return shell.iconSvg(name, size);
+    const paths = {
+      bat: 'M2 5h10.5v6h-10.5zM12.5 7h1.5v2h-1.5zM3.5 6.5h4v3h-4z',
+      info: 'M8 8m-6.5 0a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M8 7v4.5M8 4.6h.01',
+    };
+    const px = Number.isFinite(Number(size)) && Number(size) > 0 ? Number(size) : 16;
+    const d = paths[name] || paths.info;
+    return `<svg width="${px}" height="${px}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"></path></svg>`;
+  }
+
+  function unwrapSnapshot(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return null;
+    if (snapshot.data && typeof snapshot.data === 'object') return snapshot.data;
+    return snapshot;
+  }
+
+  function resolveActiveGpu(snap) {
+    if (!snap) return null;
+    if (snap.gpu && snap.gpu.active && typeof snap.gpu.active === 'object') return snap.gpu.active;
+    if (Array.isArray(snap.gpus) && snap.gpus[0] && typeof snap.gpus[0] === 'object') return snap.gpus[0];
+    if (snap.gpu && Array.isArray(snap.gpu.gpus) && snap.gpu.gpus[0]) return snap.gpu.gpus[0];
+    if (snap.gpu && Array.isArray(snap.gpu.devices) && snap.gpu.devices[0]) return snap.gpu.devices[0];
+    return null;
+  }
+
+  function resolveDisks(snap) {
+    if (!snap) return [];
+    const sys = snap.sys && typeof snap.sys === 'object' ? snap.sys : {};
+    if (Array.isArray(sys.disks) && sys.disks.length) return sys.disks;
+    if (Array.isArray(snap.disks) && snap.disks.length) return snap.disks;
+    if (Array.isArray(sys.disk_io) && sys.disk_io.length) return sys.disk_io;
+    if (Array.isArray(snap.disk_io) && snap.disk_io.length) return snap.disk_io;
+    return [];
+  }
+
+  function resolveFanMeta(rawFan, index) {
+    const label = String((rawFan && rawFan.label) || '').toLowerCase();
+    if (label.includes('cpu') || index === 0) return { id: 'fan1', key: 'cpu', nameKey: 'summary.fan_cpu' };
+    if (label.includes('gpu') || index === 1) return { id: 'fan2', key: 'gpu', nameKey: 'summary.fan_gpu' };
+    if (label.includes('mid') || index === 2) return { id: 'fan3', key: 'mid', nameKey: 'summary.fan_mid' };
+    return { id: `fan${index + 1}`, key: `fan${index + 1}`, nameKey: null };
+  }
+
+  function resolveCurveLimitPct(fan, fanId, fanKey, opts) {
+    const limits = opts && opts.curveLimits;
+    if (limits && typeof limits === 'object') {
+      const raw = limits[fanId] ?? limits[fan.label] ?? limits[fanKey];
+      if (isNum(raw)) return clampPct(raw);
+    }
+    const activeCurve = opts && opts.activeCurve;
+    if (activeCurve && typeof activeCurve === 'object') {
+      const curve = activeCurve[fanKey] || activeCurve[fan.label] || activeCurve[fanId];
+      if (curve && Array.isArray(curve.pwms) && curve.pwms.length) {
+        const pwms = curve.pwms.filter(isNum);
+        if (pwms.length) return clampPct((Math.max(...pwms) / 255) * 100);
+      }
+    }
+    const direct = fan.curve_limit_percent ?? fan.limit_percent ?? fan.curve_limit;
+    if (isNum(direct)) return clampPct(direct);
+    const maxMap = opts && opts.maxRpm;
+    const maxRpm = isNum(fan.max_rpm)
+      ? fan.max_rpm
+      : (maxMap && isNum(maxMap[fanKey]) ? maxMap[fanKey]
+        : (maxMap && isNum(maxMap[fan.label]) ? maxMap[fan.label]
+          : (maxMap && isNum(maxMap[fanId]) ? maxMap[fanId] : null)));
+    if (isNum(fan.cap)) {
+      if (fan.cap <= 100) return clampPct(fan.cap);
+      if (maxRpm && maxRpm > 0) return clampPct((fan.cap / maxRpm) * 100);
+      return 100;
+    }
+    return isNum(fan.percent) ? clampPct(fan.percent) : 100;
+  }
+
+  function normalizeProfileKey(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const v = raw.trim().toLowerCase();
+    if (v === 'power-saver' || v === 'quiet' || v === 'silent') return 'power-saver';
+    if (v === 'balanced') return 'balanced';
+    if (v === 'performance') return 'performance';
+    return raw;
+  }
+
+  function extractSummaryModel(snapshot, opts) {
+    const snap = unwrapSnapshot(snapshot);
+    const o = opts || {};
+    if (!snap) {
+      return {
+        cpu: { model: null, temp: null, tempKind: 'package', avg: null, max: null, usage: null, power: null, clockGhz: null },
+        gpu: { present: false, name: null, temp: null, hotspot: null, usage: null, power: null, clockMhz: null, vramUsedGib: null, vramTotalGib: null, vramPct: 0 },
+        memory: { ramUsedGib: null, ramTotalGib: null, ramPct: null, vramUsedGib: null, vramTotalGib: null, vramPct: null, swapUsedGib: null, swapTotalGib: null, zramActive: false },
+        power: { profileRaw: null, profileKey: null, capacity: null, onAc: null, chargeLimit: null, healthPct: null, epp: null },
+        fans: [],
+        disks: [],
+        network: { iface: null, rxMbps: null, txMbps: null },
+      };
+    }
+
+    const cpuObj = snap.cpu && typeof snap.cpu === 'object' ? snap.cpu : {};
+    const cpuPkg = numOrNull(cpuObj.package);
+    const cpuMax = numOrNull(cpuObj.max);
+    const cpuAvg = numOrNull(cpuObj.avg);
+    const cpuTemp = cpuPkg !== null ? cpuPkg : (cpuMax !== null ? cpuMax : cpuAvg);
+    const cpuTempKind = cpuPkg !== null ? 'package' : (cpuMax !== null ? 'max' : 'avg');
+    const cpuWatts = snap.rapl_available === false ? null : numOrNull(snap.cpu_watts);
+
+    const activeGpu = resolveActiveGpu(snap);
+    const vramUsedMib = activeGpu ? numOrNull(activeGpu.vram_used) : null;
+    const vramTotalMib = activeGpu ? numOrNull(activeGpu.vram_total) : null;
+    const vramUsedGib = vramUsedMib !== null ? vramUsedMib / 1024 : null;
+    const vramTotalGib = vramTotalMib !== null && vramTotalMib > 0 ? vramTotalMib / 1024 : null;
+    const vramPct = vramUsedGib !== null && vramTotalGib !== null ? clampPct((vramUsedGib / vramTotalGib) * 100) : null;
+
+    const sys = snap.sys && typeof snap.sys === 'object' ? snap.sys : {};
+    const ramUsedGib = numOrNull(sys.ram_used_gb);
+    const ramTotalGib = numOrNull(sys.ram_total_gb);
+    const rawRamPct = numOrNull(sys.ram_percent);
+    const ramPct = rawRamPct !== null ? clampPct(rawRamPct)
+      : (ramUsedGib !== null && ramTotalGib !== null && ramTotalGib > 0 ? clampPct((ramUsedGib / ramTotalGib) * 100) : null);
+
+    const bat = snap.battery && typeof snap.battery === 'object' ? snap.battery : null;
+    const rawProfile = snap.ppd_profile || snap.asus_profile || (snap.platform_profile && snap.platform_profile.current) || null;
+    const profileKey = normalizeProfileKey(rawProfile);
+
+    const fans = (Array.isArray(snap.fans) ? snap.fans : []).slice(0, 3).map((f, idx) => {
+      const fanObj = f && typeof f === 'object' ? f : {};
+      const meta = resolveFanMeta(fanObj, idx);
+      const rpm = numOrNull(fanObj.rpm);
+      const pct = numOrNull(fanObj.percent ?? fanObj.pct);
+      return {
+        id: meta.id,
+        key: meta.key,
+        nameKey: meta.nameKey,
+        rawLabel: fanObj.label ? String(fanObj.label) : meta.id.toUpperCase(),
+        rpm,
+        percent: pct !== null ? clampPct(pct) : null,
+        curveLimitPercent: resolveCurveLimitPct(fanObj, meta.id, meta.key, o),
+      };
+    });
+
+    const disks = resolveDisks(snap).slice(0, 2).map((d, idx) => {
+      const diskObj = d && typeof d === 'object' ? d : {};
+      const dev = diskObj.block_dev || diskObj.dev || `disk${idx}`;
+      const mount = diskObj.mount || diskObj.label || '';
+      const usedGb = numOrNull(diskObj.used_gb);
+      const totalGb = numOrNull(diskObj.total_gb);
+      const rawPct = numOrNull(diskObj.percent);
+      const pct = rawPct !== null ? clampPct(rawPct)
+        : (usedGb !== null && totalGb !== null && totalGb > 0 ? clampPct((usedGb / totalGb) * 100) : 0);
+      return {
+        id: idx === 0 ? 'd0' : 'd1',
+        dev: String(dev),
+        mount: String(mount),
+        usedGb,
+        totalGb,
+        percent: pct,
+        temp: numOrNull(diskObj.temp),
+        readMbps: numOrNull(diskObj.read_mbps),
+        writeMbps: numOrNull(diskObj.write_mbps),
+      };
+    });
+
+    const gpuHotspot = activeGpu
+      ? (numOrNull(activeGpu.hotspot) ?? numOrNull(activeGpu.temp_hotspot) ?? numOrNull(activeGpu.junction_temp))
+      : null;
+
+    return {
+      cpu: {
+        model: cpuObj.model ? String(cpuObj.model) : null,
+        temp: cpuTemp,
+        tempKind: cpuTempKind,
+        avg: cpuAvg,
+        max: cpuMax,
+        usage: numOrNull(cpuObj.usage ?? cpuObj.util),
+        power: cpuWatts,
+        clockGhz: numOrNull(cpuObj.freq_ghz),
+      },
+      gpu: {
+        present: Boolean(activeGpu),
+        name: activeGpu && activeGpu.name ? String(activeGpu.name) : null,
+        temp: activeGpu ? numOrNull(activeGpu.temp) : null,
+        hotspot: gpuHotspot,
+        usage: activeGpu ? numOrNull(activeGpu.util) : null,
+        power: activeGpu ? numOrNull(activeGpu.power) : null,
+        clockMhz: activeGpu ? numOrNull(activeGpu.clock_mhz) : null,
+        vramUsedGib,
+        vramTotalGib,
+        vramPct: vramPct !== null ? vramPct : 0,
+      },
+      memory: {
+        ramUsedGib,
+        ramTotalGib,
+        ramPct,
+        vramUsedGib,
+        vramTotalGib,
+        vramPct,
+        swapUsedGib: numOrNull(sys.swap_used_gb),
+        swapTotalGib: numOrNull(sys.swap_total_gb),
+        zramActive: Boolean(sys.zram_active || sys.zram),
+      },
+      power: {
+        profileRaw: rawProfile ? String(rawProfile) : null,
+        profileKey,
+        capacity: bat ? numOrNull(bat.capacity) : null,
+        onAc: bat && typeof bat.on_ac === 'boolean' ? bat.on_ac : null,
+        chargeLimit: bat ? numOrNull(bat.charge_limit) : null,
+        healthPct: bat ? numOrNull(bat.health_percent) : null,
+        epp: cpuObj.epp ? String(cpuObj.epp) : null,
+      },
+      fans,
+      disks,
+      network: {
+        iface: sys.net_iface || sys.iface || (snap.net && snap.net.iface) || null,
+        rxMbps: numOrNull(sys.rx_mbps),
+        txMbps: numOrNull(sys.tx_mbps),
+      },
+    };
+  }
+
+  function fmtInt(v, suffix, noData) {
+    if (!isNum(v)) return noData;
+    return `${Math.round(v)}${suffix}`;
+  }
+
+  function fmtFixed(v, digits, suffix, noData) {
+    if (!isNum(v)) return noData;
+    return `${v.toFixed(digits)}${suffix}`;
+  }
+
+  function fmtRate(mbps, noData) {
+    if (!isNum(mbps)) return noData;
+    if (mbps > 0 && mbps < 1) return `${Math.round(mbps * 1000)} kb/s`;
+    return `${mbps.toFixed(1)} Mb/s`;
+  }
+
+  function buildDemoFixture() {
+    const n = HISTORY_CAPACITY;
+    const cpuTemp = new Array(n);
+    const cpuPower = new Array(n);
+    const cpuUsage = new Array(n);
+    const gpuTemp = new Array(n);
+    const gpuPower = new Array(n);
+    const gpuUsage = new Array(n);
+    const net = new Array(NET_CAPACITY);
+
+    for (let i = 0; i < n; i += 1) {
+      const t = i / 14;
+      const spike = (i % 73 === 0) ? 14 : ((i % 41 === 0) ? 7 : 0);
+      cpuTemp[i] = Math.round((66 + 6 * Math.sin(t) + 3 * Math.cos(t * 2.3) + spike * 0.4) * 10) / 10;
+      cpuPower[i] = Math.round((13.5 + 7.5 * Math.sin(t * 1.4) + spike * 0.9) * 10) / 10;
+      cpuUsage[i] = Math.round(Math.max(2, Math.min(95, 16 + 11 * Math.sin(t * 1.2) + spike * 1.3)) * 10) / 10;
+      gpuTemp[i] = Math.round((54 + 3.5 * Math.sin(t * 0.7) + 1.5 * Math.cos(t * 1.9)) * 10) / 10;
+      gpuPower[i] = Math.round((5.2 + 3.1 * Math.sin(t * 1.1) + (i % 61 === 0 ? 11 : 0)) * 10) / 10;
+      gpuUsage[i] = Math.round(Math.max(1, Math.min(90, 5 + 4 * Math.cos(t * 1.3) + (i % 61 === 0 ? 18 : 0))) * 10) / 10;
+    }
+
+    for (let i = 0; i < NET_CAPACITY; i += 1) {
+      const t = i / 7;
+      net[i] = Math.round((2.6 + 1.9 * Math.sin(t) + (i % 29 === 0 ? 3.8 : 0)) * 100) / 100;
+    }
+
+    const last = n - 1;
+    const snapshots = [0, 1, 2, 3, 4].map((step) => {
+      const idx = last - (4 - step);
+      return {
+        schema: 1,
+        ts: 1760000000 + step,
+        cpu: {
+          model: 'Intel Core i7-13650HX',
+          package: cpuTemp[idx],
+          avg: Math.round((cpuTemp[idx] - 6) * 10) / 10,
+          max: Math.round((cpuTemp[idx] - 2) * 10) / 10,
+          usage: cpuUsage[idx],
+          freq_ghz: 2.34 + step * 0.05,
+          epp: 'performance',
+        },
+        cpu_watts: cpuPower[idx],
+        rapl_available: true,
+        ppd_profile: 'performance',
+        asus_profile: 'performance',
+        gpu: {
+          mode: 'Hybrid',
+          active: {
+            vendor: 'nvidia',
+            name: 'NVIDIA GeForce RTX 4060 Laptop GPU',
+            temp: gpuTemp[idx],
+            hotspot: Math.round((gpuTemp[idx] + 8) * 10) / 10,
+            util: gpuUsage[idx],
+            power: gpuPower[idx],
+            clock_mhz: 210 + step * 15,
+            vram_used: 1280,
+            vram_total: 8192,
+          },
+        },
+        fans: [
+          { label: 'cpu_fan', rpm: 3800, percent: 87, curve_limit_percent: 92, cap: 6700 },
+          { label: 'gpu_fan', rpm: 2700, percent: 60, curve_limit_percent: 75, cap: 6700 },
+          { label: 'mid_fan', rpm: 4000, percent: 91, curve_limit_percent: 92, cap: 6700 },
+        ],
+        battery: {
+          capacity: 80,
+          on_ac: true,
+          charge_limit: 80,
+          health_percent: 85.8,
+        },
+        sys: {
+          ram_used_gb: 13.2,
+          ram_total_gb: 46.7,
+          ram_percent: 28,
+          swap_used_gb: 0.0,
+          swap_total_gb: 8.0,
+          zram_active: true,
+          net_iface: 'Wi-Fi',
+          rx_mbps: 4.8,
+          tx_mbps: 0.22,
+          disks: [
+            { block_dev: 'nvme0n1', mount: '/home', used_gb: 564, total_gb: 1021, percent: 55, temp: 51, read_mbps: 0.0, write_mbps: 0.3 },
+            { block_dev: 'nvme1n1', mount: '/mnt/games', used_gb: 680, total_gb: 983, percent: 69, temp: 56, read_mbps: 0.0, write_mbps: 0.0 },
+          ],
+        },
+      };
+    });
+
+    return {
+      snapshots,
+      history: { cpuTemp, cpuPower, cpuUsage, gpuTemp, gpuPower, gpuUsage, net },
+    };
+  }
+
+  function isDemoFixtureActive(win) {
+    try {
+      const w = win || (typeof window !== 'undefined' ? window : null);
+      const search = w && w.location && w.location.search;
+      if (!search) return false;
+      return new URLSearchParams(search).get('fixture') === 'v25-demo';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function renderFanRowsHtml(fans, tFn, doc) {
+    if (!fans.length) return `<div class="v25-lb">${esc(tr(tFn, 'summary.no_data', null, doc))}</div>`;
+    return fans.map((f) => {
+      const name = f.nameKey ? tr(tFn, f.nameKey, null, doc) : f.rawLabel;
+      const noData = tr(tFn, 'summary.no_data', null, doc);
+      const rpmText = isNum(f.rpm) ? tr(tFn, 'summary.rpm_fmt', { rpm: Math.round(f.rpm) }, doc) : noData;
+      const pctText = isNum(f.percent) ? `${f.percent} %` : noData;
+      const fillW = isNum(f.percent) ? f.percent : 0;
+      const limitTitle = tr(tFn, 'summary.fan_limit_title', { pct: f.curveLimitPercent }, doc);
+      return `<button type="button" class="v25-sum-row-btn v25-sum-fan-row" data-v25-go="${esc(f.id)}">`
+        + `<span class="v25-sum-fan-name">${esc(name)}</span>`
+        + `<span class="v25-sum-fan-rpm">${esc(rpmText)}</span>`
+        + '<span class="v25-fanbar" aria-hidden="true">'
+        + `<span class="v25-fanbar-fill" style="display: block; width: ${fillW}%"></span>`
+        + `<span class="v25-fanbar-limit" title="${esc(limitTitle)}" style="left: ${f.curveLimitPercent}%"></span>`
+        + '</span>'
+        + `<span class="v25-sum-fan-pct">${esc(pctText)}</span>`
+        + '</button>';
+    }).join('');
+  }
+
+  function renderDiskRowsHtml(disks, tFn, doc) {
+    if (!disks.length) return `<div class="v25-lb">${esc(tr(tFn, 'summary.no_data', null, doc))}</div>`;
+    return disks.map((d) => {
+      const noData = tr(tFn, 'summary.no_data', null, doc);
+      const title = d.mount ? `${d.dev} · ${d.mount}` : d.dev;
+      const pair = isNum(d.usedGb) && isNum(d.totalGb)
+        ? tr(tFn, 'summary.disk_pair', { used: Math.round(d.usedGb), total: Math.round(d.totalGb) }, doc)
+        : noData;
+      const tempText = isNum(d.temp) ? `${Math.round(d.temp)} °C` : noData;
+      const ioText = isNum(d.readMbps) && isNum(d.writeMbps)
+        ? tr(tFn, 'summary.disk_io', { read: d.readMbps.toFixed(1), write: d.writeMbps.toFixed(1) }, doc)
+        : noData;
+      return `<button type="button" class="v25-sum-row-btn v25-sum-disk-row" data-v25-go="${esc(d.id)}">`
+        + `<span class="v25-sum-disk-top"><span class="v25-sum-disk-name">${esc(title)}</span>`
+        + `<span class="v25-sum-disk-size">${esc(pair)}</span></span>`
+        + `<span class="v25-bar" style="display: block; color: var(--disk)" aria-hidden="true"><span class="v25-bar-fill" style="display: block; width: ${d.percent}%"></span></span>`
+        + `<span class="v25-lb v25-sum-disk-bot"><span>${esc(tempText)}</span><span>${esc(ioText)}</span></span>`
+        + '</button>';
+    }).join('');
+  }
+
+  function renderSummarySkeleton(tFn, doc, shell, activeWin) {
+    const cpuTip = tr(tFn, 'summary.temp_tip', null, doc);
+    const gpuTip = tr(tFn, 'summary.gpu_temp_tip', null, doc);
+    const infoIcon = iconSvg(shell, 'info', 14);
+    const batIcon = iconSvg(shell, 'bat', 24);
+    const segsHtml = WIN_KEYS.map((w) => {
+      const on = w === activeWin;
+      const lbl = tr(tFn, `summary.win_${w}`, null, doc);
+      return `<button type="button" class="v25-seg${on ? ' on' : ''}" data-v25-win="${w}" aria-pressed="${on ? 'true' : 'false'}">${esc(lbl)}</button>`;
+    }).join('');
+
+    const histSlots = [
+      ['cpu_temp', 'summary.cpu_temp', 'tmp'],
+      ['cpu_power', 'summary.cpu_power', 'cpu'],
+      ['cpu_usage', 'summary.cpu_usage', 'cpu'],
+      ['gpu_temp', 'summary.gpu_temp', 'gpu'],
+      ['gpu_power', 'summary.gpu_power', 'gpu'],
+      ['gpu_usage', 'summary.gpu_usage', 'gpu'],
+    ].map(([id, key, res]) => '<div class="v25-sum-hcell">'
+      + `<div class="v25-sum-hhead"><span class="v25-sum-hlbl" data-v25-lbl="${key}">${esc(tr(tFn, key, null, doc))}</span>`
+      + `<span class="v25-sum-hval" data-v25-sum="hist-${id}" style="color: var(--${res})">—</span></div>`
+      + `<div class="v25-sum-hgraph" data-v25-graph="${id}"></div>`
+      + '</div>').join('');
+
+    const statTriad = (prefix) => '<div class="v25-sum-stats3">'
+      + `<div class="v25-sum-stat"><span class="v25-lb" data-v25-lbl="summary.usage">${esc(tr(tFn, 'summary.usage', null, doc))}</span><span class="v25-sum-sval" data-v25-sum="${prefix}-usage">—</span></div>`
+      + `<div class="v25-sum-stat"><span class="v25-lb" data-v25-lbl="summary.watt">${esc(tr(tFn, 'summary.watt', null, doc))}</span><span class="v25-sum-sval" data-v25-sum="${prefix}-power">—</span></div>`
+      + `<div class="v25-sum-stat"><span class="v25-lb" data-v25-lbl="summary.clock">${esc(tr(tFn, 'summary.clock', null, doc))}</span><span class="v25-sum-sval" data-v25-sum="${prefix}-clock">—</span></div>`
+      + '</div>';
+
+    return '<div class="v25-sum-grid">'
+      + '<div class="v25-sum-col-3"><section class="v25-card v25-sum-card">'
+      + `<div class="v25-sum-chead"><h3 class="v25-ch" data-v25-lbl="summary.cpu">${esc(tr(tFn, 'summary.cpu', null, doc))}</h3><span class="v25-lb v25-sum-model" data-v25-sum="cpu-model">—</span></div>`
+      + '<div class="v25-sum-temprow">'
+      + '<span class="v25-sum-tempwrap" style="color: var(--tmp)"><span class="v25-num v25-sum-temp" data-v25-sum="cpu-temp">—</span><span class="v25-sum-unit" data-v25-sum="cpu-unit"></span></span>'
+      + '<span class="v25-sum-tempmeta"><span class="v25-sum-templbl"><span data-v25-sum="cpu-kind">' + esc(tr(tFn, 'summary.package', null, doc)) + '</span> '
+      + `<button type="button" class="v25-sum-info" data-v25-sum="cpu-tip" title="${esc(cpuTip)}" aria-label="${esc(cpuTip)}">${infoIcon}</button></span>`
+      + '<span class="v25-lb" data-v25-sum="cpu-avgmax">—</span></span></div>'
+      + statTriad('cpu')
+      + '</section></div>'
+
+      + '<div class="v25-sum-col-3"><section class="v25-card v25-sum-card">'
+      + `<div class="v25-sum-chead"><h3 class="v25-ch" data-v25-lbl="summary.gpu">${esc(tr(tFn, 'summary.gpu', null, doc))}</h3><span class="v25-lb v25-sum-model" data-v25-sum="gpu-model">—</span></div>`
+      + '<div class="v25-sum-temprow">'
+      + '<span class="v25-sum-tempwrap" style="color: var(--gpu)"><span class="v25-num v25-sum-temp" data-v25-sum="gpu-temp">—</span><span class="v25-sum-unit" data-v25-sum="gpu-unit"></span></span>'
+      + '<span class="v25-sum-tempmeta"><span class="v25-sum-templbl"><span data-v25-lbl="summary.gpu_core">' + esc(tr(tFn, 'summary.gpu_core', null, doc)) + '</span> '
+      + `<button type="button" class="v25-sum-info" data-v25-sum="gpu-tip" title="${esc(gpuTip)}" aria-label="${esc(gpuTip)}">${infoIcon}</button></span>`
+      + '<span class="v25-lb" data-v25-sum="gpu-hotspot"></span></span></div>'
+      + statTriad('gpu')
+      + '</section></div>'
+
+      + '<div class="v25-sum-col-3"><section class="v25-card v25-sum-card">'
+      + `<h3 class="v25-ch" data-v25-lbl="summary.memory">${esc(tr(tFn, 'summary.memory', null, doc))}</h3>`
+      + `<div class="v25-sum-kv"><span data-v25-lbl="summary.ram">${esc(tr(tFn, 'summary.ram', null, doc))}</span><span class="v25-sum-tab" data-v25-sum="ram-text">—</span></div>`
+      + '<div class="v25-bar" style="color: var(--mem)"><div class="v25-bar-fill" data-v25-sum="ram-bar" style="width: 0%"></div></div>'
+      + `<div class="v25-sum-kv"><span data-v25-lbl="summary.vram">${esc(tr(tFn, 'summary.vram', null, doc))}</span><span class="v25-sum-tab" data-v25-sum="vram-text">—</span></div>`
+      + '<div class="v25-bar" style="color: var(--gpu)"><div class="v25-bar-fill" data-v25-sum="vram-bar" style="width: 0%"></div></div>'
+      + '<span class="v25-lb" data-v25-sum="swap-line">—</span>'
+      + '</section></div>'
+
+      + '<div class="v25-sum-col-3"><section class="v25-card v25-sum-card">'
+      + `<div class="v25-sum-chead"><h3 class="v25-ch" data-v25-lbl="summary.power">${esc(tr(tFn, 'summary.power', null, doc))}</h3><span class="v25-lb" data-v25-sum="power-profile">—</span></div>`
+      + `<div class="v25-sum-batrow"><span class="v25-sum-baticon" style="color: var(--bat)" aria-hidden="true">${batIcon}</span>`
+      + '<span class="v25-sum-batpct" data-v25-sum="bat-pct">—</span>'
+      + '<span class="v25-sum-batmeta"><span class="v25-sum-batsrc" data-v25-sum="bat-src">—</span>'
+      + '<span class="v25-lb" data-v25-sum="bat-limit"></span></span></div>'
+      + '<div class="v25-bar" style="color: var(--bat)"><div class="v25-bar-fill" data-v25-sum="bat-bar" style="width: 0%"></div></div>'
+      + '<span class="v25-lb" data-v25-sum="bat-health">—</span>'
+      + '</section></div>'
+
+      + '<div class="v25-sum-col-12"><section class="v25-card v25-sum-card">'
+      + `<div class="v25-sum-chead"><h3 class="v25-ch" data-v25-lbl="summary.history">${esc(tr(tFn, 'summary.history', null, doc))}</h3>`
+      + `<div class="v25-segs" data-v25-sum="hist-segs" role="group" aria-label="${esc(tr(tFn, 'summary.history', null, doc))}">${segsHtml}</div></div>`
+      + `<div class="v25-sum-hgrid">${histSlots}</div>`
+      + `<div class="v25-gl"><span data-v25-sum="hist-ago">${esc(tr(tFn, 'summary.ago_fmt', { m: WIN_MINUTES[activeWin] }, doc))}</span>`
+      + `<span data-v25-sum="hist-now" data-v25-lbl="summary.now">${esc(tr(tFn, 'summary.now', null, doc))}</span></div>`
+      + '</section></div>'
+
+      + '<div class="v25-sum-col-5"><section class="v25-card v25-sum-card">'
+      + `<div class="v25-sum-chead"><h3 class="v25-ch" data-v25-lbl="summary.fans">${esc(tr(tFn, 'summary.fans', null, doc))}</h3>`
+      + `<span class="v25-lb" data-v25-lbl="summary.fan_limit_hint">${esc(tr(tFn, 'summary.fan_limit_hint', null, doc))}</span></div>`
+      + '<div class="v25-sum-rows" data-v25-sum="fans-list"></div>'
+      + '</section></div>'
+
+      + '<div class="v25-sum-col-4"><section class="v25-card v25-sum-card">'
+      + `<h3 class="v25-ch" data-v25-lbl="summary.disks">${esc(tr(tFn, 'summary.disks', null, doc))}</h3>`
+      + '<div class="v25-sum-rows" data-v25-sum="disks-list"></div>'
+      + '</section></div>'
+
+      + '<div class="v25-sum-col-3"><section class="v25-card v25-sum-card">'
+      + `<div class="v25-sum-chead"><h3 class="v25-ch" data-v25-lbl="summary.network">${esc(tr(tFn, 'summary.network', null, doc))}</h3>`
+      + '<span class="v25-lb" data-v25-sum="net-iface"></span></div>'
+      + '<div class="v25-sum-stats2">'
+      + `<div class="v25-sum-stat"><span class="v25-lb" data-v25-lbl="summary.recv">${esc(tr(tFn, 'summary.recv', null, doc))}</span><span class="v25-sum-sval" data-v25-sum="net-rx">—</span></div>`
+      + `<div class="v25-sum-stat"><span class="v25-lb" data-v25-lbl="summary.send">${esc(tr(tFn, 'summary.send', null, doc))}</span><span class="v25-sum-sval" data-v25-sum="net-tx">—</span></div>`
+      + '</div>'
+      + '<div class="v25-sum-netgraph" data-v25-graph="net"></div>'
+      + '</section></div>'
+      + '</div>';
+  }
+
+  function setStyleProp(el, prop, val) {
+    if (!el) return;
+    if (el.style && typeof el.style === 'object') {
+      el.style[prop] = val;
+    } else if (typeof el.setAttribute === 'function') {
+      el.setAttribute('style', `${prop}: ${val}`);
+    }
+  }
+
+  function createSummary(opts = {}) {
+    const doc = opts.document || (typeof document !== 'undefined' ? document : null);
+    const win = opts.window || (typeof window !== 'undefined' ? window : null);
+    const container = opts.container || (doc && doc.getElementById('page-sum')) || null;
+    if (!container) throw new TypeError('createSummary requires a container element');
+
+    const graphApi = opts.graph || (root && root.RogV25Graph) || FALLBACK_GRAPH;
+    if (!graphApi) throw new Error('RogV25Graph is required for createSummary');
+    const shellApi = opts.shell || (root && root.RogV25Shell) || FALLBACK_SHELL;
+    const translateFn = opts.t || (win && (win.t || (win.RogI18n && win.RogI18n.t))) || null;
+
+    let activeWindow = WIN_KEYS.includes(opts.initialWindow) ? opts.initialWindow : '3m';
+    let lastSnapshot = opts.snapshot || null;
+    let lastFanSig = '';
+    let lastDiskSig = '';
+
+    container.innerHTML = renderSummarySkeleton(translateFn, doc, shellApi, activeWindow);
+
+    const refs = {};
+    if (typeof container.querySelectorAll === 'function') {
+      for (const el of container.querySelectorAll('[data-v25-sum]')) {
+        refs[el.getAttribute('data-v25-sum')] = el;
+      }
+    }
+
+    const buffers = {
+      cpu_temp: graphApi.createRingBuffer(HISTORY_CAPACITY),
+      cpu_power: graphApi.createRingBuffer(HISTORY_CAPACITY),
+      cpu_usage: graphApi.createRingBuffer(HISTORY_CAPACITY),
+      gpu_temp: graphApi.createRingBuffer(HISTORY_CAPACITY),
+      gpu_power: graphApi.createRingBuffer(HISTORY_CAPACITY),
+      gpu_usage: graphApi.createRingBuffer(HISTORY_CAPACITY),
+      net: graphApi.createRingBuffer(NET_CAPACITY),
+    };
+
+    const graphSpecs = [
+      { id: 'cpu_temp', resource: 'tmp', min: 0, max: 100, tr: '100 °C', height: 74 },
+      { id: 'cpu_power', resource: 'cpu', min: 0, max: 45, tr: '45 W', height: 74, floor: 45, unit: 'W' },
+      { id: 'cpu_usage', resource: 'cpu', min: 0, max: 100, tr: '100 %', height: 74 },
+      { id: 'gpu_temp', resource: 'gpu', min: 0, max: 100, tr: '100 °C', height: 74 },
+      { id: 'gpu_power', resource: 'gpu', min: 0, max: 115, tr: '115 W', height: 74, floor: 115, unit: 'W' },
+      { id: 'gpu_usage', resource: 'gpu', min: 0, max: 100, tr: '100 %', height: 74 },
+    ];
+
+    const ctrls = {};
+    for (const spec of graphSpecs) {
+      const host = container.querySelector(`[data-v25-graph="${spec.id}"]`);
+      if (host) {
+        ctrls[spec.id] = graphApi.createGraphController(host, {
+          document: doc,
+          resource: spec.resource,
+          height: spec.height,
+          min: spec.min,
+          max: spec.max,
+          tr: spec.tr,
+        });
+      }
+    }
+    const netHost = container.querySelector('[data-v25-graph="net"]');
+    if (netHost) {
+      ctrls.net = graphApi.createGraphController(netHost, {
+        document: doc,
+        resource: 'net',
+        height: 48,
+        grid: false,
+        mini: true,
+        min: 0,
+        max: 10,
+      });
+    }
+
+    function dynamicPowerMax(samples, floor) {
+      let peak = floor;
+      for (let i = 0; i < samples.length; i += 1) {
+        if (isNum(samples[i]) && samples[i] > peak) peak = samples[i];
+      }
+      return Math.max(floor, Math.ceil(peak / 10) * 10);
+    }
+
+    function renderGraphs() {
+      const n = graphApi.WINDOWS[activeWindow] || 180;
+      for (const spec of graphSpecs) {
+        const ctrl = ctrls[spec.id];
+        if (!ctrl) continue;
+        const samples = buffers[spec.id].slice(n);
+        if (spec.floor) {
+          const ceil = dynamicPowerMax(samples, spec.floor);
+          ctrl.setLabels({ tr: `${ceil} ${spec.unit}` });
+          ctrl.update(samples, null, { max: ceil });
+        } else {
+          ctrl.update(samples);
+        }
+      }
+      if (ctrls.net) {
+        const netSamples = buffers.net.slice(NET_WINDOW);
+        let peak = 5;
+        for (let i = 0; i < netSamples.length; i += 1) {
+          if (isNum(netSamples[i]) && netSamples[i] > peak) peak = netSamples[i];
+        }
+        ctrls.net.update(netSamples, null, { max: Math.ceil(peak) });
+      }
+    }
+
+    function renderCards(model) {
+      const noData = tr(translateFn, 'summary.no_data', null, doc);
+
+      if (refs['cpu-model']) refs['cpu-model'].textContent = model.cpu.model || noData;
+      if (refs['cpu-temp']) refs['cpu-temp'].textContent = isNum(model.cpu.temp) ? String(Math.round(model.cpu.temp)) : noData;
+      if (refs['cpu-unit']) refs['cpu-unit'].textContent = isNum(model.cpu.temp) ? '°C' : '';
+      if (refs['cpu-kind']) refs['cpu-kind'].textContent = tr(translateFn, `summary.${model.cpu.tempKind}`, null, doc);
+      if (refs['cpu-avgmax']) {
+        refs['cpu-avgmax'].textContent = (isNum(model.cpu.avg) || isNum(model.cpu.max))
+          ? tr(translateFn, 'summary.avg_max', {
+            avg: isNum(model.cpu.avg) ? Math.round(model.cpu.avg) : noData,
+            max: isNum(model.cpu.max) ? Math.round(model.cpu.max) : noData,
+          }, doc)
+          : noData;
+      }
+      if (refs['cpu-usage']) refs['cpu-usage'].textContent = fmtInt(model.cpu.usage, ' %', noData);
+      if (refs['cpu-power']) refs['cpu-power'].textContent = fmtFixed(model.cpu.power, 1, ' W', noData);
+      if (refs['cpu-clock']) refs['cpu-clock'].textContent = fmtFixed(model.cpu.clockGhz, 2, ' GHz', noData);
+
+      if (refs['gpu-model']) refs['gpu-model'].textContent = model.gpu.name || noData;
+      if (refs['gpu-temp']) refs['gpu-temp'].textContent = isNum(model.gpu.temp) ? String(Math.round(model.gpu.temp)) : noData;
+      if (refs['gpu-unit']) refs['gpu-unit'].textContent = isNum(model.gpu.temp) ? '°C' : '';
+      if (refs['gpu-hotspot']) {
+        refs['gpu-hotspot'].textContent = isNum(model.gpu.hotspot)
+          ? tr(translateFn, 'summary.hotspot', { temp: Math.round(model.gpu.hotspot) }, doc)
+          : '';
+      }
+      if (refs['gpu-usage']) refs['gpu-usage'].textContent = fmtInt(model.gpu.usage, ' %', noData);
+      if (refs['gpu-power']) refs['gpu-power'].textContent = fmtFixed(model.gpu.power, 1, ' W', noData);
+      if (refs['gpu-clock']) refs['gpu-clock'].textContent = fmtInt(model.gpu.clockMhz, ' MHz', noData);
+
+      if (refs['ram-text']) {
+        refs['ram-text'].textContent = isNum(model.memory.ramUsedGib) && isNum(model.memory.ramTotalGib)
+          ? tr(translateFn, 'summary.mem_pair', {
+            used: model.memory.ramUsedGib.toFixed(1),
+            total: Math.round(model.memory.ramTotalGib),
+            pct: model.memory.ramPct !== null ? model.memory.ramPct : 0,
+          }, doc)
+          : noData;
+      }
+      setStyleProp(refs['ram-bar'], 'width', `${model.memory.ramPct !== null ? model.memory.ramPct : 0}%`);
+
+      if (refs['vram-text']) {
+        refs['vram-text'].textContent = isNum(model.memory.vramUsedGib) && isNum(model.memory.vramTotalGib)
+          ? tr(translateFn, 'summary.mem_pair', {
+            used: model.memory.vramUsedGib.toFixed(1),
+            total: model.memory.vramTotalGib >= 1 ? model.memory.vramTotalGib.toFixed(1).replace(/\.0$/, '') : model.memory.vramTotalGib.toFixed(1),
+            pct: model.memory.vramPct !== null ? model.memory.vramPct : 0,
+          }, doc)
+          : noData;
+      }
+      setStyleProp(refs['vram-bar'], 'width', `${model.memory.vramPct !== null ? model.memory.vramPct : 0}%`);
+
+      if (refs['swap-line']) {
+        refs['swap-line'].textContent = isNum(model.memory.swapUsedGib) && isNum(model.memory.swapTotalGib)
+          ? tr(translateFn, 'summary.swap_line', {
+            used: model.memory.swapUsedGib.toFixed(model.memory.swapUsedGib === 0 ? 0 : 1),
+            total: Math.round(model.memory.swapTotalGib),
+            zram: model.memory.zramActive ? tr(translateFn, 'summary.zram_tag', null, doc) : '',
+          }, doc)
+          : noData;
+      }
+
+      if (refs['power-profile']) {
+        const pk = model.power.profileKey;
+        const pKey = pk === 'power-saver' ? 'profile.power_saver'
+          : (pk === 'balanced' ? 'profile.balanced' : (pk === 'performance' ? 'profile.performance' : null));
+        refs['power-profile'].textContent = pKey ? tr(translateFn, pKey, null, doc) : (model.power.profileRaw || noData);
+      }
+      if (refs['bat-pct']) refs['bat-pct'].textContent = fmtInt(model.power.capacity, ' %', noData);
+      if (refs['bat-src']) {
+        refs['bat-src'].textContent = model.power.onAc === true
+          ? tr(translateFn, 'summary.on_ac', null, doc)
+          : (model.power.onAc === false ? tr(translateFn, 'summary.on_battery', null, doc) : noData);
+      }
+      if (refs['bat-limit']) {
+        refs['bat-limit'].textContent = isNum(model.power.chargeLimit)
+          ? tr(translateFn, 'summary.limit_fmt', { pct: Math.round(model.power.chargeLimit) }, doc)
+          : '';
+      }
+      setStyleProp(refs['bat-bar'], 'width', `${isNum(model.power.capacity) ? clampPct(model.power.capacity) : 0}%`);
+      if (refs['bat-health']) {
+        const hStr = isNum(model.power.healthPct) ? `${model.power.healthPct.toFixed(1)} %` : noData;
+        const eStr = model.power.epp || noData;
+        refs['bat-health'].textContent = tr(translateFn, 'summary.health_epp', { health: hStr, epp: eStr }, doc);
+      }
+
+      if (refs['hist-cpu_temp']) refs['hist-cpu_temp'].textContent = fmtInt(model.cpu.temp, ' °C', noData);
+      if (refs['hist-cpu_power']) refs['hist-cpu_power'].textContent = fmtFixed(model.cpu.power, 1, ' W', noData);
+      if (refs['hist-cpu_usage']) refs['hist-cpu_usage'].textContent = fmtInt(model.cpu.usage, ' %', noData);
+      if (refs['hist-gpu_temp']) refs['hist-gpu_temp'].textContent = fmtInt(model.gpu.temp, ' °C', noData);
+      if (refs['hist-gpu_power']) refs['hist-gpu_power'].textContent = fmtFixed(model.gpu.power, 1, ' W', noData);
+      if (refs['hist-gpu_usage']) refs['hist-gpu_usage'].textContent = fmtInt(model.gpu.usage, ' %', noData);
+
+      if (refs['fans-list']) {
+        const fanSig = model.fans.map((f) => f.id).join(',');
+        if (fanSig !== lastFanSig || !refs['fans-list'].children.length) {
+          lastFanSig = fanSig;
+          refs['fans-list'].innerHTML = renderFanRowsHtml(model.fans, translateFn, doc);
+        } else {
+          const rows = refs['fans-list'].querySelectorAll('.v25-sum-fan-row');
+          for (let i = 0; i < model.fans.length && i < rows.length; i += 1) {
+            const f = model.fans[i];
+            const row = rows[i];
+            const rpmEl = row.querySelector('.v25-sum-fan-rpm');
+            const fillEl = row.querySelector('.v25-fanbar-fill');
+            const limEl = row.querySelector('.v25-fanbar-limit');
+            const pctEl = row.querySelector('.v25-sum-fan-pct');
+            if (rpmEl) rpmEl.textContent = isNum(f.rpm) ? tr(translateFn, 'summary.rpm_fmt', { rpm: Math.round(f.rpm) }, doc) : noData;
+            if (fillEl) setStyleProp(fillEl, 'width', `${isNum(f.percent) ? f.percent : 0}%`);
+            if (limEl) {
+              setStyleProp(limEl, 'left', `${f.curveLimitPercent}%`);
+              limEl.setAttribute('title', tr(translateFn, 'summary.fan_limit_title', { pct: f.curveLimitPercent }, doc));
+            }
+            if (pctEl) pctEl.textContent = isNum(f.percent) ? `${f.percent} %` : noData;
+          }
+        }
+      }
+
+      if (refs['disks-list']) {
+        const diskSig = model.disks.map((d) => `${d.id}:${d.dev}:${d.mount}`).join(',');
+        if (diskSig !== lastDiskSig || !refs['disks-list'].children.length) {
+          lastDiskSig = diskSig;
+          refs['disks-list'].innerHTML = renderDiskRowsHtml(model.disks, translateFn, doc);
+        } else {
+          const rows = refs['disks-list'].querySelectorAll('.v25-sum-disk-row');
+          for (let i = 0; i < model.disks.length && i < rows.length; i += 1) {
+            const d = model.disks[i];
+            const row = rows[i];
+            const sizeEl = row.querySelector('.v25-sum-disk-size');
+            const fillEl = row.querySelector('.v25-bar-fill');
+            const botEl = row.querySelector('.v25-sum-disk-bot');
+            if (sizeEl) {
+              sizeEl.textContent = isNum(d.usedGb) && isNum(d.totalGb)
+                ? tr(translateFn, 'summary.disk_pair', { used: Math.round(d.usedGb), total: Math.round(d.totalGb) }, doc)
+                : noData;
+            }
+            if (fillEl) setStyleProp(fillEl, 'width', `${d.percent}%`);
+            if (botEl && botEl.children && botEl.children.length >= 2) {
+              botEl.children[0].textContent = isNum(d.temp) ? `${Math.round(d.temp)} °C` : noData;
+              botEl.children[1].textContent = isNum(d.readMbps) && isNum(d.writeMbps)
+                ? tr(translateFn, 'summary.disk_io', { read: d.readMbps.toFixed(1), write: d.writeMbps.toFixed(1) }, doc)
+                : noData;
+            }
+          }
+        }
+      }
+
+      if (refs['net-iface']) refs['net-iface'].textContent = model.network.iface || '';
+      if (refs['net-rx']) refs['net-rx'].textContent = fmtRate(model.network.rxMbps, noData);
+      if (refs['net-tx']) refs['net-tx'].textContent = fmtRate(model.network.txMbps, noData);
+    }
+
+    function seedHistory(history) {
+      if (!history || typeof history !== 'object') return;
+      if (Array.isArray(history.cpuTemp)) buffers.cpu_temp.fill(history.cpuTemp);
+      if (Array.isArray(history.cpuPower)) buffers.cpu_power.fill(history.cpuPower);
+      if (Array.isArray(history.cpuUsage)) buffers.cpu_usage.fill(history.cpuUsage);
+      if (Array.isArray(history.gpuTemp)) buffers.gpu_temp.fill(history.gpuTemp);
+      if (Array.isArray(history.gpuPower)) buffers.gpu_power.fill(history.gpuPower);
+      if (Array.isArray(history.gpuUsage)) buffers.gpu_usage.fill(history.gpuUsage);
+      if (Array.isArray(history.net)) buffers.net.fill(history.net);
+    }
+
+    function update(snapshot, updateOpts) {
+      lastSnapshot = snapshot || null;
+      const model = extractSummaryModel(lastSnapshot, Object.assign({}, opts, updateOpts));
+      if (!updateOpts || updateOpts.push !== false) {
+        buffers.cpu_temp.push(model.cpu.temp);
+        buffers.cpu_power.push(model.cpu.power);
+        buffers.cpu_usage.push(model.cpu.usage);
+        buffers.gpu_temp.push(model.gpu.temp);
+        buffers.gpu_power.push(model.gpu.power);
+        buffers.gpu_usage.push(model.gpu.usage);
+        const hasNet = model.network.rxMbps !== null || model.network.txMbps !== null;
+        buffers.net.push(hasNet ? ((model.network.rxMbps || 0) + (model.network.txMbps || 0)) : null);
+      }
+      renderCards(model);
+      renderGraphs();
+      return model;
+    }
+
+    function setWindow(winKey) {
+      if (!WIN_KEYS.includes(winKey)) return activeWindow;
+      activeWindow = winKey;
+      if (typeof container.querySelectorAll === 'function') {
+        for (const btn of container.querySelectorAll('[data-v25-win]')) {
+          const on = btn.getAttribute('data-v25-win') === activeWindow;
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          if (btn.classList) {
+            if (on) btn.classList.add('on');
+            else btn.classList.remove('on');
+          }
+        }
+      }
+      if (refs['hist-ago']) {
+        refs['hist-ago'].textContent = tr(translateFn, 'summary.ago_fmt', { m: WIN_MINUTES[activeWindow] }, doc);
+      }
+      renderGraphs();
+      return activeWindow;
+    }
+
+    function refreshLabels() {
+      if (typeof container.querySelectorAll === 'function') {
+        for (const el of container.querySelectorAll('[data-v25-lbl]')) {
+          const k = el.getAttribute('data-v25-lbl');
+          if (k) el.textContent = tr(translateFn, k, null, doc);
+        }
+        for (const btn of container.querySelectorAll('[data-v25-win]')) {
+          const w = btn.getAttribute('data-v25-win');
+          btn.textContent = tr(translateFn, `summary.win_${w}`, null, doc);
+        }
+      }
+      const cpuTip = tr(translateFn, 'summary.temp_tip', null, doc);
+      if (refs['cpu-tip']) {
+        refs['cpu-tip'].setAttribute('title', cpuTip);
+        refs['cpu-tip'].setAttribute('aria-label', cpuTip);
+      }
+      const gpuTip = tr(translateFn, 'summary.gpu_temp_tip', null, doc);
+      if (refs['gpu-tip']) {
+        refs['gpu-tip'].setAttribute('title', gpuTip);
+        refs['gpu-tip'].setAttribute('aria-label', gpuTip);
+      }
+      if (refs['hist-segs']) {
+        refs['hist-segs'].setAttribute('aria-label', tr(translateFn, 'summary.history', null, doc));
+      }
+      if (refs['hist-ago']) {
+        refs['hist-ago'].textContent = tr(translateFn, 'summary.ago_fmt', { m: WIN_MINUTES[activeWindow] }, doc);
+      }
+      lastFanSig = '';
+      lastDiskSig = '';
+      renderCards(extractSummaryModel(lastSnapshot, opts));
+      renderGraphs();
+    }
+
+    const onClick = (e) => {
+      const target = e && e.target;
+      if (!target || typeof target.closest !== 'function') return;
+      const winBtn = target.closest('[data-v25-win]');
+      if (winBtn) {
+        setWindow(winBtn.getAttribute('data-v25-win'));
+        return;
+      }
+      const goBtn = target.closest('[data-v25-go]');
+      if (goBtn && typeof opts.onNavigate === 'function') {
+        opts.onNavigate(goBtn.getAttribute('data-v25-go'));
+      }
+    };
+
+    if (typeof container.addEventListener === 'function') {
+      container.addEventListener('click', onClick);
+    }
+
+    if (opts.history) seedHistory(opts.history);
+    if (opts.snapshot) {
+      update(opts.snapshot, { push: !opts.history });
+    } else if (opts.demo === true || (opts.autoDemo !== false && isDemoFixtureActive(win))) {
+      const fx = buildDemoFixture();
+      seedHistory(fx.history);
+      update(fx.snapshots[fx.snapshots.length - 1], { push: false });
+    } else {
+      renderCards(extractSummaryModel(null, opts));
+      renderGraphs();
+    }
+
+    return {
+      get windowKey() { return activeWindow; },
+      buffers,
+      update,
+      seedHistory,
+      setWindow,
+      refreshLabels,
+      destroy() {
+        if (typeof container.removeEventListener === 'function') {
+          container.removeEventListener('click', onClick);
+        }
+        for (const ctrl of Object.values(ctrls)) ctrl.destroy();
+        if (typeof container.replaceChildren === 'function') container.replaceChildren();
+        else if ('innerHTML' in container) container.innerHTML = '';
+      },
+    };
+  }
+
+  const api = {
+    WIN_KEYS,
+    I18N_FALLBACKS,
+    extractSummaryModel,
+    buildDemoFixture,
+    isDemoFixtureActive,
+    createSummary,
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.RogV25Summary = api;
+})(typeof window !== 'undefined' ? window : null);

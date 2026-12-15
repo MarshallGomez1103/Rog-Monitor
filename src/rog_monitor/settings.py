@@ -37,8 +37,9 @@ COLOR_BOUNDS = {
     "gpu": (40, 105),
 }
 APPEARANCE_THEMES = {
+    "neon", "dark", "light",
     "magma", "nebula", "oceano", "glaciar", "reactor", "grafito",
-    "neon", "atardecer", "neon-nights", "cyberpunk", "aurora", "alba",
+    "atardecer", "neon-nights", "cyberpunk", "aurora", "alba",
 }
 APPEARANCE_MODES = {"light", "dark", "system"}
 BOARD_COLS = {"left", "right"}

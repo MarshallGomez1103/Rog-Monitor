@@ -1,0 +1,888 @@
+/* ROG Monitor — v25 theme tokens and UI primitives (ADR-0011).
+   Supports root theme scopes (html[data-theme="..."], defaulting to neon on :root)
+   and container theme scopes (.th-neon, .th-dark, .th-light), plus a legacy
+   variable bridge for existing stylesheets during incremental migration. */
+
+:root,
+html[data-theme="neon"],
+.th-neon {
+  --bg: #000000;
+  --side: #050505;
+  --view: #000000;
+  --card: #0b0b0d;
+  --head: #000000;
+  --fg: #eaeaea;
+  --dim: #8a8a8f;
+  --line: #1d1d22;
+  --grid: rgba(255, 255, 255, .035);
+  --hov: rgba(255, 255, 255, .05);
+  --selb: rgba(255, 47, 214, .14);
+  --acc: #ff2fd6;
+  --accfg: #000000;
+  --btn: #16161b;
+  --shadow: 0 0 0 1px #1d1d22;
+  --warn: #ffe600;
+  --bad: #ff3355;
+  --ok: #39ff14;
+  --glow: color-mix(in srgb, #ff2fd6 35%, transparent);
+  --glow-filter: drop-shadow(0 0 3px currentColor);
+  color-scheme: dark;
+
+  --cpu: #00e5ff;
+  --cpuf: rgba(0, 229, 255, .16);
+  --mem: #ff2fd6;
+  --memf: rgba(255, 47, 214, .16);
+  --gpu: #ff5c33;
+  --gpuf: rgba(255, 92, 51, .16);
+  --disk: #39ff14;
+  --diskf: rgba(57, 255, 20, .13);
+  --net: #ffe600;
+  --netf: rgba(255, 230, 0, .13);
+  --fan: #b26bff;
+  --fanf: rgba(178, 107, 255, .16);
+  --bat: #39ff14;
+  --batf: rgba(57, 255, 20, .13);
+  --tmp: #ff9f1c;
+  --tmpf: rgba(255, 159, 28, .15);
+}
+
+html[data-theme="dark"],
+.th-dark {
+  --bg: #222226;
+  --side: #2e2e32;
+  --view: #1d1d20;
+  --card: #36363a;
+  --head: #303034;
+  --fg: #ffffff;
+  --dim: rgba(255, 255, 255, .60);
+  --line: rgba(255, 255, 255, .10);
+  --grid: rgba(255, 255, 255, .08);
+  --hov: rgba(255, 255, 255, .06);
+  --selb: rgba(255, 255, 255, .10);
+  --acc: #78aeed;
+  --accfg: #1d1d20;
+  --btn: rgba(255, 255, 255, .10);
+  --shadow: 0 0 0 1px rgba(0, 0, 6, .09), 0 1px 3px 1px rgba(0, 0, 6, .25), 0 2px 6px 2px rgba(0, 0, 6, .12);
+  --warn: #f8e45c;
+  --bad: #ff7b63;
+  --ok: #8ff0a4;
+  --glow: transparent;
+  --glow-filter: none;
+  color-scheme: dark;
+
+  --cpu: #78aeed;
+  --cpuf: rgba(120, 174, 237, .28);
+  --mem: #dc8add;
+  --memf: rgba(220, 138, 221, .28);
+  --gpu: #f66151;
+  --gpuf: rgba(246, 97, 81, .28);
+  --disk: #ffa348;
+  --diskf: rgba(255, 163, 72, .26);
+  --net: #5bc8d4;
+  --netf: rgba(91, 200, 212, .24);
+  --fan: #c061cb;
+  --fanf: rgba(192, 97, 203, .26);
+  --bat: #8ff0a4;
+  --batf: rgba(143, 240, 164, .22);
+  --tmp: #f8e45c;
+  --tmpf: rgba(248, 228, 92, .22);
+}
+
+html[data-theme="light"],
+.th-light {
+  --bg: #fafafb;
+  --side: #ebebed;
+  --view: #ffffff;
+  --card: #ffffff;
+  --head: #ffffff;
+  --fg: rgba(0, 0, 6, .82);
+  --dim: rgba(0, 0, 6, .56);
+  --line: rgba(0, 0, 6, .09);
+  --grid: rgba(0, 0, 6, .07);
+  --hov: rgba(0, 0, 6, .05);
+  --selb: rgba(0, 0, 6, .09);
+  --acc: #1c71d8;
+  --accfg: #ffffff;
+  --btn: rgba(0, 0, 6, .07);
+  --shadow: 0 0 0 1px rgba(0, 0, 6, .03), 0 1px 3px 1px rgba(0, 0, 6, .07), 0 2px 6px 2px rgba(0, 0, 6, .03);
+  --warn: #946700;
+  --bad: #c01c28;
+  --ok: #177d4d;
+  --glow: transparent;
+  --glow-filter: none;
+  color-scheme: light;
+
+  --cpu: #1c71d8;
+  --cpuf: rgba(53, 132, 228, .22);
+  --mem: #a347ba;
+  --memf: rgba(192, 97, 203, .25);
+  --gpu: #e01b24;
+  --gpuf: rgba(237, 51, 59, .20);
+  --disk: #e66100;
+  --diskf: rgba(255, 120, 0, .20);
+  --net: #1f8b9b;
+  --netf: rgba(33, 144, 164, .20);
+  --fan: #813d9c;
+  --fanf: rgba(145, 65, 172, .22);
+  --bat: #26a269;
+  --batf: rgba(46, 194, 126, .22);
+  --tmp: #946700;
+  --tmpf: rgba(148, 103, 0, .20);
+}
+
+/* Legacy variable compatibility bridge (resolved per theme scope) */
+:root,
+html[data-theme="neon"],
+.th-neon,
+html[data-theme="dark"],
+.th-dark,
+html[data-theme="light"],
+.th-light {
+  --panel: var(--card);
+  --chip: var(--btn);
+  --ink: var(--fg);
+  --hair: var(--line);
+  --accent: var(--acc);
+  --accent2: var(--cpu);
+  --chart-grid: var(--grid);
+  --cold: var(--cpu);
+  --okstate: var(--ok);
+  --hot: var(--warn);
+  --crit: var(--bad);
+  --lvl-cold: var(--cpu);
+  --lvl-ok: var(--ok);
+  --lvl-hot: var(--warn);
+  --lvl-crit: var(--bad);
+}
+
+/* Reusable v25 UI primitives */
+.v25-app {
+  font-family: Inter, 'Adwaita Sans', Cantarell, var(--sans, system-ui, sans-serif);
+  font-size: 14px;
+  color: var(--fg);
+  background: var(--bg);
+  font-feature-settings: "tnum" 0;
+}
+
+.v25-lb {
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.v25-gl {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.v25-card {
+  background: var(--card);
+  box-shadow: var(--shadow);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.v25-ch {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.v25-it {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.v25-it:hover {
+  background: var(--hov);
+}
+
+.v25-it.on {
+  background: var(--selb);
+}
+
+html[data-theme="neon"] .v25-it.on,
+.th-neon .v25-it.on {
+  box-shadow: inset 3px 0 0 var(--acc);
+}
+
+.v25-si {
+  width: 64px;
+  height: 42px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--btn);
+}
+
+.v25-sg {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dim);
+  padding: 14px 8px 4px;
+}
+
+.v25-hb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.v25-hb:hover {
+  background: var(--hov);
+}
+
+.v25-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--btn);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.v25-btn.sug {
+  background: var(--acc);
+  color: var(--accfg);
+}
+
+.v25-btn.dang {
+  color: var(--bad);
+}
+
+.v25-segs {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 9px;
+  background: var(--btn);
+}
+
+.v25-seg {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.v25-seg.on {
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .15);
+}
+
+html[data-theme="neon"] .v25-seg.on,
+.th-neon .v25-seg.on {
+  background: var(--acc);
+  color: var(--accfg);
+}
+
+.v25-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--btn);
+  overflow: hidden;
+}
+
+.v25-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: currentColor;
+  filter: var(--glow-filter);
+}
+
+.v25-fanbar {
+  position: relative;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--btn);
+}
+
+.v25-fanbar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--fan);
+  color: var(--fan);
+  filter: var(--glow-filter);
+}
+
+.v25-fanbar-limit {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--fg);
+}
+
+.v25-num {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="neon"] .v25-num,
+.th-neon .v25-num {
+  text-shadow: 0 0 6px currentColor, 0 0 16px currentColor;
+}
+
+.v25-graph-box {
+  border: 1px solid currentColor;
+  background: var(--view);
+}
+
+.v25-thumb {
+  display: block;
+  width: 64px;
+  height: 42px;
+  flex: none;
+  border: 1px solid currentColor;
+  background: var(--view);
+  filter: var(--glow-filter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v25-app,
+  .v25-app * {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* v25 Shell layout */
+body:has(.v25-app) {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.v25-app [hidden] {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.v25-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--acc);
+  color: var(--accfg);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.v25-skip-link:focus {
+  left: 12px;
+}
+
+.v25-app {
+  height: 100vh;
+  min-height: 600px;
+  display: flex;
+  flex-direction: column;
+}
+
+.v25-topbar {
+  height: 46px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  background: var(--head);
+  border-bottom: 1px solid var(--line);
+}
+
+.v25-brand {
+  font-weight: 800;
+  letter-spacing: -.2px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.v25-topbar-center {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.v25-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.v25-sidebar {
+  width: 272px;
+  flex: none;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.v25-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 46px;
+  padding: 0 8px 0 14px;
+  flex: none;
+}
+
+.v25-sidebar-title {
+  font-weight: 700;
+}
+
+.v25-sidebar-scroll {
+  overflow-y: auto;
+  padding: 0 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v25-thumb-slot {
+  width: 64px;
+  height: 42px;
+  flex: none;
+}
+
+.v25-it-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.v25-it-title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v25-it-sub,
+.v25-it-val {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v25-main {
+  display: block;
+  grid-template-columns: none;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--view);
+}
+
+.v25-view-wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.v25-more-wrap {
+  position: relative;
+}
+
+.v25-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  border-radius: 10px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  z-index: 40;
+}
+
+.v25-menu-item {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.v25-menu-item:hover,
+.v25-menu-item:focus-visible {
+  background: var(--hov);
+}
+
+#legacy-workspace > main {
+  padding: 0;
+  max-width: none;
+}
+
+/* v25 Summary layout (12-column responsive grid, fits 1366x768 without vertical scroll) */
+.v25-sum-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.v25-sum-col-3 { grid-column: span 3; display: flex; min-width: 0; }
+.v25-sum-col-4 { grid-column: span 4; display: flex; min-width: 0; }
+.v25-sum-col-5 { grid-column: span 5; display: flex; min-width: 0; }
+.v25-sum-col-12 { grid-column: span 12; display: flex; min-width: 0; }
+
+.v25-sum-card {
+  padding: 12px 14px;
+  gap: 8px;
+}
+
+.v25-sum-chead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.v25-sum-model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.v25-sum-temprow {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.v25-sum-tempwrap {
+  display: inline-flex;
+  align-items: baseline;
+  line-height: .95;
+  font-weight: 800;
+}
+
+.v25-sum-temp {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: .95;
+  font-variant-numeric: tabular-nums;
+}
+
+.v25-sum-unit {
+  font-size: 16px;
+  font-weight: 600;
+  margin-left: 1px;
+}
+
+.v25-sum-tempmeta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-bottom: 2px;
+  min-width: 0;
+}
+
+.v25-sum-templbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.v25-sum-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  cursor: help;
+  vertical-align: -2px;
+}
+
+.v25-sum-stats3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: auto;
+}
+
+.v25-sum-stats2 {
+  display: flex;
+  gap: 20px;
+}
+
+.v25-sum-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.v25-sum-sval {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v25-sum-kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+  gap: 8px;
+}
+
+.v25-sum-tab {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v25-sum-batrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v25-sum-baticon {
+  display: inline-flex;
+  flex: none;
+}
+
+.v25-sum-batpct {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.v25-sum-batmeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.v25-sum-batsrc {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.v25-sum-hgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+
+.v25-sum-hcell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.v25-sum-hhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.v25-sum-hlbl {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.v25-sum-hval {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.v25-sum-rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 6px;
+}
+
+.v25-sum-row-btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 8px;
+  cursor: pointer;
+  width: calc(100% + 12px);
+}
+
+.v25-sum-row-btn:hover,
+.v25-sum-row-btn:focus-visible {
+  background: var(--hov);
+}
+
+.v25-sum-fan-row {
+  display: grid;
+  grid-template-columns: 48px 74px minmax(0, 1fr) 38px;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.v25-sum-fan-name {
+  font-weight: 600;
+}
+
+.v25-sum-fan-rpm {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.v25-sum-fan-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.v25-sum-disk-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.v25-sum-disk-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v25-sum-disk-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v25-sum-disk-size {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v25-sum-disk-bot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v25-sum-netgraph {
+  margin-top: auto;
+}
+
+@media (max-width: 1100px) {
+  .v25-sum-col-3,
+  .v25-sum-col-4,
+  .v25-sum-col-5 {
+    grid-column: span 6;
+  }
+  .v25-sum-hgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.v25-credits-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .v25-sum-col-3,
+  .v25-sum-col-4,
+  .v25-sum-col-5,
+  .v25-sum-col-12 {
+    grid-column: span 12;
+  }
+  .v25-sum-hgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v25-credits-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+html[data-theme="neon"] .v25-credits-page h1 {
+  color: var(--acc);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--acc) 45%, transparent);
+}
