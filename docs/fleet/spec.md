@@ -69,8 +69,9 @@ Each server can change any of these in its `alarms` object; `null` turns one off
 
 Built locally by `fleet_collector.build()` from the running package plus the pure-Python
 Rich, markdown-it, mdurl and Pygments it already has (with their licence folders): no
-network. Every file gets the same 1980 timestamp, so the same sources always give the
-same bytes and SHA-256. On each connection:
+network. Every entry gets the same date (1980-01-01) and mode and the names are sorted;
+the files' own times and the local time zone are never used, so the same sources always
+give the same bytes and SHA-256. On each connection:
 
 1. `python3 -c CHECK .cache/rog-monitor/rog-monitor.pyz` prints the server's Python version
    and the copy's SHA-256 (or `missing`). With no Python 3.10+ the server goes to the basic
