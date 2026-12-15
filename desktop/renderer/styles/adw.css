@@ -858,6 +858,12 @@ body:has(.v25-app) {
   }
 }
 
+.v25-credits-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
 @media (max-width: 720px) {
   .v25-sum-col-3,
   .v25-sum-col-4,
@@ -868,4 +874,12 @@ body:has(.v25-app) {
   .v25-sum-hgrid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .v25-credits-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+html[data-theme="neon"] .v25-credits-page h1 {
+  color: var(--acc);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--acc) 45%, transparent);
 }

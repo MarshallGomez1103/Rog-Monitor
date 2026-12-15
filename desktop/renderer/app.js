@@ -4195,14 +4195,22 @@ function updateV25Thumbnails(stats) {
     }
   }
 
+  const credHost = $('page-cred');
+  let v25Credits = null;
+  if (credHost && window.RogV25Credits) {
+    v25Credits = window.RogV25Credits.mountCredits(credHost, t);
+  }
+
   if (window.i18n && typeof window.i18n.onChange === 'function') {
     window.i18n.onChange(() => {
       if (v25Shell) v25Shell.refreshLabels();
       if (v25Summary) v25Summary.refreshLabels();
+      if (v25Credits) v25Credits.refresh(t);
     });
   }
   document.addEventListener('DOMContentLoaded', () => {
     if (v25Shell) v25Shell.refreshLabels();
     if (v25Summary) v25Summary.refreshLabels();
+    if (v25Credits) v25Credits.refresh(t);
   });
 }());

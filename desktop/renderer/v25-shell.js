@@ -228,7 +228,8 @@
 
   function pageMetrics(page, snap, translateFn, doc) {
     const defaultTitle = tr(translateFn, page.titleKey, page.title, doc);
-    const defaultSub = tr(translateFn, `${page.titleKey}_sub`, page.sub, doc);
+    const hasSub = page.sub && (page.sub.en || page.sub.es);
+    const defaultSub = hasSub ? tr(translateFn, `${page.titleKey}_sub`, page.sub, doc) : '';
     if (!snap) return { title: defaultTitle, subtitle: defaultSub, value: '' };
 
     const gpus = Array.isArray(snap.gpus) ? snap.gpus
@@ -281,7 +282,7 @@
       }
       case 'wifi': {
         const sys = snap.sys || {};
-        const rx = typeof sys.rx_mbps === 'number' ? `↓ ${sys.rx_mbps.toFixed(1)} MB/s` : '';
+        const rx = typeof sys.rx_mbps === 'number' ? `↓ ${sys.rx_mbps.toFixed(1)} Mb/s` : '';
         return { title: defaultTitle, subtitle: defaultSub, value: rx };
       }
       case 'fan1':
