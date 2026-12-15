@@ -35,3 +35,5 @@ ROG_MONITOR_PLAN_MAESTRO_IA.md
 .ai/
 .coverage
 dist/
+docs/local/
+PROMPT-SIGUIENTE-SESION/
