@@ -578,6 +578,14 @@ body.stale main { opacity: .45; transition: opacity .3s; }
   padding: 5px 10px;
   min-width: unset;
 }
+.ghost.topbar-servers {
+  font-size: 10px;
+  letter-spacing: .08em;
+  padding: 4px 8px;
+  min-width: unset;
+  opacity: .8;
+}
+.ghost.topbar-servers:hover, .ghost.topbar-servers:focus-visible { opacity: 1; }
 .topbar-collapse {
   padding: 4px 8px;
   min-width: unset;
@@ -588,7 +596,7 @@ body.stale main { opacity: .45; transition: opacity .3s; }
   transform: rotate(180deg);
 }
 /* Hide controls row when collapsed; keep brand + globe + collapse visible */
-#topbar .controls.nav-collapsed > *:not(.topbar-globe):not(.topbar-collapse) {
+#topbar .controls.nav-collapsed > *:not(.topbar-globe):not(.topbar-collapse):not(.topbar-servers) {
   display: none;
 }
 

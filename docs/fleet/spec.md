@@ -27,7 +27,7 @@ right click go back, `q` quits.
 
 ## In the desktop app
 
-**Tools > Servers** opens the same fleet as cards: state, CPU, RAM, fullest disk, hottest
+The small **Servers** button in the top bar opens the same fleet as cards: state, CPU, RAM, fullest disk, hottest
 sensor, load, uptime, active alarms and, for a server you click, its disks and top processes.
 Each card has **Retry** (for a server that is not online) and **Silence** (1 h, 8 h, until
 9:00 tomorrow, off). Adding servers and checking a new host key stay in the terminal

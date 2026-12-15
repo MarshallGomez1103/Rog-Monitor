@@ -11,12 +11,12 @@ mod ctx;
 mod disk_scan;
 mod disk_usage;
 mod external_rgb;
-mod fleet;
 #[cfg(unix)]
 mod fans;
 #[cfg(windows)]
 #[path = "fans_windows.rs"]
 mod fans;
+mod fleet;
 mod helperd;
 mod js;
 mod messages;
