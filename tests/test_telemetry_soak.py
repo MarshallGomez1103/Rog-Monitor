@@ -14,6 +14,7 @@ import time
 import tracemalloc
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from rog_monitor import config
 from rog_monitor.alerts import AlertEngine
@@ -39,7 +40,17 @@ TAURI_CI_RSS_BUDGET_MB = 400
 
 
 def _ci_multiplier() -> float:
-    return float(os.environ.get("ROG_SOAK_CI_MULT", "1.0"))
+    override = os.environ.get("ROG_SOAK_CI_MULT", "").strip()
+    if override:
+        return float(override)
+    has_monitoring = (
+        hasattr(sys, "monitoring")
+        and sys.monitoring.get_tool(sys.monitoring.COVERAGE_ID) is not None
+    )
+    ci_env = os.environ.get("CI", "").strip().lower() not in ("", "0", "false")
+    if sys.gettrace() is not None or has_monitoring or ci_env:
+        return 4.0
+    return 1.0
 
 
 def _synthetic_alert_config() -> dict:
@@ -175,6 +186,50 @@ def _measure_cli_startup(args: list[str], timeout_s: float = 15.0) -> dict:
 
 
 class TestTelemetrySoak(unittest.TestCase):
+    def _call_ci_multiplier(self, env: dict[str, str], trace_fn=None, mon_tool=None) -> float:
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.dict(os.environ, env, clear=True))
+            stack.enter_context(mock.patch.object(sys, "gettrace", return_value=trace_fn))
+            if hasattr(sys, "monitoring"):
+                stack.enter_context(
+                    mock.patch.object(
+                        sys.monitoring,
+                        "get_tool",
+                        side_effect=lambda tid: (
+                            mon_tool if tid == sys.monitoring.COVERAGE_ID else None
+                        ),
+                    )
+                )
+            return _ci_multiplier()
+
+    def test_ci_multiplier_detects_ci_tracing_and_override(self):
+        self.assertEqual(self._call_ci_multiplier({}), 1.0)
+
+        for falsy in ("", "0", "false", "FALSE"):
+            with self.subTest(ci_falsy=falsy):
+                self.assertEqual(self._call_ci_multiplier({"CI": falsy}), 1.0)
+
+        for truthy in ("true", "1", "True"):
+            with self.subTest(ci_truthy=truthy):
+                self.assertEqual(self._call_ci_multiplier({"CI": truthy}), 4.0)
+
+        self.assertEqual(self._call_ci_multiplier({}, trace_fn=lambda *_: None), 4.0)
+        if hasattr(sys, "monitoring"):
+            self.assertEqual(self._call_ci_multiplier({}, mon_tool="coverage.py"), 4.0)
+
+        self.assertEqual(
+            self._call_ci_multiplier(
+                {"CI": "true", "ROG_SOAK_CI_MULT": "2.5"},
+                trace_fn=lambda *_: None,
+                mon_tool="coverage.py",
+            ),
+            2.5,
+        )
+        self.assertEqual(
+            self._call_ci_multiplier({"CI": "true", "ROG_SOAK_CI_MULT": ""}),
+            4.0,
+        )
+
     def test_soak_pipeline_within_budgets(self):
         # Default 1,800 ticks keeps unittest discover under ~5s with tracemalloc active;
         # set ROG_SOAK_TICKS=86400 to exercise the full 24h encoder+alert+history loop.
