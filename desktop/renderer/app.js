@@ -309,30 +309,12 @@ if (window.i18n && window.i18n.register) {
     'maint.status_error': { es: 'Error: {err}', en: 'Error: {err}', fr: 'Erreur : {err}', it: 'Errore: {err}', pt: 'Erro: {err}', zh: '错误：{err}', ja: 'エラー: {err}', ko: '오류: {err}' },
 
     /* ---- theme picker ---- */
-    'theme.magma.name': { es: 'Magma', en: 'Magma', fr: 'Magma', it: 'Magma', pt: 'Magma', zh: '岩浆', ja: 'マグマ', ko: '마그마' },
-    'theme.magma.desc': { es: 'Rojo volcánico — firma ROG', en: 'Volcanic red — ROG signature', fr: 'Rouge volcanique — signature ROG', it: 'Rosso vulcanico — firma ROG', pt: 'Vermelho vulcânico — assinatura ROG', zh: '火山红 — ROG 标志色', ja: '火山の赤 — ROG の象徴', ko: '화산 레드 — ROG 시그니처' },
-    'theme.nebula.name': { es: 'Nébula', en: 'Nebula', fr: 'Nébuleuse', it: 'Nebulosa', pt: 'Nébula', zh: '星云', ja: 'ネビュラ', ko: '성운' },
-    'theme.nebula.desc': { es: 'Violeta espacial con magenta', en: 'Space violet with magenta', fr: 'Violet spatial avec magenta', it: 'Viola spaziale con magenta', pt: 'Violeta espacial com magenta', zh: '太空紫与品红', ja: '宇宙の紫とマゼンタ', ko: '우주 보라와 마젠타' },
-    'theme.oceano.name': { es: 'Océano', en: 'Ocean', fr: 'Océan', it: 'Oceano', pt: 'Oceano', zh: '海洋', ja: 'オーシャン', ko: '오션' },
-    'theme.oceano.desc': { es: 'Teal profundo, calmado', en: 'Deep, calm teal', fr: 'Sarcelle profonde et calme', it: 'Teal profondo e calmo', pt: 'Verde-azulado profundo e calmo', zh: '深沉平静的青绿色', ja: '深く穏やかなティール', ko: '깊고 차분한 틸' },
-    'theme.glaciar.name': { es: 'Glaciar', en: 'Glacier', fr: 'Glacier', it: 'Ghiacciaio', pt: 'Glaciar', zh: '冰川', ja: 'グレイシャー', ko: '빙하' },
-    'theme.glaciar.desc': { es: 'Azul hielo sobre azul noche', en: 'Ice blue over night blue', fr: 'Bleu glace sur bleu nuit', it: 'Blu ghiaccio su blu notte', pt: 'Azul gelo sobre azul noite', zh: '夜蓝上的冰蓝', ja: '夜の青に氷の青', ko: '나이트 블루 위 아이스 블루' },
-    'theme.reactor.name': { es: 'Reactor', en: 'Reactor', fr: 'Réacteur', it: 'Reattore', pt: 'Reator', zh: '反应堆', ja: 'リアクター', ko: '리액터' },
-    'theme.reactor.desc': { es: 'Verde fosforescente de máquina', en: 'Machine phosphor green', fr: 'Vert phosphore de machine', it: 'Verde fosforo da macchina', pt: 'Verde fósforo de máquina', zh: '机器荧光绿', ja: '機械的な蛍光グリーン', ko: '기계적인 형광 그린' },
-    'theme.grafito.name': { es: 'Grafito', en: 'Graphite', fr: 'Graphite', it: 'Grafite', pt: 'Grafite', zh: '石墨', ja: 'グラファイト', ko: '흑연' },
-    'theme.grafito.desc': { es: 'Escala de grises, sin ruido', en: 'Quiet grayscale, no noise', fr: 'Niveaux de gris calmes, sans bruit', it: 'Scala di grigi pulita, senza rumore', pt: 'Escala de cinza discreta, sem ruído', zh: '安静灰阶，无噪声', ja: '静かなグレースケール', ko: '조용한 그레이스케일' },
     'theme.neon.name': { es: 'Neón', en: 'Neon', fr: 'Néon', it: 'Neon', pt: 'Neon', zh: '霓虹', ja: 'ネオン', ko: '네온' },
-    'theme.neon.desc': { es: 'Cian y magenta de arcade', en: 'Arcade cyan and magenta', fr: 'Cyan et magenta arcade', it: 'Ciano e magenta arcade', pt: 'Ciano e magenta de arcade', zh: '街机青色与品红', ja: 'アーケードのシアンとマゼンタ', ko: '아케이드 시안과 마젠타' },
-    'theme.atardecer.name': { es: 'Atardecer', en: 'Sunset', fr: 'Coucher de soleil', it: 'Tramonto', pt: 'Pôr do sol', zh: '日落', ja: '夕暮れ', ko: '석양' },
-    'theme.atardecer.desc': { es: 'Oro y rosa sobre púrpura', en: 'Gold and rose over purple', fr: 'Or et rose sur pourpre', it: 'Oro e rosa su porpora', pt: 'Ouro e rosa sobre púrpura', zh: '紫色上的金色与玫瑰色', ja: '紫に重なる金とローズ', ko: '보라 위 골드와 로즈' },
-    'theme.neon-nights.name': { es: 'Neon Nights', en: 'Neon Nights', fr: 'Neon Nights', it: 'Neon Nights', pt: 'Neon Nights', zh: '霓虹之夜', ja: 'ネオンナイツ', ko: '네온 나이츠' },
-    'theme.neon-nights.desc': { es: 'Synthwave Miami: magenta y cian', en: 'Miami synthwave: magenta and cyan', fr: 'Synthwave Miami : magenta et cyan', it: 'Synthwave Miami: magenta e ciano', pt: 'Synthwave Miami: magenta e ciano', zh: '迈阿密合成波：品红与青色', ja: 'マイアミ・シンセウェーブ: マゼンタとシアン', ko: '마이애미 신스웨이브: 마젠타와 시안' },
-    'theme.cyberpunk.name': { es: 'Cyberpunk', en: 'Cyberpunk', fr: 'Cyberpunk', it: 'Cyberpunk', pt: 'Cyberpunk', zh: '赛博朋克', ja: 'サイバーパンク', ko: '사이버펑크' },
-    'theme.cyberpunk.desc': { es: 'Night City: amarillo y cian', en: 'Night City: yellow and cyan', fr: 'Night City : jaune et cyan', it: 'Night City: giallo e ciano', pt: 'Night City: amarelo e ciano', zh: '夜之城：黄色与青色', ja: 'ナイトシティ: イエローとシアン', ko: '나이트 시티: 옐로와 시안' },
-    'theme.aurora.name': { es: 'Aurora', en: 'Aurora', fr: 'Aurore', it: 'Aurora', pt: 'Aurora', zh: '极光', ja: 'オーロラ', ko: '오로라' },
-    'theme.aurora.desc': { es: 'Teal boreal virando a violeta', en: 'Boreal teal shifting to violet', fr: 'Sarcelle boréale virant au violet', it: 'Teal boreale che vira al viola', pt: 'Verde-azulado boreal virando a violeta', zh: '北境青绿渐变为紫色', ja: '北方のティールからバイオレットへ', ko: '북방 틸에서 바이올렛으로' },
-    'theme.alba.name': { es: 'Alba', en: 'Dawn', fr: 'Aube', it: 'Alba', pt: 'Alvorada', zh: '黎明', ja: '夜明け', ko: '새벽' },
-    'theme.alba.desc': { es: 'Marfil cálido con oro y rosa', en: 'Warm ivory with gold and rose', fr: 'Ivoire chaud avec or et rose', it: 'Avorio caldo con oro e rosa', pt: 'Marfim quente com ouro e rosa', zh: '温暖象牙色配金色与玫瑰色', ja: '暖かいアイボリーに金とローズ', ko: '따뜻한 아이보리와 골드, 로즈' },
+    'theme.neon.desc': { es: 'Neón sobre negro puro (predeterminado)', en: 'Pure-black neon (default)', fr: 'Néon sur noir pur (par défaut)', it: 'Neon su nero puro (predefinito)', pt: 'Neon sobre preto puro (padrão)', zh: '纯黑霓虹（默认）', ja: 'ピュアブラックネオン（既定）', ko: '퓨어 블랙 네온(기본)' },
+    'theme.dark.name': { es: 'Oscuro', en: 'Dark', fr: 'Sombre', it: 'Scuro', pt: 'Escuro', zh: '深色', ja: 'ダーク', ko: '어둡게' },
+    'theme.dark.desc': { es: 'Gris pizarra neutro', en: 'Neutral dark slate', fr: 'Ardoise sombre neutre', it: 'Ardesia scura neutra', pt: 'Ardósia escura neutra', zh: '中性深灰', ja: 'ニュートラルダーク', ko: '뉴트럴 다크' },
+    'theme.light.name': { es: 'Claro', en: 'Light', fr: 'Clair', it: 'Chiaro', pt: 'Claro', zh: '浅色', ja: 'ライト', ko: '밝게' },
+    'theme.light.desc': { es: 'Superficie clara nítida', en: 'Crisp light surface', fr: 'Surface claire nette', it: 'Superficie chiara nitida', pt: 'Superfície clara nítida', zh: '清晰浅色', ja: 'クリアライト', ko: '선명한 라이트' },
 
     /* ---- kill process (toasts) ---- */
     'proc.kill_sent': { es: 'Señal de cierre enviada a {name}', en: 'Close signal sent to {name}', fr: 'Signal de fermeture envoyé à {name}', it: 'Segnale di chiusura inviato a {name}', pt: 'Sinal de fecho enviado para {name}', zh: '已向 {name} 发送关闭信号', ja: '{name} に終了シグナルを送信しました', ko: '{name}에 종료 신호를 보냈습니다' },
@@ -413,47 +395,42 @@ const AURA_PRIMARY_EFFECTS = ['static', 'breathe', 'rainbow-cycle', 'rainbow-wav
 /* ---------- themes ---------- */
 
 const THEMES = [
-  // id, name, description, [dark bg, dark accent], [light bg, light accent]
-  ['magma',      'Magma',       'Volcanic red — ROG signature',     ['#140d0b', '#f25c3d'], ['#f5e0d6', '#c2401f']],
-  ['nebula',     'Nebula',      'Space violet with magenta',        ['#120c1c', '#b07af5'], ['#e8ddf7', '#6f2fd0']],
-  ['oceano',     'Ocean',       'Deep, calm teal',                  ['#0a1416', '#2fbfb0'], ['#cde8e4', '#0c7f72']],
-  ['glaciar',    'Glacier',     'Ice blue over night blue',         ['#0d1420', '#6fb7ff'], ['#d4e6f5', '#1f66b8']],
-  ['reactor',    'Reactor',     'Machine phosphor green',           ['#070d07', '#46e873'], ['#d6edce', '#18843a']],
-  ['grafito',    'Graphite',    'Quiet grayscale, no noise',        ['#101113', '#c8cdd4'], ['#e2e5e9', '#2f353b']],
-  ['neon',       'Neon',        'Arcade cyan and magenta',          ['#0c0a18', '#2de2e6'], ['#d4edf0', '#067a8c']],
-  ['atardecer',  'Sunset',      'Gold and rose over purple',        ['#160f1e', '#ff9d4d'], ['#f9e4cc', '#c45f10']],
-  ['neon-nights','Neon Nights', 'Miami synthwave: magenta and cyan', ['#0d0619', '#f72585'], ['#f0d6f5', '#9b1dbd']],
-  ['cyberpunk',  'Cyberpunk',   'Night City: yellow and cyan',      ['#080808', '#f7e02b'], ['#e8e4c8', '#8a7200']],
-  ['aurora',     'Aurora',      'Boreal teal shifting to violet',   ['#060d10', '#00d4aa'], ['#cce8e4', '#077a6b']],
-  ['alba',       'Dawn',        'Warm ivory with gold and rose',    ['#13100d', '#d4a017'], ['#f8f2e6', '#9e6a00']],
+  ['neon',  'Neon',  'Pure-black neon (default)', ['#000000', '#ff2fd6']],
+  ['dark',  'Dark',  'Neutral dark slate',        ['#222226', '#78aeed']],
+  ['light', 'Light', 'Crisp light surface',       ['#fafafb', '#1c71d8']],
 ];
 
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
 
-// A theme that is no longer offered (or a bad value) falls back to the default.
-function knownTheme(id) {
-  return THEMES.some(([t]) => t === id) ? id : 'magma';
+// Migrate legacy v24 theme identifiers cleanly to the 3 v25 themes (neon, dark, light).
+function knownTheme(id, modeHint) {
+  if (THEMES.some(([t]) => t === id)) return id;
+  if (modeHint === 'light') return 'light';
+  return 'neon';
 }
 
 function appearance() {
-  return {
-    theme: knownTheme(localStorage.getItem('theme')),
-    mode: localStorage.getItem('mode') || 'dark',
-  };
+  const mode = localStorage.getItem('mode') || 'dark';
+  const theme = knownTheme(localStorage.getItem('theme'), mode);
+  return { theme, mode };
 }
 
 function applyAppearance() {
   const { theme, mode } = appearance();
-  const real = mode === 'system' ? (prefersDark.matches ? 'dark' : 'light') : mode;
-  document.documentElement.dataset.theme = theme;
-  document.documentElement.dataset.mode = real;
+  const realTheme = mode === 'system'
+    ? (prefersDark.matches ? (theme === 'light' ? 'neon' : theme) : 'light')
+    : mode === 'light'
+      ? 'light'
+      : (theme === 'light' ? 'neon' : theme);
+  document.documentElement.dataset.theme = realTheme;
+  delete document.documentElement.dataset.mode;
   document.querySelectorAll('#mode-seg button').forEach((b) =>
     setSegActive(b, b.dataset.mode === mode));
   document.querySelectorAll('.theme-card').forEach((c) => {
-    setSegActive(c, c.dataset.theme === theme);
+    setSegActive(c, c.dataset.theme === realTheme);
     const def = THEMES.find(([id]) => id === c.dataset.theme);
     if (def) {
-      const [bg, accent] = def[real === 'dark' ? 3 : 4];
+      const [bg, accent] = def[3];
       const swatch = c.querySelector('.swatch');
       swatch.style.background = bg;
       swatch.querySelectorAll('i').forEach((i, idx) => {
@@ -461,6 +438,9 @@ function applyAppearance() {
       });
     }
   });
+  if (typeof window.RogV25Shell?.onThemeChanged === 'function') {
+    window.RogV25Shell.onThemeChanged(realTheme);
+  }
   if (lastStats) update(lastStats);
 }
 
@@ -2596,9 +2576,12 @@ function renderThemeGrid() {
     </button>`).join('');
   grid.querySelectorAll('.theme-card').forEach((card) => {
     card.addEventListener('click', () => {
-      localStorage.setItem('theme', card.dataset.theme);
+      const nextTheme = card.dataset.theme;
+      const nextMode = nextTheme === 'light' ? 'light' : 'dark';
+      localStorage.setItem('theme', nextTheme);
+      localStorage.setItem('mode', nextMode);
       applyAppearance();
-      saveUiSettings({ appearance: currentAppearanceForSettings({ theme: card.dataset.theme }) }).catch(() => {});
+      saveUiSettings({ appearance: currentAppearanceForSettings({ theme: nextTheme, mode: nextMode }) }).catch(() => {});
     });
   });
   applyAppearance();
@@ -2608,9 +2591,17 @@ renderThemeGrid();
 
 document.querySelectorAll('#mode-seg button').forEach((btn) => {
   btn.addEventListener('click', () => {
-    localStorage.setItem('mode', btn.dataset.mode);
+    const nextMode = btn.dataset.mode;
+    const curTheme = knownTheme(localStorage.getItem('theme'), nextMode);
+    const nextTheme = nextMode === 'light'
+      ? 'light'
+      : nextMode === 'dark'
+        ? (curTheme === 'light' ? 'neon' : curTheme)
+        : curTheme;
+    localStorage.setItem('mode', nextMode);
+    localStorage.setItem('theme', nextTheme);
     applyAppearance();
-    saveUiSettings({ appearance: currentAppearanceForSettings({ mode: btn.dataset.mode }) }).catch(() => {});
+    saveUiSettings({ appearance: currentAppearanceForSettings({ theme: nextTheme, mode: nextMode }) }).catch(() => {});
   });
 });
 prefersDark.addEventListener('change', applyAppearance);

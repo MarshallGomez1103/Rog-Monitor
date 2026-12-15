@@ -1,0 +1,388 @@
+/* ROG Monitor — v25 theme tokens and UI primitives (ADR-0011).
+   Supports root theme scopes (html[data-theme="..."], defaulting to neon on :root)
+   and container theme scopes (.th-neon, .th-dark, .th-light), plus a legacy
+   variable bridge for existing stylesheets during incremental migration. */
+
+:root,
+html[data-theme="neon"],
+.th-neon {
+  --bg: #000000;
+  --side: #050505;
+  --view: #000000;
+  --card: #0b0b0d;
+  --head: #000000;
+  --fg: #eaeaea;
+  --dim: #8a8a8f;
+  --line: #1d1d22;
+  --grid: rgba(255, 255, 255, .035);
+  --hov: rgba(255, 255, 255, .05);
+  --selb: rgba(255, 47, 214, .14);
+  --acc: #ff2fd6;
+  --accfg: #000000;
+  --btn: #16161b;
+  --shadow: 0 0 0 1px #1d1d22;
+  --warn: #ffe600;
+  --bad: #ff3355;
+  --ok: #39ff14;
+  --glow: color-mix(in srgb, #ff2fd6 35%, transparent);
+  --glow-filter: drop-shadow(0 0 3px currentColor);
+  color-scheme: dark;
+
+  --cpu: #00e5ff;
+  --cpuf: rgba(0, 229, 255, .16);
+  --mem: #ff2fd6;
+  --memf: rgba(255, 47, 214, .16);
+  --gpu: #ff5c33;
+  --gpuf: rgba(255, 92, 51, .16);
+  --disk: #39ff14;
+  --diskf: rgba(57, 255, 20, .13);
+  --net: #ffe600;
+  --netf: rgba(255, 230, 0, .13);
+  --fan: #b26bff;
+  --fanf: rgba(178, 107, 255, .16);
+  --bat: #39ff14;
+  --batf: rgba(57, 255, 20, .13);
+  --tmp: #ff9f1c;
+  --tmpf: rgba(255, 159, 28, .15);
+}
+
+html[data-theme="dark"],
+.th-dark {
+  --bg: #222226;
+  --side: #2e2e32;
+  --view: #1d1d20;
+  --card: #36363a;
+  --head: #303034;
+  --fg: #ffffff;
+  --dim: rgba(255, 255, 255, .60);
+  --line: rgba(255, 255, 255, .10);
+  --grid: rgba(255, 255, 255, .08);
+  --hov: rgba(255, 255, 255, .06);
+  --selb: rgba(255, 255, 255, .10);
+  --acc: #78aeed;
+  --accfg: #1d1d20;
+  --btn: rgba(255, 255, 255, .10);
+  --shadow: 0 0 0 1px rgba(0, 0, 6, .09), 0 1px 3px 1px rgba(0, 0, 6, .25), 0 2px 6px 2px rgba(0, 0, 6, .12);
+  --warn: #f8e45c;
+  --bad: #ff7b63;
+  --ok: #8ff0a4;
+  --glow: transparent;
+  --glow-filter: none;
+  color-scheme: dark;
+
+  --cpu: #78aeed;
+  --cpuf: rgba(120, 174, 237, .28);
+  --mem: #dc8add;
+  --memf: rgba(220, 138, 221, .28);
+  --gpu: #f66151;
+  --gpuf: rgba(246, 97, 81, .28);
+  --disk: #ffa348;
+  --diskf: rgba(255, 163, 72, .26);
+  --net: #5bc8d4;
+  --netf: rgba(91, 200, 212, .24);
+  --fan: #c061cb;
+  --fanf: rgba(192, 97, 203, .26);
+  --bat: #8ff0a4;
+  --batf: rgba(143, 240, 164, .22);
+  --tmp: #f8e45c;
+  --tmpf: rgba(248, 228, 92, .22);
+}
+
+html[data-theme="light"],
+.th-light {
+  --bg: #fafafb;
+  --side: #ebebed;
+  --view: #ffffff;
+  --card: #ffffff;
+  --head: #ffffff;
+  --fg: rgba(0, 0, 6, .82);
+  --dim: rgba(0, 0, 6, .56);
+  --line: rgba(0, 0, 6, .09);
+  --grid: rgba(0, 0, 6, .07);
+  --hov: rgba(0, 0, 6, .05);
+  --selb: rgba(0, 0, 6, .09);
+  --acc: #1c71d8;
+  --accfg: #ffffff;
+  --btn: rgba(0, 0, 6, .07);
+  --shadow: 0 0 0 1px rgba(0, 0, 6, .03), 0 1px 3px 1px rgba(0, 0, 6, .07), 0 2px 6px 2px rgba(0, 0, 6, .03);
+  --warn: #946700;
+  --bad: #c01c28;
+  --ok: #177d4d;
+  --glow: transparent;
+  --glow-filter: none;
+  color-scheme: light;
+
+  --cpu: #1c71d8;
+  --cpuf: rgba(53, 132, 228, .22);
+  --mem: #a347ba;
+  --memf: rgba(192, 97, 203, .25);
+  --gpu: #e01b24;
+  --gpuf: rgba(237, 51, 59, .20);
+  --disk: #e66100;
+  --diskf: rgba(255, 120, 0, .20);
+  --net: #1f8b9b;
+  --netf: rgba(33, 144, 164, .20);
+  --fan: #813d9c;
+  --fanf: rgba(145, 65, 172, .22);
+  --bat: #26a269;
+  --batf: rgba(46, 194, 126, .22);
+  --tmp: #946700;
+  --tmpf: rgba(148, 103, 0, .20);
+}
+
+/* Legacy variable compatibility bridge (resolved per theme scope) */
+:root,
+html[data-theme="neon"],
+.th-neon,
+html[data-theme="dark"],
+.th-dark,
+html[data-theme="light"],
+.th-light {
+  --panel: var(--card);
+  --chip: var(--btn);
+  --ink: var(--fg);
+  --hair: var(--line);
+  --accent: var(--acc);
+  --accent2: var(--cpu);
+  --chart-grid: var(--grid);
+  --cold: var(--cpu);
+  --okstate: var(--ok);
+  --hot: var(--warn);
+  --crit: var(--bad);
+  --lvl-cold: var(--cpu);
+  --lvl-ok: var(--ok);
+  --lvl-hot: var(--warn);
+  --lvl-crit: var(--bad);
+}
+
+/* Reusable v25 UI primitives */
+.v25-app {
+  font-family: Inter, 'Adwaita Sans', Cantarell, var(--sans, system-ui, sans-serif);
+  font-size: 14px;
+  color: var(--fg);
+  background: var(--bg);
+  font-feature-settings: "tnum" 0;
+}
+
+.v25-lb {
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.v25-gl {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.v25-card {
+  background: var(--card);
+  box-shadow: var(--shadow);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.v25-ch {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.v25-it {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.v25-it:hover {
+  background: var(--hov);
+}
+
+.v25-it.on {
+  background: var(--selb);
+}
+
+html[data-theme="neon"] .v25-it.on,
+.th-neon .v25-it.on {
+  box-shadow: inset 3px 0 0 var(--acc);
+}
+
+.v25-si {
+  width: 64px;
+  height: 42px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--btn);
+}
+
+.v25-sg {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dim);
+  padding: 14px 8px 4px;
+}
+
+.v25-hb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.v25-hb:hover {
+  background: var(--hov);
+}
+
+.v25-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--btn);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.v25-btn.sug {
+  background: var(--acc);
+  color: var(--accfg);
+}
+
+.v25-btn.dang {
+  color: var(--bad);
+}
+
+.v25-segs {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 9px;
+  background: var(--btn);
+}
+
+.v25-seg {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.v25-seg.on {
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .15);
+}
+
+html[data-theme="neon"] .v25-seg.on,
+.th-neon .v25-seg.on {
+  background: var(--acc);
+  color: var(--accfg);
+}
+
+.v25-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--btn);
+  overflow: hidden;
+}
+
+.v25-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: currentColor;
+  filter: var(--glow-filter);
+}
+
+.v25-fanbar {
+  position: relative;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--btn);
+}
+
+.v25-fanbar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--fan);
+  color: var(--fan);
+  filter: var(--glow-filter);
+}
+
+.v25-fanbar-limit {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--fg);
+}
+
+.v25-num {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="neon"] .v25-num,
+.th-neon .v25-num {
+  text-shadow: 0 0 6px currentColor, 0 0 16px currentColor;
+}
+
+.v25-graph-box {
+  border: 1px solid currentColor;
+  background: var(--view);
+}
+
+.v25-thumb {
+  display: block;
+  width: 64px;
+  height: 42px;
+  flex: none;
+  border: 1px solid currentColor;
+  background: var(--view);
+  filter: var(--glow-filter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v25-app,
+  .v25-app * {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

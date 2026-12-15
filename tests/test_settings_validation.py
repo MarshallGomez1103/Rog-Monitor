@@ -307,6 +307,13 @@ class Appearance(SettingsBase):
         res = settings.update_settings({"appearance": {"theme": "aurora", "mode": "light", "zoom_level": 1.5}})
         self.assertEqual(res["appearance"], {"theme": "aurora", "mode": "light", "zoom_level": 1.5})
 
+    def test_v25_themes_persisted(self):
+        for theme, mode in (("neon", "dark"), ("dark", "dark"), ("light", "light")):
+            res = settings.update_settings({"appearance": {"theme": theme, "mode": mode}})
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["appearance"]["theme"], theme)
+            self.assertEqual(res["appearance"]["mode"], mode)
+
     def test_removed_newui_theme_is_dropped(self):
         settings.update_settings({"appearance": {"theme": "neon"}})
         res = settings.update_settings({"appearance": {"theme": "newui"}})
