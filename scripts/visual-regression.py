@@ -88,6 +88,7 @@ class Scenario:
     theme: str
     width: int
     height: int
+    fixture: str = "v25-demo"
 
 
 @dataclass(frozen=True)
@@ -114,13 +115,16 @@ class EngineUnavailableError(RuntimeError):
 
 
 def build_scenarios() -> list[Scenario]:
-    """Return the exact 9 v25 visual regression scenarios."""
+    """Return the 10 v25 visual regression scenarios (9 demo + 1 extreme-value)."""
     cases: list[Scenario] = []
     for theme in THEMES:
         for width, height in ((1366, 768), (1920, 1080)):
             cases.append(Scenario(f"sum-{theme}-{width}x{height}", "sum", theme, width, height))
     for theme in THEMES:
         cases.append(Scenario(f"cred-{theme}-1366x768", "cred", theme, 1366, 768))
+    cases.append(
+        Scenario("sum-neon-extreme-1366x768", "sum", "neon", 1366, 768, fixture="v25-extreme")
+    )
     return cases
 
 
@@ -382,39 +386,103 @@ def diff_png_bytes(
     return DiffResult(passed, diff_pct, changed, total_pixels, False, reason, diff_png)
 
 
+_LAYOUT_PROBE_BODY_JS = """
+const main = document.getElementById('v25-main');
+const pageEl = document.getElementById('page-' + pageId) || document.querySelector('.v25-page');
+const isVisible = (el) => {
+  if (!el || el.hidden || el.classList.contains('hidden')) return false;
+  const st = getComputedStyle(el);
+  return (
+    st.display !== 'none'
+    && st.visibility !== 'hidden'
+    && el.getBoundingClientRect().height > 0
+  );
+};
+const metricSelectors = [
+  '.v25-sum-fan-pct',
+  '.v25-sum-fan-rpm',
+  '.v25-sum-sval',
+  '.v25-sum-tempwrap',
+  '.v25-sum-batpct',
+  '.v25-sum-hval',
+];
+const wrappedMetrics = [];
+const range = document.createRange();
+for (const sel of metricSelectors) {
+  for (const el of document.querySelectorAll(sel)) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    let wrapped = false;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue || !node.nodeValue.trim()) continue;
+      range.selectNodeContents(node);
+      const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+      if (rects.length > 1) {
+        const firstTop = rects[0].top;
+        if (rects.some((r) => Math.abs(r.top - firstTop) > 4)) {
+          wrapped = true;
+          break;
+        }
+      }
+    }
+    if (!wrapped && sel === '.v25-sum-tempwrap') {
+      const tempEl = el.querySelector('.v25-sum-temp');
+      const unitEl = el.querySelector('.v25-sum-unit');
+      if (tempEl && unitEl && (unitEl.textContent || '').trim()) {
+        const tRect = tempEl.getBoundingClientRect();
+        const uRect = unitEl.getBoundingClientRect();
+        if (uRect.top >= tRect.bottom - 2) wrapped = true;
+      }
+    } else if (!wrapped) {
+      const st = getComputedStyle(el);
+      const lh = parseFloat(st.lineHeight) || (parseFloat(st.fontSize) * 1.3);
+      if (lh > 0 && rect.height > lh * 1.45) wrapped = true;
+    }
+    if (wrapped) wrappedMetrics.push(`${sel}: ${(el.textContent || '').trim()}`);
+  }
+}
+const horizontalOverflows = [];
+for (const card of document.querySelectorAll('.v25-sum-card')) {
+  if (!isVisible(card)) continue;
+  if (card.scrollWidth > card.clientWidth + 1) {
+    const h3 = card.querySelector('h3');
+    const title = ((h3 && h3.textContent) || 'card').trim();
+    horizontalOverflows.push(`${title} (${card.scrollWidth} > ${card.clientWidth})`);
+  }
+}
+const svgs = document.querySelectorAll('#page-sum .v25-svg, #page-sum .v25-graph-box svg');
+const credCards = Array.from(document.querySelectorAll('#page-cred .v25-card'))
+  .filter((card) => Boolean(card.querySelector('a[href^="https://"]')));
+return JSON.stringify({
+  has_v25_main: Boolean(main),
+  main_scroll_height: main ? main.scrollHeight : 0,
+  main_client_height: main ? main.clientHeight : 0,
+  doc_scroll_height: document.documentElement ? document.documentElement.scrollHeight : 0,
+  inner_height: window.innerHeight || 0,
+  page_active: isVisible(pageEl),
+  page_text_len: pageEl ? (pageEl.textContent || '').trim().length : 0,
+  svg_chart_count: svgs.length,
+  cred_link_cards: credCards.length,
+  wrapped_metrics: wrappedMetrics,
+  horizontal_overflows: horizontalOverflows,
+  errors: Array.isArray(window.__v25Errors) ? window.__v25Errors : [],
+});
+""".strip()
+
+
 def build_dom_probe_js(page: str, settle_ms: int = 250) -> str:
     """Return async JS snippet that waits for fonts + settle and inspects DOM metrics."""
     page_json = json.dumps(page)
-    return f"""
-    (async () => {{
-      if (document.fonts && document.fonts.ready) {{
-        await document.fonts.ready;
-      }}
-      await new Promise((r) => setTimeout(r, {int(settle_ms)}));
-      const main = document.getElementById('v25-main');
-      const pageEl = document.getElementById('page-' + {page_json}) || document.querySelector('.v25-page');
-      const isVisible = (el) => {{
-        if (!el || el.hidden || el.classList.contains('hidden')) return false;
-        const st = getComputedStyle(el);
-        return st.display !== 'none' && st.visibility !== 'hidden' && el.getBoundingClientRect().height > 0;
-      }};
-      const svgs = document.querySelectorAll('#page-sum .v25-svg, #page-sum .v25-graph-box svg');
-      const credCards = Array.from(document.querySelectorAll('#page-cred .v25-card'))
-        .filter((card) => Boolean(card.querySelector('a[href^="https://"]')));
-      return JSON.stringify({{
-        has_v25_main: Boolean(main),
-        main_scroll_height: main ? main.scrollHeight : 0,
-        main_client_height: main ? main.clientHeight : 0,
-        doc_scroll_height: document.documentElement ? document.documentElement.scrollHeight : 0,
-        inner_height: window.innerHeight || 0,
-        page_active: isVisible(pageEl),
-        page_text_len: pageEl ? (pageEl.textContent || '').trim().length : 0,
-        svg_chart_count: svgs.length,
-        cred_link_cards: credCards.length,
-        errors: Array.isArray(window.__v25Errors) ? window.__v25Errors : [],
-      }});
-    }})()
-    """.strip()
+    return (
+        "(async () => {\n"
+        "  if (document.fonts && document.fonts.ready) { await document.fonts.ready; }\n"
+        f"  await new Promise((r) => setTimeout(r, {int(settle_ms)}));\n"
+        f"  const pageId = {page_json};\n"
+        f"{_LAYOUT_PROBE_BODY_JS}\n"
+        "})()"
+    )
 
 
 def evaluate_dom_assertions(
@@ -448,6 +516,14 @@ def evaluate_dom_assertions(
         reasons.append("missing SVG charts on sum page")
     if scenario.page == "cred" and int(metrics.get("cred_link_cards") or 0) != 4:
         reasons.append(f"expected 4 link cards on cred page, got {metrics.get('cred_link_cards', 0)}")
+
+    wrapped = list(metrics.get("wrapped_metrics") or [])
+    if wrapped:
+        reasons.append(f"wrapped metrics ({len(wrapped)}): {wrapped[0]}")
+
+    h_overflows = list(metrics.get("horizontal_overflows") or [])
+    if h_overflows:
+        reasons.append(f"horizontal overflow ({len(h_overflows)}): {h_overflows[0]}")
 
     return len(reasons) == 0, reasons
 
@@ -732,7 +808,7 @@ def run_chromium(
                     "Emulation.setDeviceMetricsOverride",
                     {"width": sc.width, "height": sc.height, "deviceScaleFactor": 1, "mobile": False},
                 )
-                url = f"{base_url}/?fixture=v25-demo&theme={sc.theme}&page={sc.page}"
+                url = f"{base_url}/?fixture={sc.fixture}&theme={sc.theme}&page={sc.page}"
                 client.call("Page.navigate", {"url": url})
                 client.wait_event("Page.loadEventFired", deadline_s=15.0)
                 eval_res = client.call(
@@ -865,22 +941,9 @@ def run_webkitgtk(scenarios: list[Scenario], base_url: str, verbose: bool = Fals
 
             def _after_settle():
                 probe_sync = (
-                    "(() => { const m = document.getElementById('v25-main');"
-                    f" const p = document.getElementById('page-{sc.page}') || document.querySelector('.v25-page');"
-                    " const vis = (e) => !!e && !e.hidden && !e.classList.contains('hidden')"
-                    " && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0;"
-                    " return JSON.stringify({"
-                    " has_v25_main: !!m,"
-                    " main_scroll_height: m ? m.scrollHeight : 0,"
-                    " main_client_height: m ? m.clientHeight : 0,"
-                    " doc_scroll_height: document.documentElement ? document.documentElement.scrollHeight : 0,"
-                    " inner_height: window.innerHeight || 0,"
-                    " page_active: vis(p),"
-                    " page_text_len: p ? (p.textContent || '').trim().length : 0,"
-                    " svg_chart_count: document.querySelectorAll('#page-sum .v25-svg, #page-sum .v25-graph-box svg').length,"
-                    " cred_link_cards: Array.from(document.querySelectorAll('#page-cred .v25-card')).filter(c => !!c.querySelector('a[href^=\"https://\"]')).length,"
-                    " errors: Array.isArray(window.__v25Errors) ? window.__v25Errors : []"
-                    " }); })()"
+                    f"(() => {{ const pageId = {json.dumps(sc.page)};\n"
+                    f"{_LAYOUT_PROBE_BODY_JS}\n"
+                    "})()"
                 )
                 if hasattr(webview, "evaluate_javascript"):
                     webview.evaluate_javascript(probe_sync, -1, None, None, None, _on_eval)
@@ -900,7 +963,7 @@ def run_webkitgtk(scenarios: list[Scenario], base_url: str, verbose: bool = Fals
             hid = webview.connect("load-changed", _on_load_changed)
             tid = GLib.timeout_add_seconds(20, _on_timeout)
             try:
-                url = f"{base_url}/?fixture=v25-demo&theme={sc.theme}&page={sc.page}"
+                url = f"{base_url}/?fixture={sc.fixture}&theme={sc.theme}&page={sc.page}"
                 if verbose:
                     sys.stderr.write(f"[webkitgtk] loading {url} ({sc.width}x{sc.height})\n")
                 webview.load_uri(url)
@@ -999,11 +1062,14 @@ def process_outcomes(
 
 
 def print_summary_table(rows: list[dict]) -> None:
-    print(f"{'name':<24} {'engine':<10} {'scroll_ok':<10} {'diff_pct':<10} {'status'}")
-    print("-" * 74)
+    print(f"{'name':<28} {'engine':<10} {'scroll_ok':<10} {'diff_pct':<10} {'status'}")
+    print("-" * 78)
     for r in rows:
         extra = f" ({r['detail']})" if r["detail"] else ""
-        print(f"{r['name']:<24} {r['engine']:<10} {r['scroll_ok']:<10} {r['diff_pct']:<10} {r['status']}{extra}")
+        print(
+            f"{r['name']:<28} {r['engine']:<10} {r['scroll_ok']:<10}"
+            f" {r['diff_pct']:<10} {r['status']}{extra}"
+        )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

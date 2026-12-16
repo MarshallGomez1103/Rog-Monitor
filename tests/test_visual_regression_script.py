@@ -98,6 +98,8 @@ def _valid_metrics(page: str) -> dict:
         "page_text_len": 120,
         "svg_chart_count": 7 if page == "sum" else 0,
         "cred_link_cards": 4 if page == "cred" else 0,
+        "wrapped_metrics": [],
+        "horizontal_overflows": [],
         "errors": [],
     }
 
@@ -105,12 +107,13 @@ def _valid_metrics(page: str) -> dict:
 class ScenarioMatrixTests(unittest.TestCase):
     def test_build_scenarios_has_exact_nine_cases(self):
         scenarios = VR.build_scenarios()
-        self.assertEqual(len(scenarios), 9)
-        names = [s.name for s in scenarios]
+        demo_scenarios = [s for s in scenarios if s.fixture == "v25-demo"]
+        self.assertEqual(len(demo_scenarios), 9)
+        names = [s.name for s in demo_scenarios]
         self.assertEqual(len(set(names)), 9)
 
-        sum_cases = [s for s in scenarios if s.page == "sum"]
-        cred_cases = [s for s in scenarios if s.page == "cred"]
+        sum_cases = [s for s in demo_scenarios if s.page == "sum"]
+        cred_cases = [s for s in demo_scenarios if s.page == "cred"]
         self.assertEqual(len(sum_cases), 6)
         self.assertEqual(len(cred_cases), 3)
 
@@ -128,6 +131,18 @@ class ScenarioMatrixTests(unittest.TestCase):
             ("dark", 1366, 768),
             ("light", 1366, 768),
         })
+
+    def test_build_scenarios_includes_extreme_case(self):
+        scenarios = VR.build_scenarios()
+        self.assertEqual(len(scenarios), 10)
+        self.assertEqual(len({s.name for s in scenarios}), 10)
+        extreme = [s for s in scenarios if s.fixture == "v25-extreme"]
+        self.assertEqual(len(extreme), 1)
+        self.assertEqual(extreme[0].name, "sum-neon-extreme-1366x768")
+        self.assertEqual(
+            (extreme[0].page, extreme[0].theme, extreme[0].width, extreme[0].height),
+            ("sum", "neon", 1366, 768),
+        )
 
 
 class PngCodecAndDiffTests(unittest.TestCase):
@@ -239,6 +254,18 @@ class DomAssertionsTests(unittest.TestCase):
         bad_cred = _valid_metrics("cred")
         bad_cred["cred_link_cards"] = 3
         self.assertFalse(VR.evaluate_dom_assertions(cred_sc, bad_cred)[0])
+
+        wrapped = _valid_metrics("sum")
+        wrapped["wrapped_metrics"] = [".v25-sum-fan-pct: 100 %"]
+        ok_wrap, reasons_wrap = VR.evaluate_dom_assertions(sum_sc, wrapped)
+        self.assertFalse(ok_wrap)
+        self.assertTrue(any("wrapped" in r for r in reasons_wrap))
+
+        h_over = _valid_metrics("sum")
+        h_over["horizontal_overflows"] = [".v25-sum-card (300 > 280)"]
+        ok_hover, reasons_hover = VR.evaluate_dom_assertions(sum_sc, h_over)
+        self.assertFalse(ok_hover)
+        self.assertTrue(any("horizontal overflow" in r for r in reasons_hover))
 
 
 class CliCompareModeTests(unittest.TestCase):

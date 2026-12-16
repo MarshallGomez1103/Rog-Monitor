@@ -507,3 +507,109 @@ test('.v25-num is ONLY on CPU & GPU main temperature numbers, zero AI slop, acce
   sum.destroy();
   assert.equal(pageSum.children.length, 0);
 });
+
+test('Summary Network chart renders dual-color Recv (--net) and Send (--mem) series, legend swatches, and buffers', () => {
+  const { doc, pageSum } = createFakeDom({ lang: 'en' });
+  const fx = Sum.buildDemoFixture();
+  assert.equal(fx.history.net.length, 180);
+  assert.equal(fx.history.netTx.length, 180);
+
+  const sum = Sum.createSummary({
+    container: pageSum,
+    document: doc,
+    history: fx.history,
+    snapshot: fx.snapshots[fx.snapshots.length - 1],
+  });
+
+  const netBox = pageSum.querySelector('[data-v25-graph="net"]');
+  const line1 = netBox.querySelector('.v25-graph-line');
+  const line2 = netBox.querySelector('.v25-graph-line2');
+  assert.ok(line1, 'expected primary Recv .v25-graph-line');
+  assert.ok(line2, 'expected secondary Send .v25-graph-line2');
+  assert.ok(line1.getAttribute('d').startsWith('M0 '));
+  assert.ok(line2.getAttribute('d').startsWith('M0 '));
+  assert.ok((line1.getAttribute('style') || '').includes('var(--net)'));
+  assert.ok((line2.getAttribute('style') || '').includes('var(--mem)'));
+  assert.ok((line2.getAttribute('style') || '').includes('stroke-dasharray: 3 2'));
+
+  const keys = pageSum.querySelectorAll('.v25-sum-netkey');
+  assert.equal(keys.length, 2);
+  assert.equal(keys[0].querySelectorAll('svg').length, 1);
+  assert.equal(keys[1].querySelectorAll('svg').length, 1);
+
+  // refreshLabels must keep inline legend SVGs intact
+  doc.documentElement.lang = 'es';
+  sum.refreshLabels();
+  assert.equal(pageSum.querySelectorAll('.v25-sum-netkey svg').length, 2);
+  assert.equal(pageSum.querySelector('[data-v25-lbl="summary.recv"]').textContent, 'Recibe');
+  assert.equal(pageSum.querySelector('[data-v25-lbl="summary.send"]').textContent, 'Envía');
+
+  // update() pushes rxMbps to buffers.net and txMbps to buffers.net_tx independently
+  sum.update({ sys: { rx_mbps: 12.5, tx_mbps: 3.25 } });
+  assert.equal(sum.buffers.net.latest(), 12.5);
+  assert.equal(sum.buffers.net_tx.latest(), 3.25);
+
+  // tx_mbps > rx_mbps must drive shared peak so line2 is not clipped (y = 0 at peak, line1 at y = 100)
+  sum.update({ sys: { rx_mbps: 0, tx_mbps: 40 } });
+  assert.ok(line2.getAttribute('d').endsWith('600 0'), `expected line2 peak at y=0, got ${line2.getAttribute('d')}`);
+  assert.ok(line1.getAttribute('d').endsWith('600 100'), `expected line1 zero at y=100, got ${line1.getAttribute('d')}`);
+
+  // rx_mbps null + tx_mbps valid keeps tx series intact
+  sum.update({ sys: { rx_mbps: null, tx_mbps: 4.5 } });
+  assert.equal(sum.buffers.net.latest(), null);
+  assert.equal(sum.buffers.net_tx.latest(), 4.5);
+
+  sum.destroy();
+});
+
+test('buildExtremeFixture() is deterministic and auto-hydrates on ?fixture=v25-extreme', () => {
+  const a = Sum.buildExtremeFixture();
+  const b = Sum.buildExtremeFixture();
+  assert.deepEqual(a, b);
+  assert.ok(a.snapshots.length >= 1);
+  const last = a.snapshots[a.snapshots.length - 1];
+  assert.equal(last.cpu.package, 105);
+  assert.equal(last.cpu_watts, 175);
+  assert.equal(last.gpu.active.temp, 100);
+  assert.equal(last.gpu.active.hotspot, 108);
+  assert.equal(last.fans.length, 3);
+  assert.ok(last.fans.every((f) => f.rpm === 9999 && f.percent === 100));
+  assert.equal(last.sys.disks.length, 2);
+  assert.ok(last.sys.disks.every((d) => d.used_gb === 9999 && d.total_gb === 9999));
+  assert.equal(last.sys.rx_mbps, 999.9);
+  assert.equal(last.sys.tx_mbps, 999.9);
+
+  const { doc, pageSum } = createFakeDom();
+  const fakeWin = { location: { search: '?fixture=v25-extreme' } };
+  assert.equal(Sum.isExtremeFixtureActive(fakeWin), true);
+  assert.equal(Sum.isDemoFixtureActive(fakeWin), false);
+
+  const sum = Sum.createSummary({ container: pageSum, document: doc, window: fakeWin });
+  assert.equal(pageSum.querySelector('[data-v25-sum="cpu-temp"]').textContent, '105');
+  assert.equal(pageSum.querySelector('[data-v25-sum="bat-pct"]').textContent, '100 %');
+  assert.equal(pageSum.querySelector('[data-v25-sum="net-rx"]').textContent, '999.9 Mb/s');
+  assert.equal(pageSum.querySelector('.v25-sum-fan-rpm').textContent, '9999 rpm');
+  assert.equal(pageSum.querySelector('.v25-sum-fan-pct').textContent, '100 %');
+  assert.ok(!pageSum.querySelector('.v25-sum-grid').textContent.includes('NaN'));
+  sum.destroy();
+});
+
+test('adw.css enforces 50% Neon .v25-num bloom, 48px fan pct track, and nowrap guards', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles', 'adw.css'), 'utf8');
+  assert.match(
+    css,
+    /html\[data-theme="neon"\]\s+\.v25-num,\s*\.th-neon\s+\.v25-num\s*\{[^}]*0 0 3px color-mix\(in srgb,\s*currentColor 50%,\s*transparent\)[^}]*0 0 8px color-mix\(in srgb,\s*currentColor 50%,\s*transparent\)/s
+  );
+  assert.doesNotMatch(css, /0 0 6px currentColor,\s*0 0 16px currentColor/);
+  assert.match(css, /\.v25-sum-fan-row\s*\{[^}]*grid-template-columns:\s*52px 80px minmax\(0,\s*1fr\) 48px;/s);
+  for (const sel of [
+    '\\.v25-sum-fan-pct',
+    '\\.v25-sum-tempwrap',
+    '\\.v25-sum-batpct',
+    '\\.v25-sum-hval',
+    '\\.v25-sum-disk-bot > span',
+  ]) {
+    assert.match(css, new RegExp(`${sel}\\s*\\{[^}]*white-space:\\s*nowrap;`, 's'));
+  }
+  assert.match(css, /\.v25-sum-netkey\s*\{[^}]*display:\s*inline-flex;/s);
+});

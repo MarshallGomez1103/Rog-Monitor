@@ -384,6 +384,7 @@
     const gpuPower = new Array(n);
     const gpuUsage = new Array(n);
     const net = new Array(NET_CAPACITY);
+    const netTx = new Array(NET_CAPACITY);
 
     for (let i = 0; i < n; i += 1) {
       const t = i / 14;
@@ -399,6 +400,7 @@
     for (let i = 0; i < NET_CAPACITY; i += 1) {
       const t = i / 7;
       net[i] = Math.round((2.6 + 1.9 * Math.sin(t) + (i % 29 === 0 ? 3.8 : 0)) * 100) / 100;
+      netTx[i] = Math.round(Math.max(0.05, 0.7 + 0.55 * Math.cos(i / 6) + (i % 37 === 0 ? 1.4 : 0)) * 100) / 100;
     }
 
     const last = n - 1;
@@ -465,19 +467,115 @@
 
     return {
       snapshots,
-      history: { cpuTemp, cpuPower, cpuUsage, gpuTemp, gpuPower, gpuUsage, net },
+      history: { cpuTemp, cpuPower, cpuUsage, gpuTemp, gpuPower, gpuUsage, net, netTx },
     };
   }
 
-  function isDemoFixtureActive(win) {
+  function buildExtremeFixture() {
+    const n = HISTORY_CAPACITY;
+    const cpuTemp = new Array(n);
+    const cpuPower = new Array(n);
+    const cpuUsage = new Array(n);
+    const gpuTemp = new Array(n);
+    const gpuPower = new Array(n);
+    const gpuUsage = new Array(n);
+    const net = new Array(NET_CAPACITY);
+    const netTx = new Array(NET_CAPACITY);
+
+    for (let i = 0; i < n; i += 1) {
+      cpuTemp[i] = Math.round((92 + 13 * ((i % 17) / 16)) * 10) / 10;
+      cpuPower[i] = Math.round((140 + 35 * ((i % 13) / 12)) * 10) / 10;
+      cpuUsage[i] = Math.round((88 + 12 * ((i % 11) / 10)) * 10) / 10;
+      gpuTemp[i] = Math.round((88 + 12 * ((i % 15) / 14)) * 10) / 10;
+      gpuPower[i] = Math.round((145 + 30 * ((i % 19) / 18)) * 10) / 10;
+      gpuUsage[i] = Math.round((90 + 10 * ((i % 9) / 8)) * 10) / 10;
+    }
+    for (let i = 0; i < NET_CAPACITY; i += 1) {
+      net[i] = Math.round((640 + 359.9 * Math.abs(Math.sin(i / 9))) * 10) / 10;
+      netTx[i] = Math.round((420 + 579.9 * Math.abs(Math.cos(i / 7))) * 10) / 10;
+    }
+
+    const snapshots = [0, 1, 2, 3, 4].map((step) => ({
+      schema: 1,
+      ts: 1760000100 + step,
+      cpu: {
+        model: 'Intel Core i9-14900HX',
+        package: 105,
+        avg: 98,
+        max: 105,
+        usage: 100,
+        freq_ghz: 5.80,
+        epp: 'performance',
+      },
+      cpu_watts: 175.0,
+      rapl_available: true,
+      ppd_profile: 'performance',
+      asus_profile: 'performance',
+      gpu: {
+        mode: 'Hybrid',
+        active: {
+          vendor: 'nvidia',
+          name: 'NVIDIA GeForce RTX 4090 Laptop GPU',
+          temp: 100,
+          hotspot: 108,
+          util: 100,
+          power: 175.0,
+          clock_mhz: 2850,
+          vram_used: 8192,
+          vram_total: 8192,
+        },
+      },
+      fans: [
+        { label: 'cpu_fan', rpm: 9999, percent: 100, curve_limit_percent: 100, cap: 9999 },
+        { label: 'gpu_fan', rpm: 9999, percent: 100, curve_limit_percent: 100, cap: 9999 },
+        { label: 'mid_fan', rpm: 9999, percent: 100, curve_limit_percent: 100, cap: 9999 },
+      ],
+      battery: {
+        capacity: 100,
+        on_ac: true,
+        charge_limit: 100,
+        health_percent: 100.0,
+      },
+      sys: {
+        ram_used_gb: 64.0,
+        ram_total_gb: 64.0,
+        ram_percent: 100,
+        swap_used_gb: 16.0,
+        swap_total_gb: 16.0,
+        zram_active: true,
+        net_iface: 'enp4s0',
+        rx_mbps: 999.9,
+        tx_mbps: 999.9,
+        disks: [
+          { block_dev: 'nvme0n1', mount: '/home', used_gb: 9999, total_gb: 9999, percent: 100, temp: 100, read_mbps: 999.9, write_mbps: 999.9 },
+          { block_dev: 'nvme1n1', mount: '/mnt/games', used_gb: 9999, total_gb: 9999, percent: 100, temp: 100, read_mbps: 999.9, write_mbps: 999.9 },
+        ],
+      },
+    }));
+
+    return {
+      snapshots,
+      history: { cpuTemp, cpuPower, cpuUsage, gpuTemp, gpuPower, gpuUsage, net, netTx },
+    };
+  }
+
+  function hasFixtureParam(win, value) {
     try {
       const w = win || (typeof window !== 'undefined' ? window : null);
       const search = w && w.location && w.location.search;
       if (!search) return false;
-      return new URLSearchParams(search).get('fixture') === 'v25-demo';
+      return new URLSearchParams(search).get('fixture') === value;
     } catch (_) {
       return false;
     }
+  }
+
+  function isDemoFixtureActive(win) {
+    return hasFixtureParam(win, 'v25-demo');
+  }
+
+  function isExtremeFixtureActive(win) {
+    return hasFixtureParam(win, 'v25-extreme');
   }
 
   function renderFanRowsHtml(fans, tFn, doc) {
@@ -615,8 +713,8 @@
       + `<div class="v25-sum-chead"><h3 class="v25-ch" data-v25-lbl="summary.network">${esc(tr(tFn, 'summary.network', null, doc))}</h3>`
       + '<span class="v25-lb" data-v25-sum="net-iface"></span></div>'
       + '<div class="v25-sum-stats2">'
-      + `<div class="v25-sum-stat"><span class="v25-lb" data-v25-lbl="summary.recv">${esc(tr(tFn, 'summary.recv', null, doc))}</span><span class="v25-sum-sval" data-v25-sum="net-rx">—</span></div>`
-      + `<div class="v25-sum-stat"><span class="v25-lb" data-v25-lbl="summary.send">${esc(tr(tFn, 'summary.send', null, doc))}</span><span class="v25-sum-sval" data-v25-sum="net-tx">—</span></div>`
+      + `<div class="v25-sum-stat"><span class="v25-lb v25-sum-netkey"><svg width="14" height="6" viewBox="0 0 14 6" aria-hidden="true"><line x1="0" y1="3" x2="14" y2="3" style="stroke: var(--net); stroke-width: 2"></line></svg><span data-v25-lbl="summary.recv">${esc(tr(tFn, 'summary.recv', null, doc))}</span></span><span class="v25-sum-sval" data-v25-sum="net-rx">—</span></div>`
+      + `<div class="v25-sum-stat"><span class="v25-lb v25-sum-netkey"><svg width="14" height="6" viewBox="0 0 14 6" aria-hidden="true"><line x1="0" y1="3" x2="14" y2="3" style="stroke: var(--mem); stroke-width: 2; stroke-dasharray: 3 2"></line></svg><span data-v25-lbl="summary.send">${esc(tr(tFn, 'summary.send', null, doc))}</span></span><span class="v25-sum-sval" data-v25-sum="net-tx">—</span></div>`
       + '</div>'
       + '<div class="v25-sum-netgraph" data-v25-graph="net"></div>'
       + '</section></div>'
@@ -665,6 +763,7 @@
       gpu_power: graphApi.createRingBuffer(HISTORY_CAPACITY),
       gpu_usage: graphApi.createRingBuffer(HISTORY_CAPACITY),
       net: graphApi.createRingBuffer(NET_CAPACITY),
+      net_tx: graphApi.createRingBuffer(NET_CAPACITY),
     };
 
     const graphSpecs = [
@@ -695,6 +794,7 @@
       ctrls.net = graphApi.createGraphController(netHost, {
         document: doc,
         resource: 'net',
+        secondaryResource: 'mem',
         height: 48,
         grid: false,
         mini: true,
@@ -726,12 +826,15 @@
         }
       }
       if (ctrls.net) {
-        const netSamples = buffers.net.slice(NET_WINDOW);
+        const rxSamples = buffers.net.slice(NET_WINDOW);
+        const txSamples = buffers.net_tx.slice(NET_WINDOW);
         let peak = 5;
-        for (let i = 0; i < netSamples.length; i += 1) {
-          if (isNum(netSamples[i]) && netSamples[i] > peak) peak = netSamples[i];
+        for (const arr of [rxSamples, txSamples]) {
+          for (let i = 0; i < arr.length; i += 1) {
+            if (isNum(arr[i]) && arr[i] > peak) peak = arr[i];
+          }
         }
-        ctrls.net.update(netSamples, null, { max: Math.ceil(peak) });
+        ctrls.net.update(rxSamples, txSamples, { max: Math.ceil(peak) });
       }
     }
 
@@ -897,6 +1000,7 @@
       if (Array.isArray(history.gpuPower)) buffers.gpu_power.fill(history.gpuPower);
       if (Array.isArray(history.gpuUsage)) buffers.gpu_usage.fill(history.gpuUsage);
       if (Array.isArray(history.net)) buffers.net.fill(history.net);
+      if (Array.isArray(history.netTx)) buffers.net_tx.fill(history.netTx);
     }
 
     function update(snapshot, updateOpts) {
@@ -909,8 +1013,8 @@
         buffers.gpu_temp.push(model.gpu.temp);
         buffers.gpu_power.push(model.gpu.power);
         buffers.gpu_usage.push(model.gpu.usage);
-        const hasNet = model.network.rxMbps !== null || model.network.txMbps !== null;
-        buffers.net.push(hasNet ? ((model.network.rxMbps || 0) + (model.network.txMbps || 0)) : null);
+        buffers.net.push(model.network.rxMbps);
+        buffers.net_tx.push(model.network.txMbps);
       }
       renderCards(model);
       renderGraphs();
@@ -991,6 +1095,10 @@
     if (opts.history) seedHistory(opts.history);
     if (opts.snapshot) {
       update(opts.snapshot, { push: !opts.history });
+    } else if (opts.extreme === true || (opts.autoDemo !== false && isExtremeFixtureActive(win))) {
+      const fx = buildExtremeFixture();
+      seedHistory(fx.history);
+      update(fx.snapshots[fx.snapshots.length - 1], { push: false });
     } else if (opts.demo === true || (opts.autoDemo !== false && isDemoFixtureActive(win))) {
       const fx = buildDemoFixture();
       seedHistory(fx.history);
@@ -1023,7 +1131,9 @@
     I18N_FALLBACKS,
     extractSummaryModel,
     buildDemoFixture,
+    buildExtremeFixture,
     isDemoFixtureActive,
+    isExtremeFixtureActive,
     createSummary,
   };
 

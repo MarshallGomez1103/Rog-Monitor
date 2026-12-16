@@ -359,7 +359,8 @@ html[data-theme="neon"] .v25-seg.on,
 
 html[data-theme="neon"] .v25-num,
 .th-neon .v25-num {
-  text-shadow: 0 0 6px currentColor, 0 0 16px currentColor;
+  text-shadow: 0 0 3px color-mix(in srgb, currentColor 50%, transparent),
+    0 0 8px color-mix(in srgb, currentColor 50%, transparent);
 }
 
 .v25-graph-box {
@@ -606,6 +607,12 @@ body:has(.v25-app) {
   min-width: 0;
 }
 
+.v25-sum-chead > .v25-lb {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .v25-sum-model {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -624,6 +631,9 @@ body:has(.v25-app) {
   align-items: baseline;
   line-height: .95;
   font-weight: 800;
+  white-space: nowrap;
+  flex: none;
+  min-width: 78px;
 }
 
 .v25-sum-temp {
@@ -645,6 +655,12 @@ body:has(.v25-app) {
   gap: 1px;
   padding-bottom: 2px;
   min-width: 0;
+}
+
+.v25-sum-tempmeta .v25-lb {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .v25-sum-templbl {
@@ -675,8 +691,15 @@ body:has(.v25-app) {
 }
 
 .v25-sum-stats2 {
-  display: flex;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.v25-sum-netkey {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .v25-sum-stat {
@@ -722,6 +745,7 @@ body:has(.v25-app) {
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .v25-sum-batmeta {
@@ -764,6 +788,8 @@ body:has(.v25-app) {
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
 }
 
 .v25-sum-rows {
@@ -794,7 +820,7 @@ body:has(.v25-app) {
 
 .v25-sum-fan-row {
   display: grid;
-  grid-template-columns: 48px 74px minmax(0, 1fr) 38px;
+  grid-template-columns: 52px 80px minmax(0, 1fr) 48px;
   gap: 10px;
   align-items: center;
   font-size: 13px;
@@ -802,6 +828,9 @@ body:has(.v25-app) {
 
 .v25-sum-fan-name {
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .v25-sum-fan-rpm {
@@ -813,6 +842,7 @@ body:has(.v25-app) {
 .v25-sum-fan-pct {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .v25-sum-disk-row {
@@ -844,6 +874,11 @@ body:has(.v25-app) {
   display: flex;
   justify-content: space-between;
   gap: 8px;
+}
+
+.v25-sum-disk-bot > span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .v25-sum-netgraph {

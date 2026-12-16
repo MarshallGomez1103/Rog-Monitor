@@ -4165,6 +4165,7 @@ function updateV25Thumbnails(stats) {
   mountV25Thumbnails();
   let initialTheme = document.documentElement.dataset.theme || 'neon';
   let demoMode = false;
+  let extremeMode = false;
   try {
     const params = new URLSearchParams(window.location.search || '');
     const qTheme = params.get('theme');
@@ -4174,6 +4175,7 @@ function updateV25Thumbnails(stats) {
       delete document.documentElement.dataset.mode;
     }
     demoMode = params.get('fixture') === 'v25-demo';
+    extremeMode = params.get('fixture') === 'v25-extreme';
   } catch (_) { /* ignore */ }
   v25Shell.onThemeChanged(initialTheme);
 
@@ -4186,8 +4188,10 @@ function updateV25Thumbnails(stats) {
         if (v25Shell) v25Shell.navigate(pageId);
       },
     });
-    if (demoMode) {
-      const fx = window.RogV25Summary.buildDemoFixture();
+    if (extremeMode || demoMode) {
+      const fx = extremeMode
+        ? window.RogV25Summary.buildExtremeFixture()
+        : window.RogV25Summary.buildDemoFixture();
       if (fx && Array.isArray(fx.snapshots) && fx.snapshots.length) {
         const lastSnap = fx.snapshots[fx.snapshots.length - 1];
         v25Shell.updateSnapshot(lastSnap);
