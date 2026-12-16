@@ -444,12 +444,14 @@ test('createShell() navigate() updates ARIA current, roving tabindex, live regio
   const shell = S.createShell({ document: doc, window: win, container, storage });
 
   const sumPage = doc.getElementById('page-sum');
+  const cpuPage = doc.getElementById('page-cpu');
   const credPage = doc.getElementById('page-cred');
   const legacyHost = doc.getElementById('legacy-workspace');
   const routeLive = doc.getElementById('v25-route-live');
 
   assert.equal(routeLive.getAttribute('aria-live'), 'polite');
   assert.equal(sumPage.hidden, false);
+  assert.equal(cpuPage.hidden, true);
   assert.equal(credPage.hidden, true);
   assert.equal(legacyHost.hidden, true);
 
@@ -457,9 +459,10 @@ test('createShell() navigate() updates ARIA current, roving tabindex, live regio
   assert.equal(shell.activePage, 'cpu');
   assert.equal(routeLive.textContent, 'CPU');
   assert.equal(sumPage.hidden, true);
+  assert.equal(cpuPage.hidden, false);
   assert.equal(credPage.hidden, true);
-  assert.equal(legacyHost.hidden, false);
-  assert.equal(legacyHost.getAttribute('data-v25-page'), 'cpu');
+  assert.equal(legacyHost.hidden, true);
+  assert.equal(legacyHost.getAttribute('data-v25-page'), null);
   assert.equal(win.location.search, '?page=cpu');
 
   const allItems = doc.querySelectorAll('.v25-it');
@@ -472,9 +475,19 @@ test('createShell() navigate() updates ARIA current, roving tabindex, live regio
   assert.equal(sumItem.classList.contains('on'), false);
   assert.equal(sumItem.getAttribute('tabindex'), '-1');
 
+  assert.equal(shell.navigate('procs'), 'procs');
+  assert.equal(shell.activePage, 'procs');
+  assert.equal(sumPage.hidden, true);
+  assert.equal(cpuPage.hidden, true);
+  assert.equal(credPage.hidden, true);
+  assert.equal(legacyHost.hidden, false);
+  assert.equal(legacyHost.getAttribute('data-v25-page'), 'procs');
+  assert.equal(win.location.search, '?page=procs');
+
   assert.equal(shell.navigate('cred'), 'cred');
   assert.equal(credPage.hidden, false);
   assert.equal(sumPage.hidden, true);
+  assert.equal(cpuPage.hidden, true);
   assert.equal(legacyHost.hidden, true);
   assert.equal(legacyHost.getAttribute('data-v25-page'), null);
   assert.equal(routeLive.textContent, 'Credits');
@@ -483,6 +496,7 @@ test('createShell() navigate() updates ARIA current, roving tabindex, live regio
   assert.equal(shell.navigate('does-not-exist'), 'sum');
   assert.equal(shell.activePage, 'sum');
   assert.equal(sumPage.hidden, false);
+  assert.equal(cpuPage.hidden, true);
   assert.equal(credPage.hidden, true);
   assert.equal(legacyHost.hidden, true);
   assert.equal(routeLive.textContent, 'Summary');

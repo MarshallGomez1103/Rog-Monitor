@@ -2067,6 +2067,9 @@ function update(stats) {
   if (typeof v25Summary !== 'undefined' && v25Summary) {
     v25Summary.update(stats);
   }
+  if (typeof v25PageCpu !== 'undefined' && v25PageCpu) {
+    v25PageCpu.update(stats);
+  }
   document.querySelectorAll('#gpu-seg button').forEach((b) => {
     setSegActive(b, b.dataset.gpu === gpu.mode);
     b.classList.toggle('busy', gpuBusy);
@@ -4054,6 +4057,7 @@ const v25ThumbSeries = {};
 const v25ThumbCtrls = {};
 let v25Shell = null;
 let v25Summary = null;
+let v25PageCpu = null;
 
 function mountV25Thumbnails() {
   if (!v25Shell || !window.RogV25Graph || !window.RogV25Shell) return;
@@ -4179,6 +4183,14 @@ function updateV25Thumbnails(stats) {
   } catch (_) { /* ignore */ }
   v25Shell.onThemeChanged(initialTheme);
 
+  const cpuHost = $('page-cpu');
+  if (cpuHost && window.RogV25PageCpu) {
+    v25PageCpu = window.RogV25PageCpu.createCpuPage({
+      container: cpuHost,
+      t,
+    });
+  }
+
   const sumHost = $('page-sum');
   if (sumHost && window.RogV25Summary) {
     v25Summary = window.RogV25Summary.createSummary({
@@ -4196,7 +4208,10 @@ function updateV25Thumbnails(stats) {
         const lastSnap = fx.snapshots[fx.snapshots.length - 1];
         v25Shell.updateSnapshot(lastSnap);
         if (lastSnap.ppd_profile) v25Shell.setProfile(lastSnap.ppd_profile, true);
-        for (const s of fx.snapshots) updateV25Thumbnails(s);
+        for (const s of fx.snapshots) {
+          updateV25Thumbnails(s);
+          if (v25PageCpu) v25PageCpu.update(s);
+        }
       }
     }
   }
@@ -4211,12 +4226,14 @@ function updateV25Thumbnails(stats) {
     window.i18n.onChange(() => {
       if (v25Shell) v25Shell.refreshLabels();
       if (v25Summary) v25Summary.refreshLabels();
+      if (v25PageCpu) v25PageCpu.refreshLabels();
       if (v25Credits) v25Credits.refresh(t);
     });
   }
   document.addEventListener('DOMContentLoaded', () => {
     if (v25Shell) v25Shell.refreshLabels();
     if (v25Summary) v25Summary.refreshLabels();
+    if (v25PageCpu) v25PageCpu.refreshLabels();
     if (v25Credits) v25Credits.refresh(t);
   });
 }());

@@ -108,6 +108,29 @@ def _plausible(epoch, now) -> bool:
     return isinstance(epoch, (int, float)) and _MIN_EPOCH <= epoch <= now + 86400
 
 
+def merge_boot_intervals(intervals: list[tuple[int, int]]) -> int:
+    """Merge overlapping/adjacent (start_epoch_s, end_epoch_s) spans and return unique seconds."""
+    clean = sorted(
+        (s, e)
+        for s, e in intervals
+        if isinstance(s, int) and isinstance(e, int)
+        and not isinstance(s, bool) and not isinstance(e, bool)
+        and s > 0 and e > s
+    )
+    if not clean:
+        return 0
+    total = 0
+    cur_s, cur_e = clean[0]
+    for s, e in clean[1:]:
+        if s <= cur_e:
+            if e > cur_e:
+                cur_e = e
+        else:
+            total += cur_e - cur_s
+            cur_s, cur_e = s, e
+    return total + (cur_e - cur_s)
+
+
 class ProvenanceReader:
     """Provenance fields with a TTL. Everything is injected for the tests (fake roots,
     tool runner, clocks, SMART cache reader)."""
@@ -314,6 +337,7 @@ class ProvenanceReader:
             return [field("boot_count", "age", None, "count", source, CONF_NONE, "journal_no_access")]
         text = self.runner(["journalctl", "--list-boots", "--no-pager", "-q", "-o", "json"], 15)
         count = first = None
+        total_s = 0
         if text and text.lstrip().startswith("["):
             try:
                 boots = json.loads(text)
@@ -322,8 +346,17 @@ class ProvenanceReader:
             if isinstance(boots, list):
                 count = len(boots)
                 stamps = [b.get("first_entry") for b in boots if isinstance(b, dict)]
-                stamps = [s for s in stamps if isinstance(s, int) and s > 0]
+                stamps = [s for s in stamps if isinstance(s, int) and not isinstance(s, bool) and s > 0]
                 first = min(stamps) // 1_000_000 if stamps else None
+                intervals = [
+                    (b["first_entry"] // 1_000_000, b["last_entry"] // 1_000_000)
+                    for b in boots
+                    if isinstance(b, dict)
+                    and isinstance(b.get("first_entry"), int) and not isinstance(b.get("first_entry"), bool)
+                    and isinstance(b.get("last_entry"), int) and not isinstance(b.get("last_entry"), bool)
+                    and b["first_entry"] > 0 and b["last_entry"] > 0
+                ]
+                total_s = merge_boot_intervals(intervals)
         else:
             # systemd without JSON output for --list-boots: ignores it (text) or fails (retry).
             # One line per boot: index + 32-hex boot ID.
@@ -336,6 +369,9 @@ class ProvenanceReader:
         if first and _plausible(first, self.wall()):
             out.append(field("first_boot_logged", "age", first, "date", source, CONF_KERNEL,
                              "journal_retained"))
+        if total_s > 0:
+            out.append(field("system_boot_hours", "usage", round(total_s / 3600, 1), "hours",
+                             source, CONF_KERNEL, "journal_retained_includes_sleep"))
         return out
 
 

@@ -113,6 +113,29 @@ WORDS = {
 }
 
 LABELS = {key: dict(zip(LANGS, values)) for key, values in WORDS.items()}
+EXTRA_LABELS = {
+    "prov.f.system_boot_hours": [
+        "Horas encendido del sistema (diario)",
+        "System power-on hours (journal)",
+        "Heures sous tension système (journal)",
+        "Ore di accensione sistema (journal)",
+        "Horas ligado do sistema (diário)",
+        "系统通电时长（日志）",
+        "システム通電時間（ジャーナル）",
+        "시스템 전원 켜짐 시간(저널)",
+    ],
+    "prov.note.journal_retained_includes_sleep": [
+        "Suma arranques aún en el diario; incluye tiempo en suspensión.",
+        "Sums boots still in the journal; includes suspend/sleep time.",
+        "Additionne les démarrages encore dans le journal ; inclut la veille.",
+        "Somma gli avvii ancora nel journal; include la sospensione.",
+        "Soma os arranques ainda no diário; inclui tempo em suspensão.",
+        "累计仍在日志中的启动时段；包含休眠时间。",
+        "ジャーナルに残る起動時間を合算（スリープ時間を含む）。",
+        "저널에 남은 부팅 시간을 합산하며 절전 시간을 포함합니다.",
+    ],
+}
+LABELS.update({key: dict(zip(LANGS, values)) for key, values in EXTRA_LABELS.items()})
 
 FIELD_ORDER_GROUPS = ("machine", "age", "usage", "battery")
 

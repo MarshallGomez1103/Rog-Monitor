@@ -406,6 +406,14 @@
     const last = n - 1;
     const snapshots = [0, 1, 2, 3, 4].map((step) => {
       const idx = last - (4 - step);
+      const coreGrid = Array.from({ length: 20 }, (_, cIdx) => ({
+        cpu: cIdx,
+        usage: Math.round(Math.max(2, Math.min(96, 12 + ((cIdx * 7 + step * 5) % 28)))),
+        usage_ok: true,
+        ghz: Math.round((cIdx < 12 ? 2.4 + (cIdx % 3) * 0.45 : 1.9 + (cIdx % 4) * 0.25) * 100) / 100,
+        temp: Math.round(64 + (cIdx % 6) * 2),
+        core_id: cIdx < 12 ? Math.floor(cIdx / 2) : cIdx - 6,
+      }));
       return {
         schema: 1,
         ts: 1760000000 + step,
@@ -416,12 +424,41 @@
           max: Math.round((cpuTemp[idx] - 2) * 10) / 10,
           usage: cpuUsage[idx],
           freq_ghz: 2.34 + step * 0.05,
+          driver: 'intel_pstate',
+          governor: 'powersave',
           epp: 'performance',
+          throttle_count: 0,
+          throttle_ms: 0,
+          tjmax: 100,
+          core_grid: coreGrid,
+          info: {
+            sockets: 1,
+            physical_cores: 14,
+            logical_cpus: 20,
+            performance_cores: 6,
+            efficiency_cores: 8,
+            base_ghz: 2.6,
+            max_ghz: 4.9,
+            cache_totals_kib: { l1d: 512, l1i: 768, l2: 20480, l3: 24576 },
+            virtualization: { supported: true, firmware_enabled: null, nested: true },
+          },
         },
         cpu_watts: cpuPower[idx],
         rapl_available: true,
         ppd_profile: 'performance',
         asus_profile: 'performance',
+        power_control: {
+          controls: {
+            pl1: { value: 35 },
+            pl2: { value: 45 },
+            nv_temp_target: { value: 75 },
+          },
+        },
+        provenance: {
+          fields: [
+            { id: 'system_boot_hours', group: 'usage', value: 1312, kind: 'hours', source: 'journalctl --list-boots', confidence: 'kernel', note: 'journal_retained_includes_sleep' },
+          ],
+        },
         gpu: {
           mode: 'Hybrid',
           active: {
@@ -454,6 +491,11 @@
           swap_used_gb: 0.0,
           swap_total_gb: 8.0,
           zram_active: true,
+          uptime_s: 9000 + step,
+          load: [5.61, 4.73, 3.57],
+          processes: 412,
+          threads: 2318,
+          fds: 18904,
           net_iface: 'Wi-Fi',
           rx_mbps: 4.8,
           tx_mbps: 0.22,
@@ -505,12 +547,48 @@
         max: 105,
         usage: 100,
         freq_ghz: 5.80,
+        driver: 'intel_pstate',
+        governor: 'powersave',
         epp: 'performance',
+        throttle_count: 1420,
+        throttle_ms: 98500,
+        tjmax: 105,
+        core_grid: Array.from({ length: 32 }, (_, cIdx) => ({
+          cpu: cIdx,
+          usage: 100,
+          usage_ok: true,
+          ghz: 5.80,
+          temp: 105,
+          core_id: cIdx < 16 ? Math.floor(cIdx / 2) : cIdx - 8,
+        })),
+        info: {
+          sockets: 1,
+          physical_cores: 24,
+          logical_cpus: 32,
+          performance_cores: 8,
+          efficiency_cores: 16,
+          base_ghz: 2.2,
+          max_ghz: 5.8,
+          cache_totals_kib: { l1d: 1024, l1i: 1536, l2: 32768, l3: 36864 },
+          virtualization: { supported: true, firmware_enabled: null, nested: true },
+        },
       },
       cpu_watts: 175.0,
       rapl_available: true,
       ppd_profile: 'performance',
       asus_profile: 'performance',
+      power_control: {
+        controls: {
+          pl1: { value: 140 },
+          pl2: { value: 175 },
+          nv_temp_target: { value: 95 },
+        },
+      },
+      provenance: {
+        fields: [
+          { id: 'system_boot_hours', group: 'usage', value: 12450, kind: 'hours', source: 'journalctl --list-boots', confidence: 'kernel', note: 'journal_retained_includes_sleep' },
+        ],
+      },
       gpu: {
         mode: 'Hybrid',
         active: {
@@ -543,6 +621,11 @@
         swap_used_gb: 16.0,
         swap_total_gb: 16.0,
         zram_active: true,
+        uptime_s: 900000 + step,
+        load: [32.45, 28.12, 24.09],
+        processes: 9999,
+        threads: 99999,
+        fds: 999999,
         net_iface: 'enp4s0',
         rx_mbps: 999.9,
         tx_mbps: 999.9,

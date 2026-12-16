@@ -251,6 +251,50 @@ class Reader(unittest.TestCase):
         fake.journal, fake.journal_text = "[not json", None
         _, by = self.fields(fake)
         self.assertEqual(by[("boot_count", None)]["confidence"], "not_exposed")
+        self.assertNotIn(("system_boot_hours", None), by)
+
+    def test_journal_system_boot_hours_clamps_overlaps_and_omits_text_only(self):
+        fake = asus_tree(self.base)
+        _, by_unreadable = self.fields(fake)
+        self.assertNotIn(("system_boot_hours", None), by_unreadable)
+
+        write(fake.root, "var/log/journal/abc/system.journal", "")
+        t0 = int(NOW - 10 * 86400)
+        # Two 1h+ boots overlapping by 45 min (2700 s): [t0, t0+3600] and [t0+900, t0+5400] -> 5400 s (1.5 h)
+        fake.journal = json.dumps([
+            {"index": -1, "first_entry": t0 * 1_000_000, "last_entry": (t0 + 3600) * 1_000_000},
+            {"index": 0, "first_entry": (t0 + 900) * 1_000_000, "last_entry": (t0 + 5400) * 1_000_000},
+        ])
+        data, by = self.fields(fake)
+        sbh = by[("system_boot_hours", None)]
+        self.assertEqual(sbh["group"], "usage")
+        self.assertEqual(sbh["value"], 1.5)
+        self.assertEqual(sbh["kind"], "hours")
+        self.assertEqual(sbh["source"], "journalctl --list-boots")
+        self.assertEqual(sbh["confidence"], "kernel")
+        self.assertEqual(sbh["note"], "journal_retained_includes_sleep")
+        for fid in ("cpu_hours", "gpu_hours"):
+            self.assertEqual((by[(fid, None)]["value"], by[(fid, None)]["confidence"], by[(fid, None)]["note"]),
+                             (None, "not_exposed", "no_interface"))
+        for lang in LANGS:
+            rendered = provenance_view.rows({"provenance": data}, Translator(lang))
+            row = next(r for r in rendered if r[0] == "system_boot_hours")
+            self.assertNotIn("prov.", row[1] + row[2], lang)
+            self.assertNotIn("None", row[1] + row[2], lang)
+
+        # Text-only journalctl omits system_boot_hours cleanly
+        fake.journal = (" -1 0123456789abcdef0123456789abcdef Mon 2025-01-01 Mon\n"
+                        "  0 fedcba9876543210fedcba9876543210 Tue 2025-01-02 Tue\n")
+        _, by_text = self.fields(fake)
+        self.assertNotIn(("system_boot_hours", None), by_text)
+
+        # Valid JSON boots with zero-length span emit boot_count without system_boot_hours
+        fake.journal = json.dumps([
+            {"index": 0, "first_entry": t0 * 1_000_000, "last_entry": t0 * 1_000_000},
+        ])
+        _, by_zero = self.fields(fake)
+        self.assertEqual(by_zero[("boot_count", None)]["value"], 1)
+        self.assertNotIn(("system_boot_hours", None), by_zero)
 
     def test_journal_runs_in_background_and_is_hidden_until_ready(self):
         fake = asus_tree(self.base)
@@ -260,6 +304,20 @@ class Reader(unittest.TestCase):
         r._journal._started = True
         ids = [f["id"] for f in r.read()["fields"]]
         self.assertNotIn("boot_count", ids)
+
+
+class BootIntervals(unittest.TestCase):
+    def test_merge_boot_intervals_cases(self):
+        merge = provenance.merge_boot_intervals
+        self.assertEqual(merge([]), 0)
+        self.assertEqual(merge([(1000, 4600)]), 3600)
+        self.assertEqual(merge([(1000, 2000), (3000, 4500)]), 2500)
+        self.assertEqual(merge([(3000, 4500), (1000, 2000)]), 2500)
+        self.assertEqual(merge([(1000, 2000), (2000, 3500)]), 2500)
+        # 45-min (2700 s) clock-jump overlap: [1000, 4600] + [1900, 5500] = [1000, 5500]
+        self.assertEqual(merge([(1000, 4600), (1900, 5500)]), 4500)
+        self.assertEqual(merge([(1000, 6000), (2000, 4000)]), 5000)
+        self.assertEqual(merge([(0, 100), (-10, 50), (500, 500), (600, 500), (True, 100), (1.5, 200), ("100", 200), (None, 100)]), 0)
 
 
 class LogParsing(unittest.TestCase):
