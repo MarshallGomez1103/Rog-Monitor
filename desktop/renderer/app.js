@@ -2070,6 +2070,15 @@ function update(stats) {
   if (typeof v25PageCpu !== 'undefined' && v25PageCpu) {
     v25PageCpu.update(stats);
   }
+  if (typeof v25PageMem !== 'undefined' && v25PageMem) {
+    v25PageMem.update(stats);
+  }
+  if (typeof v25PageGpu0 !== 'undefined' && v25PageGpu0) {
+    v25PageGpu0.update(stats);
+  }
+  if (typeof v25PageGpu1 !== 'undefined' && v25PageGpu1) {
+    v25PageGpu1.update(stats);
+  }
   document.querySelectorAll('#gpu-seg button').forEach((b) => {
     setSegActive(b, b.dataset.gpu === gpu.mode);
     b.classList.toggle('busy', gpuBusy);
@@ -4058,6 +4067,9 @@ const v25ThumbCtrls = {};
 let v25Shell = null;
 let v25Summary = null;
 let v25PageCpu = null;
+let v25PageMem = null;
+let v25PageGpu0 = null;
+let v25PageGpu1 = null;
 
 function mountV25Thumbnails() {
   if (!v25Shell || !window.RogV25Graph || !window.RogV25Shell) return;
@@ -4190,6 +4202,29 @@ function updateV25Thumbnails(stats) {
       t,
     });
   }
+  const memHost = $('page-mem');
+  if (memHost && window.RogV25PageMem) {
+    v25PageMem = window.RogV25PageMem.createMemPage({
+      container: memHost,
+      t,
+    });
+  }
+  const g0Host = $('page-g0');
+  if (g0Host && window.RogV25PageGpu) {
+    v25PageGpu0 = window.RogV25PageGpu.createGpuPage({
+      index: 0,
+      container: g0Host,
+      t,
+    });
+  }
+  const g1Host = $('page-g1');
+  if (g1Host && window.RogV25PageGpu) {
+    v25PageGpu1 = window.RogV25PageGpu.createGpuPage({
+      index: 1,
+      container: g1Host,
+      t,
+    });
+  }
 
   const sumHost = $('page-sum');
   if (sumHost && window.RogV25Summary) {
@@ -4211,6 +4246,9 @@ function updateV25Thumbnails(stats) {
         for (const s of fx.snapshots) {
           updateV25Thumbnails(s);
           if (v25PageCpu) v25PageCpu.update(s);
+          if (v25PageMem) v25PageMem.update(s);
+          if (v25PageGpu0) v25PageGpu0.update(s);
+          if (v25PageGpu1) v25PageGpu1.update(s);
         }
       }
     }
@@ -4227,6 +4265,9 @@ function updateV25Thumbnails(stats) {
       if (v25Shell) v25Shell.refreshLabels();
       if (v25Summary) v25Summary.refreshLabels();
       if (v25PageCpu) v25PageCpu.refreshLabels();
+      if (v25PageMem) v25PageMem.refreshLabels();
+      if (v25PageGpu0) v25PageGpu0.refreshLabels();
+      if (v25PageGpu1) v25PageGpu1.refreshLabels();
       if (v25Credits) v25Credits.refresh(t);
     });
   }
@@ -4234,6 +4275,9 @@ function updateV25Thumbnails(stats) {
     if (v25Shell) v25Shell.refreshLabels();
     if (v25Summary) v25Summary.refreshLabels();
     if (v25PageCpu) v25PageCpu.refreshLabels();
+    if (v25PageMem) v25PageMem.refreshLabels();
+    if (v25PageGpu0) v25PageGpu0.refreshLabels();
+    if (v25PageGpu1) v25PageGpu1.refreshLabels();
     if (v25Credits) v25Credits.refresh(t);
   });
 }());

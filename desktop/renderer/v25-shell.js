@@ -508,6 +508,9 @@
       + '<div id="v25-view-wrap" class="v25-view-wrap">'
       + '<section id="page-sum" data-v25-page-view="sum"></section>'
       + '<section id="page-cpu" data-v25-page-view="cpu" hidden></section>'
+      + '<section id="page-mem" data-v25-page-view="mem" hidden></section>'
+      + '<section id="page-g0" data-v25-page-view="g0" hidden></section>'
+      + '<section id="page-g1" data-v25-page-view="g1" hidden></section>'
       + '<section id="page-cred" data-v25-page-view="cred" hidden></section>'
       + '<div id="legacy-workspace" hidden></div>'
       + '</div></main></div></div>';
@@ -520,7 +523,7 @@
     const win = opts.window || (typeof window !== 'undefined' ? window : null);
     const storage = opts.storage !== undefined ? opts.storage : (win && win.localStorage) || null;
     const translateFn = opts.t || (win && (win.t || (win.RogI18n && win.RogI18n.t))) || null;
-    const v25PageSet = new Set(Array.isArray(opts.v25Pages) && opts.v25Pages.length ? opts.v25Pages : ['sum', 'cpu', 'cred']);
+    const v25PageSet = new Set(Array.isArray(opts.v25Pages) && opts.v25Pages.length ? opts.v25Pages : ['sum', 'cpu', 'mem', 'g0', 'g1', 'cred']);
 
     let snapshot = opts.snapshot || null;
     let currentTheme = opts.theme || (doc && doc.documentElement && getAttr(doc.documentElement, 'data-theme')) || 'neon';
