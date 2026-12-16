@@ -54,6 +54,42 @@ class Parse(unittest.TestCase):
         self.assertFalse(c["ok"])
         self.assertEqual(c["err"], "sin permiso")
 
+    def test_additive_wear_and_shutdown_fields(self):
+        old = sysinfo.smart_cached(GOOD, NOW)
+        self.assertIsNone(old["unsafe_shutdowns"])
+        self.assertIsNone(old["data_units_written"])
+        self.assertIsNone(old["data_written_tb"])
+
+        nvme = sysinfo.smart_cached({
+            **GOOD,
+            "unsafe_shutdowns": 14,
+            "data_units_written": 74_609_375,
+            "data_written_tb": 38.2,
+        }, NOW)
+        self.assertEqual(nvme["unsafe_shutdowns"], 14)
+        self.assertEqual(nvme["data_units_written"], 74_609_375)
+        self.assertEqual(nvme["data_written_tb"], 38.2)
+
+        ata = sysinfo.smart_cached({
+            **GOOD,
+            "unsafe_shutdowns": 0,
+            "data_units_written": None,
+            "data_written_tb": 12.0,
+        }, NOW)
+        self.assertEqual(ata["unsafe_shutdowns"], 0)
+        self.assertIsNone(ata["data_units_written"])
+        self.assertEqual(ata["data_written_tb"], 12.0)
+
+        garbage = sysinfo.smart_cached({
+            "ts_epoch": NOW,
+            "unsafe_shutdowns": True,
+            "data_units_written": "many",
+            "data_written_tb": False,
+        }, NOW)
+        self.assertIsNone(garbage["unsafe_shutdowns"])
+        self.assertIsNone(garbage["data_units_written"])
+        self.assertIsNone(garbage["data_written_tb"])
+
 
 class FileAndInfo(unittest.TestCase):
     def setUp(self):

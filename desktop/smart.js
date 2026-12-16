@@ -92,6 +92,11 @@ function buildEntry(json, nowMs = Date.now()) {
   });
   const hours = num(nvme.power_on_hours) ?? num((json.power_on_time || {}).hours) ?? num(ata.Power_On_Hours);
   const cycles = num(nvme.power_cycles) ?? num(json.power_cycle_count) ?? num(ata.Power_Cycle_Count);
+  const dataUnits = num(nvme.data_units_written);
+  const ataLbas = num(ata.Total_LBAs_Written);
+  const rawTb = dataUnits != null && dataUnits >= 0
+    ? (dataUnits * 512000) / 1e12
+    : (ataLbas != null && ataLbas >= 0 ? (ataLbas * 512) / 1e12 : null);
   return {
     ts_epoch: Math.floor(nowMs / 1000),
     ok: true,
@@ -111,6 +116,10 @@ function buildEntry(json, nowMs = Date.now()) {
     reallocated: num(ata.Reallocated_Sector_Ct),
     pending_sectors: num(ata.Current_Pending_Sector),
     uncorrectable: num(ata.Offline_Uncorrectable) ?? num(ata.Reported_Uncorrect),
+    // Additive (v25): wear / power-loss counters for Disk detail pages.
+    unsafe_shutdowns: num(nvme.unsafe_shutdowns) ?? num(ata.Unsafe_Shutdown_Count) ?? num(ata['Power-Off_Retract_Count']),
+    data_units_written: dataUnits,
+    data_written_tb: rawTb != null ? Math.round(rawTb * 100) / 100 : null,
   };
 }
 

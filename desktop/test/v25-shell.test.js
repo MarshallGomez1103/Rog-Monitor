@@ -737,3 +737,77 @@ test('createShell() supports silent setProfile and refreshLabels()', () => {
   assert.equal(doc.getElementById('v25-more-menu').children[0].textContent, 'Créditos');
   shell.destroy();
 });
+
+test('visiblePages(), extractThumbValues(), and buildSidebarModel() dynamically add d2+ and vpn-* pages', () => {
+  assert.equal(S.V25_PAGES.length, 26);
+  const snap = {
+    sys: {
+      disks: [
+        { block_dev: 'nvme0n1', busy_pct: 5, temp: 38 },
+        { block_dev: 'nvme1n1', busy_pct: 12, temp: 42 },
+        { block_dev: 'sda', model: 'Crucial MX500', busy_pct: 48, temp: 35 },
+      ],
+      net_ifaces: [
+        { iface: 'wlan0', kind: 'wifi', vpn_kind: null, link_up: true, rx_kbs: 250, tx_kbs: 50 },
+        { iface: 'enp4s0', kind: 'ethernet', vpn_kind: null, link_up: false, rx_kbs: 0, tx_kbs: 0 },
+        { iface: 'tailscale0', kind: 'vpn', vpn_kind: 'tailscale', link_up: true, rx_kbs: 12.5, tx_kbs: 12.5 },
+        { iface: 'wg0', kind: 'vpn', vpn_kind: 'wireguard', link_up: true, rx_kbs: 125, tx_kbs: 25 },
+        { iface: 'tun0', kind: 'vpn', vpn_kind: 'openvpn', link_up: true, rx_kbs: 62.5, tx_kbs: 25 },
+      ],
+    },
+  };
+  const ids = S.visiblePages(snap).map((p) => p.id);
+  assert.ok(ids.includes('d2'));
+  assert.ok(ids.includes('vpn-tun0'));
+  const thumbs = S.extractThumbValues(snap);
+  assert.equal(thumbs.d2, 48);
+  assert.ok(typeof thumbs['vpn-tun0'] === 'number' && thumbs['vpn-tun0'] > 0);
+  const groups = S.buildSidebarModel(snap, 'vpn-tun0');
+  const netItems = groups.find((g) => g.id === 'network').items;
+  const tunItem = netItems.find((i) => i.id === 'vpn-tun0');
+  assert.ok(tunItem);
+  assert.equal(tunItem.title, 'tun0');
+  assert.equal(tunItem.subtitle, 'OpenVPN');
+  assert.equal(tunItem.value, '↓ 500 kb/s');
+});
+
+
+test('extractDisks prioritizes disks order over disk_io (merging IO metrics by dev) and formats extra VPN subtitles', () => {
+  const mixedSnap = {
+    sys: {
+      disks: [
+        { dev: 'nvme1n1', mount: '/mnt/games', total_gb: 2000, percent: 60, temp: 44 },
+        { dev: 'nvme0n1', mount: '/', total_gb: 500, percent: 40, temp: 39 },
+      ],
+      disk_io: [
+        { dev: 'nvme0n1', busy_pct: 11, temp: 39 },
+        { dev: 'nvme1n1', busy_pct: 73, temp: 44 },
+        { dev: 'sda', busy_pct: 5, temp: 33 },
+      ],
+      net_ifaces: [
+        { iface: 'wg0', kind: 'vpn', vpn_kind: 'wireguard', link_up: true, rx_kbs: 0, tx_kbs: 0 },
+        { iface: 'wg1', kind: 'vpn', vpn_kind: 'wireguard', link_up: true, rx_kbs: 125, tx_kbs: 0 },
+        { iface: 'nord0', kind: 'vpn', vpn_kind: null, link_up: true, rx_kbs: 0, tx_kbs: 0 },
+      ],
+    },
+  };
+
+  const ids = S.visiblePages(mixedSnap).map((p) => p.id);
+  assert.ok(ids.includes('d0'));
+  assert.ok(ids.includes('d1'));
+  assert.ok(!ids.includes('d2'), 'unmounted disk_io sda must not produce mismatched d2');
+
+  const thumbs = S.extractThumbValues(mixedSnap);
+  assert.equal(thumbs.d0, 73);
+  assert.equal(thumbs.d1, 11);
+
+  const esDoc = { documentElement: { lang: 'es' } };
+  const groups = S.buildSidebarModel(mixedSnap, 'd0', null, esDoc);
+  const perf = groups.find((g) => g.id === 'performance').items;
+  assert.equal(perf.find((i) => i.id === 'd0').title, 'nvme1n1');
+  assert.equal(perf.find((i) => i.id === 'd1').title, 'nvme0n1');
+
+  const net = groups.find((g) => g.id === 'network').items;
+  assert.equal(net.find((i) => i.id === 'vpn-wg1').subtitle, 'WireGuard');
+  assert.equal(net.find((i) => i.id === 'vpn-nord0').subtitle, 'Túnel VPN');
+});

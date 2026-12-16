@@ -2060,9 +2060,11 @@ function update(stats) {
   document.querySelectorAll('#profile-seg button').forEach((b) =>
     setSegActive(b, b.dataset.profile === shownProfile));
   if (typeof v25Shell !== 'undefined' && v25Shell) {
+    v25LastSnapshot = stats;
     v25Shell.setProfile(shownProfile, true);
     v25Shell.updateSnapshot(stats);
     updateV25Thumbnails(stats);
+    syncV25DynamicPages(stats);
   }
   if (typeof v25Summary !== 'undefined' && v25Summary) {
     v25Summary.update(stats);
@@ -2079,6 +2081,8 @@ function update(stats) {
   if (typeof v25PageGpu1 !== 'undefined' && v25PageGpu1) {
     v25PageGpu1.update(stats);
   }
+  for (const p of v25DiskPages.values()) p.update(stats);
+  for (const p of v25NetPages.values()) p.update(stats);
   document.querySelectorAll('#gpu-seg button').forEach((b) => {
     setSegActive(b, b.dataset.gpu === gpu.mode);
     b.classList.toggle('busy', gpuBusy);
@@ -4064,6 +4068,9 @@ $('gpu-block').addEventListener('keydown', (event) => {
 /* ---------- v25 shell & live sidebar thumbnails ---------- */
 const v25ThumbSeries = {};
 const v25ThumbCtrls = {};
+const v25DiskPages = new Map();
+const v25NetPages = new Map();
+let v25LastSnapshot = null;
 let v25Shell = null;
 let v25Summary = null;
 let v25PageCpu = null;
@@ -4073,7 +4080,16 @@ let v25PageGpu1 = null;
 
 function mountV25Thumbnails() {
   if (!v25Shell || !window.RogV25Graph || !window.RogV25Shell) return;
-  for (const page of window.RogV25Shell.V25_PAGES) {
+  const pages = window.RogV25Shell.visiblePages(v25LastSnapshot);
+  const activeIds = new Set(pages.filter((p) => p.resource).map((p) => p.id));
+  for (const [id, ctrl] of Object.entries(v25ThumbCtrls)) {
+    if (!activeIds.has(id)) {
+      ctrl.destroy();
+      delete v25ThumbCtrls[id];
+      delete v25ThumbSeries[id];
+    }
+  }
+  for (const page of pages) {
     if (!page.resource) continue;
     const slot = v25Shell.getThumbSlot(page.id);
     if (!slot) {
@@ -4091,6 +4107,59 @@ function mountV25Thumbnails() {
     });
     v25ThumbCtrls[page.id] = ctrl;
     ctrl.update(v25ThumbSeries[page.id].slice(40));
+  }
+}
+
+function syncV25DynamicPages(snapshot) {
+  if (!v25Shell || !window.RogV25Shell) return;
+  const pages = window.RogV25Shell.visiblePages(snapshot);
+  const activeDiskIds = new Set();
+  const activeNetIds = new Set();
+
+  for (const page of pages) {
+    const diskMatch = /^d(\d+)$/.exec(page.id);
+    if (diskMatch) {
+      activeDiskIds.add(page.id);
+      if (!v25DiskPages.has(page.id) && window.RogV25PageDisk) {
+        const host = v25Shell.ensurePageHost(page.id) || $(`page-${page.id}`);
+        if (host) {
+          v25DiskPages.set(page.id, window.RogV25PageDisk.createDiskPage({
+            index: Number(diskMatch[1]),
+            container: host,
+            t,
+          }));
+        }
+      }
+      continue;
+    }
+    if (page.id === 'wifi' || page.id === 'eth' || page.id === 'ts' || page.id === 'wg' || page.id.startsWith('vpn-')) {
+      activeNetIds.add(page.id);
+      if (!v25NetPages.has(page.id) && window.RogV25PageNet) {
+        const host = v25Shell.ensurePageHost(page.id) || $(`page-${page.id}`);
+        if (host) {
+          v25NetPages.set(page.id, window.RogV25PageNet.createNetPage({
+            pageId: page.id,
+            iface: page.iface,
+            vpnKind: page.vpnKind,
+            container: host,
+            t,
+          }));
+        }
+      }
+    }
+  }
+
+  for (const [id, ctrl] of v25DiskPages.entries()) {
+    if (!activeDiskIds.has(id)) {
+      ctrl.destroy();
+      v25DiskPages.delete(id);
+    }
+  }
+  for (const [id, ctrl] of v25NetPages.entries()) {
+    if (!activeNetIds.has(id)) {
+      ctrl.destroy();
+      v25NetPages.delete(id);
+    }
   }
 }
 
@@ -4225,6 +4294,7 @@ function updateV25Thumbnails(stats) {
       t,
     });
   }
+  syncV25DynamicPages(null);
 
   const sumHost = $('page-sum');
   if (sumHost && window.RogV25Summary) {
@@ -4241,7 +4311,9 @@ function updateV25Thumbnails(stats) {
         : window.RogV25Summary.buildDemoFixture();
       if (fx && Array.isArray(fx.snapshots) && fx.snapshots.length) {
         const lastSnap = fx.snapshots[fx.snapshots.length - 1];
+        v25LastSnapshot = lastSnap;
         v25Shell.updateSnapshot(lastSnap);
+        syncV25DynamicPages(lastSnap);
         if (lastSnap.ppd_profile) v25Shell.setProfile(lastSnap.ppd_profile, true);
         for (const s of fx.snapshots) {
           updateV25Thumbnails(s);
@@ -4249,6 +4321,8 @@ function updateV25Thumbnails(stats) {
           if (v25PageMem) v25PageMem.update(s);
           if (v25PageGpu0) v25PageGpu0.update(s);
           if (v25PageGpu1) v25PageGpu1.update(s);
+          for (const p of v25DiskPages.values()) p.update(s);
+          for (const p of v25NetPages.values()) p.update(s);
         }
       }
     }
@@ -4268,6 +4342,8 @@ function updateV25Thumbnails(stats) {
       if (v25PageMem) v25PageMem.refreshLabels();
       if (v25PageGpu0) v25PageGpu0.refreshLabels();
       if (v25PageGpu1) v25PageGpu1.refreshLabels();
+      for (const p of v25DiskPages.values()) p.refreshLabels();
+      for (const p of v25NetPages.values()) p.refreshLabels();
       if (v25Credits) v25Credits.refresh(t);
     });
   }
@@ -4278,6 +4354,8 @@ function updateV25Thumbnails(stats) {
     if (v25PageMem) v25PageMem.refreshLabels();
     if (v25PageGpu0) v25PageGpu0.refreshLabels();
     if (v25PageGpu1) v25PageGpu1.refreshLabels();
+    for (const p of v25DiskPages.values()) p.refreshLabels();
+    for (const p of v25NetPages.values()) p.refreshLabels();
     if (v25Credits) v25Credits.refresh(t);
   });
 }());

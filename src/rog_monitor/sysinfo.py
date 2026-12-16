@@ -290,6 +290,10 @@ def smart_cached(entry, now: float | None = None) -> dict | None:
         "reallocated": _num_or_none(entry.get("reallocated")),
         "pending_sectors": _num_or_none(entry.get("pending_sectors")),
         "uncorrectable": _num_or_none(entry.get("uncorrectable")),
+        # Additive (v25): wear and unsafe-shutdown counters; None on older caches
+        "unsafe_shutdowns": _num_or_none(entry.get("unsafe_shutdowns")),
+        "data_units_written": _num_or_none(entry.get("data_units_written")),
+        "data_written_tb": _num_or_none(entry.get("data_written_tb")),
         "self_test": normalize_self_test(entry.get("self_test"),
                                          _num_or_none(entry.get("power_on_hours"))),
     }
@@ -342,6 +346,236 @@ def _nvme_hwmon_controllers(dev) -> list[str]:
         return [name]
 
 
+_VPN_WIREGUARD_PREFIXES = ("wg", "nordlynx", "mullvad")
+_VPN_TUN_PREFIXES = ("tun", "tap")
+_VPN_OTHER_PREFIXES = ("ppp",)
+_ETH_PREFIXES = ("eth", "en")
+
+
+def _read_sysfs_str(path: str) -> str | None:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            value = fh.read().strip()
+        return value or None
+    except OSError:
+        return None
+
+
+def _read_sysfs_int(path: str) -> int | None:
+    raw = _read_sysfs_str(path)
+    if raw is None:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+def _proc_net_dev_map(path: str = "/proc/net/dev") -> dict[str, tuple[int, int]] | None:
+    """Return {iface: (rx_bytes, tx_bytes)} excluding `lo`, or None when unreadable."""
+    out: dict[str, tuple[int, int]] = {}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = fh.readlines()[2:]
+    except OSError:
+        return None
+    for line in lines:
+        iface, sep, data = line.partition(":")
+        name = iface.strip()
+        if not sep or not name or name == "lo":
+            continue
+        fields = data.split()
+        if len(fields) < 9:
+            continue
+        try:
+            out[name] = (int(fields[0]), int(fields[8]))
+        except ValueError:
+            continue
+    return out
+
+
+def _proc_net_wireless(path: str = "/proc/net/wireless") -> dict[str, int | float]:
+    """Return {iface: signal_dbm} parsed from /proc/net/wireless, or {} when absent."""
+    out: dict[str, int | float] = {}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = fh.readlines()[2:]
+    except OSError:
+        return out
+    for line in lines:
+        iface, sep, data = line.partition(":")
+        name = iface.strip()
+        if not sep or not name:
+            continue
+        fields = data.split()
+        if len(fields) < 3:
+            continue
+        raw = fields[2].rstrip(".")
+        try:
+            val = float(raw)
+        except ValueError:
+            continue
+        if -120.0 <= val < 0.0:
+            out[name] = int(val) if val.is_integer() else round(val, 1)
+    return out
+
+
+def _uevent_value(path: str, key: str) -> str | None:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                k, sep, v = line.strip().partition("=")
+                if sep and k == key:
+                    return v.strip() or None
+    except OSError:
+        pass
+    return None
+
+
+def _net_driver(iface_dir: str) -> str | None:
+    drv = os.path.join(iface_dir, "device", "driver")
+    if os.path.islink(drv) or os.path.exists(drv):
+        name = os.path.basename(os.path.realpath(drv))
+        return name or None
+    return _uevent_value(os.path.join(iface_dir, "device", "uevent"), "DRIVER")
+
+
+def _classify_net_iface(
+    iface: str, iface_dir: str, is_wireless: bool, devtype: str | None
+) -> tuple[str, str | None]:
+    if (
+        is_wireless
+        or os.path.isdir(os.path.join(iface_dir, "wireless"))
+        or os.path.isdir(os.path.join(iface_dir, "phy80211"))
+        or devtype == "wlan"
+    ):
+        return "wifi", None
+    has_tun = os.path.exists(os.path.join(iface_dir, "tun_flags"))
+    if iface.startswith("tailscale"):
+        return "vpn", "tailscale"
+    if iface.startswith(_VPN_WIREGUARD_PREFIXES) or devtype == "wireguard":
+        return "vpn", "wireguard"
+    if iface.startswith(_VPN_TUN_PREFIXES) or has_tun:
+        return "vpn", "openvpn"
+    if iface.startswith(_VPN_OTHER_PREFIXES):
+        return "vpn", None
+    if os.path.exists(os.path.join(iface_dir, "device")) or iface.startswith(_ETH_PREFIXES):
+        return "ethernet", None
+    return "other", None
+
+
+def _net_link_up(iface_dir: str, operstate: str | None) -> bool | None:
+    if operstate in ("down", "notpresent", "lowerlayerdown"):
+        return False
+    carrier = _read_sysfs_str(os.path.join(iface_dir, "carrier"))
+    if carrier == "1":
+        return True
+    if carrier == "0":
+        return False
+    if operstate == "up":
+        return True
+    flags = _read_sysfs_str(os.path.join(iface_dir, "flags"))
+    if flags is not None:
+        try:
+            return bool(int(flags, 16) & 0x1)
+        except ValueError:
+            pass
+    return None
+
+
+class NetIfacesReader:
+    """Pure per-interface network / Wi-Fi / VPN telemetry (sysfs + /proc/net/* only)."""
+
+    def __init__(
+        self,
+        sys_net: str = "/sys/class/net",
+        proc_net_dev: str = "/proc/net/dev",
+        proc_wireless: str = "/proc/net/wireless",
+        clock=time.monotonic,
+        now: float | None = None,
+    ):
+        self.sys_net = sys_net
+        self.proc_net_dev = proc_net_dev
+        self.proc_wireless = proc_wireless
+        self.clock = clock
+        self._last = _proc_net_dev_map(self.proc_net_dev)
+        self._ts = clock() if now is None else now
+
+    def read(
+        self,
+        *,
+        sys_net: str | None = None,
+        proc_net_dev: str | None = None,
+        proc_wireless: str | None = None,
+        now: float | None = None,
+    ) -> list[dict]:
+        net_dir = self.sys_net if sys_net is None else sys_net
+        dev_path = self.proc_net_dev if proc_net_dev is None else proc_net_dev
+        wireless_path = self.proc_wireless if proc_wireless is None else proc_wireless
+        ts_now = self.clock() if now is None else now
+
+        try:
+            names = [
+                n for n in sorted(os.listdir(net_dir))
+                if n != "lo" and os.path.isdir(os.path.join(net_dir, n))
+            ]
+        except OSError:
+            return []
+
+        dev_stats = _proc_net_dev_map(dev_path)
+        wireless = _proc_net_wireless(wireless_path)
+
+        dt: float | None = None
+        if dev_stats is not None and self._last is not None:
+            delta = ts_now - self._ts
+            if delta >= SysReader.NET_MIN_DT:
+                dt = delta
+
+        out: list[dict] = []
+        for iface in names:
+            iface_dir = os.path.join(net_dir, iface)
+            devtype = _uevent_value(os.path.join(iface_dir, "uevent"), "DEVTYPE")
+            if devtype is not None:
+                devtype = devtype.lower()
+            kind, vpn_kind = _classify_net_iface(iface, iface_dir, iface in wireless, devtype)
+            operstate = _read_sysfs_str(os.path.join(iface_dir, "operstate"))
+            raw_speed = _read_sysfs_int(os.path.join(iface_dir, "speed"))
+            speed_mbps = raw_speed if raw_speed is not None and raw_speed > 0 else None
+            raw_mtu = _read_sysfs_int(os.path.join(iface_dir, "mtu"))
+            mtu = raw_mtu if raw_mtu is not None and raw_mtu > 0 else None
+            raw_mac = _read_sysfs_str(os.path.join(iface_dir, "address"))
+            mac = None if raw_mac in (None, "00:00:00:00:00:00") else raw_mac
+
+            cur = dev_stats.get(iface) if dev_stats is not None else None
+            rx_bytes, tx_bytes = cur if cur is not None else (None, None)
+            rx_kbs = tx_kbs = None
+            if dt is not None and cur is not None and self._last is not None and iface in self._last:
+                prev_rx, prev_tx = self._last[iface]
+                rx_kbs = round(max(0, rx_bytes - prev_rx) / dt / 1000, 2)
+                tx_kbs = round(max(0, tx_bytes - prev_tx) / dt / 1000, 2)
+
+            out.append({
+                "iface": iface,
+                "kind": kind,
+                "vpn_kind": vpn_kind,
+                "operstate": operstate,
+                "link_up": _net_link_up(iface_dir, operstate),
+                "rx_kbs": rx_kbs,
+                "tx_kbs": tx_kbs,
+                "rx_bytes": rx_bytes,
+                "tx_bytes": tx_bytes,
+                "speed_mbps": speed_mbps,
+                "mtu": mtu,
+                "mac": mac,
+                "driver": _net_driver(iface_dir),
+                "signal_dbm": wireless.get(iface) if kind == "wifi" else None,
+            })
+
+        if dev_stats is not None and (self._last is None or dt is not None):
+            self._last, self._ts = dev_stats, ts_now
+        return out
+
+
 class SysReader:
     def __init__(self, chips: dict, proc_root: str = "/proc", sys_root: str = "/sys"):
         # proc_root/sys_root se inyectan en los tests (tests/fixtures/proc/...)
@@ -351,6 +585,13 @@ class SysReader:
         # None = /proc/net/dev ilegible: sin base no hay tasa (N-DEF-02)
         self._net_last = self._net_bytes(f"{self.proc}/net/dev")
         self._net_ts = time.monotonic()
+        self._net_now = self._net_ts
+        self._net_ifaces = NetIfacesReader(
+            f"{self.sys}/class/net",
+            f"{self.proc}/net/dev",
+            f"{self.proc}/net/wireless",
+            now=self._net_ts,
+        )
         # I/O rate tracking: {block_dev: (reads, sectors_r, writes, sectors_w, io_ticks)}
         self._io_last = _diskstats(self.proc)
         self._io_ts = time.monotonic()
@@ -549,6 +790,7 @@ class SysReader:
         todavía (la lectura actual pasa a ser la base) o intervalo < NET_MIN_DT (la
         base no avanza). Un contador que baja (interfaz recreada) da 0, nunca negativo."""
         now = time.monotonic()
+        self._net_now = now
         cur = self._net_bytes(f"{self.proc}/net/dev")
         if cur is None:
             return None, None
@@ -596,6 +838,12 @@ class SysReader:
             }
 
         rx_rate, tx_rate = self._net_rates()
+        net_ifaces = self._net_ifaces.read(
+            sys_net=f"{self.sys}/class/net",
+            proc_net_dev=f"{self.proc}/net/dev",
+            proc_wireless=f"{self.proc}/net/wireless",
+            now=self._net_now,
+        )
 
         temps = self._nvme_temp_by_ctrl()
         io = self._io_tick()
@@ -641,6 +889,7 @@ class SysReader:
             # Mbit/s; None sin tasa fiable (ver _net_rates)
             "rx_mbps": None if rx_rate is None else rx_rate * 8 / 1_000_000,
             "tx_mbps": None if tx_rate is None else tx_rate * 8 / 1_000_000,
+            "net_ifaces": net_ifaces,
             "disks": disks,
             "disk_io": disk_io,
             "nvme_temps": nvme_temps,

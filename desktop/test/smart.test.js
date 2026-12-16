@@ -31,6 +31,7 @@ test('buildEntry NVMe y SATA', () => {
     power_on_hours: 1234, media_errors: 0, critical_warning: 0, err: null,
     power_cycles: null, self_test: null,
     available_spare: null, available_spare_threshold: null, reallocated: null, pending_sectors: null, uncorrectable: null,
+    unsafe_shutdowns: null, data_units_written: null, data_written_tb: null,
   });
   const a = smart.buildEntry(ATA, 0);
   assert.strictEqual(a.health_passed, false);
@@ -188,4 +189,62 @@ test('selfTest ATA: standard table, test in progress and bounded strings', () =>
   const cyclesAttr = smart.buildEntry({ ...ATA, ata_smart_attributes: { table: [{ name: 'Power_Cycle_Count', raw: { value: 55 } }] } }, 0);
   assert.strictEqual(cyclesAttr.power_cycles, 55);
   assert.strictEqual(smart.selfTest({ ata_smart_self_test_log: {} }).last, null);
+});
+
+test('buildEntry extracts unsafe_shutdowns, data_units_written and data_written_tb (NVMe, ATA, missing)', () => {
+  const nvme = smart.buildEntry({
+    ...NVME,
+    nvme_smart_health_information_log: {
+      ...NVME.nvme_smart_health_information_log,
+      unsafe_shutdowns: 14,
+      data_units_written: 74_609_375, // 74609375 * 512000 / 1e12 = 38.2 TB
+    },
+  }, 0);
+  assert.strictEqual(nvme.unsafe_shutdowns, 14);
+  assert.strictEqual(nvme.data_units_written, 74_609_375);
+  assert.strictEqual(nvme.data_written_tb, 38.2);
+
+  const nvmeZero = smart.buildEntry({
+    ...NVME,
+    nvme_smart_health_information_log: {
+      ...NVME.nvme_smart_health_information_log,
+      unsafe_shutdowns: 0,
+      data_units_written: 0,
+    },
+  }, 0);
+  assert.strictEqual(nvmeZero.unsafe_shutdowns, 0);
+  assert.strictEqual(nvmeZero.data_units_written, 0);
+  assert.strictEqual(nvmeZero.data_written_tb, 0);
+
+  const ataPrimary = smart.buildEntry({
+    ...ATA,
+    ata_smart_attributes: {
+      table: [
+        { name: 'Unsafe_Shutdown_Count', raw: { value: 7 } },
+        { name: 'Power-Off_Retract_Count', raw: { value: 99 } },
+        { name: 'Total_LBAs_Written', raw: { value: 23_437_500_000 } }, // * 512 / 1e12 = 12.0 TB
+      ],
+    },
+  }, 0);
+  assert.strictEqual(ataPrimary.unsafe_shutdowns, 7);
+  assert.strictEqual(ataPrimary.data_units_written, null);
+  assert.strictEqual(ataPrimary.data_written_tb, 12);
+
+  const ataFallback = smart.buildEntry({
+    ...ATA,
+    ata_smart_attributes: {
+      table: [
+        { name: 'Power-Off_Retract_Count', raw: { value: 19 } },
+        { name: 'Total_LBAs_Written', raw: { value: 1_953_125_000 } }, // 1.0 TB
+      ],
+    },
+  }, 0);
+  assert.strictEqual(ataFallback.unsafe_shutdowns, 19);
+  assert.strictEqual(ataFallback.data_units_written, null);
+  assert.strictEqual(ataFallback.data_written_tb, 1);
+
+  const missing = smart.buildEntry(ATA, 0);
+  assert.strictEqual(missing.unsafe_shutdowns, null);
+  assert.strictEqual(missing.data_units_written, null);
+  assert.strictEqual(missing.data_written_tb, null);
 });

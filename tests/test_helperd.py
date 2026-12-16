@@ -159,6 +159,87 @@ class Handle(unittest.TestCase):
         self.assertIn("not installed", reply["err"])
         self.assertEqual(rec.calls, [])
 
+    def test_smart_json_maps_to_ctl_action_and_rejects_bad_requests_or_non_root(self):
+        reply, rec, lib = self.run_handle(b'{"helper":"rog-ctl.sh","args":["smart-json","/dev/nvme0n1"]}')
+        self.assertEqual(reply, {"ok": True, "code": 0, "out": "smart-json /dev/nvme0n1", "err": ""})
+        (pk, _pkkw), (run, _kw) = rec.calls
+        self.assertIn("org.rogmonitor.ctl", pk)
+        self.assertEqual(run, [str(lib / "rog-ctl.sh"), "smart-json", "/dev/nvme0n1"])
+
+        with tempfile.TemporaryDirectory() as d:
+            lib = fake_libexec(d)
+            pol = Path(d) / "policy"
+            pol.write_text("x")
+            for bad_raw in (
+                b'{"helper":"smartctl","args":["-j","-a","/dev/nvme0n1"]}',
+                b'{"helper":"rog-ctl.sh","args":["smart-json","/dev/nvme0n1\\u0000"]}',
+                b'{"helper":"rog-ctl.sh","args":["smart-json","' + b"a" * (hd.MAX_ARG_LEN + 1) + b'"]}',
+            ):
+                rec = Recorder()
+                bad_reply = hd.handle(bad_raw, os.getpid(), ME, libexec=str(lib), policy=str(pol),
+                                      pkcheck="/usr/bin/pkcheck", runner=rec, owner=ME)
+                self.assertFalse(bad_reply["ok"])
+                self.assertEqual(rec.calls, [])
+
+            # Non-root helper ownership must be rejected before polkit
+            rec = Recorder()
+            non_root = hd.handle(b'{"helper":"rog-ctl.sh","args":["smart-json","/dev/nvme0n1"]}',
+                                 os.getpid(), ME, libexec=str(lib), policy=str(pol),
+                                 pkcheck="/usr/bin/pkcheck", runner=rec, owner=ME + 1)
+            self.assertFalse(non_root["ok"])
+            self.assertIn("not installed", non_root["err"])
+            self.assertEqual(rec.calls, [])
+
+
+class RogCtlSmartValidation(unittest.TestCase):
+    """Validate scripts/rog-ctl.sh smart-json device allow-list directly in bash."""
+
+    CTL = REPO / "scripts" / "rog-ctl.sh"
+
+    def _run_ctl(self, *args):
+        harness = (
+            'id() { echo 0; }\n'
+            'exec() { "$@"; }\n'
+            'smartctl() { printf "SMARTCTL:%s\\n" "$*"; }\n'
+            'source "$1" "${@:2}"\n'
+        )
+        return subprocess.run(
+            ["bash", "-c", harness, "_", str(self.CTL), *args],
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=5,
+        )
+
+    def test_accepts_valid_nvme_and_sata_devices(self):
+        for dev in ("/dev/nvme0n1", "/dev/nvme1n2", "/dev/sda", "/dev/sdab"):
+            with self.subTest(dev=dev):
+                res = self._run_ctl("smart-json", dev)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(res.stdout.strip(), f"SMARTCTL:-j -a {dev}")
+
+    def test_rejects_traversal_non_block_and_injection_devices(self):
+        bad_devs = (
+            "",
+            "../",
+            "/dev/../etc/passwd",
+            "/etc/passwd",
+            "/dev/null",
+            "/dev/zero",
+            "/dev/tty",
+            "/tmp/nvme0n1",
+            "/dev/nvme0n1p1",
+            "/dev/loop0",
+            "sda",
+            "/dev/sda; id",
+        )
+        for dev in bad_devs:
+            with self.subTest(dev=dev):
+                res = self._run_ctl("smart-json", dev)
+                self.assertEqual(res.returncode, 2)
+                self.assertNotIn("SMARTCTL:", res.stdout)
+                self.assertIn("dispositivo no permitido", res.stderr)
+
 
 class DaemonCase(unittest.TestCase):
     """The real daemon in --test mode: a fake pkcheck, fake helpers, a real Unix socket."""

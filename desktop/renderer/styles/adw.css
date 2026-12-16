@@ -1242,3 +1242,21 @@ html[data-theme="neon"] .v25-credits-page h1 {
     grid-column: span 1;
   }
 }
+
+.v25-disk-cap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.v25-smart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.v25-smart-head .v25-btn {
+  white-space: nowrap;
+}

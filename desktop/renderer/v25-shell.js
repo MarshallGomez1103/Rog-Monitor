@@ -144,15 +144,79 @@
 
   function extractDisks(snap) {
     if (!snap) return null;
-    if (Array.isArray(snap.disk_io) && snap.disk_io.length > 0) return snap.disk_io;
-    if (snap.sys && Array.isArray(snap.sys.disk_io) && snap.sys.disk_io.length > 0) return snap.sys.disk_io;
-    if (Array.isArray(snap.disks) && snap.disks.length > 0) return snap.disks;
-    if (snap.sys && Array.isArray(snap.sys.disks) && snap.sys.disks.length > 0) return snap.sys.disks;
-    if (Array.isArray(snap.disk_io)) return snap.disk_io;
-    if (snap.sys && Array.isArray(snap.sys.disk_io)) return snap.sys.disk_io;
+    const sys = snap.sys && typeof snap.sys === 'object' ? snap.sys : {};
+    const disksList = Array.isArray(sys.disks) && sys.disks.length > 0 ? sys.disks
+      : (Array.isArray(snap.disks) && snap.disks.length > 0 ? snap.disks : null);
+    const ioList = Array.isArray(sys.disk_io) && sys.disk_io.length > 0 ? sys.disk_io
+      : (Array.isArray(snap.disk_io) && snap.disk_io.length > 0 ? snap.disk_io : null);
+
+    if (disksList) {
+      if (!ioList) return disksList;
+      return disksList.map((disk, i) => {
+        if (!disk || typeof disk !== 'object') return disk;
+        const devName = disk.block_dev || disk.dev;
+        const matchedIo = devName
+          ? ioList.find((e) => e && (e.dev === devName || e.block_dev === devName))
+          : ioList[i];
+        return matchedIo && typeof matchedIo === 'object' ? Object.assign({}, matchedIo, disk) : disk;
+      });
+    }
+    if (ioList) return ioList;
+    if (Array.isArray(sys.disks)) return sys.disks;
     if (Array.isArray(snap.disks)) return snap.disks;
-    if (snap.sys && Array.isArray(snap.sys.disks)) return snap.sys.disks;
+    if (Array.isArray(sys.disk_io)) return sys.disk_io;
+    if (Array.isArray(snap.disk_io)) return snap.disk_io;
     return null;
+  }
+
+  function extractNetIfaces(snap) {
+    if (!snap || typeof snap !== 'object') return null;
+    const sys = snap.sys && typeof snap.sys === 'object' ? snap.sys : {};
+    if (Array.isArray(sys.net_ifaces)) return sys.net_ifaces;
+    if (Array.isArray(snap.net_ifaces)) return snap.net_ifaces;
+    return null;
+  }
+
+  function resolveNetMatches(netIfaces) {
+    if (!Array.isArray(netIfaces)) {
+      return { wifi: null, eth: null, ts: null, wg: null, extraVpns: [] };
+    }
+    const wifi = netIfaces.find((e) => e && e.kind === 'wifi' && e.link_up === true)
+      || netIfaces.find((e) => e && e.kind === 'wifi') || null;
+    const eth = netIfaces.find((e) => e && e.kind === 'ethernet' && e.link_up === true)
+      || netIfaces.find((e) => e && e.kind === 'ethernet') || null;
+    const ts = netIfaces.find((e) => e && e.kind === 'vpn' && e.vpn_kind === 'tailscale')
+      || netIfaces.find((e) => e && typeof e.iface === 'string' && e.iface.startsWith('tailscale')) || null;
+    const wg = netIfaces.find((e) => e && e.kind === 'vpn' && e.vpn_kind === 'wireguard') || null;
+    const extraVpns = [];
+    const seenIds = new Set();
+    for (const e of netIfaces) {
+      if (!e || typeof e.iface !== 'string' || !e.iface || e.kind !== 'vpn') continue;
+      if (e === ts || e === wg) continue;
+      const pid = `vpn-${e.iface}`;
+      if (seenIds.has(pid)) continue;
+      seenIds.add(pid);
+      extraVpns.push(e);
+    }
+    return { wifi, eth, ts, wg, extraVpns };
+  }
+
+  function ifaceThumbPct(entry) {
+    if (!entry) return null;
+    const rx = typeof entry.rx_kbs === 'number' && Number.isFinite(entry.rx_kbs) ? entry.rx_kbs : null;
+    const tx = typeof entry.tx_kbs === 'number' && Number.isFinite(entry.tx_kbs) ? entry.tx_kbs : null;
+    if (rx === null && tx === null) return null;
+    const mbps = ((rx || 0) + (tx || 0)) * 8 / 1000;
+    return Math.min(100, mbps * 10);
+  }
+
+  function fmtSidebarNetRx(entry) {
+    if (!entry) return '';
+    const rx = entry.rx_kbs;
+    if (typeof rx !== 'number' || !Number.isFinite(rx)) return '';
+    const mbps = (rx * 8) / 1000;
+    if (mbps > 0 && mbps < 1) return `↓ ${Math.round(mbps * 1000)} kb/s`;
+    return `↓ ${mbps.toFixed(1)} Mb/s`;
   }
 
   function extractThumbValues(snapshot) {
@@ -165,6 +229,7 @@
     const disks = extractDisks(snap) || [];
     const fans = Array.isArray(snap.fans) ? snap.fans : [];
     const sys = snap.sys || {};
+    const netIfaces = extractNetIfaces(snap);
     const netTotalMbps = (Number(sys.rx_mbps) || 0) + (Number(sys.tx_mbps) || 0);
     const hasNet = typeof sys.rx_mbps === 'number' || typeof sys.tx_mbps === 'number';
     const netPct = hasNet ? Math.min(100, netTotalMbps * 10) : null;
@@ -174,7 +239,8 @@
     const maxT = temps.length ? Math.max(...temps) : null;
     const cpuVal = snap.cpu ? (snap.cpu.usage ?? snap.cpu.util) : snap.cpu_util;
     const memVal = sys.ram_percent ?? (snap.mem && snap.mem.percent);
-    return {
+
+    const out = {
       cpu: typeof cpuVal === 'number' ? cpuVal : null,
       mem: typeof memVal === 'number' ? memVal : null,
       g0: gpus[0] && typeof gpus[0].util === 'number' ? gpus[0].util : null,
@@ -191,6 +257,58 @@
       thermal: maxT,
       bat: snap.battery && typeof snap.battery.capacity === 'number' ? snap.battery.capacity : null,
     };
+
+    for (let i = 2; i < disks.length; i += 1) {
+      const d = disks[i];
+      out[`d${i}`] = d && typeof (d.busy_pct ?? d.percent) === 'number' ? (d.busy_pct ?? d.percent) : null;
+    }
+
+    if (netIfaces !== null) {
+      const m = resolveNetMatches(netIfaces);
+      out.wifi = ifaceThumbPct(m.wifi);
+      out.eth = ifaceThumbPct(m.eth);
+      out.ts = ifaceThumbPct(m.ts);
+      out.wg = ifaceThumbPct(m.wg);
+      for (const e of m.extraVpns) {
+        out[`vpn-${e.iface}`] = ifaceThumbPct(e);
+      }
+    }
+
+    return out;
+  }
+
+  function makeDynamicDiskPage(index) {
+    return {
+      id: `d${index}`,
+      group: 'performance',
+      icon: 'disk',
+      resource: 'disk',
+      optional: true,
+      diskIndex: index,
+      titleKey: 'v25.page.disk_n',
+      title: { en: `Disk ${index}`, es: `Disco ${index}` },
+      sub: { en: 'Storage', es: 'Almacenamiento' },
+    };
+  }
+
+  function makeDynamicVpnPage(entry) {
+    const vpnKind = entry.vpn_kind || null;
+    const vpnKindLabels = { openvpn: 'OpenVPN', wireguard: 'WireGuard', tailscale: 'Tailscale' };
+    const prettyKind = vpnKind ? (vpnKindLabels[String(vpnKind).toLowerCase()] || vpnKind) : null;
+    const subEn = prettyKind || 'VPN tunnel';
+    const subEs = prettyKind || 'Túnel VPN';
+    return {
+      id: `vpn-${entry.iface}`,
+      group: 'network',
+      icon: 'vpn',
+      resource: 'net',
+      optional: true,
+      iface: entry.iface,
+      vpnKind,
+      titleKey: 'v25.page.vpn_custom',
+      title: { en: entry.iface, es: entry.iface },
+      sub: { en: subEn, es: subEs },
+    };
   }
 
   function visiblePages(snapshot) {
@@ -199,19 +317,33 @@
 
     const gpus = extractGpus(snap);
     const disks = extractDisks(snap);
+    const netIfaces = extractNetIfaces(snap);
+    const netMatches = resolveNetMatches(netIfaces);
     const fans = Array.isArray(snap.fans) ? snap.fans : null;
     const hideBat = snap.battery === null || (snap.battery && snap.battery.present === false);
 
-    return V25_PAGES.filter((page) => {
-      if (page.id === 'g1' && gpus && gpus.length < 2) return false;
-      if (page.id === 'd0' && disks && disks.length < 1) return false;
-      if (page.id === 'd1' && disks && disks.length < 2) return false;
-      if (page.id === 'fan1' && fans && fans.length < 1) return false;
-      if (page.id === 'fan2' && fans && fans.length < 2) return false;
-      if (page.id === 'fan3' && fans && fans.length < 3) return false;
-      if (page.id === 'bat' && hideBat) return false;
-      return true;
-    });
+    const out = [];
+    for (const page of V25_PAGES) {
+      if (page.id === 'g1' && gpus && gpus.length < 2) continue;
+      if (page.id === 'd0' && disks && disks.length < 1) continue;
+      if (page.id === 'd1' && disks && disks.length < 2) continue;
+      if (page.id === 'fan1' && fans && fans.length < 1) continue;
+      if (page.id === 'fan2' && fans && fans.length < 2) continue;
+      if (page.id === 'fan3' && fans && fans.length < 3) continue;
+      if (page.id === 'bat' && hideBat) continue;
+      out.push(page);
+      if (page.id === 'd1' && disks && disks.length >= 3) {
+        for (let i = 2; i < disks.length; i += 1) {
+          out.push(makeDynamicDiskPage(i));
+        }
+      }
+      if (page.id === 'wg' && netMatches.extraVpns.length > 0) {
+        for (const e of netMatches.extraVpns) {
+          out.push(makeDynamicVpnPage(e));
+        }
+      }
+    }
+    return out;
   }
 
   function fmtPct(v) {
@@ -227,7 +359,10 @@
   }
 
   function pageMetrics(page, snap, translateFn, doc) {
-    const defaultTitle = tr(translateFn, page.titleKey, page.title, doc);
+    let defaultTitle = tr(translateFn, page.titleKey, page.title, doc);
+    if (typeof page.diskIndex === 'number') {
+      defaultTitle = defaultTitle.replace(/\{n\}/g, String(page.diskIndex));
+    }
     const hasSub = page.sub && (page.sub.en || page.sub.es);
     const defaultSub = hasSub ? tr(translateFn, `${page.titleKey}_sub`, page.sub, doc) : '';
     if (!snap) return { title: defaultTitle, subtitle: defaultSub, value: '' };
@@ -237,6 +372,34 @@
         : (snap.gpu && snap.gpu.active ? [snap.gpu.active] : []));
     const disks = extractDisks(snap) || [];
     const fans = Array.isArray(snap.fans) ? snap.fans : [];
+    const netIfaces = extractNetIfaces(snap);
+    const netMatches = resolveNetMatches(netIfaces);
+
+    const diskMatch = /^d(\d+)$/.exec(page.id);
+    if (diskMatch) {
+      const idx = Number(diskMatch[1]);
+      const d = disks[idx];
+      const dev = d && (d.dev || d.block_dev);
+      return {
+        title: dev || defaultTitle,
+        subtitle: (d && (d.model || d.label || d.mount)) || defaultSub,
+        value: d ? joinDots([fmtPct(d.busy_pct ?? d.percent), fmtTemp(d.temp)]) : '',
+      };
+    }
+
+    if (page.id.startsWith('vpn-') && page.iface) {
+      const entry = Array.isArray(netIfaces)
+        ? netIfaces.find((e) => e && e.iface === page.iface) || null
+        : null;
+      const vpnKindLabels = { openvpn: 'OpenVPN', wireguard: 'WireGuard', tailscale: 'Tailscale' };
+      const kindKey = entry && entry.vpn_kind ? String(entry.vpn_kind).toLowerCase() : '';
+      const sub = vpnKindLabels[kindKey] || (entry && entry.vpn_kind) || defaultSub;
+      return {
+        title: page.iface,
+        subtitle: sub,
+        value: fmtSidebarNetRx(entry),
+      };
+    }
 
     switch (page.id) {
       case 'sum': {
@@ -269,21 +432,31 @@
           value: g ? joinDots([fmtPct(g.util), fmtTemp(g.temp)]) : '',
         };
       }
-      case 'd0':
-      case 'd1': {
-        const idx = page.id === 'd0' ? 0 : 1;
-        const d = disks[idx];
-        const dev = d && (d.dev || d.block_dev);
-        return {
-          title: dev || defaultTitle,
-          subtitle: (d && (d.model || d.label || d.mount)) || defaultSub,
-          value: d ? joinDots([fmtPct(d.busy_pct ?? d.percent), fmtTemp(d.temp)]) : '',
-        };
-      }
       case 'wifi': {
+        if (netIfaces !== null) {
+          const entry = netMatches.wifi;
+          return {
+            title: defaultTitle,
+            subtitle: (entry && entry.iface) || defaultSub,
+            value: fmtSidebarNetRx(entry),
+          };
+        }
         const sys = snap.sys || {};
         const rx = typeof sys.rx_mbps === 'number' ? `↓ ${sys.rx_mbps.toFixed(1)} Mb/s` : '';
         return { title: defaultTitle, subtitle: defaultSub, value: rx };
+      }
+      case 'eth':
+      case 'ts':
+      case 'wg': {
+        if (netIfaces !== null) {
+          const entry = netMatches[page.id];
+          return {
+            title: defaultTitle,
+            subtitle: (entry && entry.iface) || defaultSub,
+            value: fmtSidebarNetRx(entry),
+          };
+        }
+        return { title: defaultTitle, subtitle: defaultSub, value: '' };
       }
       case 'fan1':
       case 'fan2':
@@ -511,6 +684,12 @@
       + '<section id="page-mem" data-v25-page-view="mem" hidden></section>'
       + '<section id="page-g0" data-v25-page-view="g0" hidden></section>'
       + '<section id="page-g1" data-v25-page-view="g1" hidden></section>'
+      + '<section id="page-d0" data-v25-page-view="d0" hidden></section>'
+      + '<section id="page-d1" data-v25-page-view="d1" hidden></section>'
+      + '<section id="page-wifi" data-v25-page-view="wifi" hidden></section>'
+      + '<section id="page-eth" data-v25-page-view="eth" hidden></section>'
+      + '<section id="page-ts" data-v25-page-view="ts" hidden></section>'
+      + '<section id="page-wg" data-v25-page-view="wg" hidden></section>'
       + '<section id="page-cred" data-v25-page-view="cred" hidden></section>'
       + '<div id="legacy-workspace" hidden></div>'
       + '</div></main></div></div>';
@@ -523,7 +702,10 @@
     const win = opts.window || (typeof window !== 'undefined' ? window : null);
     const storage = opts.storage !== undefined ? opts.storage : (win && win.localStorage) || null;
     const translateFn = opts.t || (win && (win.t || (win.RogI18n && win.RogI18n.t))) || null;
-    const v25PageSet = new Set(Array.isArray(opts.v25Pages) && opts.v25Pages.length ? opts.v25Pages : ['sum', 'cpu', 'mem', 'g0', 'g1', 'cred']);
+    const defaultV25Pages = ['sum', 'cpu', 'mem', 'g0', 'g1', 'd0', 'd1', 'wifi', 'eth', 'ts', 'wg', 'cred'];
+    const v25PageSet = new Set(Array.isArray(opts.v25Pages) && opts.v25Pages.length ? opts.v25Pages : defaultV25Pages);
+    const isDynamicV25Id = (id) => /^d\d+$/.test(id) || (typeof id === 'string' && id.startsWith('vpn-') && id.length > 4);
+    const isV25PageId = (id) => v25PageSet.has(id) || isDynamicV25Id(id);
 
     let snapshot = opts.snapshot || null;
     let currentTheme = opts.theme || (doc && doc.documentElement && getAttr(doc.documentElement, 'data-theme')) || 'neon';
@@ -591,10 +773,14 @@
       if (!pageId) return null;
       const cached = thumbSlotCache.get(pageId);
       if (cached && (!('isConnected' in cached) || cached.isConnected)) return cached;
-      if (!sidebarEl || typeof sidebarEl.querySelector !== 'function') return null;
-      const found = sidebarEl.querySelector(`[data-v25-thumb="${pageId}"]`);
-      if (found) thumbSlotCache.set(pageId, found);
-      return found || null;
+      if (!sidebarEl || typeof sidebarEl.querySelectorAll !== 'function') return null;
+      for (const slot of sidebarEl.querySelectorAll('.v25-thumb-slot')) {
+        if (getAttr(slot, 'data-v25-thumb') === pageId) {
+          thumbSlotCache.set(pageId, slot);
+          return slot;
+        }
+      }
+      return null;
     }
 
     function syncSidebarState(moveFocus) {
@@ -640,8 +826,29 @@
       }
     }
 
+    function ensurePageHost(pageId) {
+      if (!pageId || !isV25PageId(pageId)) return null;
+      v25PageSet.add(pageId);
+      const existing = q(`page-${pageId}`);
+      if (existing) return existing;
+      const viewWrap = q('v25-view-wrap');
+      if (!viewWrap || !doc || typeof doc.createElement !== 'function') return null;
+      const sec = doc.createElement('section');
+      setAttr(sec, 'id', `page-${pageId}`);
+      setAttr(sec, 'data-v25-page-view', pageId);
+      sec.hidden = true;
+      toggleClass(sec, 'hidden', true);
+      if (legacyHost && legacyHost.parentNode === viewWrap && typeof viewWrap.insertBefore === 'function') {
+        viewWrap.insertBefore(sec, legacyHost);
+      } else if (typeof viewWrap.appendChild === 'function') {
+        viewWrap.appendChild(sec);
+      }
+      return sec;
+    }
+
     function syncViewContainers(targetId) {
-      const isV25Page = v25PageSet.has(targetId);
+      const isV25Page = isV25PageId(targetId);
+      if (isV25Page) ensurePageHost(targetId);
       let activePageEl = null;
       for (const id of v25PageSet) {
         const pageEl = q(`page-${id}`);
@@ -674,7 +881,10 @@
       syncActiveItemDom(resolvedId);
       const viewMeta = syncViewContainers(resolvedId);
 
-      const pageDef = V25_PAGES.find((p) => p.id === resolvedId) || V25_PAGES[0];
+      const visible = visiblePages(snapshot);
+      const pageDef = visible.find((p) => p.id === resolvedId)
+        || V25_PAGES.find((p) => p.id === resolvedId)
+        || V25_PAGES[0];
       const title = pageMetrics(pageDef, unwrapSnapshot(snapshot), translateFn, doc).title;
       if (routeLive && navOpts.announce !== false) {
         routeLive.textContent = title;
@@ -902,6 +1112,7 @@
       toggleMoreMenu,
       updateSnapshot,
       getThumbSlot,
+      ensurePageHost,
       onThemeChanged,
       cycleTheme,
       setProfile,
