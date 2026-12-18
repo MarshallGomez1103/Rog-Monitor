@@ -1,0 +1,170 @@
+name: Nightly Soak
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: "Soak duration in minutes (1-180)"
+        required: false
+        default: "120"
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: nightly-soak-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  soak-linux-tauri:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: System deps (WebKitGTK 4.1, appindicator, xvfb)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            libxdo-dev libssl-dev xvfb dbus-x11
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/src-tauri/target
+          key: tauri-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+
+      - name: Build Tauri release binary
+        working-directory: desktop/src-tauri
+        run: cargo build --locked --release
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Backend venv
+        run: python -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+      - name: Run Tauri + backend soak (xvfb)
+        env:
+          DURATION_MINUTES: ${{ github.event.inputs.duration_minutes || '120' }}
+        run: |
+          if ! [[ "$DURATION_MINUTES" =~ ^[0-9]+$ ]] || (( 10#$DURATION_MINUTES < 1 || 10#$DURATION_MINUTES > 180 )); then
+            echo "Invalid duration_minutes: $DURATION_MINUTES" >&2
+            exit 2
+          fi
+          DUR_SEC=$(( 10#$DURATION_MINUTES * 60 ))
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" \
+            .venv/bin/python scripts/soak-monitor.py \
+              --mode tauri \
+              --duration "$DUR_SEC" \
+              --sample-interval 30 \
+              --log "$RUNNER_TEMP/tauri-soak.log" \
+              --out "$RUNNER_TEMP/soak-linux-tauri.json"
+
+      - name: Upload Linux Tauri soak report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: soak-linux-tauri-report
+          path: |
+            ${{ runner.temp }}/soak-linux-tauri.json
+            ${{ runner.temp }}/tauri-soak.log
+          if-no-files-found: ignore
+
+  soak-windows-backend:
+    runs-on: windows-latest
+    timeout-minutes: 200
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+
+      - name: Run Windows backend soak
+        shell: bash
+        env:
+          PYTHONPATH: src
+          DURATION_MINUTES: ${{ github.event.inputs.duration_minutes || '120' }}
+        run: |
+          if ! [[ "$DURATION_MINUTES" =~ ^[0-9]+$ ]] || (( 10#$DURATION_MINUTES < 1 || 10#$DURATION_MINUTES > 180 )); then
+            echo "Invalid duration_minutes: $DURATION_MINUTES" >&2
+            exit 2
+          fi
+          DUR_SEC=$(( 10#$DURATION_MINUTES * 60 ))
+          python scripts/soak-monitor.py \
+            --mode backend \
+            --duration "$DUR_SEC" \
+            --sample-interval 30 \
+            --out "$RUNNER_TEMP/soak-windows-backend.json"
+
+      - name: Upload Windows soak report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: soak-windows-backend-report
+          path: ${{ runner.temp }}/soak-windows-backend.json
+          if-no-files-found: ignore
+
+  soak-macos-backend:
+    runs-on: macos-latest
+    timeout-minutes: 200
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+
+      - name: Run macOS backend soak
+        env:
+          PYTHONPATH: src
+          DURATION_MINUTES: ${{ github.event.inputs.duration_minutes || '120' }}
+        run: |
+          if ! [[ "$DURATION_MINUTES" =~ ^[0-9]+$ ]] || (( 10#$DURATION_MINUTES < 1 || 10#$DURATION_MINUTES > 180 )); then
+            echo "Invalid duration_minutes: $DURATION_MINUTES" >&2
+            exit 2
+          fi
+          DUR_SEC=$(( 10#$DURATION_MINUTES * 60 ))
+          python scripts/soak-monitor.py \
+            --mode backend \
+            --duration "$DUR_SEC" \
+            --sample-interval 30 \
+            --out "$RUNNER_TEMP/soak-macos-backend.json"
+
+      - name: Upload macOS soak report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: soak-macos-backend-report
+          path: ${{ runner.temp }}/soak-macos-backend.json
+          if-no-files-found: ignore
