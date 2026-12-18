@@ -322,6 +322,10 @@ class GpuReader:
                 "procs": self._merge_vram_rows(rows)}
 
     def _read_amd(self) -> dict | None:
+        if self.amd is not None:
+            chip_name = hwmon.read_str(self.amd / "name")
+            if not self.amd.exists() or (chip_name is not None and chip_name != "amdgpu"):
+                self.amd = _pick_amdgpu(hwmon.scan().get("amdgpu", []))
         if self.amd is None:
             return None
         temps = hwmon.temps(self.amd)

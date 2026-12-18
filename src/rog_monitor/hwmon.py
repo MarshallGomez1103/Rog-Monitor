@@ -1,8 +1,21 @@
 """Direct sysfs hwmon access: fast, silent, no external processes."""
 
+import os
 from pathlib import Path
 
-HWMON_ROOT = Path("/sys/class/hwmon")
+_DEFAULT_HWMON_ROOT = Path("/sys/class/hwmon")
+HWMON_ROOT = _DEFAULT_HWMON_ROOT
+MIN_PLAUSIBLE_TEMP_C = -40.0
+MAX_PLAUSIBLE_TEMP_C = 150.0
+
+
+def _hwmon_root() -> Path:
+    if HWMON_ROOT != _DEFAULT_HWMON_ROOT:
+        return HWMON_ROOT
+    sysfs_root = os.environ.get("ROG_SYSFS_ROOT", "").strip()
+    if sysfs_root:
+        return Path(sysfs_root) / "sys/class/hwmon"
+    return HWMON_ROOT
 
 
 def read_str(path: Path) -> str | None:
@@ -23,9 +36,14 @@ def read_int(path: Path) -> int | None:
 def scan() -> dict[str, list[Path]]:
     """Map hwmon chip name -> list of device paths."""
     chips: dict[str, list[Path]] = {}
-    if not HWMON_ROOT.is_dir():
+    root = _hwmon_root()
+    if not root.is_dir():
         return chips
-    for dev in sorted(HWMON_ROOT.iterdir()):
+    try:
+        devs = sorted(root.iterdir())
+    except OSError:
+        return chips
+    for dev in devs:
         name = read_str(dev / "name")
         if name:
             chips.setdefault(name, []).append(dev)
@@ -42,19 +60,30 @@ def find(chips: dict[str, list[Path]], *names: str) -> Path | None:
 def temps(dev: Path) -> dict[str, float]:
     """All temp sensors of a chip as {label_or_index: celsius}."""
     out: dict[str, float] = {}
-    for inp in sorted(dev.glob("temp*_input")):
+    try:
+        entries = sorted(dev.glob("temp*_input"))
+    except OSError:
+        return out
+    for inp in entries:
         value = read_int(inp)
         if value is None:
             continue
+        celsius = value / 1000.0
+        if not (MIN_PLAUSIBLE_TEMP_C <= celsius <= MAX_PLAUSIBLE_TEMP_C):
+            continue
         label = read_str(dev / inp.name.replace("_input", "_label")) or inp.name[: -len("_input")]
-        out[label] = value / 1000.0
+        out[label] = celsius
     return out
 
 
 def fans(dev: Path) -> dict[str, int]:
     """All fan sensors of a chip as {label_or_index: rpm}."""
     out: dict[str, int] = {}
-    for inp in sorted(dev.glob("fan*_input")):
+    try:
+        entries = sorted(dev.glob("fan*_input"))
+    except OSError:
+        return out
+    for inp in entries:
         rpm = read_int(inp)
         if rpm is None:
             continue

@@ -142,6 +142,39 @@ jobs:
           path: ${{ runner.temp }}/e2e/e2e-smoke.png
           if-no-files-found: ignore
 
+  # 10-minute fault-injection stress test against fake sysfs/hwmon + thermal guardian.
+  fault-injection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+
+      - name: Run 10-minute fault-injection stress test
+        env:
+          PYTHONPATH: src
+        run: |
+          python scripts/fault-injection-stress.py \
+            --duration 600 \
+            --interval 1.0 \
+            --out "$RUNNER_TEMP/fault-injection.json"
+
+      - name: Upload fault-injection report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: fault-injection-report
+          path: ${{ runner.temp }}/fault-injection.json
+          if-no-files-found: ignore
+
   # Headless WebKitGTK visual regression for v25 UI (DOM/layout + PNG comparison).
   visual-regression:
     runs-on: ubuntu-24.04

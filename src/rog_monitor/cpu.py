@@ -1,6 +1,7 @@
 """CPU sensors: temperatures, frequency, governor/EPP, thermal throttling."""
 
 import glob
+import os
 import re
 import statistics
 from pathlib import Path
@@ -67,12 +68,16 @@ def stat_pcts(prev: tuple | None, now: tuple | None) -> dict | None:
     }
 
 
+_CPU_HWMON_CHIPS = ("coretemp", "k10temp", "zenpower", "x86_pkg_temp",
+                      "cpu_thermal", "soc_thermal")
+
+
 class CpuReader:
     def __init__(self, chips: dict, stat_path: str = "/proc/stat"):
         # Intel: coretemp. AMD: k10temp/zenpower (no per-core temps). Fallback for
         # other machines: Intel package thermal zone or the SoC sensor (ARM).
-        self.dev = hwmon.find(chips, "coretemp", "k10temp", "zenpower", "x86_pkg_temp",
-                              "cpu_thermal", "soc_thermal")
+        self.dev = hwmon.find(chips, *_CPU_HWMON_CHIPS)
+        self._allow_rescan = bool(chips or os.environ.get("ROG_SYSFS_ROOT", "").strip())
         self.model = self._model_name()
         self._throttle_files = sorted(glob.glob(THROTTLE_GLOB))[:1]
         self._throttle_ms_files = [
@@ -138,12 +143,25 @@ class CpuReader:
     def _throttle_ms(self) -> int | None:
         return self._sum_files(self._throttle_ms_files)
 
+    def _ensure_hwmon_dev(self) -> Path | None:
+        """Re-scan hwmon if the cached chip vanished or was renumbered."""
+        if self.dev is not None:
+            chip_name = hwmon.read_str(self.dev / "name")
+            if self.dev.exists() and (chip_name is None or chip_name in _CPU_HWMON_CHIPS):
+                return self.dev
+            self.dev = hwmon.find(hwmon.scan(), *_CPU_HWMON_CHIPS)
+            return self.dev
+        if self._allow_rescan:
+            self.dev = hwmon.find(hwmon.scan(), *_CPU_HWMON_CHIPS)
+        return self.dev
+
     def read(self) -> dict:
         cores: list[float] = []
         core_temps_by_id: dict[int, float] = {}
         package = None
-        if self.dev is not None:
-            for label, temp in hwmon.temps(self.dev).items():
+        dev = self._ensure_hwmon_dev()
+        if dev is not None:
+            for label, temp in hwmon.temps(dev).items():
                 low = label.lower()
                 if low.startswith("core"):
                     cores.append(temp)

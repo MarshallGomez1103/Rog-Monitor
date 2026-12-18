@@ -240,7 +240,8 @@ plausible_temp() {   # 20..110 °C o ""
 
 read_gpu_temp() {
     # Intento 1: nvidia-smi con timeout (un nvidia-smi colgado no debe bloquear el bucle).
-    if command -v nvidia-smi &>/dev/null; then
+    # Skip nvidia-smi when testing against a fake ROG_SYSFS_ROOT so tests never wake the dGPU.
+    if [[ -z "$SR" ]] && command -v nvidia-smi &>/dev/null; then
         local t
         t=$(timeout 3 nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ' || true)
         t="${t%%.*}"   # driver 620+ prints decimals ("48.82")
@@ -342,7 +343,7 @@ read_cpu_load() {
 }
 
 read_gpu_load() {
-    if [[ -z "$FAKE_TEMPS" ]] && command -v nvidia-smi &>/dev/null; then
+    if [[ -z "$SR" && -z "$FAKE_TEMPS" ]] && command -v nvidia-smi &>/dev/null; then
         local u
         u=$(timeout 3 nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ' || true)
         [[ "$u" =~ ^[0-9]+$ ]] && { echo "$u"; return 0; }
