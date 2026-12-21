@@ -103,8 +103,8 @@ jobs:
             echo "checking $f"; node --check "$f"
           done
 
-      - name: node:test (priv, contract, escape) + coverage
-        run: node --test --experimental-test-coverage --test-coverage-lines=90 desktop/test/*.test.js
+      - name: node:test + dual coverage gate (all desktop runtime JS)
+        run: node scripts/check-node-coverage.mjs
 
       - name: Validate i18n (base langs, no undefined data-i18n, command texts)
         run: node scripts/validate-i18n.mjs

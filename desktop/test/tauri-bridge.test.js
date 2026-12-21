@@ -6,7 +6,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'tauri-bridge.js'), 'utf8');
+const { pathToFileURL } = require('node:url');
+
+const TAURI_BRIDGE_PATH = path.join(__dirname, '..', 'renderer', 'tauri-bridge.js');
+const SRC = fs.readFileSync(TAURI_BRIDGE_PATH, 'utf8');
 const PRELOAD = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
 
 function load({ withTauri = true, existing = undefined, zoom = null } = {}) {
@@ -29,7 +32,7 @@ function load({ withTauri = true, existing = undefined, zoom = null } = {}) {
     };
   }
   const ctx = { window: win, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, Object, Math, Promise, parseFloat, String };
-  vm.runInNewContext(SRC, ctx);
+  vm.runInNewContext(SRC, ctx, { filename: pathToFileURL(TAURI_BRIDGE_PATH).href });
   return { win, calls, listeners, store };
 }
 

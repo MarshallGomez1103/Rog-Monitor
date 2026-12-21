@@ -164,7 +164,7 @@ if [ "$MODE" = "fast" ]; then
     exit 1
   fi
 else
-  if ! run_capture node_out node --test --experimental-test-coverage --test-coverage-lines=90 desktop/test/*.test.js; then
+  if ! run_capture node_out node scripts/check-node-coverage.mjs; then
     printf '%s\n' "$node_out"
     exit 1
   fi
@@ -173,7 +173,7 @@ printf '%s\n' "$node_out"
 node_tests="$(printf '%s\n' "$node_out" | grep -E '^(#|ℹ) tests [0-9]+' | tail -n 1 | awk '{print $3}' || true)"
 node_pass="$(printf '%s\n' "$node_out" | grep -E '^(#|ℹ) pass [0-9]+' | tail -n 1 | awk '{print $3}' || true)"
 node_fail="$(printf '%s\n' "$node_out" | grep -E '^(#|ℹ) fail [0-9]+' | tail -n 1 | awk '{print $3}' || true)"
-node_cov="$(printf '%s\n' "$node_out" | grep -E '^(#|ℹ) all files[[:space:]]*\|' | tail -n 1 | sed -E 's/^(#|ℹ) //' | tr -s ' ' || true)"
+node_cov="$(printf '%s\n' "$node_out" | grep -E '^check-node-coverage:' | tail -n 1 || true)"
 t1="$(now_ms)"
 NODE_STATUS="PASS"
 NODE_DUR="$(fmt_dur $((t1 - t0)))"

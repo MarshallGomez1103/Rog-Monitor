@@ -51,4 +51,5 @@ class GateScriptTests(unittest.TestCase):
         self.assertIn("ulimit -n 4096", text)
         self.assertIn("VK_ICD_FILENAMES", text)
         self.assertIn("/usr/share/vulkan/icd.d/lvp_icd.x86_64.json", text)
+        self.assertIn("check-node-coverage.mjs", text)
         self.assertNotIn("/home/", text)
