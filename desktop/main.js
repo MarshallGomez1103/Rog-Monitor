@@ -26,6 +26,7 @@ const overlayWin = require('./overlay-window');
 const mango = require('./mangohud-block');
 const { createDiskScanManager } = require('./disk-usage-runner');
 const { createFleetStream } = require('./fleet-stream');
+const { switchProfile } = require('./profile-switch');
 
 // En dev: la raíz del repo es el padre de desktop/. Empaquetado (AppImage): el
 // backend Python, scripts y VERSION viajan como extraResources en resourcesPath.
@@ -301,24 +302,12 @@ ipcMain.handle('get-drivers', () => runJsonModule('rog_monitor.drivers', ['--jso
 ipcMain.handle('list-all-procs', () =>
   runJsonModule('rog_monitor', ['--procs-all'], 8000));
 
-const PPD = [
-  'org.freedesktop.UPower.PowerProfiles',
-  '/org/freedesktop/UPower/PowerProfiles',
-  'org.freedesktop.UPower.PowerProfiles',
-];
-
-// Sets the PPD profile and reads it back so the renderer can confirm the
-// change really landed (the 1 Hz stats refresh made it look unresponsive).
-ipcMain.handle('set-profile', async (_e, profile) => {
-  const res = await runHost('busctl', ['--system', 'set-property', ...PPD, 'ActiveProfile', 's', profile]);
-  if (!res.ok) return res;
-  for (let i = 0; i < 5; i++) {
-    const got = await runHost('busctl', ['--system', 'get-property', ...PPD, 'ActiveProfile'], 3000);
-    if (got.ok && got.out.includes(`"${profile}"`)) return { ok: true, profile, applied: true };
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  return { ok: true, profile, applied: false };
-});
+// Replies only when the profile holds, or with the profile the system really kept.
+ipcMain.handle('set-profile', (_e, profile) => switchProfile(profile, {
+  run: runHost,
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  now: () => performance.now(),
+}));
 
 const GPU_MODES = new Set(['Integrated', 'Hybrid', 'AsusMuxDgpu']);
 
