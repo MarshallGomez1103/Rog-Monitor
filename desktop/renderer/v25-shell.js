@@ -142,6 +142,19 @@
     return null;
   }
 
+  // [GPU 0, GPU 1]: the integrated and the dedicated one, null for a GPU the machine lacks and
+  // {} for one without readings (asleep). Returns null when the snapshot does not tell them apart.
+  function gpuSlots(snap) {
+    const gpu = (snap && snap.gpu) || {};
+    const active = gpu.active || null;
+    if (gpu.igpu || (active && active.vendor === 'nvidia' && !active.kind)) {
+      const lacksDedicated = !active && gpu.info && gpu.info.reason_code === 'no_nvidia';
+      return [gpu.igpu || null, active || (lacksDedicated ? null : {})];
+    }
+    const list = extractGpus(snap);
+    return list && [list[0] || {}, list[1] || null];
+  }
+
   function extractDisks(snap) {
     if (!snap) return null;
     const sys = snap.sys && typeof snap.sys === 'object' ? snap.sys : {};
@@ -226,6 +239,7 @@
       : (snap.gpu && Array.isArray(snap.gpu.gpus) ? snap.gpu.gpus
         : (snap.gpu && Array.isArray(snap.gpu.devices) ? snap.gpu.devices
           : (snap.gpu && snap.gpu.active ? [snap.gpu.active] : [])));
+    const [g0, g1] = gpuSlots(snap) || gpus;
     const disks = extractDisks(snap) || [];
     const fans = Array.isArray(snap.fans) ? snap.fans : [];
     const sys = snap.sys || {};
@@ -243,8 +257,8 @@
     const out = {
       cpu: typeof cpuVal === 'number' ? cpuVal : null,
       mem: typeof memVal === 'number' ? memVal : null,
-      g0: gpus[0] && typeof gpus[0].util === 'number' ? gpus[0].util : null,
-      g1: gpus[1] && typeof gpus[1].util === 'number' ? gpus[1].util : null,
+      g0: g0 && typeof g0.util === 'number' ? g0.util : null,
+      g1: g1 && typeof g1.util === 'number' ? g1.util : null,
       d0: disks[0] && typeof (disks[0].busy_pct ?? disks[0].percent) === 'number' ? (disks[0].busy_pct ?? disks[0].percent) : null,
       d1: disks[1] && typeof (disks[1].busy_pct ?? disks[1].percent) === 'number' ? (disks[1].busy_pct ?? disks[1].percent) : null,
       wifi: netPct,
@@ -335,7 +349,7 @@
     const snap = unwrapSnapshot(snapshot);
     if (!snap) return V25_PAGES.slice();
 
-    const gpus = extractGpus(snap);
+    const slots = gpuSlots(snap);
     const disks = extractDisks(snap);
     const netIfaces = extractNetIfaces(snap);
     const netMatches = resolveNetMatches(netIfaces);
@@ -344,7 +358,8 @@
 
     const out = [];
     for (const page of V25_PAGES) {
-      if (page.id === 'g1' && gpus && gpus.length < 2) continue;
+      if (page.id === 'g0' && slots && !slots[0]) continue;
+      if (page.id === 'g1' && slots && !slots[1]) continue;
       if (page.id === 'd0' && disks && disks.length < 1) continue;
       if (page.id === 'd1' && disks && disks.length < 2) continue;
       if (page.id === 'fan1' && fans && fans.length < 1) continue;
@@ -463,7 +478,7 @@
       case 'g0':
       case 'g1': {
         const idx = page.id === 'g0' ? 0 : 1;
-        const g = gpus[idx];
+        const g = (gpuSlots(snap) || gpus)[idx];
         return {
           title: defaultTitle,
           subtitle: (g && g.name) || defaultSub,

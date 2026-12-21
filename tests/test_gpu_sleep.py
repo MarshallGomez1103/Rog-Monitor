@@ -61,6 +61,7 @@ def make_reader(which=(), pci=(), chips=None, enabled=True, run=None):
     """GpuReader sin tocar el sistema: which, PCI y _run quedan falsos."""
     with mock.patch.object(gpu.shutil, "which", lambda n: n if n in which else None), \
             mock.patch.object(gpu, "_nvidia_pci", lambda: list(pci)), \
+            mock.patch.object(gpu, "_intel_igpu", lambda: None), \
             mock.patch.object(gpu, "_run", run or (lambda *a, **k: None)):
         return gpu.GpuReader(chips or {}, enabled=enabled)
 
@@ -160,6 +161,104 @@ class NvidiaPciScanTests(FakePciCase):
 
     def test_sin_dispositivos(self):
         self.assertEqual(gpu._nvidia_pci(), [])
+
+
+class IntelIgpuTests(FakePciCase):
+    """The Intel integrated GPU is reported next to the dedicated one, from sysfs only."""
+
+    SLOT = "0000:00:02.0"
+
+    def setUp(self):
+        super().setUp()
+        self.clock = FakeClock()
+        watts = mock.Mock(read_watts=mock.Mock(return_value=0.8))
+        no_nvml = mock.Mock(side_effect=gpu_clocks.NvmlError("no driver"))
+        for target, name, value in ((gpu, "time", self.clock),
+                                    (gpu_clocks, "read_telemetry", no_nvml),
+                                    (gpu, "_run", lambda *a, **k: None),
+                                    (gpu, "RaplReader", mock.Mock(return_value=watts)),
+                                    (gpu, "_pci_name", lambda dev: "Raptor Lake-S UHD Graphics")):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def igpu(self, vendor="0x8086", klass="0x030000", slot=SLOT) -> Path:
+        base = self.pci(slot, vendor, klass)
+        (base / "drm/card1/gt/gt0").mkdir(parents=True)
+        (base / "drm/card1/gt_act_freq_mhz").write_text("1550\n")
+        self.rc6(base, 1000)
+        return base
+
+    @staticmethod
+    def rc6(base: Path, ms: int) -> None:
+        (base / "drm/card1/gt/gt0/rc6_residency_ms").write_text(f"{ms}\n")
+
+    def reader(self, **kwargs):
+        with mock.patch.object(gpu.shutil, "which", lambda n: None):
+            return gpu.GpuReader({}, **kwargs)
+
+    def test_reports_the_integrated_gpu_and_leaves_the_active_one_alone(self):
+        base = self.igpu()
+        self.pci("0000:01:00.0", "0x10de", "0x030000", runtime="active")
+        nvidia = {"name": "RTX 4060", "temp": 58, "util": 3, "power": 3.5}
+        with mock.patch.object(gpu_clocks, "read_telemetry", lambda: dict(nvidia)):
+            reader = self.reader()
+            first = reader.read()
+            self.clock.advance(2.0)
+            self.rc6(base, 2500)  # 1.5 s asleep out of 2 s
+            second = reader.read()
+        self.assertEqual(second["active"], {"vendor": "nvidia", **nvidia})
+        self.assertIsNone(first["igpu"]["util"])  # a rate needs two samples
+        self.assertEqual(second["igpu"], {
+            "vendor": "intel", "kind": "integrated", "name": "Raptor Lake-S UHD Graphics",
+            "driver": None, "pci_slot": self.SLOT, "shared_memory": True, "temp": None,
+            "util": 25, "util_source": "awake", "clock_mhz": 1550, "power": 0.8})
+
+    def test_sleeping_dgpu_still_shows_the_integrated_one(self):
+        self.igpu()
+        self.pci("0000:01:00.0", "0x10de", "0x030000", runtime="suspended")
+        with mock.patch.object(gpu_clocks, "read_telemetry", forbid("read_telemetry")):
+            info = self.reader().read()
+        self.assertIsNone(info["active"])
+        self.assertEqual(info["igpu"]["kind"], "integrated")
+
+    def test_counter_reset_unreadable_or_disabled_gives_no_usage(self):
+        base = self.igpu()
+        reader = self.reader()
+        reader.read()
+        self.clock.advance(1.0)
+        self.rc6(base, 10)  # the counter went back
+        self.assertIsNone(reader.read()["igpu"]["util"])
+        self.clock.advance(1.0)
+        (base / "drm/card1/gt/gt0/rc6_residency_ms").unlink()
+        self.assertIsNone(reader.read()["igpu"]["util"])
+        # Sleep states switched off: the counter never moves, which is not 100 % usage.
+        self.rc6(base, 10)
+        (base / "drm/card1/gt/gt0/rc6_enable").write_text("0\n")
+        reader.read()
+        self.clock.advance(1.0)
+        self.assertIsNone(reader.read()["igpu"]["util"])
+
+    def test_usage_stays_within_0_and_100(self):
+        base = self.igpu()
+        reader = self.reader()
+        reader.read()
+        self.clock.advance(1.0)
+        self.rc6(base, 2005)  # the counter can run a few ms ahead of the clock
+        self.assertEqual(reader.read()["igpu"]["util"], 0)
+        self.clock.advance(1.0)
+        self.assertEqual(reader.read()["igpu"]["util"], 100)
+
+    def test_other_cards_and_other_drivers(self):
+        self.pci("0000:03:00.0", "0x8086", "0x030000")  # discrete Arc: not integrated
+        self.assertIsNone(self.reader().read()["igpu"])
+        self.pci(self.SLOT, "0x8086", "0x030000")       # no i915 files: named, without readings
+        igpu = self.reader().read()["igpu"]
+        self.assertEqual((igpu["util"], igpu["clock_mhz"]), (None, None))
+
+    def test_no_gpu_flag_reads_nothing(self):
+        self.igpu()
+        self.assertIsNone(self.reader(enabled=False).read()["igpu"])
 
 
 class SleepingDgpuNeverWakes(FakePciCase):

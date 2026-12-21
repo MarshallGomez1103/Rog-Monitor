@@ -12,9 +12,9 @@ PLATFORM_PROFILE = Path("/sys/firmware/acpi/platform_profile")
 
 
 class RaplReader:
-    """CPU package power from /sys/class/powercap (needs readable energy_uj)."""
+    """Power of one RAPL zone from /sys/class/powercap (needs readable energy_uj)."""
 
-    def __init__(self):
+    def __init__(self, zone: str = "package"):
         self.path = None
         self.max_range = None
         self._last_energy = None
@@ -25,7 +25,7 @@ class RaplReader:
         for candidate in sorted(zones):
             base = Path(candidate)
             name = hwmon.read_str(base / "name") or ""
-            if name.startswith("package"):
+            if name.startswith(zone):
                 energy = base / "energy_uj"
                 if hwmon.read_int(energy) is not None:
                     self.path = energy

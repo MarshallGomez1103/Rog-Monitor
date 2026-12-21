@@ -119,7 +119,7 @@ def _cpu_unavailable() -> dict:
 
 def _gpu_unavailable() -> dict:
     return {"mode": None, "pending": None, "pending_action": None,
-            "supported": [], "active": None}
+            "supported": [], "active": None, "igpu": None}
 
 
 def _sys_unavailable() -> dict:

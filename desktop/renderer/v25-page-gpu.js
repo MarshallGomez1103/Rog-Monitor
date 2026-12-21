@@ -34,6 +34,7 @@
     'gpu.stats_title': { en: 'Live stats', es: 'Métricas actuales' },
     'gpu.specs_title': { en: 'Specifications', es: 'Especificaciones' },
     'gpu.stat_usage': { en: 'Usage', es: 'Uso' },
+    'gpu.stat_awake': { en: 'Active time', es: 'Tiempo activo' },
     'gpu.stat_clock': { en: 'Core clock', es: 'Reloj del núcleo' },
     'gpu.stat_vram': { en: 'VRAM', es: 'VRAM' },
     'gpu.stat_vram_clock': { en: 'VRAM clock', es: 'Reloj VRAM' },
@@ -337,6 +338,7 @@
       sharedMemory,
       isDedicatedNvidia,
       util: !sleeping ? numOrNull(g.util) : null,
+      utilIsAwake: g.util_source === 'awake',
       temp: !sleeping ? numOrNull(g.temp) : null,
       hotspot: !sleeping ? numOrNull(g.hotspot ?? g.temp_hotspot ?? g.junction_temp) : null,
       power: !sleeping ? numOrNull(g.power) : null,
@@ -423,7 +425,7 @@
   function renderPageSkeleton(idx, tFn, doc, shellApi) {
     const statCells = STAT_KEYS.map(([id, key]) => (
       '<div class="v25-stat-cell">'
-      + `<span class="v25-lb" data-v25-gpu-lbl="${key}">${esc(tr(tFn, key, null, doc))}</span>`
+      + `<span class="v25-lb" data-v25-gpu-lbl="${key}" data-v25-gpu="lbl-${id}">${esc(tr(tFn, key, null, doc))}</span>`
       + `<span class="v25-stat-val" data-v25-gpu="stat-${id}">—</span>`
       + '</div>'
     )).join('');
@@ -575,6 +577,12 @@
         refs.subtitle.textContent = parts.join(' · ');
       }
 
+      const usageKey = model.utilIsAwake ? 'gpu.stat_awake' : 'gpu.stat_usage';
+      if (refs['lbl-usage']) {
+        refs['lbl-usage'].setAttribute('data-v25-gpu-lbl', usageKey);
+        refs['lbl-usage'].textContent = tr(translateFn, usageKey, null, doc);
+      }
+      ctrls.util.setLabels({ tl: tr(translateFn, model.utilIsAwake ? usageKey : 'gpu.graph_util', null, doc) });
       if (refs['stat-usage']) refs['stat-usage'].textContent = isNum(model.util) ? `${Math.round(model.util)} %` : noData;
       if (refs['stat-clock']) refs['stat-clock'].textContent = fmtClock(model.clockMhz) || noData;
       if (refs['stat-vram']) {

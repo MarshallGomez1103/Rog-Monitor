@@ -352,6 +352,40 @@ test('visiblePages() preserves defaults on null/empty and filters GPU, disks, fa
   assert.equal(has({ battery: { present: true, capacity: 80 } }, 'bat'), true);
 });
 
+test('sidebar lists the integrated and the dedicated GPU, each with its own numbers', () => {
+  const igpu = { vendor: 'intel', kind: 'integrated', name: 'Intel UHD', util: 8, temp: null, power: 0.8 };
+  const nvidia = { vendor: 'nvidia', name: 'RTX 4060', util: 3, temp: 58, power: 4 };
+  const base = { cpu: { package: 50 }, cpu_watts: 20 };
+  const read = (gpu) => {
+    const snap = { ...base, gpu: { supported: [], ...gpu } };
+    const items = S.buildSidebarModel(snap, 'sum').flatMap((g) => g.items);
+    const row = (id) => { const i = items.find((x) => x.id === id); return i && [i.subtitle, i.value]; };
+    const thumbs = S.extractThumbValues(snap);
+    return { g0: row('g0'), g1: row('g1'), thermal: row('thermal')[1], energy: row('energy')[1], t0: thumbs.g0, t1: thumbs.g1 };
+  };
+
+  const both = read({ igpu, active: nvidia });
+  assert.deepEqual(both, {
+    g0: ['Intel UHD', '8 %'], g1: ['RTX 4060', '3 % · 58 °C'], thermal: '58 °C', energy: '24 W', t0: 8, t1: 3,
+  });
+
+  // Asleep: the page stays listed and never borrows the integrated numbers.
+  const asleep = read({ igpu, active: null, info: { reason_code: 'dgpu_asleep' } });
+  assert.deepEqual(asleep.g0, ['Intel UHD', '8 %']);
+  assert.deepEqual(asleep.g1, ['Dedicated', '']);
+  assert.equal(asleep.t1, null);
+
+  // No NVIDIA in the machine: one GPU, one page.
+  assert.equal(read({ igpu, active: null, info: { reason_code: 'no_nvidia' } }).g1, undefined);
+
+  // Only the NVIDIA: its numbers sit on the page that can show them.
+  const only = read({ active: nvidia });
+  assert.equal(only.g0, undefined);
+  assert.deepEqual(only.g1, ['RTX 4060', '3 % · 58 °C']);
+  assert.equal(only.thermal, both.thermal);
+  assert.equal(only.energy, both.energy);
+});
+
 test('buildSidebarModel() builds ordered groups, translates labels, marks active page, and formats metrics', () => {
   const snap = {
     cpu: { model: 'Ryzen 9', usage: 42.4, package: 68.2 },
@@ -700,8 +734,8 @@ test('extractThumbValues() extracts real NDJSON snapshot fields and handles empt
   const vals = S.extractThumbValues(snap);
   assert.equal(vals.cpu, 3.4);
   assert.equal(vals.mem, 40);
-  assert.equal(vals.g0, 2);
-  assert.equal(vals.g1, null);
+  assert.equal(vals.g0, null); // the only GPU in this snapshot is a dedicated NVIDIA
+  assert.equal(vals.g1, 2);
   assert.equal(vals.d0, 0);
   assert.equal(vals.fan1, 63);
   assert.equal(vals.fan2, 39);

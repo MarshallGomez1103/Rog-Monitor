@@ -72,6 +72,13 @@ class RaplReaderTests(FakeSysfsCase):
         self._rapl(name="core")
         self.assertFalse(power.RaplReader().available)
 
+    def test_reads_the_zone_it_is_asked_for(self):
+        self._rapl()
+        self.put("sys/class/powercap/intel-rapl:0:1/name", "uncore\n")
+        self.put("sys/class/powercap/intel-rapl:0:1/energy_uj", "7\n")
+        self.assertEqual(power.RaplReader("uncore").path.parent.name, "intel-rapl:0:1")
+        self.assertEqual(power.RaplReader().path.parent.name, "intel-rapl:0")
+
     def test_package_sin_energy_uj(self):
         self._rapl(energy=None)
         self.assertFalse(power.RaplReader().available)

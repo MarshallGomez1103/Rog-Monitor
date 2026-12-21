@@ -247,6 +247,7 @@
     'gpu.graph_power':         { en: 'Power', es: 'Potencia', fr: 'Puissance', it: 'Potenza', pt: 'Potência', zh: '功耗', ja: '電力', ko: '전력' },
     'gpu.stats_title':         { en: 'Live stats', es: 'Métricas actuales', fr: 'Mesures en direct', it: 'Dati in tempo reale', pt: 'Métricas atuais', zh: '实时指标', ja: 'リアルタイム指標', ko: '실시간 지표' },
     'gpu.specs_title':         { en: 'Specifications', es: 'Especificaciones', fr: 'Spécifications', it: 'Specifiche', pt: 'Especificações', zh: '规格', ja: '仕様', ko: '사양' },
+    'gpu.stat_awake':          { en: 'Active time', es: 'Tiempo activo', fr: 'Temps actif', it: 'Tempo attivo', pt: 'Tempo ativo', zh: '活动时间', ja: 'アクティブ時間', ko: '활성 시간' },
     'gpu.stat_usage':          { en: 'Usage', es: 'Uso', fr: 'Utilisation', it: 'Utilizzo', pt: 'Uso', zh: '使用率', ja: '使用率', ko: '사용률' },
     'gpu.stat_clock':          { en: 'Core clock', es: 'Reloj del núcleo', fr: 'Fréquence cœur', it: 'Clock core', pt: 'Clock do núcleo', zh: '核心频率', ja: 'コアクロック', ko: '코어 클럭' },
     'gpu.stat_vram':           { en: 'VRAM', es: 'VRAM', fr: 'VRAM', it: 'VRAM', pt: 'VRAM', zh: '显存', ja: 'VRAM', ko: 'VRAM' },

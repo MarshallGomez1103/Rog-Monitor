@@ -386,6 +386,25 @@ test('gpu page handles NVIDIA dedicated, AMD Radeon, Intel iGPU, and sleeping dG
   g1Sleep.destroy();
 });
 
+test('integrated GPU page names its percentage as active time and keeps it after a language change', () => {
+  const { doc, container } = createFakeDom('page-g0');
+  const igpu = { vendor: 'intel', kind: 'integrated', name: 'Intel UHD', util: 8, util_source: 'awake', clock_mhz: 1550, power: 0.8, shared_memory: true, pci_slot: '0000:00:02.0' };
+  const snapshot = { gpu: { mode: null, igpu, active: { vendor: 'nvidia', name: 'RTX 4060', util: 70, temp: 60 } } };
+  const page = PageGpu.createGpuPage({ index: 0, container, document: doc, snapshot });
+  const text = (id) => container.querySelector(`[data-v25-gpu="${id}"]`).textContent;
+  assert.equal(text('subtitle'), 'Intel UHD · Integrated');
+  assert.equal(text('stat-usage'), '8 %');
+  assert.equal(text('stat-clock'), '1.55 GHz');
+  assert.equal(text('stat-power'), '0.8 W');
+  assert.equal(text('stat-temp'), '—');
+  assert.equal(text('lbl-usage'), 'Active time');
+  page.refreshLabels();
+  assert.equal(text('lbl-usage'), 'Active time');
+  page.update({ gpu: { igpu: { ...igpu, util_source: undefined } } });
+  assert.equal(text('lbl-usage'), 'Usage');
+  page.destroy();
+});
+
 test('mem & gpu pages have 8-language translations, zero AI slop, and accessible controls', () => {
   const memKeys = Object.keys(PageMem.I18N_FALLBACKS);
   const gpuKeys = Object.keys(PageGpu.I18N_FALLBACKS);

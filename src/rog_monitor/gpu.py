@@ -1,4 +1,4 @@
-"""GPU sensors: NVIDIA via NVML (nvidia-smi de respaldo), AMD via hwmon, supergfx."""
+"""GPU sensors: NVIDIA via NVML (nvidia-smi de respaldo), AMD via hwmon, Intel integrated, supergfx."""
 
 import glob
 import os
@@ -8,8 +8,9 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import gpu_clocks, hwmon
+from . import drivers, gpu_clocks, hwmon
 from .cached import Cached
+from .power import RaplReader
 
 NVIDIA_QUERY = (
     "name,temperature.gpu,utilization.gpu,power.draw,memory.used,memory.total,"
@@ -70,6 +71,63 @@ def _nvidia_pci() -> list[Path]:
     return out
 
 
+def _intel_igpu() -> Path | None:
+    """PCI function of the Intel integrated GPU: always 00:02.0, so a discrete Arc is left out."""
+    for dev in glob.glob("/sys/bus/pci/devices/0000:00:02.0"):
+        if (hwmon.read_str(Path(dev) / "vendor") == "0x8086"
+                and (hwmon.read_str(Path(dev) / "class") or "").startswith("0x03")):
+            return Path(dev)
+    return None
+
+
+def _pci_name(dev: Path) -> str | None:
+    """Device name from the system PCI database."""
+    key = tuple((hwmon.read_str(dev / f) or "").removeprefix("0x") for f in ("vendor", "device"))
+    for rel in drivers.PCI_IDS:
+        try:
+            text = Path("/", rel).read_text(errors="replace")
+        except OSError:
+            continue
+        return (drivers.parse_pci_ids(text, {key}).get(key) or (None, None))[1]
+    return None
+
+
+class IntelIgpuReader:
+    """Intel integrated GPU from the i915 sysfs files, without root.
+
+    shortcut: the xe driver uses other paths, so there only the name and power show; add
+    them when a machine with it can be tested. An AMD integrated GPU next to an NVIDIA one
+    is not reported either."""
+
+    def __init__(self, dev: Path):
+        card = next(iter(sorted(glob.glob(f"/sys/bus/pci/devices/{dev.name}/drm/card[0-9]*"))), None)
+        self._card = Path(card) if card else dev
+        self._rc6 = self._card / "gt/gt0/rc6_residency_ms"
+        self._last: tuple[int, float] | None = None
+        self._rapl = RaplReader("uncore")  # the graphics zone on Intel laptop and desktop CPUs
+        driver = dev / "driver"
+        self._base = {"vendor": "intel", "kind": "integrated", "name": _pci_name(dev) or "Intel Graphics",
+                      "driver": driver.resolve().name if driver.exists() else None,
+                      "pci_slot": dev.name, "shared_memory": True,
+                      "temp": None}  # no sensor of its own; the CPU temperature is not its temperature
+
+    def _awake_percent(self) -> int | None:
+        """Share of the time out of RC6 sleep. Engine load needs root, and adding it up per
+        process misses the desktop compositor, whose counters are private."""
+        enabled = hwmon.read_int(self._rc6.with_name("rc6_enable"))
+        ms, now = hwmon.read_int(self._rc6), time.monotonic()
+        last, self._last = self._last, None if ms is None or enabled == 0 else (ms, now)
+        if last is None or self._last is None or ms < last[0] or now <= last[1]:
+            return None
+        asleep = (ms - last[0]) / 10 / (now - last[1])
+        return round(100 - min(100.0, asleep))
+
+    def read(self) -> dict:
+        return {**self._base, "util": self._awake_percent(), "util_source": "awake",
+                "clock_mhz": hwmon.read_int(self._card / "gt_act_freq_mhz"),
+                "power": self._rapl.read_watts()}
+
+
 def _amd_pci_dir(dev: Path) -> Path:
     """PCI directory of the card for an amdgpu hwmon chip: the hwmonN/device link
     (real sysfs) or, if it does not exist, the resolved path .../<pci>/hwmon/hwmonN."""
@@ -98,6 +156,8 @@ class GpuReader:
         self._nvidia_pci = _nvidia_pci()
         self.has_supergfx = shutil.which("supergfxctl") is not None
         self.amd = _pick_amdgpu(chips.get("amdgpu", []))
+        igpu = _intel_igpu() if enabled else None
+        self._igpu = IntelIgpuReader(igpu) if igpu else None
         self._nvidia_dead_until = 0.0
         # NVML o, sin él, hasta 3 llamadas a nvidia-smi (≤6.5 s): siempre en segundo
         # plano; el tick devuelve la última lista (F3-06).
@@ -356,4 +416,5 @@ class GpuReader:
         info["active"] = None
         if self.enabled:
             info["active"] = self._read_nvidia() or self._read_amd()
+        info["igpu"] = self._igpu.read() if self._igpu else None
         return info
