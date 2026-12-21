@@ -11,6 +11,7 @@ import json
 import os
 import plistlib
 import struct
+import subprocess
 import tempfile
 import types
 import unittest
@@ -199,6 +200,7 @@ class Parsers(unittest.TestCase):
         self.assertEqual(rows[2], (500, "Google Chrome", 50.0, 204800))  # name with a space
         self.assertEqual(len(rows), 4)  # "garbage" dropped
         self.assertEqual(macsys.parse_ps("  7 0,5 10 /bin/zsh")[0][2], 0.5)  # decimal comma
+        self.assertEqual(macsys.parse_ps("bad 1.0 10 /bin/zsh"), [])  # non-numeric pid/pcpu/rss
 
     def test_busy_pct_with_counter_wraparound(self):
         prev = (0xFFFFFFF0, 0, 0xFFFFFF00, 0)
@@ -283,6 +285,20 @@ class Readers(unittest.TestCase):
         self.assertEqual(out["swap_total_gb"], 0.0)
         self.assertIsNone(out["swap_percent"])
 
+    def test_sys_net_none_recovery_and_loadavg_error(self):
+        net_seq = iter([None, None, (100, 200), (1100, 700)])
+        self.api.net_bytes = lambda: next(net_seq)
+        clock = iter([0.0, 1.0, 2.0, 3.0])
+        sysr = macsys.MacSysReader(self.api, clock=lambda: next(clock))
+        with mock.patch.object(macsys.os, "getloadavg", side_effect=OSError("no loadavg")):
+            first = sysr.read()  # cur is None
+        self.assertEqual((first["rx_mbps"], first["tx_mbps"], first["load"]), (None, None, None))
+        second = sysr.read()  # _net_last was None -> seeds baseline
+        self.assertEqual((second["rx_mbps"], second["tx_mbps"]), (None, None))
+        third = sysr.read()  # normal delta over 1 s
+        self.assertAlmostEqual(third["rx_mbps"], 0.008)
+        self.assertAlmostEqual(third["tx_mbps"], 0.004)
+
     def test_battery_apple_silicon_charging(self):
         out = macsys.MacBatteryReader(self.api).read()
         self.assertEqual((out["capacity"], out["status"], out["on_ac"]), (76, "Charging", True))
@@ -330,7 +346,10 @@ class Readers(unittest.TestCase):
                  "PerformanceStatistics": {"Device Utilization %": 3}}]
         self.assertEqual(macsys.gpu_from_ioreg(rows, "Apple M1 Pro")["name"], "Apple M1 Pro GPU")
         self.assertIsNone(macsys.gpu_from_ioreg([{"IOClass": "AGXAccelerator"}]))
-        self.assertIsNone(macsys.MacGpuReader(self.api, enabled=False).read()["active"])
+        self.assertIsNone(macsys._gpu_vendor("UnknownAccelerator"))
+        gpu_reader = macsys.MacGpuReader(self.api, enabled=False)
+        self.assertIsNone(gpu_reader.invalidate())
+        self.assertIsNone(gpu_reader.read()["active"])
         vram = macsys.MacGpuReader.vram_processes({"vendor": "apple"})
         self.assertEqual((vram["available"], vram["reason_code"], vram["vendor"]),
                          (False, "no_nvidia", "apple"))
@@ -370,11 +389,15 @@ class Readers(unittest.TestCase):
         self.api.pids = mock.Mock(side_effect=OSError("proc_listallpids"))
         p = macsys.MacProcReader(self.api)
         p._ps.refresh_now()
+        names_active = [r["name"] for r in p.read(top=10, include_idle=False)]
+        self.assertNotIn("idle-daemon", names_active)  # pcpu == 0 skipped
         names = [r["name"] for r in p.read(top=10, include_idle=True)]
         self.assertEqual(set(names), {"kernel_task", "WindowServer", "Google Chrome", "idle-daemon"})
 
     def test_fans_and_watts_not_exposed(self):
-        self.assertEqual(macsys.MacFanReader().read("performance"), [])
+        fans = macsys.MacFanReader()
+        self.assertEqual(fans.read("performance"), [])
+        self.assertIsNone(fans.persist_max())
         self.assertFalse(macsys.MacPowerReader().available)
         self.assertIsNone(macsys.MacPowerReader().read_watts())
         self.assertEqual(set(macsys.MacFanReader.meta()), set(app._fan_meta_unavailable()))
@@ -486,6 +509,272 @@ class Cli(unittest.TestCase):
         data = json.loads(out.getvalue())
         self.assertEqual(data["count"], len(data["procs"]))
         self.assertIn("Terminal", [r["name"] for r in data["procs"]])  # include_idle
+
+
+class _FakeU32(ctypes.c_uint32):
+    @classmethod
+    def in_dll(cls, _dll, _name):
+        return cls(7)
+
+
+class _StubFunc:
+    def __init__(self, fn):
+        self._fn = fn
+
+    def __call__(self, *args):
+        return self._fn(*args)
+
+
+class _FakeLib:
+    """Minimal fake libSystem.B.dylib for exercising MacApi on non-macOS hosts."""
+
+    def __init__(self, has_getfsstat=True, x86_64=False):
+        self.sysctls = {}
+        self.timebase = (125, 3)
+        self.host_port = 11
+        self.proc_info_kr = 0
+        self.vm_stats_kr = 0
+        self.net_buf = b""
+        self.net_fail_call = 0
+        self._net_calls = 0
+        self.fs_entries = []
+        self.fs_fail_call = 0
+        self._fs_calls = 0
+        self.pid_list = []
+        self.pid_fail_call = 0
+        self._pid_calls = 0
+        self.proc_names = {}
+        self.proc_stats = {}
+        self.deallocated = []
+        self._cpu_backing = None
+        for attr in ("sysctlbyname", "sysctl", "mach_host_self", "host_processor_info",
+                     "host_statistics64", "vm_deallocate", "proc_listallpids",
+                     "proc_pidinfo", "proc_name", "mach_timebase_info"):
+            setattr(self, attr, _StubFunc(getattr(self, f"_fn_{attr}")))
+        if has_getfsstat:
+            fs_name = "getfsstat$INODE64" if x86_64 else "getfsstat"
+            setattr(self, fs_name, _StubFunc(self._fn_getfsstat))
+
+    def _fn_mach_host_self(self):
+        return self.host_port
+
+    def _fn_mach_timebase_info(self, tb_ref):
+        tb_ref._obj.numer, tb_ref._obj.denom = self.timebase
+        return 0
+
+    def _fn_sysctlbyname(self, key, buf, size_ref, _newp, _newlen):
+        val = self.sysctls.get(key.decode())
+        if val is None:
+            return -1
+        if isinstance(val, tuple) and val[0] == "fail_second":
+            if buf is None:
+                size_ref._obj.value = 4
+                return 0
+            return -1
+        if buf is None:
+            size_ref._obj.value = len(val)
+            return 0
+        ctypes.memmove(buf, val, len(val))
+        size_ref._obj.value = len(val)
+        return 0
+
+    def _fn_sysctl(self, _mib, _miblen, buf, size_ref, _newp, _newlen):
+        self._net_calls += 1
+        if self._net_calls == self.net_fail_call:
+            return -1
+        if buf is None:
+            size_ref._obj.value = len(self.net_buf)
+            return 0
+        ctypes.memmove(buf, self.net_buf, len(self.net_buf))
+        size_ref._obj.value = len(self.net_buf)
+        return 0
+
+    def _fn_host_processor_info(self, _host, _flavor, count_ref, info_ref, info_count_ref):
+        if self.proc_info_kr != 0:
+            return self.proc_info_kr
+        vals = [10, 20, 70, 0, 5, 15, 80, 0]
+        self._cpu_backing = (_FakeU32 * len(vals))(*vals)
+        ptr = ctypes.cast(self._cpu_backing, ctypes.POINTER(_FakeU32))
+        ctypes.memmove(ctypes.byref(info_ref._obj), ctypes.byref(ptr), ctypes.sizeof(ctypes.c_void_p))
+        count_ref._obj.value = 2
+        info_count_ref._obj.value = len(vals)
+        return 0
+
+    def _fn_vm_deallocate(self, task, addr, size):
+        self.deallocated.append((task, addr, size))
+        return 0
+
+    def _fn_host_statistics64(self, _host, _flavor, st_ref, _cnt_ref):
+        if self.vm_stats_kr != 0:
+            return self.vm_stats_kr
+        st = st_ref._obj
+        st.free_count, st.active_count, st.inactive_count = 10, 20, 30
+        st.wire_count, st.speculative_count, st.purgeable_count = 40, 5, 6
+        st.compressor_page_count, st.internal_page_count, st.external_page_count = 7, 50, 25
+        return 0
+
+    def _fn_getfsstat(self, buf, _bufsize, _flags):
+        self._fs_calls += 1
+        if self._fs_calls == self.fs_fail_call:
+            return 0
+        if buf is None:
+            return len(self.fs_entries)
+        for i, entry in enumerate(self.fs_entries):
+            buf[i] = entry
+        return len(self.fs_entries)
+
+    def _fn_proc_listallpids(self, buf, _bufsize):
+        self._pid_calls += 1
+        if self._pid_calls == self.pid_fail_call:
+            return 0
+        if buf is None:
+            return len(self.pid_list)
+        for i, pid in enumerate(self.pid_list):
+            buf[i] = pid
+        return len(self.pid_list)
+
+    def _fn_proc_name(self, pid, buf, _size):
+        raw = self.proc_names.get(pid, b"")
+        if raw:
+            ctypes.memmove(buf, raw, len(raw))
+        return len(raw)
+
+    def _fn_proc_pidinfo(self, pid, _flavor, _arg, buf_ref, size):
+        stats = self.proc_stats.get(pid)
+        if stats is None:
+            return 0
+        user_t, sys_t, rss = stats
+        info = buf_ref._obj
+        info.pti_total_user = user_t
+        info.pti_total_system = sys_t
+        info.pti_resident_size = rss
+        return size
+
+
+class MacApiCalls(unittest.TestCase):
+    def make_api(self, lib=None, machine="arm64"):
+        lib = lib or _FakeLib()
+        with mock.patch.object(macsys.ctypes, "CDLL", return_value=lib), \
+                mock.patch.object(macsys, "_u32", _FakeU32), \
+                mock.patch.object(macsys.platform, "machine", return_value=machine):
+            return macsys.MacApi(), lib
+
+    def test_init_variants_and_sysctl(self):
+        api, lib = self.make_api(machine="arm64")
+        self.assertEqual((api.task, api.host), (7, 11))
+        self.assertAlmostEqual(api.ns_per_tick, 125 / 3)
+        lib.sysctls.update({
+            "i32": struct.pack("<i", 42),
+            "i64": struct.pack("<q", 16 * GB),
+            "badlen": b"ab",
+            "str": b"Apple M2\0junk",
+            "empty": b"",
+            "fail2": ("fail_second",),
+        })
+        self.assertEqual(api.sysctl_int("i32"), 42)
+        self.assertEqual(api.sysctl_int("i64"), 16 * GB)
+        self.assertIsNone(api.sysctl_int("badlen"))
+        self.assertIsNone(api.sysctl_int("missing"))
+        self.assertIsNone(api.sysctl("fail2"))
+        self.assertEqual(api.sysctl_str("str"), "Apple M2")
+        self.assertIsNone(api.sysctl_str("empty"))
+
+        x86_lib = _FakeLib(x86_64=True)
+        x86_lib.timebase = (0, 0)
+        x86_api, _ = self.make_api(x86_lib, machine="x86_64")
+        self.assertEqual(x86_api.ns_per_tick, 1.0)
+        self.assertIsNotNone(x86_api._getfsstat)
+
+        no_fs_api, _ = self.make_api(_FakeLib(has_getfsstat=False))
+        self.assertIsNone(no_fs_api._getfsstat)
+        with self.assertRaises(OSError):
+            no_fs_api.mounts()
+
+    def test_cpu_memory_swap_and_boot_time(self):
+        api, lib = self.make_api()
+        self.assertEqual(api.cpu_ticks(), [(10, 20, 70, 0), (5, 15, 80, 0)])
+        self.assertEqual(len(lib.deallocated), 1)
+        self.assertEqual(lib.deallocated[0][0], 7)
+        self.assertEqual(lib.deallocated[0][2], 32)
+        lib.proc_info_kr = 5
+        with self.assertRaises(OSError):
+            api.cpu_ticks()
+
+        lib.sysctls["hw.memsize"] = struct.pack("<q", 16 * GB)
+        mem = api.memory()
+        self.assertEqual((mem["total"], mem["free"], mem["compressed"]), (16 * GB, 10, 7))
+        del lib.sysctls["hw.memsize"]
+        with self.assertRaises(OSError):
+            api.memory()
+        lib.vm_stats_kr = 3
+        with self.assertRaises(OSError):
+            api.memory()
+
+        lib.sysctls["vm.swapusage"] = struct.pack("<QQQ", 2 * GB, GB, GB)
+        self.assertEqual(api.swap(), (2 * GB, GB))
+        lib.sysctls["vm.swapusage"] = b"short"
+        with self.assertRaises(OSError):
+            api.swap()
+
+        lib.sysctls["kern.boottime"] = struct.pack("<qi", 1_700_000_000, 500_000)
+        self.assertAlmostEqual(api.boot_time(), 1_700_000_000.5)
+        lib.sysctls["kern.boottime"] = b"short"
+        with self.assertRaises(OSError):
+            api.boot_time()
+
+    def test_net_bytes_and_mounts(self):
+        api, lib = self.make_api()
+        lib.net_buf = ifmsg(0x8863, macsys.IFT_ETHER, 123, 456)
+        self.assertEqual(api.net_bytes(), (123, 456))
+        for fail_call in (1, 2):
+            lib._net_calls, lib.net_fail_call = 0, fail_call
+            with self.assertRaises(OSError):
+                api.net_bytes()
+
+        entry = macsys._Statfs64()
+        entry.f_bsize, entry.f_blocks, entry.f_bavail = 4096, 1000, 250
+        entry.f_flags = macsys.MNT_LOCAL
+        entry.f_fstypename = b"apfs\0"
+        entry.f_mntonname = b"/\0"
+        entry.f_mntfromname = b"/dev/disk1\0"
+        lib.fs_entries = [entry]
+        self.assertEqual(api.mounts(), [{
+            "mount": "/", "device": "/dev/disk1", "fstype": "apfs",
+            "flags": macsys.MNT_LOCAL, "total": 4096000, "free": 1024000,
+        }])
+        for fail_call in (1, 2):
+            lib._fs_calls, lib.fs_fail_call = 0, fail_call
+            with self.assertRaises(OSError):
+                api.mounts()
+
+    def test_pids_process_info_ps_and_ioreg(self):
+        api, lib = self.make_api()
+        lib.pid_list = [0, 12, -1, 34]
+        self.assertEqual(api.pids(), [12, 34])
+        for fail_call in (1, 2):
+            lib._pid_calls, lib.pid_fail_call = 0, fail_call
+            with self.assertRaises(OSError):
+                api.pids()
+
+        lib.proc_names[12] = b"python3"
+        self.assertEqual(api.process_name(12), "python3")
+        self.assertEqual(api.process_name(99), "")
+
+        lib.proc_stats[12] = (30, 30, 4096)
+        self.assertEqual(api.process_stats(12), (2500, 4096))  # 60 * 125/3 ns
+        self.assertIsNone(api.process_stats(99))
+
+        cp_ps = subprocess.CompletedProcess([], 0, stdout=PS_OUT.encode())
+        with mock.patch("subprocess.run", return_value=cp_ps):
+            self.assertEqual(len(macsys.MacApi.ps()), 4)
+        with mock.patch("subprocess.run", side_effect=OSError("no ps")):
+            self.assertIsNone(macsys.MacApi.ps())
+
+        cp_io = subprocess.CompletedProcess([], 0, stdout=plistlib.dumps(BATTERY_AS))
+        with mock.patch("subprocess.run", return_value=cp_io):
+            self.assertEqual(macsys.MacApi.ioreg("AppleSmartBattery")[0]["CycleCount"], 123)
+        with mock.patch("subprocess.run", side_effect=subprocess.SubprocessError("boom")):
+            self.assertIsNone(macsys.MacApi.ioreg("AppleSmartBattery"))
 
 
 class Strings(unittest.TestCase):

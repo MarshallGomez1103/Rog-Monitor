@@ -4,13 +4,16 @@ import argparse
 import io
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from rich.console import Console
 
-from rog_monitor import fleet, fleet_cli
-from rog_monitor.fleet_tui import FleetView, LABELS
+from rog_monitor import fleet, fleet_cli, fleet_tui
+from rog_monitor.fleet_alarms import Watcher
+from rog_monitor.fleet_tui import FleetView, LABELS, ago, cycle_silence, until_tomorrow
 from rog_monitor.i18n import Translator
 from rog_monitor.keys import DOWN, ENTER, ESC, RIGHT
 
@@ -37,6 +40,39 @@ class Labels(unittest.TestCase):
         for state in ("idle", "preparing", "connecting", "online", "unreachable", "host_key_unknown",
                       "host_key_changed", "auth_failed", "no_python", "error"):
             self.assertIn(f"fl.s.{state}", LABELS)
+
+
+class Helpers(unittest.TestCase):
+    def test_ago_units(self):
+        self.assertEqual(ago(-5), "0 s")
+        self.assertEqual(ago(42), "42 s")
+        self.assertEqual(ago(120), "2 min")
+        self.assertEqual(ago(7200), "2 h")
+        self.assertEqual(ago(172800), "2 d")
+
+    def test_meter_and_pct_style_none(self):
+        self.assertEqual(fleet_tui._pct_style(None), "grey58")
+        self.assertIn("N/A", text_of(fleet_tui._meter("CPU", None)))
+
+    def test_until_tomorrow_is_at_least_one_minute(self):
+        # Fixed noon timestamp -> 21 h until 09:00 tomorrow.
+        noon = time.mktime((2026, 6, 15, 12, 0, 0, 0, 0, -1))
+        self.assertEqual(until_tomorrow(noon, hour=9), 21 * 3600)
+        self.assertGreaterEqual(until_tomorrow(hour=0), 60)
+
+    def test_cycle_silence_steps_through_durations(self):
+        now = [1_000_000.0]
+        w = Watcher(notify=lambda *_: None, clock=lambda: now[0])
+        cycle_silence(w, "a")  # off -> 1 h
+        self.assertEqual(w._quiet["a"] - now[0], 3600)
+        cycle_silence(w, "a")  # 1 h -> 8 h
+        self.assertEqual(w._quiet["a"] - now[0], 8 * 3600)
+        cycle_silence(w, "a")  # 8 h -> until tomorrow
+        self.assertGreaterEqual(w._quiet["a"] - now[0], 60)
+        # Push past 8 h so next step unsilences.
+        w.silence("a", 9 * 3600)
+        cycle_silence(w, "a")
+        self.assertNotIn("a", w._quiet)
 
 
 class Cards(unittest.TestCase):
@@ -84,6 +120,31 @@ class Cards(unittest.TestCase):
         self.view.open = "Casa"
         out = text_of(self.view.render([r], self.t, 120, 40, snapshot_of=lambda a: snap))
         self.assertNotIn("\x1b]0", out)
+
+    def test_offline_card_shows_since_age(self):
+        r = row(state="unreachable", card=False)
+        r["since"] = 100
+        out = text_of(self.view.render([r], self.t, 120, 40, now=220))
+        self.assertIn("2 min ago", out)
+
+    def test_online_card_without_data_shows_waiting(self):
+        out = text_of(self.view.render([row(state="online", card=False)], self.t, 120, 40, now=0))
+        self.assertIn("Waiting for data from the server", out)
+
+    def test_card_shows_alarms_and_silenced_status(self):
+        panel = fleet_tui.card_panel(row(), self.t, selected=False, now=100,
+                                     alarms=(["CPU 98%"], 100 + 3600))
+        self.assertEqual(panel.border_style, "red")
+        out = text_of(panel)
+        self.assertIn("CPU 98%", out)
+        self.assertIn("silenced 1 h", out)
+
+    def test_narrow_terminal_uses_single_column(self):
+        rows = [row("a"), row("b")]
+        out = text_of(self.view.render(rows, self.t, 30, 40, now=0), width=40, height=40)
+        self.assertEqual(self.view.cols, 1)
+        self.assertIn("a", out)
+        self.assertIn("b", out)
 
 
 class Keys(unittest.TestCase):
@@ -133,7 +194,33 @@ class Keys(unittest.TestCase):
 
     def test_quit_and_retry(self):
         self.assertEqual(self.view.handle("r", self.rows), ("retry", "a"))
+        self.assertEqual(self.view.handle("m", self.rows), ("silence", "a"))
         self.assertEqual(self.view.handle("q", self.rows), ("quit",))
+
+    def test_empty_prompt_shows_no_key_message(self):
+        self.view.keys = ("b", [])
+        out = text_of(self.view.render(self.rows, Translator("en"), 120, 40))
+        self.assertIn("did not answer with a key", out)
+
+    def test_mouse_non_right_click_is_ignored(self):
+        self.assertIsNone(self.view.handle("MOUSE:left:1:1", self.rows))
+
+    def test_open_detail_handles_retry_silence_and_other_keys(self):
+        self.view.open = "a"
+        self.assertEqual(self.view.handle("r", self.rows), ("retry", "a"))
+        self.assertEqual(self.view.handle("m", self.rows), ("silence", "a"))
+        self.assertIsNone(self.view.handle("x", self.rows))
+        self.assertEqual(self.view.open, "a")
+
+    def test_empty_rows_actions_do_nothing(self):
+        self.assertIsNone(self.view.handle("r", []))
+        self.assertEqual(self.view.handle("q", []), ("quit",))
+
+    def test_render_closes_missing_open_server(self):
+        self.view.open = "gone"
+        out = text_of(self.view.render(self.rows, Translator("en"), 120, 40, now=0))
+        self.assertIsNone(self.view.open)
+        self.assertIn("3 servers", out)
 
 
 class Detail(unittest.TestCase):
@@ -154,6 +241,109 @@ class Detail(unittest.TestCase):
         snap = dict(SNAP, procs=[], procs_mem=[{"pid": 400, "name": "postgres", "mem_mb": 900}])
         out = text_of(view.render([row()], Translator("en"), 120, 50, snapshot_of=lambda a: snap))
         self.assertIn("postgres", out)
+
+    def test_detail_without_snapshot_shows_waiting(self):
+        view = FleetView()
+        view.open = "Casa"
+        out = text_of(view.render([row()], Translator("en"), 120, 40, snapshot_of=lambda a: None))
+        self.assertIn("Waiting for data from the server", out)
+
+    def test_detail_shows_alarms_silenced_limits_and_skips_bad_disks(self):
+        view = FleetView()
+        view.open = "Casa"
+        snap = dict(SNAP, sys=dict(SNAP["sys"], disks=["bad", {"mount": "/", "percent": 50, "used_gb": 10, "total_gb": 20}]))
+        limits = {"cpu": 90, "ram": 85, "disk": 80, "temp": 75, "load": None, "down_min": 5}
+        out = text_of(view.render(
+            [row()], Translator("en"), 120, 50,
+            snapshot_of=lambda a: snap,
+            alarms_of=lambda a: (["RAM 95%"], time.time() + 3600),
+            limits_of=lambda a: limits,
+        ))
+        self.assertIn("ALARMS: RAM 95%", out)
+        self.assertIn("silenced", out)
+        self.assertIn("thresholds:", out)
+        self.assertIn("load off", out)
+        self.assertIn("CPU 90%", out)
+
+
+class RunLoop(unittest.TestCase):
+    def _run_with_keys(self, keys, state="host_key_unknown"):
+        server = fleet.Server("Casa", "10.0.0.5", "ubuntu")
+        rows = [row("Casa", state=state, card=(state == "online"))]
+        fake_link = MagicMock(server=server, snapshot=SNAP if state == "online" else None)
+        fake_fleet = MagicMock()
+        fake_fleet.rows.return_value = rows
+        fake_fleet.link.return_value = fake_link
+        fake_fleet.scan_keys.return_value = [("ssh-ed25519", "AAAA", "SHA256:test")]
+
+        seq = iter(keys)
+
+        class FakeKeys:
+            def __init__(self, mouse=True):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def get(self, timeout=0.2):
+                item = next(seq)
+                if isinstance(item, BaseException):
+                    raise item
+                return item
+
+        class FakeLive:
+            def __init__(self, *args, **kwargs):
+                self.frames = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def update(self, renderable, refresh=True):
+                self.frames.append(renderable)
+
+        class SyncThread:
+            def __init__(self, target, daemon=True):
+                self._target = target
+
+            def start(self):
+                self._target()
+
+        fake_console = MagicMock(width=120, height=40)
+        with patch("rich.console.Console", return_value=fake_console), \
+             patch("rich.live.Live", FakeLive), \
+             patch("rog_monitor.keys.KeyReader", FakeKeys), \
+             patch("rog_monitor.fleet_collector.build", return_value=object()), \
+             patch("rog_monitor.fleet_runner.Fleet", return_value=fake_fleet), \
+             patch("rog_monitor.fleet_alarms.shutil.which", return_value=None), \
+             patch("rog_monitor.fleet.accept_host_key") as mock_accept, \
+             patch("threading.Thread", SyncThread):
+            rc = fleet_tui.run(Translator("en"), servers=[server])
+        return rc, fake_fleet, mock_accept
+
+    def test_run_handles_scan_accept_retry_silence_detail_and_quit(self):
+        rc, fake_fleet, mock_accept = self._run_with_keys(
+            ["a", "y", "r", "m", ENTER, ESC, None, "q"],
+            state="host_key_unknown",
+        )
+        self.assertEqual(rc, 0)
+        fake_fleet.start.assert_called_once()
+        fake_fleet.scan_keys.assert_called_once_with("Casa")
+        mock_accept.assert_called_once_with(
+            fake_fleet.link.return_value.server, "ssh-ed25519", "AAAA"
+        )
+        self.assertEqual(fake_fleet.restart.call_count, 2)
+        fake_fleet.stop.assert_called_once()
+
+    def test_run_stops_cleanly_on_keyboard_interrupt(self):
+        rc, fake_fleet, _ = self._run_with_keys([KeyboardInterrupt()], state="online")
+        self.assertEqual(rc, 0)
+        fake_fleet.stop.assert_called_once()
 
 
 class Cli(unittest.TestCase):
