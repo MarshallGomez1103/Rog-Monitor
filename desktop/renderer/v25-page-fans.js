@@ -32,6 +32,9 @@
   const DEFAULT_CURVE_TEMPS = [30, 40, 50, 60, 70, 80, 90, 100];
   const DEFAULT_CURVE_PCTS = [0, 10, 20, 35, 50, 70, 85, 100];
 
+  // Bumped on every curve write, so the other fan pages read the saved curves again.
+  let savedWrites = 0;
+
   const I18N_FALLBACKS = {
     'fans.title_cpu': { en: 'CPU Fan', es: 'Ventilador CPU' },
     'fans.title_gpu': { en: 'GPU Fan', es: 'Ventilador GPU' },
@@ -59,6 +62,8 @@
     'fans.curve_applying': { en: 'Applying…', es: 'Aplicando…' },
     'fans.curve_applied': { en: 'Curve applied.', es: 'Curva aplicada.' },
     'fans.curve_error': { en: 'Could not apply curve: {err}', es: 'No se pudo aplicar la curva: {err}' },
+    'fans.curve_load_error': { en: 'Could not read the saved curve, so nothing can be applied: {err}', es: 'No se pudo leer la curva guardada, así que no se puede aplicar nada: {err}' },
+    'fans.curve_changed': { en: 'This curve was saved somewhere else, so nothing was written. Your edit was dropped; this is the saved curve now.', es: 'Esta curva se guardó desde otro sitio, así que no se escribió nada. Tu cambio se descartó; esta es la curva guardada ahora.' },
     'fans.curve_point_aria': { en: 'Curve point {n}: {temp} °C, {pct} %', es: 'Punto {n} de la curva: {temp} °C, {pct} %' },
     'fans.curve_temp_col': { en: 'Temp (°C)', es: 'Temp (°C)' },
     'fans.curve_pct_col': { en: 'Speed (%)', es: 'Velocidad (%)' },
@@ -505,6 +510,22 @@
     return { id, key: id, role: id };
   }
 
+  // 'power-saver' is the system's name for the profile the fan files call 'quiet'.
+  function fanProfileName(name) {
+    return name === 'power-saver' ? 'quiet' : (name || null);
+  }
+
+  // The saved curve of one fan, only when it is whole enough to be edited and written back.
+  function savedCurve(cfg, key) {
+    const curve = cfg && cfg.ok !== false && cfg.curves && cfg.curves[key];
+    const whole = (list) => Array.isArray(list) && list.length === CURVE_POINTS_COUNT && list.every(isNum);
+    return curve && whole(curve.temps) && whole(curve.pwms) ? curve : null;
+  }
+
+  function sameCurve(a, b) {
+    return Boolean(a && b) && a.temps.join() === b.temps.join() && a.pwms.join() === b.pwms.join();
+  }
+
   function normalizeCurvePoints(rawCurve) {
     if (Array.isArray(rawCurve) && rawCurve.length >= 2) {
       return rawCurve.slice(0, CURVE_POINTS_COUNT).map((pt, i) => {
@@ -836,6 +857,16 @@
     let calibrating = false;
     let statusMsg = '';
     let destroyed = false;
+    // Apply writes only over `base`, the saved curves read for `profile` and `fanKey`.
+    let base = null;
+    let profile = null;
+    let fanKey = null;
+    let loading = null; // the read in flight
+    let readSeq = 0; // only the latest read counts
+    let loadError = '';
+    let sentCurve = null; // what this page last sent for its fan
+    let seenWrites = savedWrites;
+    let snapshotNamesProfile = false;
 
     const buffers = {
       rpm: graphApi.createRingBuffer(HIST_CAPACITY),
@@ -893,7 +924,8 @@
         if (savedRisk !== null) customOverrides[meta.role] = savedRisk;
       }
       const m = extractFanModel(lastSnapshot, idx, {
-        fanCfg: lastFanCfg,
+        // Curves come only from `base`: the old dialog's copy may belong to another profile.
+        fanCfg: base || (lastFanCfg ? Object.assign({}, lastFanCfg, { curves: null }) : null),
         calibrationStore,
         customOverrides,
         history: {
@@ -906,15 +938,97 @@
       return m;
     }
 
+    // The one place that says which profile's curve is shown and written.
+    function activeProfile() {
+      const snap = unwrapSnapshot(lastSnapshot);
+      const named = snap && (snap.ppd_profile || snap.asus_profile);
+      if (named) snapshotNamesProfile = true;
+      // The old dialog's profile only counts when the snapshots never name one.
+      return fanProfileName(named || (!snapshotNamesProfile && lastFanCfg && lastFanCfg.profile));
+    }
+
+    function showStatus() {
+      if (!refs['status-msg']) return;
+      // With nothing newer to say, say why Apply is off.
+      const err = loadError || (lastSnapshot && !activeProfile() ? 'unknown profile' : '');
+      const text = statusMsg || (err ? tr(translateFn, 'fans.curve_load_error', { err }, doc) : '');
+      refs['status-msg'].textContent = text;
+      refs['status-msg'].hidden = !text;
+    }
+
     function setStatus(text) {
       statusMsg = text || '';
-      if (refs['status-msg']) {
-        refs['status-msg'].textContent = statusMsg;
-        refs['status-msg'].hidden = !statusMsg;
+      showStatus();
+    }
+
+    function syncApplyButton() {
+      const button = refs['apply-btn'];
+      if (!button) return;
+      // Only an edit over the loaded curve of the active profile can be written.
+      button.disabled = applying || !base || !curveDirty || activeProfile() !== profile;
+      button.textContent = tr(translateFn, applying ? 'fans.curve_applying' : 'fans.curve_apply', null, doc);
+    }
+
+    const hasReader = () => Boolean(rogApi && typeof rogApi.getFanConfig === 'function');
+    const readSaved = (name) => Promise.resolve().then(() => rogApi.getFanConfig(name));
+    const draftCurve = () => ({ temps: curveDraft.map((p) => p.temp), pwms: curveDraft.map((p) => p.pwm) });
+
+    // Makes `cfg` the saved state and drops any edit.
+    function adopt(cfg) {
+      base = cfg;
+      loadError = '';
+      sentCurve = null;
+      curveDraft = normalizeCurvePoints(savedCurve(cfg, fanKey));
+      curveDirty = false;
+    }
+
+    function loadSaved() {
+      readSeq += 1;
+      if (!hasReader()) {
+        // The only saved copy left is the old dialog's, and only for its own profile.
+        if (lastFanCfg && fanProfileName(lastFanCfg.profile) === profile && savedCurve(lastFanCfg, fanKey)) adopt(lastFanCfg);
+        else if (!base) loadError = 'getFanConfig unavailable';
+        return;
       }
+      const seq = readSeq;
+      const settle = (cfg, err) => {
+        if (destroyed || seq !== readSeq) return;
+        loading = null;
+        // A refresh never replaces the curve under an edit, and a failed one keeps the last good read.
+        if (base && (curveDirty || applying)) return;
+        if (savedCurve(cfg, fanKey)) adopt(cfg);
+        else if (!base) loadError = err || (cfg && cfg.err) || 'missing curves';
+        renderModel(currentModel());
+      };
+      // shortcut: a failed first read is retried only on a profile change or a new write, not every tick.
+      loading = readSaved(profile).then((cfg) => settle(cfg), (err) => settle(null, String((err && err.message) || err)));
+    }
+
+    // Keeps the loaded curve in step with the active profile and with writes made elsewhere.
+    function syncSaved(cfgChanged) {
+      const name = activeProfile();
+      if (!name) return; // nothing is forgotten, but Apply stays off until a profile is named
+      const snap = unwrapSnapshot(lastSnapshot);
+      const key = resolveFanMeta((snap && Array.isArray(snap.fans) && snap.fans[idx]) || null, idx).key;
+      if (name !== profile || key !== fanKey) {
+        profile = name;
+        fanKey = key;
+        base = null;
+        sentCurve = null;
+        loadError = '';
+        curveDraft = null;
+        curveDirty = false;
+        if (!calibrating) statusMsg = '';
+        loadSaved();
+      } else if (!curveDirty && !applying && (cfgChanged || seenWrites !== savedWrites)) {
+        loadSaved();
+      }
+      seenWrites = savedWrites;
     }
 
     function syncCurveEditorInputs(model) {
+      syncApplyButton();
+      showStatus();
       const calEntry = calibrationStore[model.key] || calibrationStore[model.id];
       const calPts = normalizeCalPoints(calEntry);
       if (refs['curve-tbody']) {
@@ -993,10 +1107,6 @@
           : noData;
       }
 
-      if (refs['apply-btn']) {
-        refs['apply-btn'].disabled = applying;
-        refs['apply-btn'].textContent = tr(translateFn, applying ? 'fans.curve_applying' : 'fans.curve_apply', null, doc);
-      }
       if (refs['calibrate-btn']) {
         refs['calibrate-btn'].disabled = calibrating;
         refs['calibrate-btn'].textContent = tr(translateFn, calibrating ? 'fans.calibrating' : 'fans.calibrate_btn', null, doc);
@@ -1018,19 +1128,23 @@
       const parsed = Math.round(Number(rawVal));
       const temp = Number.isFinite(parsed) ? clamp(parsed, prev, next) : curveDraft[ptIdx].temp;
       curveDraft[ptIdx].temp = temp;
-      curveDirty = true;
-      const m = currentModel();
-      syncCurveEditorInputs(m);
+      afterEdit();
     }
 
     function onPctChange(ptIdx, rawVal) {
       const parsed = Math.round(Number(rawVal));
       const pct = Number.isFinite(parsed) ? clamp(parsed, 0, 100) : curveDraft[ptIdx].pct;
-      curveDraft[ptIdx].pct = pct;
-      curveDraft[ptIdx].pwm = pctToPwm(pct);
-      curveDirty = true;
-      const m = currentModel();
-      syncCurveEditorInputs(m);
+      // The same speed keeps its exact PWM value, which a trip through percent would lose.
+      if (pct !== curveDraft[ptIdx].pct) {
+        curveDraft[ptIdx].pct = pct;
+        curveDraft[ptIdx].pwm = pctToPwm(pct);
+      }
+      afterEdit();
+    }
+
+    function afterEdit() {
+      curveDirty = !sameCurve(draftCurve(), savedCurve(base, fanKey));
+      syncCurveEditorInputs(currentModel());
     }
 
     function bindCurveInputs() {
@@ -1038,11 +1152,13 @@
       for (const el of refs['curve-tbody'].querySelectorAll('[data-v25-fan-temp]')) {
         const i = Number(el.getAttribute('data-v25-fan-temp'));
         const handler = (ev) => onTempChange(i, (ev && ev.target ? ev.target.value : el.value));
+        el.disabled = !base;
         if (typeof el.addEventListener === 'function') el.addEventListener('change', handler);
       }
       for (const el of refs['curve-tbody'].querySelectorAll('[data-v25-fan-pct]')) {
         const i = Number(el.getAttribute('data-v25-fan-pct'));
         const handler = (ev) => onPctChange(i, (ev && ev.target ? ev.target.value : el.value));
+        el.disabled = !base;
         if (typeof el.addEventListener === 'function') el.addEventListener('change', handler);
       }
     }
@@ -1072,79 +1188,70 @@
 
     function applyCurve() {
       if (destroyed || applying) return Promise.resolve({ ok: false, err: 'busy' });
-      const m = currentModel();
       const setFn = rogApi && rogApi.setFanConfig;
       if (typeof setFn !== 'function') {
         const err = 'setFanConfig unavailable';
         setStatus(tr(translateFn, 'fans.curve_error', { err }, doc));
         return Promise.resolve({ ok: false, err });
       }
-      const snap = unwrapSnapshot(lastSnapshot);
-      const activeProfile = (lastFanCfg && lastFanCfg.profile)
-        || (snap && (snap.ppd_profile || snap.asus_profile))
-        || 'balanced';
-      const hasCurves = Boolean(lastFanCfg && lastFanCfg.curves && typeof lastFanCfg.curves === 'object');
-
-      const loadBase = hasCurves
-        ? Promise.resolve(lastFanCfg)
-        : (typeof (rogApi && rogApi.getFanConfig) === 'function'
-          ? Promise.resolve().then(() => rogApi.getFanConfig(activeProfile))
-          : Promise.reject(new Error('getFanConfig unavailable')));
+      const name = profile;
+      const key = fanKey;
+      const seq = readSeq;
+      const firstRead = !base && loading;
+      const finish = (text, result) => {
+        applying = false;
+        setStatus(text);
+        renderModel(currentModel());
+        return result;
+      };
+      const fail = (err) => finish(tr(translateFn, 'fans.curve_error', { err }, doc), { ok: false, err });
+      if (!firstRead && (!base || activeProfile() !== name)) {
+        return Promise.resolve(fail(loadError || (hasReader() ? 'unknown profile' : 'getFanConfig unavailable')));
+      }
 
       applying = true;
       setStatus(tr(translateFn, 'fans.curve_applying', null, doc));
-      renderModel(m);
+      renderModel(currentModel());
 
-      return loadBase
-        .then((base) => {
+      // The first read in flight is fresh enough; otherwise read again just before writing.
+      const read = firstRead
+        ? loading.then(() => base)
+        : (hasReader() ? readSaved(name) : Promise.resolve(base));
+
+      return read
+        .then((fresh) => {
           if (destroyed) return { ok: false, err: 'destroyed' };
-          if (!base || base.ok === false || !base.curves || typeof base.curves !== 'object') {
-            const err = (base && base.err) || 'missing curves';
-            applying = false;
-            setStatus(tr(translateFn, 'fans.curve_error', { err }, doc));
-            renderModel(currentModel());
-            return { ok: false, err };
+          // Another profile or fan took over during the read, and the edit went with it.
+          if (seq !== readSeq || activeProfile() !== name) return finish('', { ok: false, err: 'profile changed' });
+          const saved = savedCurve(fresh, key);
+          if (!saved) return fail((fresh && fresh.err) || loadError || 'missing curves');
+          if (!sameCurve(saved, savedCurve(base, key)) && !sameCurve(saved, sentCurve)) {
+            adopt(fresh);
+            return finish(tr(translateFn, 'fans.curve_changed', null, doc), { ok: false, err: 'changed elsewhere' });
           }
-          const mergedCurves = Object.assign({}, base.curves);
-          mergedCurves[m.key] = {
-            temps: curveDraft.map((p) => p.temp),
-            pwms: curveDraft.map((p) => p.pwm),
-          };
-          const rawCap = (base.cap && typeof base.cap === 'object')
-            ? base.cap
-            : ((base.cap_rpm && typeof base.cap_rpm === 'object') ? base.cap_rpm : {});
-          const capByFan = Object.assign({}, rawCap);
-          const payload = {
-            profile: base.profile || activeProfile,
-            curves: mergedCurves,
-            capByFan,
-          };
-          return Promise.resolve(setFn(payload)).then((res) => {
+          base = fresh;
+          const curve = draftCurve();
+          const curves = Object.assign({}, fresh.curves, { [key]: curve });
+          const capByFan = Object.assign({}, fresh.cap || fresh.cap_rpm);
+          sentCurve = curve;
+          savedWrites += 1;
+          seenWrites = savedWrites;
+          return Promise.resolve(setFn({ profile: name, curves, capByFan })).then((res) => {
             if (destroyed) return res;
-            applying = false;
-            if (res && res.ok) {
-              lastFanCfg = Object.assign({}, base, {
-                profile: payload.profile,
-                curves: mergedCurves,
-                cap: capByFan,
-              });
-              curveDirty = false;
-              setStatus(tr(translateFn, 'fans.curve_applied', null, doc));
-            } else {
-              const err = (res && res.err) || 'error';
-              setStatus(tr(translateFn, 'fans.curve_error', { err }, doc));
+            if (!res || !res.ok) {
+              return finish(tr(translateFn, 'fans.curve_error', { err: (res && res.err) || 'error' }, doc), res);
             }
-            renderModel(currentModel());
-            return res;
+            // The write may outlive the profile, and the editor may have moved on meanwhile.
+            if (seq === readSeq) {
+              base = Object.assign({}, fresh, { curves, cap: capByFan });
+              curveDirty = !sameCurve(draftCurve(), curve);
+            }
+            return finish(tr(translateFn, 'fans.curve_applied', null, doc), res);
           });
         })
         .catch((err) => {
           if (destroyed) return { ok: false, err: 'destroyed' };
-          applying = false;
-          const msg = String(err && err.message ? err.message : err);
-          setStatus(tr(translateFn, 'fans.curve_error', { err: msg }, doc));
-          renderModel(currentModel());
-          return { ok: false, err: msg };
+          return fail(String(err && err.message ? err.message : err));
         });
     }
 
@@ -1221,14 +1328,12 @@
 
     function update(snapshot, fanCfg) {
       if (snapshot !== undefined) lastSnapshot = snapshot || null;
+      let cfgChanged = false;
       if (fanCfg !== undefined && fanCfg !== null) {
-        const cfgChanged = fanCfg !== lastFanCfg;
+        cfgChanged = fanCfg !== lastFanCfg;
         lastFanCfg = fanCfg;
-        if ((!curveDirty && cfgChanged && fanCfg.curves) || !curveDraft) {
-          const base = extractFanModel(lastSnapshot, idx, { fanCfg: lastFanCfg, calibrationStore, customOverrides });
-          curveDraft = base.curvePoints.map((pt) => ({ temp: pt.temp, pct: pt.pct, pwm: pt.pwm }));
-        }
       }
+      syncSaved(cfgChanged);
       const m = currentModel();
       buffers.rpm.push(m.rpm);
       buffers.pct.push(m.percent);
