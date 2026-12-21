@@ -338,12 +338,22 @@ class ScanTree(unittest.TestCase):
 
     def test_deep_tree_has_no_recursion_limit(self):
         # deeper than the default recursion limit (1000)
+        made = []
+
+        def remove_chain():
+            # shutil.rmtree, used by the temp folder cleanup, is recursive before Python 3.12
+            for folder in reversed(made):
+                os.rmdir(folder)
+
+        self.addCleanup(remove_chain)
         path = str(self.root / 'chain')
         try:
             os.mkdir(path)
+            made.append(path)
             for _ in range(1100):
                 path += '/d'
                 os.mkdir(path)
+                made.append(path)
         except OSError:
             self.skipTest('filesystem refuses very long paths')
         result = scan(str(self.root), max_depth=4)
