@@ -123,7 +123,9 @@
   // Sensors whose reading the CPU or disk rows already give are left out. Graphics sensors stay:
   // the active graphics chip is not necessarily the one a sensor belongs to.
   function sensorRows(m, t) {
-    const disksRead = m.disks.length > 0 && m.disks.every((d) => d.tempC !== null);
+    // a drive that is not mounted has a sensor but no disk row, so its reading must stay
+    const drives = m.sensors.filter((s) => s.kind === 'disk' && (s.label === 'Composite' || s.chip === 'drivetemp'));
+    const disksRead = m.disks.length > 0 && m.disks.length >= drives.length && m.disks.every((d) => d.tempC !== null);
     const shown = m.sensors.filter((s) => !(s.kind === 'cpu' && m.cpuC !== null) && !(s.kind === 'disk' && disksRead));
     const names = shown.map((s) => {
       const kinds = { cpu: 'CPU', gpu: 'GPU', wifi: 'Wi-Fi', disk: t('v25.thermal.disk'), board: t('v25.thermal.board') };
