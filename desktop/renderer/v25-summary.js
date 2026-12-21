@@ -201,15 +201,24 @@
     const direct = fan.curve_limit_percent ?? fan.limit_percent ?? fan.curve_limit;
     if (isNum(direct)) return clampPct(direct);
     const maxMap = opts && opts.maxRpm;
-    const maxRpm = isNum(fan.max_rpm)
-      ? fan.max_rpm
-      : (maxMap && isNum(maxMap[fanKey]) ? maxMap[fanKey]
-        : (maxMap && isNum(maxMap[fan.label]) ? maxMap[fan.label]
-          : (maxMap && isNum(maxMap[fanId]) ? maxMap[fanId] : null)));
+    const calMap = opts && opts.calibration;
+    const calEntry = calMap && typeof calMap === 'object'
+      ? (calMap[fanKey] || calMap[fan.label] || calMap[fanId] || null)
+      : null;
+    const calMax = calEntry && isNum(calEntry.maxRpm) && calEntry.maxRpm > 0 ? calEntry.maxRpm : null;
+    const maxRpm = calMax
+      || (isNum(fan.max_rpm)
+        ? fan.max_rpm
+        : (maxMap && isNum(maxMap[fanKey]) ? maxMap[fanKey]
+          : (maxMap && isNum(maxMap[fan.label]) ? maxMap[fan.label]
+            : (maxMap && isNum(maxMap[fanId]) ? maxMap[fanId] : null))));
     if (isNum(fan.cap)) {
       if (fan.cap <= 100) return clampPct(fan.cap);
       if (maxRpm && maxRpm > 0) return clampPct((fan.cap / maxRpm) * 100);
       return 100;
+    }
+    if (calMax && isNum(fan.rpm)) {
+      return clampPct(Math.max(fan.percent ?? 0, (fan.rpm / calMax) * 100));
     }
     return isNum(fan.percent) ? clampPct(fan.percent) : 100;
   }
@@ -264,7 +273,7 @@
     const rawProfile = snap.ppd_profile || snap.asus_profile || (snap.platform_profile && snap.platform_profile.current) || null;
     const profileKey = normalizeProfileKey(rawProfile);
 
-    const fans = (Array.isArray(snap.fans) ? snap.fans : []).slice(0, 3).map((f, idx) => {
+    const fans = (Array.isArray(snap.fans) ? snap.fans : []).map((f, idx) => {
       const fanObj = f && typeof f === 'object' ? f : {};
       const meta = resolveFanMeta(fanObj, idx);
       const rpm = numOrNull(fanObj.rpm);
@@ -1184,9 +1193,21 @@
       if (Array.isArray(history.netTx)) buffers.net_tx.fill(history.netTx);
     }
 
+    function withCalibration(extraOpts) {
+      const mergedOpts = Object.assign({}, opts, extraOpts);
+      if (!mergedOpts.calibration && root && root.RogV25PageFans && typeof root.RogV25PageFans.loadCalibration === 'function') {
+        try {
+          mergedOpts.calibration = root.RogV25PageFans.loadCalibration(
+            (opts && opts.storage) || (root.localStorage)
+          );
+        } catch (_) { /* ignore */ }
+      }
+      return mergedOpts;
+    }
+
     function update(snapshot, updateOpts) {
       lastSnapshot = snapshot || null;
-      const model = extractSummaryModel(lastSnapshot, Object.assign({}, opts, updateOpts));
+      const model = extractSummaryModel(lastSnapshot, withCalibration(updateOpts));
       if (!updateOpts || updateOpts.push !== false) {
         buffers.cpu_temp.push(model.cpu.temp);
         buffers.cpu_power.push(model.cpu.power);
@@ -1251,7 +1272,7 @@
       }
       lastFanSig = '';
       lastDiskSig = '';
-      renderCards(extractSummaryModel(lastSnapshot, opts));
+      renderCards(extractSummaryModel(lastSnapshot, withCalibration()));
       renderGraphs();
     }
 

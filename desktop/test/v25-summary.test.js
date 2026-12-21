@@ -613,3 +613,23 @@ test('adw.css enforces 50% Neon .v25-num bloom, 48px fan pct track, and nowrap g
   }
   assert.match(css, /\.v25-sum-netkey\s*\{[^}]*display:\s*inline-flex;/s);
 });
+
+test('Summary adapts dynamically to 1-fan and 4+-fan machines and uses calibrated maxRpm headroom', () => {
+  const oneFan = Sum.extractSummaryModel({ fans: [{ label: 'CPU', rpm: 3200, percent: 60 }] });
+  assert.equal(oneFan.fans.length, 1);
+  assert.equal(oneFan.fans[0].id, 'fan1');
+
+  const fourFans = Sum.extractSummaryModel({
+    fans: [
+      { label: 'CPU', rpm: 3000, percent: 50, cap: 5000 },
+      { label: 'GPU', rpm: 2800, percent: 45 },
+      { label: 'Mid', rpm: 2400, percent: 40 },
+      { label: 'Rear', rpm: 9999, percent: 100 },
+    ],
+  }, { calibration: { cpu: { minRpm: 1500, maxRpm: 6000 }, fan4: { minRpm: 1000, maxRpm: 10000 } } });
+  assert.equal(fourFans.fans.length, 4);
+  assert.deepEqual(fourFans.fans.map((f) => f.id), ['fan1', 'fan2', 'fan3', 'fan4']);
+  assert.equal(Math.round(fourFans.fans[0].curveLimitPercent), Math.round((5000 / 6000) * 100));
+  assert.equal(fourFans.fans[3].rpm, 9999);
+  assert.equal(fourFans.fans[3].percent, 100);
+});

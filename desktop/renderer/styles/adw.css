@@ -1260,3 +1260,22 @@ html[data-theme="neon"] .v25-credits-page h1 {
 .v25-smart-head .v25-btn {
   white-space: nowrap;
 }
+
+.v25-nowrap { white-space: nowrap; }
+.v25-tnum { font-variant-numeric: tabular-nums; }
+
+.v25-fan-hero { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.v25-fan-hero-rpm, .v25-fan-hero-pct, .v25-fan-hero-temp { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v25-fan-curve-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.v25-fan-curve-host { width: 100%; overflow: hidden; }
+.v25-fan-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.v25-fan-risk-ctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.v25-fan-in { width: 72px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); font-variant-numeric: tabular-nums; }
+.v25-fan-curve-svg { width: 100%; height: auto; display: block; }
+.v25-fan-risk-zone { fill: var(--bad, var(--gpu)); fill-opacity: 0.14; stroke: none; }
+.v25-fan-risk-line { stroke: var(--bad, var(--gpu)); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.v25-fan-curve-line { fill: none; stroke: var(--fan); stroke-width: 2; }
+.v25-fan-curve-pt { fill: var(--panel); stroke: var(--fan); stroke-width: 2; cursor: pointer; }
+.v25-fan-op-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.v25-fan-curve-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.v25-fan-curve-table th, .v25-fan-curve-table td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }

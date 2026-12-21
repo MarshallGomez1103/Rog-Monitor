@@ -2083,6 +2083,7 @@ function update(stats) {
   }
   for (const p of v25DiskPages.values()) p.update(stats);
   for (const p of v25NetPages.values()) p.update(stats);
+  for (const p of v25FanPages.values()) p.update(stats, fanCfg);
   document.querySelectorAll('#gpu-seg button').forEach((b) => {
     setSegActive(b, b.dataset.gpu === gpu.mode);
     b.classList.toggle('busy', gpuBusy);
@@ -4070,6 +4071,7 @@ const v25ThumbSeries = {};
 const v25ThumbCtrls = {};
 const v25DiskPages = new Map();
 const v25NetPages = new Map();
+const v25FanPages = new Map();
 let v25LastSnapshot = null;
 let v25Shell = null;
 let v25Summary = null;
@@ -4115,8 +4117,29 @@ function syncV25DynamicPages(snapshot) {
   const pages = window.RogV25Shell.visiblePages(snapshot);
   const activeDiskIds = new Set();
   const activeNetIds = new Set();
+  const activeFanIds = new Set();
 
   for (const page of pages) {
+    const fanMatch = /^fan([1-9]\d*)$/.exec(page.id);
+    if (fanMatch) {
+      activeFanIds.add(page.id);
+      if (!v25FanPages.has(page.id) && window.RogV25PageFans) {
+        const host = v25Shell.ensurePageHost(page.id) || $(`page-${page.id}`);
+        if (host) {
+          v25FanPages.set(page.id, window.RogV25PageFans.createFanPage({
+            index: Number(fanMatch[1]) - 1,
+            container: host,
+            t,
+            rog: window.rog,
+            storage: window.localStorage,
+            onCalibrationChange() {
+              if (v25Summary && v25LastSnapshot) v25Summary.update(v25LastSnapshot, { push: false });
+            },
+          }));
+        }
+      }
+      continue;
+    }
     const diskMatch = /^d(\d+)$/.exec(page.id);
     if (diskMatch) {
       activeDiskIds.add(page.id);
@@ -4159,6 +4182,12 @@ function syncV25DynamicPages(snapshot) {
     if (!activeNetIds.has(id)) {
       ctrl.destroy();
       v25NetPages.delete(id);
+    }
+  }
+  for (const [id, ctrl] of v25FanPages.entries()) {
+    if (!activeFanIds.has(id)) {
+      ctrl.destroy();
+      v25FanPages.delete(id);
     }
   }
 }
@@ -4323,6 +4352,7 @@ function updateV25Thumbnails(stats) {
           if (v25PageGpu1) v25PageGpu1.update(s);
           for (const p of v25DiskPages.values()) p.update(s);
           for (const p of v25NetPages.values()) p.update(s);
+          for (const p of v25FanPages.values()) p.update(s, fanCfg);
         }
       }
     }
@@ -4344,6 +4374,7 @@ function updateV25Thumbnails(stats) {
       if (v25PageGpu1) v25PageGpu1.refreshLabels();
       for (const p of v25DiskPages.values()) p.refreshLabels();
       for (const p of v25NetPages.values()) p.refreshLabels();
+      for (const p of v25FanPages.values()) p.refreshLabels();
       if (v25Credits) v25Credits.refresh(t);
     });
   }
@@ -4356,6 +4387,7 @@ function updateV25Thumbnails(stats) {
     if (v25PageGpu1) v25PageGpu1.refreshLabels();
     for (const p of v25DiskPages.values()) p.refreshLabels();
     for (const p of v25NetPages.values()) p.refreshLabels();
+    for (const p of v25FanPages.values()) p.refreshLabels();
     if (v25Credits) v25Credits.refresh(t);
   });
 }());

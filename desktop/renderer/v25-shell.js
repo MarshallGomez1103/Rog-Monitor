@@ -263,6 +263,11 @@
       out[`d${i}`] = d && typeof (d.busy_pct ?? d.percent) === 'number' ? (d.busy_pct ?? d.percent) : null;
     }
 
+    for (let i = 3; i < fans.length; i += 1) {
+      const f = fans[i];
+      out[`fan${i + 1}`] = f && typeof (f.percent ?? f.pct) === 'number' ? (f.percent ?? f.pct) : null;
+    }
+
     if (netIfaces !== null) {
       const m = resolveNetMatches(netIfaces);
       out.wifi = ifaceThumbPct(m.wifi);
@@ -288,6 +293,21 @@
       titleKey: 'v25.page.disk_n',
       title: { en: `Disk ${index}`, es: `Disco ${index}` },
       sub: { en: 'Storage', es: 'Almacenamiento' },
+    };
+  }
+
+  function makeDynamicFanPage(index) {
+    const n = index + 1;
+    return {
+      id: `fan${n}`,
+      group: 'cooling',
+      icon: 'fan',
+      resource: 'fan',
+      optional: true,
+      fanIndex: index,
+      titleKey: 'v25.page.fan_n',
+      title: { en: `Fan ${n}`, es: `Ventilador ${n}` },
+      sub: { en: '', es: '' },
     };
   }
 
@@ -332,6 +352,11 @@
       if (page.id === 'fan3' && fans && fans.length < 3) continue;
       if (page.id === 'bat' && hideBat) continue;
       out.push(page);
+      if (page.id === 'fan3' && fans && fans.length >= 4) {
+        for (let i = 3; i < fans.length; i += 1) {
+          out.push(makeDynamicFanPage(i));
+        }
+      }
       if (page.id === 'd1' && disks && disks.length >= 3) {
         for (let i = 2; i < disks.length; i += 1) {
           out.push(makeDynamicDiskPage(i));
@@ -362,6 +387,8 @@
     let defaultTitle = tr(translateFn, page.titleKey, page.title, doc);
     if (typeof page.diskIndex === 'number') {
       defaultTitle = defaultTitle.replace(/\{n\}/g, String(page.diskIndex));
+    } else if (typeof page.fanIndex === 'number') {
+      defaultTitle = defaultTitle.replace(/\{n\}/g, String(page.fanIndex + 1));
     }
     const hasSub = page.sub && (page.sub.en || page.sub.es);
     const defaultSub = hasSub ? tr(translateFn, `${page.titleKey}_sub`, page.sub, doc) : '';
@@ -398,6 +425,17 @@
         title: page.iface,
         subtitle: sub,
         value: fmtSidebarNetRx(entry),
+      };
+    }
+
+    const fanMatch = /^fan([1-9]\d*)$/.exec(page.id);
+    if (fanMatch) {
+      const idx = Number(fanMatch[1]) - 1;
+      const f = fans[idx];
+      return {
+        title: defaultTitle,
+        subtitle: f && typeof f.rpm === 'number' ? `${Math.round(f.rpm)} rpm` : defaultSub,
+        value: f ? fmtPct(f.percent ?? f.pct) : '',
       };
     }
 
@@ -457,17 +495,6 @@
           };
         }
         return { title: defaultTitle, subtitle: defaultSub, value: '' };
-      }
-      case 'fan1':
-      case 'fan2':
-      case 'fan3': {
-        const idx = page.id === 'fan1' ? 0 : (page.id === 'fan2' ? 1 : 2);
-        const f = fans[idx];
-        return {
-          title: defaultTitle,
-          subtitle: f && typeof f.rpm === 'number' ? `${Math.round(f.rpm)} rpm` : defaultSub,
-          value: f ? fmtPct(f.percent) : '',
-        };
       }
       case 'thermal': {
         const cpuT = snap.cpu && (snap.cpu.max ?? snap.cpu.package ?? snap.cpu.avg);
@@ -704,7 +731,9 @@
     const translateFn = opts.t || (win && (win.t || (win.RogI18n && win.RogI18n.t))) || null;
     const defaultV25Pages = ['sum', 'cpu', 'mem', 'g0', 'g1', 'd0', 'd1', 'wifi', 'eth', 'ts', 'wg', 'cred'];
     const v25PageSet = new Set(Array.isArray(opts.v25Pages) && opts.v25Pages.length ? opts.v25Pages : defaultV25Pages);
-    const isDynamicV25Id = (id) => /^d\d+$/.test(id) || (typeof id === 'string' && id.startsWith('vpn-') && id.length > 4);
+    const isDynamicV25Id = (id) => /^d\d+$/.test(id)
+      || /^fan[1-9]\d*$/.test(id)
+      || (typeof id === 'string' && id.startsWith('vpn-') && id.length > 4);
     const isV25PageId = (id) => v25PageSet.has(id) || isDynamicV25Id(id);
 
     let snapshot = opts.snapshot || null;

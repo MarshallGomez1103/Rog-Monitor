@@ -811,3 +811,29 @@ test('extractDisks prioritizes disks order over disk_io (merging IO metrics by d
   assert.equal(net.find((i) => i.id === 'vpn-wg1').subtitle, 'WireGuard');
   assert.equal(net.find((i) => i.id === 'vpn-nord0').subtitle, 'Túnel VPN');
 });
+
+test('visiblePages, thumbnails, and sidebar model adapt dynamically to 1-fan and 4+-fan machines', () => {
+  const oneIds = S.visiblePages({ fans: [{ label: 'CPU', rpm: 3000, percent: 50 }] }).map((p) => p.id);
+  assert.ok(oneIds.includes('fan1'));
+  assert.ok(!oneIds.includes('fan2'));
+  assert.ok(!oneIds.includes('fan3'));
+
+  const fourSnap = {
+    fans: [
+      { label: 'CPU', rpm: 3800, percent: 70 },
+      { label: 'GPU', rpm: 3200, percent: 60 },
+      { label: 'Mid', rpm: 2900, percent: 55 },
+      { label: 'Rear', rpm: 9999, percent: 100 },
+    ],
+  };
+  const fourIds = S.visiblePages(fourSnap).map((p) => p.id);
+  assert.ok(fourIds.includes('fan1') && fourIds.includes('fan2') && fourIds.includes('fan3') && fourIds.includes('fan4'));
+  assert.equal(S.extractThumbValues(fourSnap).fan4, 100);
+
+  const cooling = S.buildSidebarModel(fourSnap, 'fan4', null, { documentElement: { lang: 'en' } })
+    .find((g) => g.id === 'cooling').items;
+  const fan4 = cooling.find((i) => i.id === 'fan4');
+  assert.equal(fan4.title, 'Fan 4');
+  assert.equal(fan4.subtitle, '9999 rpm');
+  assert.equal(fan4.value, '100 %');
+});
