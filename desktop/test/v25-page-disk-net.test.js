@@ -495,7 +495,7 @@ test('net pages render Wi-Fi, Ethernet, Tailscale, WireGuard, dynamic OpenVPN (v
     sys: {
       net_ifaces: [
         { iface: 'wlan0', kind: 'wifi', vpn_kind: null, operstate: 'up', link_up: true, rx_kbs: 1250, tx_kbs: 62.5, rx_bytes: 5368709120, tx_bytes: 104857600, speed_mbps: 1201, mtu: 1500, mac: 'a4:11:22:33:44:55', driver: 'mt7921e', signal_dbm: -54 },
-        { iface: 'enp4s0', kind: 'ethernet', vpn_kind: null, operstate: 'down', link_up: false, rx_kbs: 0, tx_kbs: 0, rx_bytes: 0, tx_bytes: 0, speed_mbps: null, mtu: 1500, mac: '9c:11:22:33:44:01', driver: 'r8169', signal_dbm: null },
+        { iface: 'enp4s0', kind: 'ethernet', vpn_kind: null, operstate: 'up', link_up: true, rx_kbs: 0, tx_kbs: 0, rx_bytes: 0, tx_bytes: 0, speed_mbps: null, mtu: 1500, mac: '9c:11:22:33:44:01', driver: 'r8169', signal_dbm: null },
         { iface: 'tailscale0', kind: 'vpn', vpn_kind: 'tailscale', operstate: 'unknown', link_up: true, rx_kbs: 125, tx_kbs: 25, rx_bytes: 204800, tx_bytes: 51200, speed_mbps: null, mtu: 1280, mac: null, driver: null, signal_dbm: null },
         { iface: 'wg0', kind: 'vpn', vpn_kind: 'wireguard', operstate: 'unknown', link_up: true, rx_kbs: 500, tx_kbs: 250, rx_bytes: 1048576, tx_bytes: 524288, speed_mbps: null, mtu: 1420, mac: null, driver: 'wireguard', signal_dbm: null },
         { iface: 'tun0', kind: 'vpn', vpn_kind: 'openvpn', operstate: 'unknown', link_up: true, rx_kbs: 250, tx_kbs: 100, rx_bytes: 409600, tx_bytes: 204800, speed_mbps: null, mtu: 1500, mac: null, driver: 'tun', signal_dbm: null },
@@ -541,10 +541,10 @@ test('net pages render Wi-Fi, Ethernet, Tailscale, WireGuard, dynamic OpenVPN (v
   assertNoBannedCopy(wifiHost.textContent, 'wifi');
   wifi.destroy();
 
-  // Ethernet down + valid zero
+  // Ethernet connected but idle: valid zeros
   const ethHost = doc.createElement('section');
   const eth = PageNet.createNetPage({ pageId: 'eth', container: ethHost, document: doc, snapshot: netSnap });
-  assert.equal(ethHost.querySelector('[data-v25-net="stat-state"]').textContent, 'Down');
+  assert.equal(ethHost.querySelector('[data-v25-net="stat-state"]').textContent, 'Up');
   assert.equal(ethHost.querySelector('[data-v25-net="stat-recv"]').textContent, '0 kb/s');
   assert.equal(ethHost.querySelector('[data-v25-net="stat-send"]').textContent, '0 kb/s');
   assert.equal(ethHost.querySelector('[data-v25-net="stat-rx_total"]').textContent, '0 B');
