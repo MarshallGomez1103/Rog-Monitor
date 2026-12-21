@@ -348,7 +348,6 @@ mod tests {
             assert_eq!(amdgpu_args(&c, &a, &v), None, "{c} {a} {v}");
         }
     }
-    use std::os::unix::fs::PermissionsExt;
 
     fn good_curve() -> Value {
         json!({"temps": [30, 40, 50, 60, 70, 80, 90, 100], "pwms": [20, 40, 60, 90, 120, 150, 180, 220]})
@@ -390,7 +389,11 @@ mod tests {
         std::fs::write(dir.join("VERSION"), "1.0.0\n").unwrap();
         assert!(matches!(resolve_helper("rog-ctl.sh", "1.0.0", &dir, false), Helper::Ok(_)));
         // With an owner check: a directory writable by others never passes.
-        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o777)).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o777)).unwrap();
+        }
         assert!(matches!(resolve_helper("rog-ctl.sh", "1.0.0", &dir, true), Helper::Err { needs_install: true, .. }));
         std::fs::remove_dir_all(&dir).unwrap();
     }

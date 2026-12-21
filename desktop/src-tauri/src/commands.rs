@@ -1134,6 +1134,7 @@ mod tests {
     /// Calls issued in one tick: the second set-gaming-cap's task starts first and the first
     /// one's task starts late, yet the store ends with the second value and a read issued after
     /// both sees it, as with Electron's single JS thread.
+    #[cfg(unix)]
     #[test]
     fn same_tick_fan_calls_complete_in_issue_order() {
         let root = std::env::temp_dir().join(format!("rogorder-{}", std::process::id()));

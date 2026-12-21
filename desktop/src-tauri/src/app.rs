@@ -35,6 +35,18 @@ pub struct AppState {
     pub x11_forced: bool,
 }
 
+fn normalize_close_action(raw: Option<&str>) -> &'static str {
+    match raw {
+        Some("tray") => "tray",
+        Some("ask") => "ask",
+        _ => "quit",
+    }
+}
+
+fn display_id(x: i32, y: i32) -> f64 {
+    f64::from(x) * 100_000.0 + f64::from(y)
+}
+
 impl AppState {
     pub fn bridge(&self) -> Option<Arc<Bridge>> {
         self.bridge.lock().unwrap().clone()
@@ -63,12 +75,7 @@ impl AppState {
         let _ = write_json_pretty(&self.ctx.config_json(), &Value::Object(next));
     }
     pub fn close_action(&self) -> String {
-        let a = self.read_config().get("close_action").and_then(Value::as_str).unwrap_or("quit").to_string();
-        if ["quit", "tray", "ask"].contains(&a.as_str()) {
-            a
-        } else {
-            "quit".into()
-        }
+        normalize_close_action(self.read_config().get("close_action").and_then(Value::as_str)).into()
     }
     pub fn overlay_mode(&self) -> Value {
         let mut m = overlay::session_info(self.x11_forced);
@@ -212,7 +219,7 @@ pub fn displays(app: &AppHandle) -> (Vec<Display>, Option<f64>) {
         let x = p.x as f64 / s;
         let y = p.y as f64 / s;
         Display {
-            id: (p.x as f64) * 100_000.0 + p.y as f64,
+            id: display_id(p.x, p.y),
             x,
             y,
             width: z.width as f64 / s,
@@ -367,4 +374,28 @@ pub async fn pick_folder_dialog(app: &AppHandle, title: &str, start: PathBuf) ->
         let _ = tx.send(p);
     });
     rx.await.ok().flatten().and_then(|p| p.into_path().ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_action_normalizes_values() {
+        assert_eq!(normalize_close_action(Some("quit")), "quit");
+        assert_eq!(normalize_close_action(Some("tray")), "tray");
+        assert_eq!(normalize_close_action(Some("ask")), "ask");
+        assert_eq!(normalize_close_action(Some("minimize")), "quit");
+        assert_eq!(normalize_close_action(Some("TRAY")), "quit");
+        assert_eq!(normalize_close_action(Some("")), "quit");
+        assert_eq!(normalize_close_action(None), "quit");
+    }
+
+    #[test]
+    fn display_id_combines_position() {
+        assert_eq!(display_id(0, 0), 0.0);
+        assert_eq!(display_id(1920, 0), 192_000_000.0);
+        assert_eq!(display_id(1920, 1080), 192_001_080.0);
+        assert_ne!(display_id(1920, 0), display_id(0, 1920));
+    }
 }

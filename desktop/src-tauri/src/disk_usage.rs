@@ -31,17 +31,19 @@ pub fn is_virtual(p: &str) -> bool {
 
 /// Node's path.normalize for absolute paths: removes `.`, resolves `..` and double slashes.
 fn normalize(p: &Path) -> PathBuf {
-    let mut out = PathBuf::from("/");
+    let mut out = PathBuf::new();
     for c in p.components() {
         match c {
+            Component::Prefix(pre) => out.push(pre.as_os_str()),
+            Component::RootDir => out.push(c.as_os_str()),
             Component::ParentDir => {
                 out.pop();
             }
             Component::Normal(s) => out.push(s),
-            _ => {}
+            Component::CurDir => {}
         }
     }
-    out
+    if out.as_os_str().is_empty() { PathBuf::from("/") } else { out }
 }
 
 /// Validates the chosen folder: text, absolute, no NUL, exists and is a directory. The root
@@ -233,14 +235,19 @@ mod tests {
         assert_eq!(validate_scan_path(&json!("")), Err("invalid_path"));
         assert_eq!(validate_scan_path(&json!("a\0b")), Err("invalid_path"));
         assert_eq!(validate_scan_path(&json!("relativa/x")), Err("not_absolute"));
+        #[cfg(unix)]
         assert_eq!(validate_scan_path(&json!("/no/existe/rog-xyz")), Err("missing"));
+        #[cfg(target_os = "linux")]
         assert_eq!(validate_scan_path(&json!("/proc")), Err("virtual_fs"));
         let dir = std::env::temp_dir().join(format!("rog-du-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("f.txt"), "x").unwrap();
         assert_eq!(validate_scan_path(&json!(dir.join("f.txt").to_string_lossy())), Err("not_directory"));
-        let dotted = format!("{}/sub/..", dir.to_string_lossy());
-        assert_eq!(validate_scan_path(&json!(dotted)).unwrap(), std::fs::canonicalize(&dir).unwrap());
+        #[cfg(unix)]
+        {
+            let dotted = format!("{}/sub/..", dir.to_string_lossy());
+            assert_eq!(validate_scan_path(&json!(dotted)).unwrap(), std::fs::canonicalize(&dir).unwrap());
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

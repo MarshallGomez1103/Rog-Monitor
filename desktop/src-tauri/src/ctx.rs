@@ -11,6 +11,7 @@ use crate::privb;
 
 /// User directories: they are APPENDED to the end of PATH, never at the start (a
 /// planted ~/.local/bin/git or /python3 must not win over /usr/bin).
+#[cfg(unix)]
 fn user_path_dirs(home: &Path) -> Vec<String> {
     vec![
         home.join(".local/bin").to_string_lossy().into_owned(),
@@ -42,10 +43,8 @@ fn has_core(dir: &Path) -> bool {
     dir.join("src/rog_monitor/__init__.py").is_file()
 }
 
-/// Root of the repo/resources: ROG_REPO > packaged resources > development tree.
-pub fn resolve_repo(resource_dir: Option<PathBuf>) -> PathBuf {
-    if let Ok(p) = std::env::var("ROG_REPO") {
-        let p = PathBuf::from(p);
+fn resolve_repo_with(env_val: Option<PathBuf>, resource_dir: Option<PathBuf>) -> PathBuf {
+    if let Some(p) = env_val {
         if has_core(&p) {
             return p;
         }
@@ -57,6 +56,11 @@ pub fn resolve_repo(resource_dir: Option<PathBuf>) -> PathBuf {
     }
     let dev = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     dev.canonicalize().unwrap_or(dev)
+}
+
+/// Root of the repo/resources: ROG_REPO > packaged resources > development tree.
+pub fn resolve_repo(resource_dir: Option<PathBuf>) -> PathBuf {
+    resolve_repo_with(std::env::var("ROG_REPO").ok().map(PathBuf::from), resource_dir)
 }
 
 pub fn read_version(repo: &Path) -> String {
@@ -132,5 +136,105 @@ impl Ctx {
         } else {
             self.home.clone()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct TmpDir(PathBuf);
+    impl TmpDir {
+        fn new() -> Self {
+            static N: AtomicU64 = AtomicU64::new(0);
+            let p = std::env::temp_dir().join(format!("rog-ctx-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+            std::fs::create_dir_all(&p).unwrap();
+            TmpDir(p)
+        }
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+    impl Drop for TmpDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn make_core(dir: &Path) {
+        let init = dir.join("src/rog_monitor/__init__.py");
+        std::fs::create_dir_all(init.parent().unwrap()).unwrap();
+        std::fs::write(init, "").unwrap();
+    }
+
+    #[test]
+    fn has_core_checks_init_file() {
+        let d = TmpDir::new();
+        assert!(!has_core(d.path()));
+        std::fs::create_dir_all(d.path().join("src/rog_monitor/__init__.py")).unwrap();
+        assert!(!has_core(d.path()));
+        std::fs::remove_dir(d.path().join("src/rog_monitor/__init__.py")).unwrap();
+        make_core(d.path());
+        assert!(has_core(d.path()));
+    }
+
+    #[test]
+    fn read_version_handles_present_blank_and_missing() {
+        let d = TmpDir::new();
+        assert_eq!(read_version(d.path()), "0.0.0-dev");
+        std::fs::write(d.path().join("VERSION"), "").unwrap();
+        assert_eq!(read_version(d.path()), "0.0.0-dev");
+        std::fs::write(d.path().join("VERSION"), "  \n\t ").unwrap();
+        assert_eq!(read_version(d.path()), "0.0.0-dev");
+        std::fs::write(d.path().join("VERSION"), "  24.0.1\n").unwrap();
+        assert_eq!(read_version(d.path()), "24.0.1");
+    }
+
+    #[test]
+    fn resolve_repo_with_precedence() {
+        let env_dir = TmpDir::new();
+        let res_dir = TmpDir::new();
+        let bad_dir = TmpDir::new();
+        make_core(env_dir.path());
+        make_core(res_dir.path());
+
+        assert_eq!(resolve_repo_with(Some(env_dir.path().to_path_buf()), Some(res_dir.path().to_path_buf())), env_dir.path());
+        assert_eq!(resolve_repo_with(Some(bad_dir.path().to_path_buf()), Some(res_dir.path().to_path_buf())), res_dir.path());
+        let dev = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let expected = dev.canonicalize().unwrap_or(dev);
+        assert_eq!(resolve_repo_with(Some(bad_dir.path().to_path_buf()), None), expected);
+        assert_eq!(resolve_repo_with(None, None), expected);
+    }
+
+    #[test]
+    fn ctx_path_accessors() {
+        let d = TmpDir::new();
+        let home = d.path().join("home");
+        let cfg = d.path().join("cfg");
+        let data = d.path().join("data");
+        std::fs::create_dir_all(&home).unwrap();
+        let ctx = Ctx {
+            repo: d.path().join("repo"),
+            python: "python3".into(),
+            home: home.clone(),
+            version: "1.0.0".into(),
+            app_env: HashMap::new(),
+            py_env: HashMap::new(),
+            priv_env: HashMap::new(),
+            config_dir: cfg.clone(),
+            data_dir: data.clone(),
+        };
+        assert_eq!(ctx.config_json(), cfg.join("config.json"));
+        assert_eq!(ctx.error_log(), data.join("errors.jsonl"));
+        assert_eq!(ctx.last_issue_report(), data.join("last-issue-report.txt"));
+        assert_eq!(ctx.fan_curves_json(), cfg.join("fan-curves.json"));
+        assert_eq!(ctx.mangohud_conf(), home.join(".config/MangoHud/MangoHud.conf"));
+        assert_eq!(ctx.fps_log_dir(), data.join("mangohud-logs"));
+        assert_eq!(ctx.autostart_desktop(), home.join(".config/autostart/rog-monitor.desktop"));
+        assert_eq!(ctx.documents_dir(), home);
+        let docs = home.join("Documents");
+        std::fs::create_dir_all(&docs).unwrap();
+        assert_eq!(ctx.documents_dir(), docs);
     }
 }

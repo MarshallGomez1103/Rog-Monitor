@@ -440,10 +440,12 @@ mod tests {
         assert_ne!(unique_tmp(&f), unique_tmp(&f), "one temporary name per write");
         let e = write_atomic_steps(&dir, b"x", None).unwrap_err();
         assert_eq!(e.syscall, "rename");
+        #[cfg(unix)]
         assert!(e.node_message(&dir).starts_with("EISDIR: illegal operation on a directory, rename '"), "{}", e.node_message(&dir));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn run_reports_timeout_and_exit() {
         let env: HashMap<String, String> = std::env::vars().collect();
@@ -472,6 +474,7 @@ mod tests {
     /// A pkexec child runs as root: kill(2) from the user answers EPERM. Node's execFile then
     /// calls back at the deadline with `Error: kill EPERM` (or the stderr read so far) and
     /// leaves the child running; it never waits for it.
+    #[cfg(unix)]
     #[tokio::test]
     async fn deadline_with_a_child_that_cannot_be_signalled() {
         fn eperm(_: i32, _: i32) -> i32 {

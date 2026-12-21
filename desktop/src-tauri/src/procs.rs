@@ -167,6 +167,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn identity_of_self_and_fake_proc() {
         let me = read_identity(std::process::id() as i32, Path::new("/proc")).expect("own process");
@@ -184,6 +185,7 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
+    #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn refuses_foreign_and_cancelled() {
         let k = Killer::default();

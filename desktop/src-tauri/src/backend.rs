@@ -56,6 +56,46 @@ fn signal(pid: i32, sig: i32) -> bool {
     crate::platform::kill(pid, sig) == 0
 }
 
+fn should_respawn(same_generation: bool, stopped: bool, has_pid: bool) -> bool {
+    same_generation && !stopped && !has_pid
+}
+
+fn should_watchdog_pause(main_visible: bool, overlay_needed: bool) -> bool {
+    !(main_visible || overlay_needed)
+}
+
+fn parse_backend_chunk(parser: &mut NdjsonParser, decoder: &mut TelemetryDecoder, bad_logged: &mut usize, chunk: &[u8]) -> Vec<Event> {
+    let mut events = Vec::new();
+    let r = parser.feed(chunk);
+    if r.overflow {
+        events.push(Event::Error("backend-overflow", json!({"maxBuffer": parser.max_buffer})));
+    }
+    for b in r.bad {
+        if *bad_logged < MAX_LOGGED_BAD_LINES {
+            *bad_logged += 1;
+            events.push(Event::Error("backend-bad-line", json!({"message": b})));
+        }
+    }
+    for frame in r.frames {
+        let Some(msg) = frame else {
+            decoder.invalidate();
+            events.push(Event::Reconnecting);
+            continue;
+        };
+        let known_v2 =
+            msg.get("schema").and_then(Value::as_i64) == Some(2) && matches!(msg.get("type").and_then(Value::as_str), Some("snapshot" | "delta"));
+        match decoder.accept(msg) {
+            Accept::Stats(stats) => events.push(Event::Stats(stats)),
+            Accept::Invalid | Accept::Ignored => {
+                if known_v2 {
+                    events.push(Event::Reconnecting);
+                }
+            }
+        }
+    }
+    events
+}
+
 impl Bridge {
     pub fn new(command: String, args: Vec<String>, env: HashMap<String, String>, sink: Sink, has_window: Probe, overlay_needed: Probe) -> Arc<Self> {
         Arc::new(Bridge {
@@ -166,42 +206,16 @@ impl Bridge {
                 if me.st.lock().unwrap().generation != generation {
                     return; // process replaced
                 }
-                let r = parser.feed(&buf[..n]);
-                if r.overflow {
-                    (me.sink)(Event::Error("backend-overflow", json!({"maxBuffer": DEFAULT_MAX_BUFFER})));
-                }
-                for b in r.bad {
-                    if bad_logged < MAX_LOGGED_BAD_LINES {
-                        bad_logged += 1;
-                        (me.sink)(Event::Error("backend-bad-line", json!({"message": b})));
-                    }
-                }
-                for frame in r.frames {
-                    let Some(msg) = frame else {
-                        decoder.invalidate();
-                        (me.sink)(Event::Reconnecting);
-                        continue;
-                    };
-                    let known_v2 =
-                        msg.get("schema").and_then(Value::as_i64) == Some(2) && matches!(msg.get("type").and_then(Value::as_str), Some("snapshot" | "delta"));
-                    match decoder.accept(msg) {
-                        Accept::Stats(stats) => {
-                            {
-                                let mut s = me.st.lock().unwrap();
-                                s.last_stats_at = Instant::now();
-                                s.stats_count += 1;
-                                if let Some(l) = stats.get("limits") {
-                                    s.last_temp_limits = Some(l.clone());
-                                }
-                            }
-                            (me.sink)(Event::Stats(stats));
-                        }
-                        Accept::Invalid | Accept::Ignored => {
-                            if known_v2 {
-                                (me.sink)(Event::Reconnecting);
-                            }
+                for ev in parse_backend_chunk(&mut parser, &mut decoder, &mut bad_logged, &buf[..n]) {
+                    if let Event::Stats(ref stats) = ev {
+                        let mut s = me.st.lock().unwrap();
+                        s.last_stats_at = Instant::now();
+                        s.stats_count += 1;
+                        if let Some(l) = stats.get("limits") {
+                            s.last_temp_limits = Some(l.clone());
                         }
                     }
+                    (me.sink)(ev);
                 }
             }
             // EOF: wait for the real exit of the process
@@ -235,7 +249,7 @@ impl Bridge {
             tokio::time::sleep(RESPAWN_DELAY).await;
             let go = {
                 let s = me.st.lock().unwrap();
-                s.generation == generation && !s.stopped && s.pid.is_none()
+                should_respawn(s.generation == generation, s.stopped, s.pid.is_some())
             };
             if go {
                 me.restart();
@@ -290,7 +304,7 @@ impl Bridge {
     /// Power saving: with the window hidden and no overlay, SIGSTOP; on return, SIGCONT.
     pub fn update_power(&self) {
         let visible = self.st.lock().unwrap().main_visible;
-        self.set_paused(!(visible || (self.overlay_needed)()));
+        self.set_paused(should_watchdog_pause(visible, (self.overlay_needed)()));
     }
 
     pub fn set_main_visible(&self, visible: bool) {
@@ -324,8 +338,7 @@ impl Bridge {
     /// event: with silence > STALE when the backend should be running, SIGCONT and, if after GRACE
     /// there is still no data, kill and respawn.
     fn watchdog_tick(self: &Arc<Self>) {
-        let should_run = self.st.lock().unwrap().main_visible || (self.overlay_needed)();
-        if !should_run {
+        if should_watchdog_pause(self.st.lock().unwrap().main_visible, (self.overlay_needed)()) {
             return;
         }
         let (pid, paused, grace, stale) = {
@@ -371,5 +384,125 @@ impl Bridge {
                 me.restart();
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_bridge() -> Arc<Bridge> {
+        Bridge::new(
+            "python3".into(),
+            vec![],
+            HashMap::new(),
+            Arc::new(|_| {}),
+            Arc::new(|| true),
+            Arc::new(|| false),
+        )
+    }
+
+    #[test]
+    fn respawn_and_pause_rules() {
+        assert!(should_respawn(true, false, false));
+        assert!(!should_respawn(false, false, false));
+        assert!(!should_respawn(true, true, false));
+        assert!(!should_respawn(true, false, true));
+
+        assert!(should_watchdog_pause(false, false));
+        assert!(!should_watchdog_pause(true, false));
+        assert!(!should_watchdog_pause(false, true));
+        assert!(!should_watchdog_pause(true, true));
+    }
+
+    #[test]
+    fn bridge_pure_state_methods_without_pid() {
+        let b = test_bridge();
+        assert!(b.last_temp_limits().is_none());
+
+        b.set_main_visible(false);
+        {
+            let s = b.st.lock().unwrap();
+            assert!(!s.main_visible);
+            assert!(!s.paused);
+        }
+        b.set_main_visible(true);
+        assert!(b.st.lock().unwrap().main_visible);
+
+        b.stop();
+        let s = b.st.lock().unwrap();
+        assert!(s.stopped);
+        assert_eq!(s.generation, 1);
+        assert!(!s.paused);
+        assert!(!s.grace_pending);
+    }
+
+    #[test]
+    fn parse_chunk_handles_schema_1_and_2() {
+        let mut p = NdjsonParser::new(DEFAULT_MAX_BUFFER);
+        let mut d = TelemetryDecoder::new();
+        let mut bad = 0;
+
+        let legacy = b"{\"schema\":1,\"cpu\":{\"usage\":12}}\n";
+        let evs = parse_backend_chunk(&mut p, &mut d, &mut bad, legacy);
+        assert_eq!(evs.len(), 1);
+        assert!(matches!(&evs[0], Event::Stats(s) if s["cpu"]["usage"] == 12));
+        assert_eq!(bad, 0);
+
+        let v2 = concat!(
+            r#"{"schema":2,"type":"snapshot","stream":"s","seq":0,"data":{"schema":1,"series":{"cpu_temp":[40,41]}}}"#,
+            "\n",
+            r#"{"schema":2,"type":"delta","stream":"s","seq":1,"data":{"schema":1},"series":{"cpu_temp":{"drop":1,"append":[42]}}}"#,
+            "\n",
+            r#"{"schema":2,"type":"delta","stream":"s","seq":3,"data":{"schema":1},"series":{}}"#,
+            "\n",
+            r#"{"schema":2,"type":"delta","stream":"s","seq":4,"data":{"schema":1},"series":{}}"#,
+            "\n",
+            r#"{"schema":3,"type":"snapshot"}"#,
+            "\n",
+            r#"{"schema":2,"type":"heartbeat"}"#,
+            "\n"
+        );
+        let evs = parse_backend_chunk(&mut p, &mut d, &mut bad, v2.as_bytes());
+        assert_eq!(evs.len(), 4);
+        assert!(matches!(&evs[0], Event::Stats(s) if s["series"]["cpu_temp"] == json!([40, 41])));
+        assert!(matches!(&evs[1], Event::Stats(s) if s["series"]["cpu_temp"] == json!([41, 42])));
+        assert!(matches!(&evs[2], Event::Reconnecting));
+        assert!(matches!(&evs[3], Event::Reconnecting));
+    }
+
+    #[test]
+    fn parse_chunk_handles_malformed_and_caps_bad_line_logs() {
+        let mut p = NdjsonParser::new(DEFAULT_MAX_BUFFER);
+        let mut d = TelemetryDecoder::new();
+        let mut bad = 0;
+
+        let mut input = String::new();
+        input.push_str("[1,2]\n");
+        for _ in 0..=MAX_LOGGED_BAD_LINES {
+            input.push_str("not-json\n");
+        }
+        let evs = parse_backend_chunk(&mut p, &mut d, &mut bad, input.as_bytes());
+        let bad_errors = evs.iter().filter(|e| matches!(e, Event::Error("backend-bad-line", _))).count();
+        let reconnects = evs.iter().filter(|e| matches!(e, Event::Reconnecting)).count();
+        assert_eq!(bad, MAX_LOGGED_BAD_LINES);
+        assert_eq!(bad_errors, MAX_LOGGED_BAD_LINES);
+        assert_eq!(reconnects, MAX_LOGGED_BAD_LINES + 2);
+    }
+
+    #[test]
+    fn parse_chunk_handles_overflow_and_recovers() {
+        let mut p = NdjsonParser::new(16);
+        let mut d = TelemetryDecoder::new();
+        let mut bad = 0;
+
+        let evs = parse_backend_chunk(&mut p, &mut d, &mut bad, b"{\"x\":\"0123456789abcdef");
+        assert_eq!(evs.len(), 2);
+        assert!(matches!(&evs[0], Event::Error("backend-overflow", v) if v["maxBuffer"] == 16));
+        assert!(matches!(&evs[1], Event::Reconnecting));
+
+        let evs = parse_backend_chunk(&mut p, &mut d, &mut bad, b"tail\"}\n{\"ok\":1}\n");
+        assert_eq!(evs.len(), 1);
+        assert!(matches!(&evs[0], Event::Stats(s) if s["ok"] == 1));
     }
 }

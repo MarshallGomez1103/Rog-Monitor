@@ -405,9 +405,9 @@ jobs:
           assert m["procs_mean"] >= 3, "the Python backend or the web process is missing"
           PY
 
-  # Tauri shell on macOS: build only (clippy with no warnings + release build). The Rust code is
-  # POSIX (libc::kill, getuid); whatever reads /proc or uses pkexec degrades at runtime.
-  # No cargo test here: several tests read the process's own /proc (Linux only).
+  # Tauri shell on macOS: clippy with no warnings, cross-OS cargo test, and release build.
+  # The Rust code is POSIX (libc::kill, getuid); whatever reads /proc or uses pkexec degrades at runtime.
+  # Linux-only (/proc) and Unix-only tests are #[cfg]-gated so cross-OS tests run on macOS.
   tauri-macos:
     runs-on: macos-latest
     defaults:
@@ -433,6 +433,9 @@ jobs:
 
       - name: cargo clippy (warnings = error)
         run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --locked
 
       - name: cargo build --release
         run: cargo build --locked --release && ls -lh target/release/rog-monitor
@@ -473,7 +476,10 @@ jobs:
           key: tauri-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
 
       - name: cargo clippy (warnings = error)
-        run: cargo clippy --locked -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --locked
 
       - name: Tauri CLI
         shell: bash

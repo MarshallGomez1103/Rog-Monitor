@@ -768,6 +768,7 @@ mod tests {
         Scanner::new(limits, Arc::new(AtomicBool::new(false)), None).workers(workers).scan(root).unwrap()
     }
 
+    #[cfg(unix)]
     fn find<'v>(node: &'v Value, name: &str) -> Option<&'v Value> {
         node["children"].as_array()?.iter().find(|c| c["name"] == name)
     }
@@ -791,6 +792,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn sizes_counts_and_order() {
         let d = tree_dir();
@@ -833,6 +835,7 @@ mod tests {
         assert_eq!(a, b);
     }
 
+    #[cfg(unix)]
     #[test]
     fn symlinks_are_not_followed_and_hard_links_count_once() {
         let d = tree_dir();
@@ -877,8 +880,11 @@ mod tests {
         assert_eq!(e.reason, "missing");
         let e = Scanner::new(Limits::default(), Arc::new(AtomicBool::new(false)), None).scan(&d.path().join("big.bin")).unwrap_err();
         assert_eq!(e.reason, "not_directory");
-        let e = Scanner::new(Limits::default(), Arc::new(AtomicBool::new(false)), None).scan(Path::new("/proc")).unwrap_err();
-        assert_eq!(e.reason, "virtual_fs");
+        #[cfg(target_os = "linux")]
+        {
+            let e = Scanner::new(Limits::default(), Arc::new(AtomicBool::new(false)), None).scan(Path::new("/proc")).unwrap_err();
+            assert_eq!(e.reason, "virtual_fs");
+        }
     }
 
     #[test]
