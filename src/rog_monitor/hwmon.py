@@ -7,6 +7,15 @@ _DEFAULT_HWMON_ROOT = Path("/sys/class/hwmon")
 HWMON_ROOT = _DEFAULT_HWMON_ROOT
 MIN_PLAUSIBLE_TEMP_C = -40.0
 MAX_PLAUSIBLE_TEMP_C = 150.0
+# Chip name prefix -> sensor kind; anything else is "other". Every graphics driver must be
+# listed: only "gpu" chips are checked for sleep before they are read.
+_SENSOR_KINDS = {
+    "cpu": ("coretemp", "k10temp", "zenpower", "x86_pkg_temp", "cpu_thermal", "soc_thermal"),
+    "gpu": ("amdgpu", "nouveau", "radeon", "i915", "xe"),
+    "disk": ("nvme", "drivetemp"),
+    "wifi": ("iwlwifi", "mt7", "ath1"),
+    "board": ("acpitz",),
+}
 
 
 def _hwmon_root() -> Path:
@@ -90,3 +99,24 @@ def fans(dev: Path) -> dict[str, int]:
         label = read_str(dev / inp.name.replace("_input", "_label")) or inp.name[: -len("_input")]
         out[label] = rpm
     return out
+
+
+def _sensor_kind(chip: str) -> str:
+    return next((kind for kind, names in _SENSOR_KINDS.items() if chip.startswith(names)), "other")
+
+
+class SensorReader:
+    """Every temperature of the hwmon tree, one row per input, rebuilt on each read."""
+
+    def read(self) -> list[dict]:
+        rows = []
+        for chip, devs in scan().items():
+            kind = _sensor_kind(chip)
+            for dev in devs:
+                # Reading a suspended graphics chip would wake it: its state is checked first.
+                if kind == "gpu" and read_str(dev / "device/power/runtime_status") in (
+                        "suspended", "suspending"):
+                    continue
+                rows += [{"chip": chip, "label": label, "temp_c": celsius, "kind": kind}
+                         for label, celsius in temps(dev).items()]
+        return rows

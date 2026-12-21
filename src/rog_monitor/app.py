@@ -167,6 +167,7 @@ class App:
             self.fans = FanReader(chips, self.config)
             self.rapl = RaplReader()
             self.battery = BatteryReader()
+            self.sensors = hwmon.SensorReader()
             self.sys = SysReader(chips)
             self.procs = ProcReader()
             self.aura = AuraManager()
@@ -410,6 +411,7 @@ class App:
             # Generic platform_profile (any vendor), read-only: choices and whether asus-wmi is present.
             "platform_profile": safe("platform_profile", self.platform_profile.read, None) if linux else None,
             "battery": safe("battery", self.battery.read, None),
+            "sensors": safe("sensors", self.sensors.read, list) if linux else [],
             "sys": sysd,
             "procs": safe("procs", lambda: self.procs.read(top=PROCS_TOP), list),
             # Procesos agrupados por núcleo lógico (vista de detalle por núcleo,
