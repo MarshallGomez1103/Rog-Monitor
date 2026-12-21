@@ -7,7 +7,8 @@
 //       numbers or null. profile is 'power-saver' | 'balanced' | 'performance' | null
 //       ('quiet' is 'power-saver'). batteryWatts is the reading as it comes (a magnitude;
 //       battery.status gives the direction). totalWatts, the whole machine, is the battery
-//       reading and exists only on battery power (battery.on_ac === false).
+//       reading and exists only while running on the battery: battery.on_ac === false and
+//       battery.status === 'Discharging'.
 //   createEnergyPage({ document, window, container, t, graph, shell, snapshot, rog, storage })
 //       -> { update(snapshot, { push }), refreshLabels(), destroy() }
 //   Elements found by data-v25-energy="...". A watts or profile element holds only its value.
@@ -17,7 +18,10 @@
 //       battery     watts plus the direction in words ("Charging" / "Discharging"), or "—"
 //       total       "88.4 W" or "—"
 //       profile     the profile name in the chosen language, or "—"
-//   The CPU and GPU watts history is drawn with the graph passed in (RogV25Graph).
+//   The CPU and GPU watts history is drawn with controllers made by the graph passed in
+//   (graph.createGraphController).
+//   Everything shown comes from the snapshot: the page makes no rog calls. Language changes
+//   reach it through refreshLabels(), so it does not subscribe to i18n.onChange.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -259,6 +263,9 @@ function createEnv(lang = 'en') {
   vm.createContext(win);
   const load = (file) => vm.runInContext(fs.readFileSync(file, 'utf8'), win, { filename: pathToFileURL(file).href });
   for (const name of ['i18n.js', 'v25-i18n.js', 'v25-graph.js']) load(path.join(RENDERER_DIR, name));
+  // i18n.onChange has no unsubscribe: any subscription outlives the page
+  const onChange = win.i18n.onChange;
+  win.i18n.onChange = (fn) => { addListener(win.i18n, 'onChange', fn); onChange(fn); };
   return { win, doc, container, load, listeners, timers };
 }
 
@@ -285,13 +292,8 @@ function mount(snapshot, lang = 'en') {
   };
   const rogCalls = [];
   const rog = new Proxy({}, {
-    get: (_, name) => (typeof name !== 'string' || name === 'then' ? undefined : (...args) => {
+    get: (_, name) => (typeof name !== 'string' || name === 'then' ? undefined : () => {
       rogCalls.push(name);
-      if (/^on[A-Z]/.test(name)) {
-        const entry = { target: rog, type: name, fn: args[0] };
-        env.listeners.push(entry);
-        return () => { const i = env.listeners.indexOf(entry); if (i >= 0) env.listeners.splice(i, 1); };
-      }
       return Promise.resolve(null);
     }),
   });
@@ -467,6 +469,7 @@ test('whole-machine watts appear only on battery power, never on the charger', (
   assert.match(p.value('total'), watts(88.4));
   const cases = {
     'charging on the charger': ON_CHARGER,
+    'charging from a supply that is not listed': { capacity: 50, status: 'Charging', watts: 22.6, on_ac: false },
     'weak charger, battery draining': { capacity: 50, status: 'Discharging', watts: 17.1, on_ac: true },
     'power source unknown': { capacity: 50, status: 'Unknown', watts: 9.5, on_ac: null },
     'on battery without a reading': { capacity: 50, status: 'Discharging', watts: null, on_ac: false },
@@ -639,21 +642,20 @@ test('update keeps the page in place instead of rebuilding it', () => {
   paths.forEach((node, i) => assert.equal(after[i], node, 'graph nodes are kept'));
 });
 
-test('destroy removes graphs, timers and listeners, and the page only reads', () => {
+test('destroy removes graphs, timers and listeners, and the page makes no calls', () => {
   const p = mount(snap());
   p.page.update(snap());
   p.page.refreshLabels();
   p.page.destroy();
-  const calls = p.rogCalls.length;
   assert.equal(p.timers.size, 0, 'no timer is left');
   // listeners on nodes the page removes die with them; these targets outlive the page
   const lasting = [p.win, p.doc, p.doc.body, p.doc.documentElement, p.container];
   const left = p.listeners.filter((l) => lasting.includes(l.target) || /^on[A-Z]/.test(l.type));
   assert.equal(left.length, 0, 'no listener or subscription is left');
+  assert.ok(p.controllers.length >= 1, 'the graph passed in is the one used');
   assert.ok(p.controllers.every((c) => c.destroyed), 'every graph is destroyed');
   assert.equal(p.container.children.length, 0, 'the container is empty');
-  assert.equal(p.rogCalls.length, calls);
-  for (const name of p.rogCalls) assert.doesNotMatch(name, /^(set|apply|run|write|end|kill|start|stop)/, name);
+  assert.deepEqual(p.rogCalls, [], 'everything comes from the snapshot');
 });
 
 test('the Power Center dialog stays in the menu', () => {
