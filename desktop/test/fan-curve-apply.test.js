@@ -220,6 +220,12 @@ function openPage(t, rog, { index = 0, lang = 'en' } = {}) {
       input.value = String(pct);
       input.emit('change');
     },
+    editTemp(i, temp) {
+      const input = el(`[data-v25-fan-temp="${i}"]`);
+      if (!input || input.disabled) return;
+      input.value = String(temp);
+      input.emit('change');
+    },
     shown: () => TEMPS.map((_, i) => ({
       temp: Number(el(`[data-v25-fan-temp="${i}"]`)?.value),
       pct: Number(el(`[data-v25-fan-pct="${i}"]`)?.value),
@@ -345,6 +351,20 @@ test('Apply with no edits writes nothing', async (t) => {
   assert.equal(rog.writes.length, 1);
   await page.press();
   assert.equal(rog.writes.length, 1, 'nothing new since the last Apply');
+});
+
+test('an edit of a temperature alone is applied too', async (t) => {
+  const rog = fakeRog();
+  const saved = savedStore().performance;
+  const page = await loadedPage(t, rog, 'performance');
+
+  page.editTemp(1, 42);
+  await page.press();
+
+  assert.equal(rog.writes.length, 1);
+  const temps = saved.curves.cpu.temps.map((v, i) => (i === 1 ? 42 : v));
+  assert.deepEqual(rog.writes[0].curves, { ...saved.curves, cpu: { temps, pwms: saved.curves.cpu.pwms } });
+  assert.deepEqual(rog.writes[0].capByFan, saved.cap);
 });
 
 test('Apply reads the saved curves again, replacing only the edited fan', async (t) => {
