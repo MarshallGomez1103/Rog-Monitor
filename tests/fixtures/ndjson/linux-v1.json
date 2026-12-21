@@ -159,6 +159,7 @@
     "status": "Not charging",
     "watts": 0.0,
     "charge_limit": 80,
+    "voltage_v": 15.92,
     "on_ac": true,
     "energy_full_wh": 84.0,
     "energy_full_design_wh": 90.0,
@@ -166,6 +167,32 @@
     "health_percent": 93,
     "cycle_count": 28
   },
+  "sensors": [
+    {
+      "chip": "coretemp",
+      "label": "Package id 0",
+      "temp_c": 61.0,
+      "kind": "cpu"
+    },
+    {
+      "chip": "nvme",
+      "label": "Composite",
+      "temp_c": 42.0,
+      "kind": "disk"
+    },
+    {
+      "chip": "iwlwifi_1",
+      "label": "temp1",
+      "temp_c": 47.0,
+      "kind": "wifi"
+    },
+    {
+      "chip": "acpitz",
+      "label": "temp1",
+      "temp_c": 45.0,
+      "kind": "board"
+    }
+  ],
   "sys": {
     "ram_total_gb": 32.0,
     "ram_used_gb": 10.4,

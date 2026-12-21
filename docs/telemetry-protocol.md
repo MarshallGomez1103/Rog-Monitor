@@ -38,6 +38,18 @@ puntos por serie, sujetos también al límite de línea. No existe una cola de
 reintentos de deltas: la recuperación usa snapshots periódicos o el reinicio
 supervisado del backend. El pipe aplica contrapresión al productor.
 
+## Sensors and battery voltage
+
+The snapshot also carries two additive keys.
+
+- `sensors`: one row per hwmon temperature input,
+  `{"chip":"iwlwifi_1","label":"temp1","temp_c":47.0,"kind":"wifi"}`. `kind` is `cpu`, `gpu`,
+  `disk`, `wifi`, `board` or `other`. The list is `[]` when nothing can be read, which is always
+  the case on Windows and macOS. A graphics chip that is suspended or suspending is not read and
+  has no row.
+- `battery.voltage_v`: the present voltage in volts, from `voltage_now`, or `null` when it cannot
+  be read. Only the Linux reader sends it. `battery` stays `null` with no battery.
+
 ## Medición reproducible sin sensores
 
 ```sh
