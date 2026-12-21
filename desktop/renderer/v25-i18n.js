@@ -9,6 +9,10 @@
   const LANGS = ['en', 'es', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
 
   const ENTRIES = {
+    /* ---- power profile switch ---- */
+    'profile.not_switched':  { en: 'Could not switch to {p}. The laptop is on {a}. Try again in a few seconds.', es: 'No se pudo cambiar a {p}. El portátil está en {a}. Inténtalo de nuevo en unos segundos.', fr: 'Impossible de passer à {p}. Le portable est sur {a}. Réessayez dans quelques secondes.', it: 'Impossibile passare a {p}. Il portatile è su {a}. Riprova tra qualche secondo.', pt: 'Não foi possível mudar para {p}. O portátil está em {a}. Tente de novo em alguns segundos.', zh: '无法切换到 {p}。笔记本当前为 {a}。请几秒后重试。', ja: '{p} に切り替えられませんでした。現在は {a} です。数秒後にもう一度お試しください。', ko: '{p}(으)로 전환하지 못했습니다. 현재 프로파일은 {a}입니다. 몇 초 후 다시 시도하세요.' },
+    'profile.unconfirmed':   { en: 'Could not confirm {p}. The active profile cannot be read. Try again in a few seconds.', es: 'No se pudo confirmar {p}. No se puede leer el perfil activo. Inténtalo de nuevo en unos segundos.', fr: 'Impossible de confirmer {p}. Le profil actif est illisible. Réessayez dans quelques secondes.', it: 'Impossibile confermare {p}. Il profilo attivo non è leggibile. Riprova tra qualche secondo.', pt: 'Não foi possível confirmar {p}. Não é possível ler o perfil ativo. Tente de novo em alguns segundos.', zh: '无法确认 {p}。读不到当前配置。请几秒后重试。', ja: '{p} を確認できませんでした。現在のプロファイルを読み取れません。数秒後にもう一度お試しください。', ko: '{p}을(를) 확인하지 못했습니다. 현재 프로파일을 읽을 수 없습니다. 몇 초 후 다시 시도하세요.' },
+
     /* ---- shell groups ---- */
     'v25.group.overview':    { en: 'Overview', es: 'Vista general', fr: 'Vue d’ensemble', it: 'Panoramica', pt: 'Visão geral', zh: '概览', ja: '概要', ko: '개요' },
     'v25.group.performance': { en: 'Performance', es: 'Rendimiento', fr: 'Performances', it: 'Prestazioni', pt: 'Desempenho', zh: '性能', ja: 'パフォーマンス', ko: '성능' },

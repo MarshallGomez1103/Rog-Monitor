@@ -328,14 +328,23 @@ if (window.i18n && window.i18n.register) {
 
 let lastStats = null;
 let gpuBusy = false;
-// Perfil de energía "pendiente": al hacer clic mantenemos resaltado el perfil
-// elegido hasta que el stream del sistema confirme el cambio (o expire). Sin
-// esto, el refresco 1 Hz pisaba el resaltado con el perfil viejo mientras el
-// daemon aplicaba el cambio → el botón "rebotaba" al anterior y luego saltaba.
-let pendingProfile = null;
-let pendingProfileTs = 0;
-let pendingProfileConfirmed = false;  // true cuando el sistema confirmó (busctl read-back)
-const PENDING_PROFILE_MS = 8000;
+// Power profile marked after a click, over the 1 Hz stream. It always expires: 20 s while the
+// switch is in flight, then 5 s over the reply (the stream value is cached for 3 s).
+let pendingProfile = null;   // { profile, until }; profile '' = active one unknown, mark none
+let profileClick = 0;        // only the reply to the newest click counts
+const PROFILE_IN_FLIGHT_MS = 20000;
+const PROFILE_REPLY_MS = 5000;
+function holdProfile(profile, ms) {
+  pendingProfile = { profile, until: Date.now() + ms };
+  showProfile(lastStats?.ppd_profile);
+}
+function showProfile(streamProfile) {
+  if (pendingProfile && Date.now() >= pendingProfile.until) pendingProfile = null;
+  const shown = pendingProfile ? pendingProfile.profile : normalizeProfile(streamProfile);
+  document.querySelectorAll('#profile-seg button').forEach((b) =>
+    setSegActive(b, b.dataset.profile === shown));
+  if (typeof v25Shell !== 'undefined' && v25Shell) v25Shell.setProfile(shown, true);
+}
 // PowerProfilesDaemon usa power-saver/balanced/performance; algunos equipos
 // reportan el perfil ASUS "quiet". Normalizamos para comparar contra los botones.
 function normalizeProfile(p) {
@@ -2041,27 +2050,9 @@ function update(stats) {
   }
 
   /* segmented controls */
-  const sysProfile = normalizeProfile(stats.ppd_profile);
-  let shownProfile = sysProfile;
-  if (pendingProfile) {
-    if (sysProfile === pendingProfile) {
-      pendingProfile = null;            // el sistema ya reporta el perfil elegido
-    } else if (pendingProfileConfirmed) {
-      // El sistema confirmó el cambio (busctl read-back). El perfil ES el que
-      // el usuario eligió; si el stream 1 Hz aún reporta el viejo es solo
-      // rezago. NO revertimos: el usuario manda, se queda donde lo puso.
-      shownProfile = pendingProfile;
-    } else if (Date.now() - pendingProfileTs > PENDING_PROFILE_MS) {
-      pendingProfile = null;            // nunca se confirmó y expiró: reflejar realidad
-    } else {
-      shownProfile = pendingProfile;    // mantener el elegido mientras se aplica
-    }
-  }
-  document.querySelectorAll('#profile-seg button').forEach((b) =>
-    setSegActive(b, b.dataset.profile === shownProfile));
+  showProfile(stats.ppd_profile);
   if (typeof v25Shell !== 'undefined' && v25Shell) {
     v25LastSnapshot = stats;
-    v25Shell.setProfile(shownProfile, true);
     v25Shell.updateSnapshot(stats);
     updateV25Thumbnails(stats);
     syncV25DynamicPages(stats);
@@ -2291,28 +2282,21 @@ const PROFILE_KEY = {
 document.querySelectorAll('#profile-seg button').forEach((btn) => {
   btn.addEventListener('click', async () => {
     const profile = btn.dataset.profile;
-    // Marcar como PENDIENTE: el resaltado se mantiene en este perfil hasta que el
-    // sistema lo confirme (ver bloque en update()). Esto elimina el "rebote" que
-    // ocurría cuando el refresco 1 Hz pisaba el resaltado con el perfil viejo.
-    pendingProfile = profile;
-    pendingProfileTs = Date.now();
-    pendingProfileConfirmed = false;
-    document.querySelectorAll('#profile-seg button').forEach((b) =>
-      setSegActive(b, b === btn));
+    const click = ++profileClick;
+    holdProfile(profile, PROFILE_IN_FLIGHT_MS);
     const label = t(PROFILE_KEY[profile] || 'profile.balanced');
     const res = await window.rog.setProfile(profile);
-    if (!res.ok) {
-      pendingProfile = null;            // falló: volver a reflejar la realidad
-      toast(t('profile.error', { e: res.err }));
-      if (lastStats) update(lastStats);
+    if (click !== profileClick || res.code === 'superseded') return;
+    if (res.ok) {
+      holdProfile(profile, PROFILE_REPLY_MS);
+      toast(t('profile.changed', { p: label }));
       return;
     }
-    // applied === true → busctl confirmó que el perfil realmente quedó. A
-    // partir de aquí el resaltado se queda fijo en lo que elegiste (no rebota).
-    if (res.applied && pendingProfile === profile) pendingProfileConfirmed = true;
-    toast(res.applied
-      ? t('profile.changed', { p: label })
-      : t('profile.requested', { p: label }));
+    const real = normalizeProfile(res.profile) || '';
+    holdProfile(real, PROFILE_REPLY_MS);
+    toast(real
+      ? t('profile.not_switched', { p: label, a: t(PROFILE_KEY[real] || real) })
+      : t('profile.unconfirmed', { p: label }), 'err');
   });
 });
 
