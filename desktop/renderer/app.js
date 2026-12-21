@@ -2713,7 +2713,7 @@ $('alerts-save').addEventListener('click', async () => {
       'topbar.quit':          { es:'SALIR', en:'QUIT', fr:'QUITTER', it:'ESCI', pt:'SAIR', zh:'退出', ja:'終了', ko:'종료' },
       'topbar.quit_title':    { es:'Cerrar ROG Monitor por completo (sale de la bandeja y detiene el monitor)', en:'Quit ROG Monitor completely (leaves the tray and stops the monitor)', fr:'Quitter complètement ROG Monitor (quitte la zone de notification et arrête le moniteur)', it:'Chiudi completamente ROG Monitor (esce dalla tray e ferma il monitor)', pt:'Fechar o ROG Monitor por completo (sai da bandeja e para o monitor)', zh:'完全退出 ROG Monitor（离开托盘并停止监控）', ja:'ROG Monitor を完全に終了（トレイから抜けてモニターを停止）', ko:'ROG Monitor 완전히 종료 (트레이에서 나가고 모니터 중지)' },
       'config.title':         { es:'Configuración', en:'Configuration', fr:'Configuration', it:'Configurazione', pt:'Configuração', zh:'配置', ja:'設定', ko:'구성' },
-      'config.sub':           { es:'Apariencia, autoarranque y notificaciones. Todo se guarda automáticamente. Cambia el idioma con el botón de idioma de la barra.', en:'Appearance, autostart and notifications. Everything is saved automatically. Change the language with the language button in the toolbar.', fr:'Apparence, démarrage automatique et notifications. Tout est enregistré automatiquement. Changez la langue avec le bouton de langue de la barre.', it:'Aspetto, avvio automatico e notifiche. Tutto viene salvato automaticamente. Cambia lingua con il pulsante della lingua nella barra.', pt:'Aparência, início automático e notificações. Tudo é salvo automaticamente. Muda o idioma com o botão de idioma na barra.', zh:'外观、开机启动和通知。所有内容都会自动保存。通过工具栏的语言按钮更改语言。', ja:'外観、自動起動、通知。すべて自動的に保存されます。ツールバーの言語ボタンで言語を変更。', ko:'모양, 자동 시작 및 알림. 모든 것이 자동으로 저장됩니다. 도구 모음의 언어 버튼으로 언어를 변경하세요.' },
+      'config.sub':           { es:'Inicio con el equipo, cierre de la ventana, notificaciones y apariencia. Los cambios se guardan al momento. El idioma está en el menú.', en:'Startup, closing the window, notifications and appearance. Changes are saved as you make them. The language is in the menu.', fr:'Démarrage, fermeture de la fenêtre, notifications et apparence. Les changements sont enregistrés aussitôt. La langue se trouve dans le menu.', it:'Avvio, chiusura della finestra, notifiche e aspetto. Le modifiche vengono salvate subito. La lingua è nel menu.', pt:'Início, fecho da janela, notificações e aparência. As alterações são guardadas na hora. O idioma está no menu.', zh:'开机启动、关闭窗口、通知和外观。更改会立即保存。语言在菜单中切换。', ja:'起動、ウィンドウを閉じる動作、通知、外観。変更はすぐに保存されます。言語はメニューで変更できます。', ko:'시작, 창 닫기, 알림 및 모양. 변경 사항은 바로 저장됩니다. 언어는 메뉴에서 바꿉니다.' },
       'config.lang_title':    { es:'Idioma', en:'Language', fr:'Langue', it:'Lingua', pt:'Idioma', zh:'语言', ja:'言語', ko:'언어' },
       'config.system_title':  { es:'Sistema', en:'System', fr:'Système', it:'Sistema', pt:'Sistema', zh:'系统', ja:'システム', ko:'시스템' },
       'config.fan_eco':       { es:'Animación de ventiladores en modo ahorro (menos CPU)', en:'Fan animation in saver mode (less CPU)', fr:'Animation des ventilateurs en mode économie (moins de CPU)', it:'Animazione ventole in modalità risparmio (meno CPU)', pt:'Animação das ventoinhas no modo economia (menos CPU)', zh:'风扇动画节能模式（更少 CPU）', ja:'ファンのアニメーションを省電力モードに（CPU 削減）', ko:'팬 애니메이션 절약 모드(CPU 절감)' },
@@ -2728,23 +2728,46 @@ $('alerts-save').addEventListener('click', async () => {
 
   /* --- abrir/cerrar #config-modal y cargar estados --- */
   /* El selector de idioma vive en #lang-modal (fuente única); el botón 🌐 lo abre. */
-  async function openConfigModal() {
-    try {
-      const a = await window.rog.getAutostart();
-      if (a && a.ok) $('set-autostart').checked = !!a.enabled;
-    } catch (_) { /* no crítico */ }
-    try {
-      const s = await window.rog.getSettings();
-      if (s && s.ok) {
-        $('set-notifications').checked = s.notifications !== false;
-        if ($('set-close-action')) {
-          $('set-close-action').value = s.close_action || 'quit';
-          $('set-close-action').dataset.previous = $('set-close-action').value;
-        }
-      }
-    } catch (_) { /* no crítico */ }
-    $('config-modal').classList.remove('hidden');
+  /* The dialog opens at once. A control stays disabled until its own value has arrived; a failed
+     read is reported inside the dialog with a retry. Loading never writes. */
+  let configLoad = 0; // replies to an older load are dropped
+  function showConfigError(failed) {
+    const status = $('config-status');
+    status.textContent = failed ? t('config.load_failed') : '';
+    status.classList.toggle('hidden', !failed);
+    $('config-retry').classList.toggle('hidden', !failed);
   }
+  function loadConfigValues() {
+    const load = ++configLoad;
+    showConfigError(false);
+    for (const id of ['set-autostart', 'set-close-action', 'set-notifications']) $(id).disabled = true;
+    const read = async (method, show) => {
+      let res = null;
+      try { res = await window.rog[method](); } catch (_) { /* reported below */ }
+      if (load !== configLoad) return;
+      if (res && res.ok) show(res);
+      else showConfigError(true);
+    };
+    read('getAutostart', (a) => {
+      $('set-autostart').checked = !!a.enabled;
+      $('set-autostart').disabled = false;
+    });
+    read('getSettings', (s) => {
+      $('set-notifications').checked = s.notifications !== false;
+      $('set-notifications').disabled = false;
+      $('set-close-action').value = s.close_action || 'quit';
+      $('set-close-action').dataset.previous = $('set-close-action').value;
+      $('set-close-action').disabled = false;
+    });
+  }
+  function openConfigModal() {
+    $('config-modal').classList.remove('hidden');
+    loadConfigValues();
+  }
+  $('config-retry').addEventListener('click', () => {
+    $('config-modal').focus(); // the button is about to hide: keep the keyboard inside the dialog
+    loadConfigValues();
+  });
   if ($('config-btn')) $('config-btn').addEventListener('click', () => {
     closeControlMenus(); // cierra dropdowns abiertos antes de abrir el modal
     openConfigModal();

@@ -680,7 +680,31 @@
   <div id="config-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="config-modal-title">
     <div class="modal-card">
       <h3 data-i18n="config.title" id="config-modal-title">Configuración</h3>
-      <p class="sub" data-i18n="config.sub">Apariencia, autoarranque y notificaciones. Todo se guarda automáticamente. Cambia el idioma con el botón de idioma de la barra.</p>
+      <p class="sub" data-i18n="config.sub">Inicio con el equipo, cierre de la ventana, notificaciones y apariencia. Los cambios se guardan al momento. El idioma está en el menú.</p>
+      <p id="config-status" class="note status-dirty hidden" role="status" aria-live="polite" data-i18n="config.load_failed"></p>
+      <button class="ghost hidden" id="config-retry" type="button" data-i18n="config.retry">Intentar de nuevo</button>
+
+      <h3 class="size-title" data-i18n="config.system_title">Sistema</h3>
+      <label class="check-row" for="set-autostart" data-i18n-attr="title:alerts.autostart_title" title="Crea una entrada de inicio de sesión. La app abre minimizada y el monitor queda congelado (0% CPU) hasta que la abras.">
+        <input type="checkbox" id="set-autostart">
+        <span data-i18n="alerts.autostart">Iniciar con el sistema (minimizado, sin consumir recursos)</span>
+      </label>
+      <label class="select-row" for="set-close-action">
+        <span data-i18n="config.close_action">Al cerrar la ventana</span>
+        <select id="set-close-action">
+          <option value="quit" data-i18n="config.close_quit">Salir completo</option>
+          <option value="tray" data-i18n="config.close_tray">Minimizar a bandeja</option>
+          <option value="ask" data-i18n="config.close_ask">Preguntar cada vez</option>
+        </select>
+      </label>
+      <label class="check-row" for="set-notifications">
+        <input type="checkbox" id="set-notifications">
+        <span data-i18n="alerts.notifications">Mostrar notificaciones de escritorio</span>
+      </label>
+      <label class="check-row" for="set-fan-eco" data-i18n-attr="title:config.fan_eco_title" title="Los ventiladores giran a saltos en vez de fluido: la app con la ventana abierta gasta mucha menos CPU (en Wayland cada fotograma redibuja toda la ventana).">
+        <input type="checkbox" id="set-fan-eco">
+        <span data-i18n="config.fan_eco">Animación de ventiladores en modo ahorro (menos CPU)</span>
+      </label>
 
       <h3 class="size-title" data-i18n="modal.theme">Apariencia</h3>
       <p class="sub" data-i18n="modal.theme_sub">Elige el modo de color y la paleta. Se guarda automáticamente.</p>
@@ -698,28 +722,6 @@
         <button data-zoom="1">A++</button>
       </div>
 
-      <h3 class="size-title" data-i18n="config.system_title">Sistema</h3>
-      <label class="check-row" for="set-notifications">
-        <input type="checkbox" id="set-notifications">
-        <span data-i18n="alerts.notifications">Mostrar notificaciones de escritorio</span>
-      </label>
-      <label class="check-row" for="set-autostart" data-i18n-attr="title:alerts.autostart_title" title="Crea una entrada de inicio de sesión. La app abre minimizada y el monitor queda congelado (0% CPU) hasta que la abras.">
-        <input type="checkbox" id="set-autostart">
-        <span data-i18n="alerts.autostart">Iniciar con el sistema (minimizado, sin consumir recursos)</span>
-      </label>
-      <label class="check-row" for="set-fan-eco" data-i18n-attr="title:config.fan_eco_title" title="Los ventiladores giran a saltos en vez de fluido: la app con la ventana abierta gasta mucha menos CPU (en Wayland cada fotograma redibuja toda la ventana).">
-        <input type="checkbox" id="set-fan-eco">
-        <span data-i18n="config.fan_eco">Animación de ventiladores en modo ahorro (menos CPU)</span>
-      </label>
-      <label class="select-row" for="set-close-action">
-        <span data-i18n="config.close_action">Al cerrar la ventana</span>
-        <select id="set-close-action">
-          <option value="quit" data-i18n="config.close_quit">Salir completo</option>
-          <option value="tray" data-i18n="config.close_tray">Minimizar a bandeja</option>
-          <option value="ask" data-i18n="config.close_ask">Preguntar cada vez</option>
-        </select>
-      </label>
-      <p id="config-status" class="note hidden"></p>
       <button class="ghost modal-close" id="config-close" data-i18n="common.close">Cerrar</button>
     </div>
   </div>
