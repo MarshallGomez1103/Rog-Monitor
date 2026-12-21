@@ -4093,14 +4093,13 @@ function mountV25Thumbnails() {
   }
   for (const page of pages) {
     if (!page.resource) continue;
-    const slot = v25Shell.getThumbSlot(page.id);
-    if (!slot) {
-      if (v25ThumbCtrls[page.id]) {
-        v25ThumbCtrls[page.id].destroy();
-        delete v25ThumbCtrls[page.id];
-      }
-      continue;
+    // destroy() empties the slot, so the old graph goes before the new one is drawn
+    if (v25ThumbCtrls[page.id]) {
+      v25ThumbCtrls[page.id].destroy();
+      delete v25ThumbCtrls[page.id];
     }
+    const slot = v25Shell.getThumbSlot(page.id);
+    if (!slot) continue;
     if (!v25ThumbSeries[page.id]) v25ThumbSeries[page.id] = window.RogV25Graph.createRingBuffer(40);
     const ctrl = window.RogV25Graph.createGraphController(slot, {
       resource: page.resource,
