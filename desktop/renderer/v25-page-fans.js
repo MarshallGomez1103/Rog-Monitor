@@ -1156,7 +1156,9 @@
 
     function afterEdit() {
       shownRows = null; // the field may still show a value that was clamped or refused
-      curveDirty = !sameCurve(draftCurve(), savedCurve(base, fanKey));
+      const draft = draftCurve();
+      // A save that reported a failure may have stored `sentCurve`: only a draft equal to both is clean.
+      curveDirty = !sameCurve(draft, savedCurve(base, fanKey)) || Boolean(sentCurve && !sameCurve(draft, sentCurve));
       syncCurveEditorInputs(currentModel());
     }
 
@@ -1259,7 +1261,8 @@
               base = Object.assign({}, fresh, { curves, cap: capByFan });
               curveDirty = !sameCurve(draftCurve(), curve);
             }
-            return finish(tr(translateFn, 'fans.curve_applied', null, doc), res);
+            // "Applied" is not said under a profile that took over during the write.
+            return finish(seq === readSeq ? tr(translateFn, 'fans.curve_applied', null, doc) : '', res);
           });
         })
         .catch((err) => {

@@ -988,3 +988,104 @@ test('a live tick keeps the curve fields, and a field removed by a redraw is not
   }
   page.destroy();
 });
+
+/* ---------- Apply against a saved store: slow answers and saves that report a failure ---------- */
+
+const STORED_PWMS = { performance: [37, 53, 83, 113, 153, 193, 233, 252], balanced: [22, 43, 63, 93, 133, 173, 213, 242] };
+
+async function storedPage() {
+  const rog = {
+    store: Object.fromEntries(Object.entries(STORED_PWMS).map(([name, pwms]) => [name, { cpu: { temps: [30, 40, 50, 60, 70, 80, 90, 100], pwms: pwms.slice() } }])),
+    writes: [],
+    result: { ok: true },
+    held: null, // a list while answers are held back
+    wait(name, value) {
+      return rog.held ? new Promise((resolve) => rog.held.push({ name, send: () => resolve(value) })) : Promise.resolve(value);
+    },
+    getFanConfig: (profile) => rog.wait(profile, structuredClone({ ok: true, profile, curves: rog.store[profile], cap: {} })),
+    setFanConfig(payload) { // stores first, as the main process does
+      rog.writes.push(structuredClone(payload));
+      rog.store[payload.profile] = structuredClone(payload.curves);
+      return rog.wait('write', rog.result);
+    },
+    async release(name) {
+      for (const p of rog.held.filter((h) => h.name === name)) p.send();
+      await flushMicrotasks();
+    },
+  };
+  const { doc, container } = createFakeDom('page-fan1', 'en');
+  const page = PageFans.createFanPage({ index: 0, container, document: doc, rog, storage: null });
+  const tick = async (profile) => { page.update(sampleSnapshot({ ppd_profile: profile })); await flushMicrotasks(); };
+  const el = (sel) => container.querySelector(sel);
+  const type = (field, value) => { const input = el(`[data-v25-fan-${field}]`); input.value = String(value); input.dispatch('change', input); };
+  const apply = () => el('[data-v25-fan="apply-btn"]');
+  const press = async () => { apply().click(); await flushMicrotasks(); };
+  await tick('performance');
+  return { rog, page, tick, type, apply, press, status: () => el('[data-v25-fan="status-msg"]').textContent };
+}
+
+test('typing the old value back after a save that reports a failure can still be applied', async () => {
+  const { rog, page, type, apply, press } = await storedPage();
+  rog.result = { ok: false, err: 'service' };
+  type('temp="1"', 42);
+  await press();
+  type('temp="1"', 40);
+  assert.equal(apply().disabled, false, 'the saved file holds 42, not what the field shows');
+
+  rog.result = { ok: true };
+  await press();
+  assert.equal(rog.store.performance.cpu.temps[1], 40);
+  assert.equal(apply().disabled, true);
+  page.destroy();
+});
+
+test('a profile change while Apply reads writes nothing, even when the new profile answers first', async () => {
+  const { rog, page, tick, type, press } = await storedPage();
+  type('pct="1"', 44);
+  rog.held = [];
+  await press();
+  await tick('balanced');
+  await rog.release('balanced');
+  await rog.release('performance');
+
+  assert.equal(rog.writes.length, 0);
+  assert.deepEqual(page.getState().curveDraft.map((p) => p.pwm), STORED_PWMS.balanced);
+  page.destroy();
+});
+
+test('a profile change while the write is pending leaves the new profile and its edit alone', async () => {
+  const { rog, page, tick, type, apply, press, status } = await storedPage();
+  type('pct="1"', 44);
+  rog.held = [];
+  await press();
+  await rog.release('performance'); // the re-read answers, the write stays pending
+  await tick('balanced');
+  await rog.release('balanced');
+  type('pct="2"', 45);
+  await rog.release('write');
+
+  assert.equal(rog.writes.length, 1);
+  assert.equal(status(), '', 'nothing about the other profile');
+  assert.equal(page.getState().curveDraft[2].pct, 45);
+  assert.equal(apply().disabled, false);
+
+  rog.held = null;
+  await press();
+  assert.equal(rog.writes[1].profile, 'balanced', 'the new profile still applies over its own curve');
+  page.destroy();
+});
+
+test('an edit made while the write is pending stays applicable', async () => {
+  const { rog, page, type, apply, press } = await storedPage();
+  type('pct="1"', 44);
+  rog.held = [];
+  await press();
+  await rog.release('performance');
+  type('pct="2"', 45);
+  assert.equal(apply().disabled, true, 'busy');
+  await rog.release('write');
+
+  assert.equal(apply().disabled, false);
+  assert.equal(page.getState().curveDraft[2].pct, 45);
+  page.destroy();
+});
