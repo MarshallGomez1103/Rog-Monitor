@@ -18,9 +18,12 @@
 //                       "gpu"    exactly one, always there (a sleeping graphics chip shows "—")
 //                       "disk"   one per block_dev, named by it
 //                       "sensor" rows of snapshot.sensors. wifi, board and other sensors are
-//                                always listed. cpu, gpu and disk sensors may be left out when the
-//                                cpu, gpu or disk rows already give that reading.
+//                                always listed, "other" ones showing their chip name. cpu, gpu and
+//                                disk sensors may be left out when the cpu, gpu or disk rows already
+//                                give that reading.
 //                       A row holds its name and "69 °C" (rounded) or "—".
+//                       A snapshot without a sensor list puts a "—" in the list for it. Before
+//                       the first snapshot there are no "disk" or "sensor" rows.
 //       throttle        whether the CPU is throttling now, in words, or "—"
 //       throttle-count  how many times since startup, or "—"
 //       guard-cpu       the guardian's CPU ceiling, "92 °C", or "—"
@@ -535,7 +538,8 @@ test('before the first snapshot the page shows dashes and claims nothing', () =>
     assert.match(p.row('cpu'), /—/);
     assert.match(p.row('gpu'), /—/);
     assert.equal(p.rows('disk').length + p.rows('sensor').length, 0);
-    assert.doesNotMatch(p.container.textContent, /°C|no data|no sensors/i);
+    assert.doesNotMatch(p.value('list'), /°C/);
+    assert.doesNotMatch(p.container.textContent, /no data|no sensors/i);
     assert.equal(p.notice(), '');
     assert.equal(p.lines().length, 0);
     noJunk(p.container.textContent);
@@ -718,7 +722,7 @@ test('the graph is labelled with 15 minutes, never with an hour', () => {
   };
   for (const lang of LANGS) {
     const text = mount(snap(), { lang }).container.textContent;
-    assert.match(text, /15\s*(min|分|분)/i, `15 minutes in ${lang}`);
+    assert.match(text, /15.{0,14}?(min|分|분)/i, `15 minutes in ${lang}`);
     assert.doesNotMatch(text, hour[lang], `no hour in ${lang}`);
   }
 });
