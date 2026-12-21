@@ -308,4 +308,211 @@ mod tests {
             "data":{"schema":1,"series":{"ok":["x"]}}});
         assert!(matches!(d.accept(obj(snap)), Accept::Invalid));
     }
+
+    fn xorshift64(state: &mut u64) -> u64 {
+        let mut x = *state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        *state = x;
+        x
+    }
+
+    fn pick<'a, T>(state: &mut u64, items: &'a [T]) -> &'a T {
+        let len = u64::try_from(items.len()).unwrap_or(1);
+        let idx = usize::try_from(xorshift64(state) % len).unwrap_or(0);
+        &items[idx]
+    }
+
+    #[test]
+    fn fuzz_ndjson_parser_seeded() {
+        let mut rng: u64 = 2026_1217;
+        let max_buf = 64;
+        let mut p = NdjsonParser::new(max_buf);
+        let samples: &[&[u8]] = &[
+            "{\"t\":\"°C\"}\n".as_bytes(),
+            "{\"u\":\"€\"}\n".as_bytes(),
+            b"\xff\xfe\xc3\x28{bad\n",
+            b"[1,2]\n",
+            b"null\n",
+            b"42\n",
+            b"\"str\"\n",
+            b"{\"a\":[1,",
+            b"{\"d\":{\"d\":{\"d\":{\"d\":1}}}}\n",
+            b"\n\n",
+        ];
+
+        for i in 0..240_u64 {
+            let chunk: Vec<u8> = match i % 5 {
+                0 => {
+                    let mut v = b"{\"x\":\"".to_vec();
+                    v.extend_from_slice(&[b'a'; 80]);
+                    v
+                }
+                1 => {
+                    let len = usize::try_from(xorshift64(&mut rng) % 24).unwrap_or(0);
+                    (0..len).map(|_| u8::try_from(xorshift64(&mut rng) % 256).unwrap_or(0)).collect()
+                }
+                _ => (*pick(&mut rng, samples)).to_vec(),
+            };
+            let cap = u64::try_from(chunk.len()).unwrap_or(1);
+            let split = if chunk.len() > 1 { usize::try_from(xorshift64(&mut rng) % cap).unwrap_or(0) } else { 0 };
+            let _ = p.feed(&chunk[..split]);
+            assert!(p.buffer.len() <= max_buf);
+            let _ = p.feed(&chunk[split..]);
+            assert!(p.buffer.len() <= max_buf);
+        }
+
+        // Flush any partial or discarded line, then confirm clean recovery.
+        let _ = p.feed(b"\n");
+        assert!(p.buffer.len() <= max_buf);
+        let rec = p.feed(b"{\"ok\":1}\n");
+        assert!(p.buffer.len() <= max_buf);
+        assert_eq!(rec.frames.len(), 1);
+        assert_eq!(rec.frames[0].as_ref().and_then(|m| m.get("ok")), Some(&json!(1)));
+    }
+
+    #[test]
+    fn fuzz_telemetry_decoder_seeded() {
+        let mut rng: u64 = 2026_1218;
+        let mut d = TelemetryDecoder::new();
+        let long_id = "a".repeat(65);
+        let bad_ids = ["Bad", "constructor", "prototype", "__proto__", "", long_id.as_str()];
+        let bad_points = [json!("x"), json!(true), json!({})];
+        let mut last_seq: i64 = 0;
+
+        for _ in 0..240_u64 {
+            match xorshift64(&mut rng) % 8 {
+                0 => {
+                    let s1 = json!({"schema": 1, "cpu": {"usage": 10}, "t": "°C"});
+                    assert!(matches!(d.accept(obj(s1)), Accept::Stats(_)));
+                }
+                1 => {
+                    last_seq += 1;
+                    let snap = json!({
+                        "schema": 2,
+                        "type": "snapshot",
+                        "stream": "s",
+                        "seq": last_seq,
+                        "data": {"schema": 1, "series": {"cpu_temp": [0, null, 42.5]}},
+                    });
+                    let Accept::Stats(s) = d.accept(obj(snap)) else { panic!("valid snapshot rejected"); };
+                    assert_eq!(s["schema"], 1);
+                    assert!(s["series"].is_object());
+                }
+                2 => {
+                    let patch = match xorshift64(&mut rng) % 3 {
+                        0 => json!({"cpu_temp": {"drop": 0, "append": [1.5]}}),
+                        1 => json!({"gpu_temp": {"replace": [null, 0]}}),
+                        _ => json!({"gpu_temp": {"remove": true}}),
+                    };
+                    let delta = json!({
+                        "schema": 2,
+                        "type": "delta",
+                        "stream": "s",
+                        "seq": last_seq + 1,
+                        "data": {"schema": 1},
+                        "series": patch,
+                    });
+                    if let Accept::Stats(s) = d.accept(obj(delta)) {
+                        last_seq += 1;
+                        assert_eq!(s["schema"], 1);
+                        assert!(s["series"].is_object());
+                    }
+                }
+                3 => {
+                    let stream = if xorshift64(&mut rng) % 2 == 0 { "s" } else { "other" };
+                    let seq = if stream == "s" { last_seq + 2 } else { last_seq + 1 };
+                    let bad = json!({
+                        "schema": 2,
+                        "type": "delta",
+                        "stream": stream,
+                        "seq": seq,
+                        "data": {"schema": 1},
+                        "series": {},
+                    });
+                    assert!(matches!(d.accept(obj(bad)), Accept::Invalid));
+                }
+                4 => {
+                    let bad_id = *pick(&mut rng, &bad_ids);
+                    let mut series = Map::new();
+                    series.insert(bad_id.to_string(), json!([1]));
+                    let bad = json!({
+                        "schema": 2,
+                        "type": "snapshot",
+                        "stream": "s",
+                        "seq": last_seq + 1,
+                        "data": {"schema": 1, "series": series},
+                    });
+                    assert!(matches!(d.accept(obj(bad)), Accept::Invalid));
+                }
+                5 => {
+                    let bad = match xorshift64(&mut rng) % 4 {
+                        0 => {
+                            let pt = pick(&mut rng, &bad_points).clone();
+                            json!({
+                                "schema": 2,
+                                "type": "snapshot",
+                                "stream": "s",
+                                "seq": last_seq + 1,
+                                "data": {"schema": 1, "series": {"cpu_temp": [pt]}},
+                            })
+                        }
+                        1 => json!({
+                            "schema": 2,
+                            "type": "delta",
+                            "stream": "s",
+                            "seq": last_seq + 1,
+                            "data": {"schema": 1},
+                            "series": {"cpu_temp": {"drop": 999, "append": [1]}},
+                        }),
+                        2 => json!({
+                            "schema": 2,
+                            "type": "delta",
+                            "stream": "s",
+                            "seq": last_seq + 1,
+                            "data": {"schema": 1},
+                            "series": {"cpu_temp": {"remove": false}},
+                        }),
+                        _ => json!({
+                            "schema": 2,
+                            "type": "delta",
+                            "stream": "s",
+                            "seq": last_seq + 1,
+                            "data": {"schema": 1, "series": {}},
+                            "series": {},
+                        }),
+                    };
+                    assert!(matches!(d.accept(obj(bad)), Accept::Invalid));
+                }
+                6 => {
+                    let unknown = if xorshift64(&mut rng) % 2 == 0 { json!({"schema": 3, "x": 1}) } else { json!({"schema": 2, "type": "ping"}) };
+                    assert!(matches!(d.accept(obj(unknown)), Accept::Ignored));
+                }
+                _ => {
+                    last_seq += 1;
+                    let snap = json!({
+                        "schema": 2,
+                        "type": "snapshot",
+                        "stream": "s",
+                        "seq": last_seq,
+                        "data": {"schema": 1, "series": {"cpu_temp": [1]}},
+                    });
+                    assert!(matches!(d.accept(obj(snap.clone())), Accept::Stats(_)));
+                    // Duplicate/out-of-order snapshot for same stream must invalidate.
+                    assert!(matches!(d.accept(obj(snap)), Accept::Invalid));
+                }
+            }
+        }
+
+        let rec = json!({
+            "schema": 2,
+            "type": "snapshot",
+            "stream": "s",
+            "seq": last_seq + 10,
+            "data": {"schema": 1, "series": {"cpu_temp": [0, null, 55.5]}},
+        });
+        let Accept::Stats(s) = d.accept(obj(rec)) else { panic!("decoder failed to recover on valid snapshot"); };
+        assert_eq!(s["series"]["cpu_temp"], json!([0, null, 55.5]));
+    }
 }
