@@ -86,7 +86,9 @@ class IdentityProc(FakeProc):
                 if pid in self.denied:
                     raise self.denied[pid]("owner not readable")
                 values = list(real(path, *a, **kw))
-                values[4] = self.owners[pid]  # st_uid
+                # st_uid: only the directory shows the owner (the files inside can show root).
+                is_dir = Path(os.fsdecode(path)).name == str(pid)
+                values[4] = self.owners[pid] if is_dir else 0
                 return os.stat_result(values)
 
             return fake
