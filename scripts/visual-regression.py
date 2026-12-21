@@ -2,7 +2,7 @@
 """Headless visual regression harness for the v25 renderer UI.
 
 Serves ``desktop/renderer/`` over an ephemeral read-only ``127.0.0.1:0`` HTTP
-server, renders the 9 theme/viewport/page scenarios using Chromium CDP or
+server, renders the 40 theme/viewport/page scenarios using Chromium CDP or
 WebKitGTK, enforces DOM/layout/zero-scroll assertions, and compares PNGs using
 a pure-Python stdlib PNG decoder and pixel differ.
 """
@@ -36,6 +36,8 @@ RENDERER_DIR = REPO_ROOT / "desktop" / "renderer"
 DEFAULT_BASELINE_ROOT = REPO_ROOT / "tests" / "visual-baselines"
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
 THEMES = ("neon", "dark", "light")
+IMPLEMENTED_PAGES = ("sum", "cpu", "mem", "g0", "g1", "d0", "d1", "wifi", "eth", "ts", "wg", "cred")
+ZERO_SCROLL_PAGES = ("sum", "cred")
 
 PRELOAD_STUB_JS = """
 (() => {
@@ -115,13 +117,13 @@ class EngineUnavailableError(RuntimeError):
 
 
 def build_scenarios() -> list[Scenario]:
-    """Return the 10 v25 visual regression scenarios (9 demo + 1 extreme-value)."""
+    """Return the 40 v25 visual regression scenarios (12 pages x 3 themes + sum 1920x1080 + extreme)."""
     cases: list[Scenario] = []
+    for page in IMPLEMENTED_PAGES:
+        for theme in THEMES:
+            cases.append(Scenario(f"{page}-{theme}-1366x768", page, theme, 1366, 768))
     for theme in THEMES:
-        for width, height in ((1366, 768), (1920, 1080)):
-            cases.append(Scenario(f"sum-{theme}-{width}x{height}", "sum", theme, width, height))
-    for theme in THEMES:
-        cases.append(Scenario(f"cred-{theme}-1366x768", "cred", theme, 1366, 768))
+        cases.append(Scenario(f"sum-{theme}-1920x1080", "sum", theme, 1920, 1080))
     cases.append(
         Scenario("sum-neon-extreme-1366x768", "sum", "neon", 1366, 768, fixture="v25-extreme")
     )
@@ -444,11 +446,11 @@ for (const sel of metricSelectors) {
   }
 }
 const horizontalOverflows = [];
-for (const card of document.querySelectorAll('.v25-sum-card')) {
+for (const card of document.querySelectorAll('.v25-sum-card, .v25-card')) {
   if (!isVisible(card)) continue;
   if (card.scrollWidth > card.clientWidth + 1) {
-    const h3 = card.querySelector('h3');
-    const title = ((h3 && h3.textContent) || 'card').trim();
+    const h = card.querySelector('h2, h3, .v25-ch');
+    const title = ((h && h.textContent) || 'card').trim();
     horizontalOverflows.push(`${title} (${card.scrollWidth} > ${card.clientWidth})`);
   }
 }
@@ -498,7 +500,7 @@ def evaluate_dom_assertions(
 
     if not metrics.get("has_v25_main"):
         reasons.append("missing #v25-main")
-    else:
+    elif scenario.page in ZERO_SCROLL_PAGES:
         m_scroll = int(metrics.get("main_scroll_height") or 0)
         m_client = int(metrics.get("main_client_height") or 0)
         if m_client <= 0 or m_scroll > m_client:

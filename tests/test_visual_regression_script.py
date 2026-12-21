@@ -105,37 +105,26 @@ def _valid_metrics(page: str) -> dict:
 
 
 class ScenarioMatrixTests(unittest.TestCase):
-    def test_build_scenarios_has_exact_nine_cases(self):
+    def test_build_scenarios_covers_all_12_pages_and_40_cases(self):
         scenarios = VR.build_scenarios()
         demo_scenarios = [s for s in scenarios if s.fixture == "v25-demo"]
-        self.assertEqual(len(demo_scenarios), 9)
+        self.assertEqual(len(demo_scenarios), 39)
         names = [s.name for s in demo_scenarios]
-        self.assertEqual(len(set(names)), 9)
+        self.assertEqual(len(set(names)), 39)
 
-        sum_cases = [s for s in demo_scenarios if s.page == "sum"]
-        cred_cases = [s for s in demo_scenarios if s.page == "cred"]
-        self.assertEqual(len(sum_cases), 6)
-        self.assertEqual(len(cred_cases), 3)
+        expected_pages = {"sum", "cpu", "mem", "g0", "g1", "d0", "d1", "wifi", "eth", "ts", "wg", "cred"}
+        self.assertEqual({s.page for s in demo_scenarios}, expected_pages)
+        for page in expected_pages:
+            cases_1366 = [s for s in demo_scenarios if s.page == page and (s.width, s.height) == (1366, 768)]
+            self.assertEqual({s.theme for s in cases_1366}, {"neon", "dark", "light"}, page)
 
-        expected_sum = {
-            ("neon", 1366, 768),
-            ("neon", 1920, 1080),
-            ("dark", 1366, 768),
-            ("dark", 1920, 1080),
-            ("light", 1366, 768),
-            ("light", 1920, 1080),
-        }
-        self.assertEqual({(s.theme, s.width, s.height) for s in sum_cases}, expected_sum)
-        self.assertEqual({(s.theme, s.width, s.height) for s in cred_cases}, {
-            ("neon", 1366, 768),
-            ("dark", 1366, 768),
-            ("light", 1366, 768),
-        })
+        sum_1080 = [s for s in demo_scenarios if s.page == "sum" and (s.width, s.height) == (1920, 1080)]
+        self.assertEqual({s.theme for s in sum_1080}, {"neon", "dark", "light"})
 
     def test_build_scenarios_includes_extreme_case(self):
         scenarios = VR.build_scenarios()
-        self.assertEqual(len(scenarios), 10)
-        self.assertEqual(len({s.name for s in scenarios}), 10)
+        self.assertEqual(len(scenarios), 40)
+        self.assertEqual(len({s.name for s in scenarios}), 40)
         extreme = [s for s in scenarios if s.fixture == "v25-extreme"]
         self.assertEqual(len(extreme), 1)
         self.assertEqual(extreme[0].name, "sum-neon-extreme-1366x768")
@@ -234,6 +223,14 @@ class DomAssertionsTests(unittest.TestCase):
         ok_ov, reasons_ov = VR.evaluate_dom_assertions(sum_sc, overflow_main)
         self.assertFalse(ok_ov)
         self.assertTrue(any("overflow" in r for r in reasons_ov))
+
+        # Detail pages allow vertical scroll inside #v25-main while still rejecting horizontal overflow/errors.
+        cpu_sc = VR.Scenario("cpu-neon-1366x768", "cpu", "neon", 1366, 768)
+        detail_scroll = _valid_metrics("cpu")
+        detail_scroll["main_scroll_height"] = 1400
+        detail_scroll["main_client_height"] = 720
+        ok_det, reasons_det = VR.evaluate_dom_assertions(cpu_sc, detail_scroll)
+        self.assertTrue(ok_det, reasons_det)
 
         overflow_doc = _valid_metrics("sum")
         overflow_doc["doc_scroll_height"] = 800
