@@ -867,6 +867,8 @@
     let sentCurve = null; // what this page last sent for its fan
     let seenWrites = savedWrites;
     let snapshotNamesProfile = false;
+    let shownRows = null; // what the curve table was last built from
+    let redrawing = false;
 
     const buffers = {
       rpm: graphApi.createRingBuffer(HIST_CAPACITY),
@@ -1032,8 +1034,16 @@
       const calEntry = calibrationStore[model.key] || calibrationStore[model.id];
       const calPts = normalizeCalPoints(calEntry);
       if (refs['curve-tbody']) {
-        refs['curve-tbody'].innerHTML = renderCurveTableRows(curveDraft, model.maxRpm, calPts);
-        bindCurveInputs();
+        const rows = renderCurveTableRows(curveDraft, model.maxRpm, calPts);
+        // Rebuilt only when it differs: a live tick must not take the field being typed in.
+        if (`${Boolean(base)}${rows}` !== shownRows) {
+          shownRows = `${Boolean(base)}${rows}`;
+          // A browser fires `change` on a half-typed field that a redraw removes: not an edit.
+          redrawing = true;
+          refs['curve-tbody'].innerHTML = rows;
+          redrawing = false;
+          bindCurveInputs();
+        }
       }
       if (refs['curve-svg']) {
         refs['curve-svg'].innerHTML = renderCurveSvg(curveDraft, {
@@ -1123,6 +1133,7 @@
     }
 
     function onTempChange(ptIdx, rawVal) {
+      if (redrawing) return;
       const prev = ptIdx > 0 ? curveDraft[ptIdx - 1].temp + 1 : CURVE_TEMP_MIN;
       const next = ptIdx < curveDraft.length - 1 ? curveDraft[ptIdx + 1].temp - 1 : CURVE_TEMP_MAX;
       const parsed = Math.round(Number(rawVal));
@@ -1132,6 +1143,7 @@
     }
 
     function onPctChange(ptIdx, rawVal) {
+      if (redrawing) return;
       const parsed = Math.round(Number(rawVal));
       const pct = Number.isFinite(parsed) ? clamp(parsed, 0, 100) : curveDraft[ptIdx].pct;
       // The same speed keeps its exact PWM value, which a trip through percent would lose.
@@ -1143,6 +1155,7 @@
     }
 
     function afterEdit() {
+      shownRows = null; // the field may still show a value that was clamped or refused
       curveDirty = !sameCurve(draftCurve(), savedCurve(base, fanKey));
       syncCurveEditorInputs(currentModel());
     }

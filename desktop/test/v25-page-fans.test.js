@@ -939,3 +939,52 @@ test('B3 & a11y: risk-zone overrides persist under v25RiskZone:<fanKey> and labe
   assert.equal(p2.getState().model.riskZone.isCustom, false);
   p2.destroy();
 });
+
+test('a live tick keeps the curve fields, and a field removed by a redraw is not an edit', () => {
+  const { doc, container } = createFakeDom('page-fan1', 'en');
+  const page = PageFans.createFanPage({
+    index: 0,
+    container,
+    document: doc,
+    snapshot: sampleSnapshot(),
+    fanCfg: {
+      profile: 'performance',
+      curves: { cpu: { temps: [30, 40, 50, 60, 70, 80, 90, 100], pwms: [0, 26, 51, 89, 128, 179, 217, 255] } },
+    },
+  });
+  const field = () => container.querySelector('[data-v25-fan-pct="7"]');
+  const typedIn = field();
+  page.update(sampleSnapshot());
+  assert.ok(field() === typedIn, 'the field being typed in stays'); // equal() would diff the whole fake DOM
+
+  // A redraw that does change the table: a browser fires `change` on the half-typed field it removes.
+  const tbody = container.querySelector('[data-v25-fan="curve-tbody"]');
+  const redraw = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(tbody), 'innerHTML').set;
+  let removed = 0;
+  Object.defineProperty(tbody, 'innerHTML', {
+    configurable: true,
+    set(html) {
+      if (removed === 0) {
+        removed += 1;
+        typedIn.value = '4';
+        typedIn.dispatch('change', typedIn);
+      }
+      redraw.call(this, html);
+    },
+  });
+  page.update(sampleSnapshot({ fans: [{ label: 'cpu_fan', rpm: 3800, percent: 54, max_rpm: 7200 }] }));
+
+  assert.equal(removed, 1, 'the table was redrawn');
+  assert.equal(page.getState().curveDraft[7].pct, 100);
+  assert.equal(page.getState().curveDirty, false);
+  assert.equal(field().value, '100');
+
+  // A clamped value does not stay in the field, even when the curve does not move.
+  const temp = () => container.querySelector('[data-v25-fan-temp="0"]');
+  for (let n = 0; n < 2; n += 1) {
+    temp().value = '50';
+    temp().dispatch('change', temp());
+    assert.equal(temp().value, '39');
+  }
+  page.destroy();
+});
