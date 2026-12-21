@@ -18,6 +18,12 @@
 //  - A reason for a disabled Apply or a refused write is shown in [data-v25-fan="status-msg"].
 //  - After a successful Apply, the other fan pages of the same module refresh their saved base
 //    by their next tick, with no extra option or wiring.
+//  - If the re-read shows a saved curve for the edited fan (temps or PWM values, never the cap)
+//    that is not the one the page loaded, nothing is written: the new saved curve is shown, the
+//    edit is dropped and status-msg says so. Only the getFanConfig re-read decides this: a fanCfg
+//    passed to update() does not move the loaded curve while an edit is pending. An Apply that
+//    uses the first read has no earlier curve to compare. The page's own successful Apply is not
+//    such a change.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const PageFans = require('../renderer/v25-page-fans.js');
@@ -562,4 +568,158 @@ test('the reason for a disabled Apply is written in all eight languages', async 
     reasons.push(reason);
   }
   assert.equal(new Set(reasons).size, LANGS.length);
+});
+
+/* ---------- the saved curve of the edited fan changed after the page loaded it ---------- */
+
+const withTemp = (base, i, temp) => ({ temps: base.temps.map((v, n) => (n === i ? temp : v)), pwms: base.pwms.slice() });
+
+test('a saved curve changed elsewhere is not overwritten: the new one is loaded and the edit is gone', async (t) => {
+  const changes = [
+    ['every speed, saved after the edit', () => curve(PWMS.quiet), 'after'],
+    ['one temperature, saved before the edit', (c) => withTemp(c, 1, 42), 'before'],
+    ['one PWM step that shows the same percent', (c) => ({ temps: c.temps, pwms: c.pwms.map((v, n) => (n === 2 ? v + 1 : v)) }), 'after'],
+    ["the old dialog's copy arriving on a tick before Apply", () => curve(PWMS.quiet), 'tick'],
+  ];
+  for (const [name, change, when] of changes) {
+    const rog = fakeRog();
+    const { gpu, cpu } = savedStore().performance.curves;
+    const newer = change(cpu);
+    const newerMid = curve(PWMS.balanced, 5);
+    const save = () => Object.assign(rog.store.performance.curves, structuredClone({ cpu: newer, mid: newerMid }));
+    const page = await loadedPage(t, rog, 'performance');
+    const stale = rog.reply('performance');
+
+    if (when === 'before') save();
+    page.edit(1, 44);
+    if (when !== 'before') save();
+    if (when === 'tick') await page.tick('performance', rog.reply('performance'));
+    await page.press();
+
+    assert.equal(rog.writes.length, 0, `${name}: nothing written`);
+    assert.deepEqual(page.shown(), view(newer), `${name}: the new saved curve is shown`);
+    assert.equal(page.apply().disabled, true, `${name}: the edit is gone`);
+    const message = page.reason();
+    assert.notEqual(message, '', `${name}: a message says so`);
+
+    await page.tick('performance', stale);
+    await page.tick('performance');
+    assert.deepEqual(page.shown(), view(newer), `${name}: the next ticks keep it`);
+    assert.equal(page.reason(), message, `${name}: the message is still there`);
+    await page.press();
+    assert.equal(rog.writes.length, 0, `${name}: a second press writes nothing`);
+
+    page.edit(2, 45);
+    await page.press();
+    assert.equal(rog.writes.length, 1, `${name}: a new edit can be applied`);
+    assert.deepEqual(rog.writes[0].curves, { cpu: withPoint(newer, 2, 45), gpu, mid: newerMid }, `${name}: over the new curve`);
+  }
+});
+
+test("another page's Apply does not hide that this fan's saved curve changed", async (t) => {
+  const rog = fakeRog();
+  const cpuPage = await loadedPage(t, rog, 'performance');
+  const gpuPage = await loadedPage(t, rog, 'performance', { index: 1 });
+  gpuPage.edit(2, 45);
+  const newer = curve(PWMS.quiet, 5);
+  rog.store.performance.curves.gpu = structuredClone(newer);
+
+  cpuPage.edit(1, 44);
+  await cpuPage.press();
+  await gpuPage.tick('performance');
+  await gpuPage.press();
+
+  assert.equal(rog.writes.length, 1, "only the CPU page's write");
+  assert.deepEqual(rog.store.performance.curves.gpu, newer);
+  assert.deepEqual(gpuPage.shown(), view(newer));
+  assert.notEqual(gpuPage.reason(), '');
+});
+
+test('a change of another fan alone does not block the write and is kept', async (t) => {
+  const rog = fakeRog();
+  const saved = savedStore().performance.curves;
+  const page = await loadedPage(t, rog, 'performance', { index: 1 });
+  page.edit(1, 44);
+  const newerCpu = curve(PWMS.quiet, 5);
+  rog.store.performance.curves.cpu = structuredClone(newerCpu);
+  await page.press();
+
+  assert.equal(rog.writes.length, 1);
+  assert.deepEqual(rog.writes[0].curves, { cpu: newerCpu, gpu: withPoint(saved.gpu, 1, 44), mid: saved.mid });
+});
+
+test("the page's own Apply is not taken for a change made elsewhere", async (t) => {
+  const rog = fakeRog();
+  const saved = savedStore().performance.curves;
+  const page = await loadedPage(t, rog, 'performance');
+
+  page.edit(1, 44);
+  await page.press();
+  page.edit(2, 45);
+  await page.press();
+
+  assert.equal(rog.writes.length, 2);
+  assert.deepEqual(rog.writes[1].curves, { ...saved, cpu: withPoint(withPoint(saved.cpu, 1, 44), 2, 45) });
+});
+
+test('a saved curve removed after the page loaded it writes nothing', async (t) => {
+  const rog = fakeRog();
+  const page = await loadedPage(t, rog, 'performance');
+  page.edit(1, 44);
+  delete rog.store.performance.curves.cpu;
+  await page.press();
+  await page.press();
+
+  assert.equal(rog.writes.length, 0);
+  assert.notEqual(page.reason(), '');
+});
+
+test('a change found after the profile changed writes nothing and leaves the active curve on screen', async (t) => {
+  const rog = fakeRog();
+  const { balanced } = savedStore();
+  const page = await loadedPage(t, rog, 'performance');
+  page.edit(1, 44);
+  const newer = curve(PWMS.quiet, 5);
+  rog.store.performance.curves.cpu = structuredClone(newer);
+
+  rog.hold = true;
+  await page.press();
+  await page.tick('balanced');
+  rog.hold = false;
+  rog.release();
+  await page.tick('balanced');
+
+  assert.equal(rog.writes.length, 0);
+  assert.deepEqual(rog.store.performance.curves.cpu, newer);
+  assert.deepEqual(page.shown(), view(balanced.curves.cpu));
+  page.edit(2, 45);
+  await page.press();
+  assert.equal(rog.writes.length, 1);
+  assert.equal(rog.writes[0].profile, 'balanced');
+  assert.deepEqual(rog.writes[0].curves, { ...balanced.curves, cpu: withPoint(balanced.curves.cpu, 2, 45) });
+});
+
+test('the message about a curve saved elsewhere is written in all eight languages', async (t) => {
+  const messages = [];
+  for (const lang of LANGS) {
+    const failing = fakeRog();
+    const other = await loadedPage(t, failing, 'performance', { lang });
+    other.edit(1, 44);
+    failing.answer = () => ({ ok: false, err: 'busy' });
+    await other.press();
+
+    const rog = fakeRog();
+    const page = await loadedPage(t, rog, 'performance', { lang });
+    page.edit(1, 44);
+    rog.store.performance.curves.cpu = curve(PWMS.quiet);
+    await page.press();
+
+    const message = page.reason();
+    assert.equal(rog.writes.length, 0, `${lang}: nothing written`);
+    assert.notEqual(message, '', `${lang}: a message is shown`);
+    assert.doesNotMatch(message, /\{\w+\}|^fans\./, `${lang}: translated text`);
+    assert.notEqual(message, other.reason(), `${lang}: not the failed-read message`);
+    messages.push(message);
+  }
+  assert.equal(new Set(messages).size, LANGS.length);
 });
