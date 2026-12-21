@@ -396,7 +396,9 @@ mod tests {
                         "seq": last_seq,
                         "data": {"schema": 1, "series": {"cpu_temp": [0, null, 42.5]}},
                     });
-                    let Accept::Stats(s) = d.accept(obj(snap)) else { panic!("valid snapshot rejected"); };
+                    let Accept::Stats(s) = d.accept(obj(snap)) else {
+                        panic!("valid snapshot rejected");
+                    };
                     assert_eq!(s["schema"], 1);
                     assert!(s["series"].is_object());
                 }
@@ -512,7 +514,9 @@ mod tests {
             "seq": last_seq + 10,
             "data": {"schema": 1, "series": {"cpu_temp": [0, null, 55.5]}},
         });
-        let Accept::Stats(s) = d.accept(obj(rec)) else { panic!("decoder failed to recover on valid snapshot"); };
+        let Accept::Stats(s) = d.accept(obj(rec)) else {
+            panic!("decoder failed to recover on valid snapshot");
+        };
         assert_eq!(s["series"]["cpu_temp"], json!([0, null, 55.5]));
     }
 }
