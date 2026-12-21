@@ -165,34 +165,31 @@
     if (!snap) return { entry: null, legacy: null, tailscale: null };
 
     const sys = snap.sys && typeof snap.sys === 'object' ? snap.sys : {};
-    const ifaces = Array.isArray(sys.net_ifaces)
+    const allIfaces = Array.isArray(sys.net_ifaces)
       ? sys.net_ifaces
       : (Array.isArray(snap.net_ifaces) ? snap.net_ifaces : null);
+    // Same rule as the sidebar (v25-shell.js): only a link that is up counts.
+    const ifaces = allIfaces && allIfaces.filter((e) => e && e.link_up === true);
     const tailscale = snap.tailscale && typeof snap.tailscale === 'object' ? snap.tailscale : null;
 
     if (ifaces !== null) {
       let entry = null;
       const explicitIface = strOrNull(opts.iface);
       if (explicitIface) {
-        entry = ifaces.find((e) => e && e.iface === explicitIface) || null;
+        entry = ifaces.find((e) => e.iface === explicitIface) || null;
       } else if (pid.startsWith('vpn-')) {
         const targetIface = pid.slice(4);
-        entry = ifaces.find((e) => e && e.iface === targetIface) || null;
+        entry = ifaces.find((e) => e.iface === targetIface) || null;
       } else if (pid === 'wifi') {
-        entry = ifaces.find((e) => e && e.kind === 'wifi' && e.link_up === true)
-          || ifaces.find((e) => e && e.kind === 'wifi')
-          || null;
+        entry = ifaces.find((e) => e.kind === 'wifi') || null;
       } else if (pid === 'eth') {
-        entry = ifaces.find((e) => e && e.kind === 'ethernet' && e.link_up === true)
-          || ifaces.find((e) => e && e.kind === 'ethernet')
-          || null;
+        entry = ifaces.find((e) => e.kind === 'ethernet') || null;
       } else if (pid === 'ts') {
-        entry = ifaces.find((e) => e && e.kind === 'vpn' && e.vpn_kind === 'tailscale')
-          || ifaces.find((e) => e && typeof e.iface === 'string' && e.iface.startsWith('tailscale'))
+        entry = ifaces.find((e) => e.kind === 'vpn' && e.vpn_kind === 'tailscale')
+          || ifaces.find((e) => typeof e.iface === 'string' && e.iface.startsWith('tailscale'))
           || null;
       } else if (pid === 'wg') {
-        entry = ifaces.find((e) => e && e.kind === 'vpn' && e.vpn_kind === 'wireguard')
-          || null;
+        entry = ifaces.find((e) => e.kind === 'vpn' && e.vpn_kind === 'wireguard') || null;
       }
       return { entry, legacy: null, tailscale };
     }
@@ -291,11 +288,6 @@
     const rxKbs = numOrNull(entry.rx_kbs);
     const txKbs = numOrNull(entry.tx_kbs);
     const operstate = strOrNull(entry.operstate);
-    let linkUp = typeof entry.link_up === 'boolean' ? entry.link_up : null;
-    if (linkUp === null && operstate) {
-      if (operstate.toLowerCase() === 'up') linkUp = true;
-      else if (operstate.toLowerCase() === 'down') linkUp = false;
-    }
 
     return {
       pageId: pid,
@@ -303,7 +295,7 @@
       iface: strOrNull(entry.iface) || customIface,
       kind: strOrNull(entry.kind) || (pid === 'wifi' ? 'wifi' : (pid === 'eth' ? 'ethernet' : 'vpn')),
       vpnKind: strOrNull(entry.vpn_kind),
-      linkUp,
+      linkUp: true,
       operstate,
       rxMbps: rxKbs !== null ? (rxKbs * 8) / 1000 : null,
       txMbps: txKbs !== null ? (txKbs * 8) / 1000 : null,

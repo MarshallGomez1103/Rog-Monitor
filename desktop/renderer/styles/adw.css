@@ -236,6 +236,12 @@ html[data-theme="neon"] .v25-it.on,
   padding: 14px 8px 4px;
 }
 
+.v25-sg-empty {
+  font-size: 13px;
+  color: var(--dim);
+  padding: 4px 8px;
+}
+
 .v25-hb {
   display: inline-flex;
   align-items: center;
