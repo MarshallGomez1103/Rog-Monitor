@@ -22,8 +22,9 @@
 //    that is not the one the page loaded, nothing is written: the new saved curve is shown, the
 //    edit is dropped and status-msg says so. Only the getFanConfig re-read decides this: a fanCfg
 //    passed to update() does not move the loaded curve while an edit is pending. An Apply that
-//    uses the first read has no earlier curve to compare. The page's own successful Apply is not
-//    such a change.
+//    uses the first read has no earlier curve to compare. A curve this page itself sent is not
+//    such a change, even when setFanConfig stored it and then reported a failure; that Apply can
+//    be pressed again.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const PageFans = require('../renderer/v25-page-fans.js');
@@ -722,4 +723,27 @@ test('the message about a curve saved elsewhere is written in all eight language
     messages.push(message);
   }
   assert.equal(new Set(messages).size, LANGS.length);
+});
+
+test('a curve this page sent is not a change made elsewhere when the save reports a failure', async (t) => {
+  const rog = fakeRog();
+  const save = rog.setFanConfig;
+  let failing = true;
+  // The main process stores the curves first and reports a failure if the fan service does not restart.
+  rog.setFanConfig = async (payload) => {
+    const done = await save(payload);
+    return failing ? { ok: false, err: 'service' } : done;
+  };
+  const page = await loadedPage(t, rog, 'performance');
+  page.edit(1, 44);
+  await page.press();
+  assert.equal(rog.writes.length, 1);
+  assert.notEqual(page.reason(), '');
+
+  failing = false;
+  await page.tick('performance');
+  await page.press();
+
+  assert.equal(rog.writes.length, 2, 'the same Apply can be pressed again');
+  assert.deepEqual(rog.writes[1], rog.writes[0]);
 });
