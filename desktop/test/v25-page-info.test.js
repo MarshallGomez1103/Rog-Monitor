@@ -13,7 +13,11 @@
 //       version                        snapshot.version
 //       drivers                        rog.getDrivers()    once per page, never per tick
 //       displays                       rog.listDisplays()  once per page, never per tick
-//   Both are asked for when the page is created, and neither waits for the other.
+//   Both are asked for the first time the page is on screen (container.hidden false, seen at
+//   creation or in update()), never while it is hidden, and again only by Try again. Neither
+//   waits for the other.
+//   Screen sizes are the desktop's scaled size, not the panel's pixels: they are rounded to
+//   whole numbers and are not called a resolution.
 //   In the browser sysinfo-view.js (window.RogSysInfo) is loaded before the page.
 //   Elements:
 //       [data-v25-info-row="<id>"]   one fact: its label and, inside it,
@@ -411,11 +415,12 @@ function fakeRog(replies = {}) {
 }
 
 // Mounts the page; `await mount(...)` also lets the fake calls answer.
-async function mount(snapshot, { lang = 'en', replies, rog } = {}) {
+async function mount(snapshot, { lang = 'en', replies, rog, hidden = false } = {}) {
   const env = createEnv(lang);
   const api = loadPageModule(env);
   const baseline = { listeners: env.listeners.length, timers: env.timers.size };
   const fake = fakeRog(replies);
+  env.container.hidden = hidden;
   const page = api.createInfoPage({
     document: env.doc,
     window: env.win,
@@ -605,6 +610,14 @@ test('displays: one row per screen with its name and size, a dash when the size 
   noJunk(unknown.text());
 });
 
+test('a scaled screen shows whole numbers and is not called a resolution', async () => {
+  // a 2560 x 1600 panel at 150 % reaches the page as fractions
+  const scaled = [{ index: 0, id: 1, width: 2560 / 1.5, height: 1600 / 1.5, primary: true, name: 'eDP-1' }];
+  const p = await mount(snap(), { replies: { listDisplays: () => Promise.resolve(screens(scaled)) } });
+  assert.match(p.valueOf(p.rows('display')[0]), /^1707\s*[×x]\s*1067$/);
+  assert.doesNotMatch(p.rows('display')[0].textContent, /resolution|native/i);
+});
+
 test('version comes from the snapshot and is a dash without one', async () => {
   const p = await mount(snap());
   assert.equal(p.value('version'), '9.8.7');
@@ -763,6 +776,30 @@ test('drivers and displays are read once per page, not per tick, and nothing is 
   assert.equal(p.fake.count('getDrivers'), 1);
   assert.equal(p.fake.count('listDisplays'), 1);
   for (const call of p.fake.calls) assert.ok(READ_CALLS.includes(call), `unexpected call ${call}`);
+});
+
+test('a page that is not on screen starts no calls, and reads once when it is shown', async () => {
+  const p = await mount(snap(), { hidden: true });
+  for (let i = 0; i < 3; i += 1) p.page.update(snap());
+  p.page.refreshLabels();
+  await flush();
+  assert.deepEqual(p.fake.calls, [], 'hidden: nothing is asked for');
+  assert.equal(p.value('sys_vendor'), 'Test Vendor', 'the snapshot facts need no call');
+
+  p.container.hidden = false;
+  p.page.update(snap());
+  await flush();
+  assert.equal(p.fake.count('getDrivers'), 1);
+  assert.equal(p.fake.count('listDisplays'), 1);
+  assert.equal(p.rows('driver').length, 3);
+  assert.equal(p.rows('display').length, 2);
+
+  for (const hidden of [true, false, true, false]) {
+    p.container.hidden = hidden;
+    p.page.update(snap());
+  }
+  await flush();
+  assert.equal(p.fake.calls.length, 2, 'coming back reads nothing again');
 });
 
 test('update changes values in place instead of rebuilding the page', async () => {
