@@ -2,9 +2,9 @@
 //! response shapes, so the renderer works unchanged on top of window.rog.
 
 use std::path::Path;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Manager};
@@ -94,6 +94,75 @@ fn clean_gpu_action(v: &str) -> Value {
         Value::Null
     } else {
         json!(raw)
+    }
+}
+
+// The "set-profile" rules and constants of desktop/profile-switch.js. TuneD writes the old value to the
+// firmware profile file while it switches, so tuned-ppd can switch back about a second later: the D-Bus
+// property has to hold, or it is set again. The firmware file is never opened here.
+const STABLE_MS: u64 = 1500;
+const MAX_ATTEMPTS: u32 = 4;
+const RETRY_WINDOW_MS: u64 = 12000; // no new set after this, so the reply stays under 20 s
+const POLL_MS: u64 = 250;
+const SET_TIMEOUT_MS: u64 = 5000;
+const READ_TIMEOUT_MS: u64 = 2000;
+static PROFILE_SWITCHES: AtomicU64 = AtomicU64::new(0);
+
+/// `run` is busctl with its timeout in ms. `latest` counts the switches and the newest one wins: an
+/// older one is checked after each read, so it never sets again.
+async fn switch_profile<F, Fut>(latest: &AtomicU64, profile: &str, mut run: F) -> Value
+where
+    F: FnMut(Vec<String>, u64) -> Fut,
+    Fut: std::future::Future<Output = RunOut>,
+{
+    let id = latest.fetch_add(1, Ordering::SeqCst) + 1;
+    let mut set = sv(&["--system", "set-property"]);
+    set.extend(sv(&PPD));
+    set.extend(sv(&["ActiveProfile", "s", profile]));
+    let mut get = sv(&["--system", "get-property"]);
+    get.extend(sv(&PPD));
+    get.push("ActiveProfile".into());
+    let active = |got: &RunOut| got.out.split('"').nth(1).filter(|_| got.ok).map(str::to_string);
+    let failed = |code: &str, err: &str, real: Option<String>| {
+        json!({"ok": false, "code": code, "err": err, "requested": profile, "profile": real, "applied": false})
+    };
+    let superseded = |real: Option<String>| failed("superseded", "a newer profile switch replaced this one", real);
+
+    let start = Instant::now();
+    let mut attempt = 0;
+    loop {
+        attempt += 1;
+        let done = run(set.clone(), SET_TIMEOUT_MS).await;
+        if !done.ok {
+            let real = active(&run(get.clone(), READ_TIMEOUT_MS).await);
+            if latest.load(Ordering::SeqCst) != id {
+                return superseded(real);
+            }
+            let why = if done.err.is_empty() { "the profile could not be set" } else { &done.err };
+            return failed("profile_set_failed", why, real);
+        }
+        let since = Instant::now();
+        let real = loop {
+            tokio::time::sleep(Duration::from_millis(POLL_MS)).await;
+            let got = run(get.clone(), READ_TIMEOUT_MS).await;
+            let real = active(&got);
+            if latest.load(Ordering::SeqCst) != id {
+                return superseded(real);
+            }
+            let Some(real) = real else {
+                let why = if got.err.is_empty() { "the active profile could not be read" } else { &got.err };
+                return failed("profile_read_failed", why, None);
+            };
+            if real != profile {
+                break real;
+            }
+            if since.elapsed() >= Duration::from_millis(STABLE_MS) {
+                return json!({"ok": true, "profile": profile, "applied": true});
+            }
+        };
+        if attempt >= MAX_ATTEMPTS || start.elapsed() >= Duration::from_millis(RETRY_WINDOW_MS) {
+            return failed("profile_not_held", "the system went back to another profile", Some(real));
+        }
     }
 }
 
@@ -414,24 +483,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
         "list-all-procs" => run_json_module(ctx, "rog_monitor", &sv(&["--procs-all"]), 8000).await,
         "set-profile" => {
             let profile = s(&a0);
-            let mut setargs = sv(&["--system", "set-property"]);
-            setargs.extend(sv(&PPD));
-            setargs.extend(sv(&["ActiveProfile", "s", &profile]));
-            let res = run_app(ctx, "busctl", &setargs, 10000).await;
-            if !res.ok {
-                return res.to_json();
-            }
-            let mut getargs = sv(&["--system", "get-property"]);
-            getargs.extend(sv(&PPD));
-            getargs.push("ActiveProfile".into());
-            for _ in 0..5 {
-                let got = run_app(ctx, "busctl", &getargs, 3000).await;
-                if got.ok && got.out.contains(&format!("\"{profile}\"")) {
-                    return json!({"ok": true, "profile": profile, "applied": true});
-                }
-                tokio::time::sleep(Duration::from_millis(250)).await;
-            }
-            json!({"ok": true, "profile": profile, "applied": false})
+            switch_profile(&PROFILE_SWITCHES, &profile, |args, t| async move { run_app(ctx, "busctl", &args, t).await }).await
         }
         "set-gpu-mode" => {
             let mode = s(&a0);
@@ -1162,6 +1214,37 @@ mod tests {
             assert_eq!(file["gaming_cap_rpm"], json!(6000 + round), "round {round}");
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn profile_switch_holds_or_reports_the_real_profile() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        // Fake bus. `read` is ActiveProfile after set number n (None: unreadable); `newer` is a later click.
+        let switch = |set_ok: bool, read: fn(u32) -> Option<&'static str>, newer: bool| {
+            let latest = AtomicU64::new(0);
+            let mut sets = 0;
+            let reply = rt.block_on(switch_profile(&latest, "performance", |args, _| {
+                let is_set = args[1] == "set-property";
+                if is_set {
+                    sets += 1;
+                } else if newer {
+                    latest.fetch_add(1, Ordering::SeqCst);
+                }
+                let out = read(sets).map(|p| format!("s \"{p}\""));
+                let ok = if is_set { set_ok } else { out.is_some() };
+                let done = RunOut { ok, out: out.unwrap_or_default(), err: String::new() };
+                async move { done }
+            }));
+            (reply, sets)
+        };
+        let ok = json!({"ok": true, "profile": "performance", "applied": true});
+        assert_eq!(switch(true, |_| Some("performance"), false), (ok.clone(), 1));
+        assert_eq!(switch(true, |n| if n == 1 { Some("balanced") } else { Some("performance") }, false), (ok, 2));
+        let failure = |(reply, sets): (Value, u32)| (reply["code"].clone(), reply["profile"].clone(), sets);
+        assert_eq!(failure(switch(true, |_| Some("balanced"), false)), (json!("profile_not_held"), json!("balanced"), 4));
+        assert_eq!(failure(switch(false, |_| Some("balanced"), false)), (json!("profile_set_failed"), json!("balanced"), 1));
+        assert_eq!(failure(switch(true, |_| None, false)), (json!("profile_read_failed"), Value::Null, 1));
+        assert_eq!(failure(switch(true, |_| Some("performance"), true)), (json!("superseded"), json!("performance"), 1));
     }
 
     #[test]
