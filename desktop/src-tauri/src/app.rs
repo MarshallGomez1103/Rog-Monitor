@@ -218,14 +218,7 @@ pub fn displays(app: &AppHandle) -> (Vec<Display>, Option<f64>) {
         let (p, z) = (m.position(), m.size());
         let x = p.x as f64 / s;
         let y = p.y as f64 / s;
-        Display {
-            id: display_id(p.x, p.y),
-            x,
-            y,
-            width: z.width as f64 / s,
-            height: z.height as f64 / s,
-            name: m.name().cloned().unwrap_or_default(),
-        }
+        Display { id: display_id(p.x, p.y), x, y, width: z.width as f64 / s, height: z.height as f64 / s, name: m.name().cloned().unwrap_or_default() }
     };
     let list: Vec<Display> = app.available_monitors().unwrap_or_default().iter().map(to_display).collect();
     let primary = app.primary_monitor().ok().flatten().map(|m| to_display(&m).id);

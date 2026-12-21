@@ -43,7 +43,11 @@ fn normalize(p: &Path) -> PathBuf {
             Component::CurDir => {}
         }
     }
-    if out.as_os_str().is_empty() { PathBuf::from("/") } else { out }
+    if out.as_os_str().is_empty() {
+        PathBuf::from("/")
+    } else {
+        out
+    }
 }
 
 /// Validates the chosen folder: text, absolute, no NUL, exists and is a directory. The root
