@@ -18,7 +18,7 @@ const POLL_MS = 250;
 const SET_TIMEOUT_MS = 5000;
 const READ_TIMEOUT_MS = 2000;
 
-let latest = 0; // the newest switch wins
+let latest = 0; // the newest switch wins: an older one is checked after each read, so it never sets again
 
 async function switchProfile(profile, { run, sleep, now }) {
   const id = ++latest;
@@ -35,7 +35,6 @@ async function switchProfile(profile, { run, sleep, now }) {
 
   for (let attempt = 1; ; attempt++) {
     const set = await run('busctl', ['--system', 'set-property', ...PPD, 'ActiveProfile', 's', profile], SET_TIMEOUT_MS);
-    if (id !== latest) return superseded();
     if (!set.ok) {
       await read();
       if (id !== latest) return superseded();
@@ -44,7 +43,6 @@ async function switchProfile(profile, { run, sleep, now }) {
     const since = now();
     do {
       await sleep(POLL_MS);
-      if (id !== latest) return superseded();
       const got = await read();
       if (id !== latest) return superseded();
       if (real === null) return failed('profile_read_failed', got.err || 'the active profile could not be read');
