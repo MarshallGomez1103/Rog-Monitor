@@ -940,11 +940,18 @@
       const nextSig = nextGroups.flatMap((g) => g.items.map((i) => i.id)).join(',');
       if (sidebarListEl && nextSig !== lastVisibleSignature) {
         lastVisibleSignature = nextSig;
+        const focused = sidebarItems().find((el) => el === doc.activeElement);
+        const focusedId = focused && getAttr(focused, 'data-v25-page');
         sidebarListEl.innerHTML = renderSidebarItemsHtml(nextGroups);
         rebuildThumbCache();
         if (typeof opts.onSidebarRebuild === 'function') opts.onSidebarRebuild(nextGroups);
         if (!nextGroups.some((g) => g.items.some((i) => i.id === activePage))) {
           navigate('sum');
+        }
+        if (focusedId) {
+          const items = sidebarItems();
+          setRovingFocus(items.find((el) => getAttr(el, 'data-v25-page') === focusedId)
+            || items.find((el) => getAttr(el, 'aria-current') === 'page'));
         }
         return true;
       }
