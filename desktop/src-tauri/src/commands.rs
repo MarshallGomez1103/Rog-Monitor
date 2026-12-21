@@ -123,7 +123,7 @@ where
     get.extend(sv(&PPD));
     get.push("ActiveProfile".into());
     let active = |got: &RunOut| got.out.split('"').nth(1).filter(|_| got.ok).map(str::to_string);
-    let failed = |code: &str, err: &str, real: Option<String>| {
+    let failed = |code: &str, err: &str, real: Option<String>| -> Value {
         json!({"ok": false, "code": code, "err": err, "requested": profile, "profile": real, "applied": false})
     };
     let superseded = |real: Option<String>| failed("superseded", "a newer profile switch replaced this one", real);
