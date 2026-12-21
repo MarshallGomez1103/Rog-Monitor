@@ -82,8 +82,7 @@ fn parse_backend_chunk(parser: &mut NdjsonParser, decoder: &mut TelemetryDecoder
             events.push(Event::Reconnecting);
             continue;
         };
-        let known_v2 =
-            msg.get("schema").and_then(Value::as_i64) == Some(2) && matches!(msg.get("type").and_then(Value::as_str), Some("snapshot" | "delta"));
+        let known_v2 = msg.get("schema").and_then(Value::as_i64) == Some(2) && matches!(msg.get("type").and_then(Value::as_str), Some("snapshot" | "delta"));
         match decoder.accept(msg) {
             Accept::Stats(stats) => events.push(Event::Stats(stats)),
             Accept::Invalid | Accept::Ignored => {
@@ -392,14 +391,7 @@ mod tests {
     use super::*;
 
     fn test_bridge() -> Arc<Bridge> {
-        Bridge::new(
-            "python3".into(),
-            vec![],
-            HashMap::new(),
-            Arc::new(|_| {}),
-            Arc::new(|| true),
-            Arc::new(|| false),
-        )
+        Bridge::new("python3".into(), vec![], HashMap::new(), Arc::new(|_| {}), Arc::new(|| true), Arc::new(|| false))
     }
 
     #[test]
