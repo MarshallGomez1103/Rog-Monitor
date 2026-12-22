@@ -231,6 +231,13 @@
     return `↓ ${mbps.toFixed(1)} Mb/s`;
   }
 
+  // The same bar value as Summary and the fan page. Looked up late: Node has no script tags.
+  function fanPct(fan) {
+    const model = (root && root.RogFanCurveModel)
+      || (typeof require === 'function' ? require('./fan-curve-model.js') : null);
+    return model ? model.fanScale(fan, fan.max_rpm).percent : (fan.percent ?? fan.pct);
+  }
+
   function extractThumbValues(snapshot) {
     const snap = unwrapSnapshot(snapshot);
     if (!snap) return {};
@@ -264,9 +271,9 @@
       eth: netPct,
       ts: netPct,
       wg: netPct,
-      fan1: fans[0] && typeof (fans[0].percent ?? fans[0].pct) === 'number' ? (fans[0].percent ?? fans[0].pct) : null,
-      fan2: fans[1] && typeof (fans[1].percent ?? fans[1].pct) === 'number' ? (fans[1].percent ?? fans[1].pct) : null,
-      fan3: fans[2] && typeof (fans[2].percent ?? fans[2].pct) === 'number' ? (fans[2].percent ?? fans[2].pct) : null,
+      fan1: fans[0] ? fanPct(fans[0]) ?? null : null,
+      fan2: fans[1] ? fanPct(fans[1]) ?? null : null,
+      fan3: fans[2] ? fanPct(fans[2]) ?? null : null,
       thermal: maxT,
       bat: snap.battery && typeof snap.battery.capacity === 'number' ? snap.battery.capacity : null,
     };
@@ -278,7 +285,7 @@
 
     for (let i = 3; i < fans.length; i += 1) {
       const f = fans[i];
-      out[`fan${i + 1}`] = f && typeof (f.percent ?? f.pct) === 'number' ? (f.percent ?? f.pct) : null;
+      out[`fan${i + 1}`] = f ? fanPct(f) ?? null : null;
     }
 
     if (netIfaces !== null) {
@@ -450,7 +457,7 @@
       return {
         title: defaultTitle,
         subtitle: f && typeof f.rpm === 'number' ? `${Math.round(f.rpm)} rpm` : defaultSub,
-        value: f ? fmtPct(f.percent ?? f.pct) : '',
+        value: f ? fmtPct(fanPct(f)) : '',
       };
     }
 

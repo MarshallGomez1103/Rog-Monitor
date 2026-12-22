@@ -53,8 +53,10 @@
     'summary.on_battery': { en: 'On battery', es: 'En batería' },
     'summary.limit_fmt': { en: 'limit {pct} %', es: 'límite {pct} %' },
     'summary.health_epp': { en: 'Health {health} · EPP {epp}', es: 'Salud {health} · EPP {epp}' },
-    'summary.fan_limit_hint': { en: 'The mark shows your curve limit', es: 'La raya marca el límite de tu curva' },
-    'summary.fan_limit_title': { en: 'Curve limit {pct} %', es: 'Límite de curva {pct} %' },
+    'summary.fan_limit_hint': { en: 'Line marks your limit', es: 'La raya marca tu límite' },
+    'summary.fan_limit_title': { en: 'Limit {pct} %', es: 'Límite {pct} %' },
+    'summary.fan_limit': { en: 'limit {cap} of {max} rpm', es: 'límite {cap} de {max} rpm' },
+    'fans.max_estimated': { en: 'maximum estimated', es: 'máximo estimado' },
     'summary.recv': { en: 'Receive', es: 'Recibe' },
     'summary.send': { en: 'Send', es: 'Envía' },
     'summary.win_1m': { en: '1 min', es: '1 min' },
@@ -184,43 +186,23 @@
     return { id: `fan${index + 1}`, key: `fan${index + 1}`, nameKey: null };
   }
 
-  function resolveCurveLimitPct(fan, fanId, fanKey, opts) {
-    const limits = opts && opts.curveLimits;
-    if (limits && typeof limits === 'object') {
-      const raw = limits[fanId] ?? limits[fan.label] ?? limits[fanKey];
-      if (isNum(raw)) return clampPct(raw);
+  function resolveFanScale(fan, fanId, fanKey, opts) {
+    const o = opts || {};
+    const byKey = (map) => (map && typeof map === 'object' ? (map[fanKey] ?? map[fan.label] ?? map[fanId]) : null);
+    const calEntry = byKey(o.calibration);
+    // the measured maximum: the fan files' own wins over a value saved in this window
+    const measured = [fan.max_rpm, calEntry && calEntry.maxRpm, byKey(o.maxRpm)].find((v) => isNum(v) && v > 0);
+    const limits = o.curveLimits;
+    let limit = limits && typeof limits === 'object' ? (limits[fanId] ?? limits[fan.label] ?? limits[fanKey]) : null;
+    if (!isNum(limit)) {
+      const curve = byKey(o.activeCurve);
+      const pwms = curve && Array.isArray(curve.pwms) ? curve.pwms.filter(isNum) : [];
+      limit = pwms.length ? (Math.max(...pwms) / 255) * 100 : null;
     }
-    const activeCurve = opts && opts.activeCurve;
-    if (activeCurve && typeof activeCurve === 'object') {
-      const curve = activeCurve[fanKey] || activeCurve[fan.label] || activeCurve[fanId];
-      if (curve && Array.isArray(curve.pwms) && curve.pwms.length) {
-        const pwms = curve.pwms.filter(isNum);
-        if (pwms.length) return clampPct((Math.max(...pwms) / 255) * 100);
-      }
-    }
-    const direct = fan.curve_limit_percent ?? fan.limit_percent ?? fan.curve_limit;
-    if (isNum(direct)) return clampPct(direct);
-    const maxMap = opts && opts.maxRpm;
-    const calMap = opts && opts.calibration;
-    const calEntry = calMap && typeof calMap === 'object'
-      ? (calMap[fanKey] || calMap[fan.label] || calMap[fanId] || null)
-      : null;
-    const calMax = calEntry && isNum(calEntry.maxRpm) && calEntry.maxRpm > 0 ? calEntry.maxRpm : null;
-    const maxRpm = calMax
-      || (isNum(fan.max_rpm)
-        ? fan.max_rpm
-        : (maxMap && isNum(maxMap[fanKey]) ? maxMap[fanKey]
-          : (maxMap && isNum(maxMap[fan.label]) ? maxMap[fan.label]
-            : (maxMap && isNum(maxMap[fanId]) ? maxMap[fanId] : null))));
-    if (isNum(fan.cap)) {
-      if (fan.cap <= 100) return clampPct(fan.cap);
-      if (maxRpm && maxRpm > 0) return clampPct((fan.cap / maxRpm) * 100);
-      return 100;
-    }
-    if (calMax && isNum(fan.rpm)) {
-      return clampPct(Math.max(fan.percent ?? 0, (fan.rpm / calMax) * 100));
-    }
-    return isNum(fan.percent) ? clampPct(fan.percent) : 100;
+    const model = (root && root.RogFanCurveModel)
+      || (typeof require === 'function' ? require('./fan-curve-model.js') : null);
+    if (!model) return { max: null, percent: numOrNull(fan.percent ?? fan.pct), limit, capRpm: null };
+    return model.fanScale(limit === null ? fan : Object.assign({}, fan, { curve_limit_percent: limit }), measured);
   }
 
   function normalizeProfileKey(raw) {
@@ -277,15 +259,17 @@
       const fanObj = f && typeof f === 'object' ? f : {};
       const meta = resolveFanMeta(fanObj, idx);
       const rpm = numOrNull(fanObj.rpm);
-      const pct = numOrNull(fanObj.percent ?? fanObj.pct);
+      const scale = resolveFanScale(fanObj, meta.id, meta.key, o);
       return {
         id: meta.id,
         key: meta.key,
         nameKey: meta.nameKey,
         rawLabel: fanObj.label ? String(fanObj.label) : meta.id.toUpperCase(),
         rpm,
-        percent: pct !== null ? clampPct(pct) : null,
-        curveLimitPercent: resolveCurveLimitPct(fanObj, meta.id, meta.key, o),
+        percent: scale.percent,
+        curveLimitPercent: scale.limit, // null: no line
+        maxRpm: scale.max,
+        capRpm: scale.capRpm,
       };
     });
 
@@ -516,9 +500,9 @@
             active: dgpu,
           },
           fans: [
-            { label: 'cpu_fan', rpm: 3800, percent: 87, curve_limit_percent: 92, cap: 6700 },
-            { label: 'gpu_fan', rpm: 2700, percent: 60, curve_limit_percent: 75, cap: 6700 },
-            { label: 'mid_fan', rpm: 4000, percent: 91, curve_limit_percent: 92, cap: 6700 },
+            { label: 'cpu_fan', rpm: 3800, percent: 87, curve_limit_percent: 92, cap: 6700, max_rpm: 7000 },
+            { label: 'gpu_fan', rpm: 2700, percent: 60, curve_limit_percent: 75, cap: 6700, max_rpm: 6800 },
+            { label: 'mid_fan', rpm: 4000, percent: 91, curve_limit_percent: 92, cap: 6700, max_rpm: 7500 },
           ],
           battery: {
             capacity: 80,
@@ -768,6 +752,12 @@
     return hasFixtureParam(win, 'v25-extreme');
   }
 
+  // Under the bar: what the line stands for, or why there is none.
+  function fanNote(fan, tFn, doc) {
+    if (!fan.maxRpm) return tr(tFn, 'fans.max_estimated', null, doc);
+    return fan.capRpm ? tr(tFn, 'summary.fan_limit', { cap: fan.capRpm, max: fan.maxRpm }, doc) : '';
+  }
+
   function renderFanRowsHtml(fans, tFn, doc) {
     if (!fans.length) return `<div class="v25-lb">${esc(tr(tFn, 'summary.no_data', null, doc))}</div>`;
     return fans.map((f) => {
@@ -776,15 +766,18 @@
       const rpmText = isNum(f.rpm) ? tr(tFn, 'summary.rpm_fmt', { rpm: Math.round(f.rpm) }, doc) : noData;
       const pctText = isNum(f.percent) ? `${f.percent} %` : noData;
       const fillW = isNum(f.percent) ? f.percent : 0;
+      const limitStyle = f.curveLimitPercent === null ? 'display: none' : `left: ${f.curveLimitPercent}%`;
       const limitTitle = tr(tFn, 'summary.fan_limit_title', { pct: f.curveLimitPercent }, doc);
+      const note = fanNote(f, tFn, doc);
       return `<button type="button" class="v25-sum-row-btn v25-sum-fan-row" data-v25-go="${esc(f.id)}">`
         + `<span class="v25-sum-fan-name">${esc(name)}</span>`
         + `<span class="v25-sum-fan-rpm">${esc(rpmText)}</span>`
         + '<span class="v25-fanbar" aria-hidden="true">'
         + `<span class="v25-fanbar-fill" style="display: block; width: ${fillW}%"></span>`
-        + `<span class="v25-fanbar-limit" title="${esc(limitTitle)}" style="left: ${f.curveLimitPercent}%"></span>`
+        + `<span class="v25-fanbar-limit" title="${esc(limitTitle)}" style="${limitStyle}"></span>`
         + '</span>'
         + `<span class="v25-sum-fan-pct">${esc(pctText)}</span>`
+        + `<span class="v25-sum-fan-note"${note ? '' : ' style="display: none"'}>${esc(note)}</span>`
         + '</button>';
     }).join('');
   }
@@ -1138,9 +1131,16 @@
             const pctEl = row.querySelector('.v25-sum-fan-pct');
             if (rpmEl) rpmEl.textContent = isNum(f.rpm) ? tr(translateFn, 'summary.rpm_fmt', { rpm: Math.round(f.rpm) }, doc) : noData;
             if (fillEl) setStyleProp(fillEl, 'width', `${isNum(f.percent) ? f.percent : 0}%`);
+            const noteEl = row.querySelector('.v25-sum-fan-note');
             if (limEl) {
-              setStyleProp(limEl, 'left', `${f.curveLimitPercent}%`);
+              setStyleProp(limEl, 'display', f.curveLimitPercent === null ? 'none' : '');
+              if (f.curveLimitPercent !== null) setStyleProp(limEl, 'left', `${f.curveLimitPercent}%`);
               limEl.setAttribute('title', tr(translateFn, 'summary.fan_limit_title', { pct: f.curveLimitPercent }, doc));
+            }
+            if (noteEl) {
+              const note = fanNote(f, translateFn, doc);
+              noteEl.textContent = note;
+              setStyleProp(noteEl, 'display', note ? '' : 'none');
             }
             if (pctEl) pctEl.textContent = isNum(f.percent) ? `${f.percent} %` : noData;
           }

@@ -8,6 +8,7 @@ const vm = require('node:vm');
 
 const FANS_PAGE_PATH = path.resolve(__dirname, '..', 'renderer', 'v25-page-fans.js');
 const PageFans = require(FANS_PAGE_PATH);
+const { createEnv } = require('./helpers/dom-shim.js');
 
 const BANNED_COPY = [
   'Normal', 'Healthy', 'Connected', 'Disconnected',
@@ -938,4 +939,299 @@ test('B3 & a11y: risk-zone overrides persist under v25RiskZone:<fanKey> and labe
   assert.equal(storage.getItem('v25RiskZone:cpu'), null);
   assert.equal(p2.getState().model.riskZone.isCustom, false);
   p2.destroy();
+});
+
+test('a live tick keeps the curve fields, and a field removed by a redraw is not an edit', () => {
+  const { doc, container } = createFakeDom('page-fan1', 'en');
+  const page = PageFans.createFanPage({
+    index: 0,
+    container,
+    document: doc,
+    snapshot: sampleSnapshot(),
+    fanCfg: {
+      profile: 'performance',
+      curves: { cpu: { temps: [30, 40, 50, 60, 70, 80, 90, 100], pwms: [0, 26, 51, 89, 128, 179, 217, 255] } },
+    },
+  });
+  const field = () => container.querySelector('[data-v25-fan-pct="7"]');
+  const typedIn = field();
+  page.update(sampleSnapshot());
+  assert.ok(field() === typedIn, 'the field being typed in stays'); // equal() would diff the whole fake DOM
+
+  // A redraw that does change the table: a browser fires `change` on the half-typed field it removes.
+  const tbody = container.querySelector('[data-v25-fan="curve-tbody"]');
+  const redraw = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(tbody), 'innerHTML').set;
+  let removed = 0;
+  Object.defineProperty(tbody, 'innerHTML', {
+    configurable: true,
+    set(html) {
+      if (removed === 0) {
+        removed += 1;
+        typedIn.value = '4';
+        typedIn.dispatch('change', typedIn);
+      }
+      redraw.call(this, html);
+    },
+  });
+  page.update(sampleSnapshot({ fans: [{ label: 'cpu_fan', rpm: 3800, percent: 54, max_rpm: 7200 }] }));
+
+  assert.equal(removed, 1, 'the table was redrawn');
+  assert.equal(page.getState().curveDraft[7].pct, 100);
+  assert.equal(page.getState().curveDirty, false);
+  assert.equal(field().value, '100');
+
+  // A clamped value does not stay in the field, even when the curve does not move.
+  const temp = () => container.querySelector('[data-v25-fan-temp="0"]');
+  for (let n = 0; n < 2; n += 1) {
+    temp().value = '50';
+    temp().dispatch('change', temp());
+    assert.equal(temp().value, '39');
+  }
+  page.destroy();
+});
+
+/* ---------- Apply against a saved store: slow answers and saves that report a failure ---------- */
+
+const STORED_PWMS = { performance: [37, 53, 83, 113, 153, 193, 233, 252], balanced: [22, 43, 63, 93, 133, 173, 213, 242] };
+
+function storedRog() {
+  const rog = {
+    store: Object.fromEntries(Object.entries(STORED_PWMS).map(([name, pwms]) => [name, { cpu: { temps: [30, 40, 50, 60, 70, 80, 90, 100], pwms: pwms.slice() } }])),
+    writes: [],
+    result: { ok: true },
+    held: null, // a list while answers are held back
+    wait(name, value) {
+      return rog.held ? new Promise((resolve) => rog.held.push({ name, send: () => resolve(value) })) : Promise.resolve(value);
+    },
+    getFanConfig: (profile) => rog.wait(profile, structuredClone({ ok: true, profile, curves: rog.store[profile], cap: {} })),
+    setFanConfig(payload) { // stores first, as the main process does
+      rog.writes.push(structuredClone(payload));
+      rog.store[payload.profile] = structuredClone(payload.curves);
+      return rog.wait('write', rog.result);
+    },
+    async release(name) {
+      for (const p of rog.held.filter((h) => h.name === name)) p.send();
+      await flushMicrotasks();
+    },
+  };
+  return rog;
+}
+
+async function storedPage({ index = 0, rog = storedRog() } = {}) {
+  const { doc, container } = createFakeDom('page-fan1', 'en');
+  const page = PageFans.createFanPage({ index, container, document: doc, rog, storage: null });
+  const tick = async (profile) => { page.update(sampleSnapshot({ ppd_profile: profile })); await flushMicrotasks(); };
+  const el = (sel) => container.querySelector(sel);
+  const type = (field, value) => { const input = el(`[data-v25-fan-${field}]`); input.value = String(value); input.dispatch('change', input); };
+  const apply = () => el('[data-v25-fan="apply-btn"]');
+  const press = async () => { apply().click(); await flushMicrotasks(); };
+  await tick('performance');
+  return { rog, page, tick, type, apply, press, status: () => el('[data-v25-fan="status-msg"]').textContent };
+}
+
+test('typing the old value back after a save that reports a failure can still be applied', async () => {
+  const { rog, page, type, apply, press } = await storedPage();
+  rog.result = { ok: false, err: 'service' };
+  type('temp="1"', 42);
+  await press();
+  type('temp="1"', 40);
+  assert.equal(apply().disabled, false, 'the saved file holds 42, not what the field shows');
+
+  rog.result = { ok: true };
+  await press();
+  assert.equal(rog.store.performance.cpu.temps[1], 40);
+  assert.equal(apply().disabled, true);
+  page.destroy();
+});
+
+test('a profile change while Apply reads writes nothing, even when the new profile answers first', async () => {
+  const { rog, page, tick, type, press } = await storedPage();
+  type('pct="1"', 44);
+  rog.held = [];
+  await press();
+  await tick('balanced');
+  await rog.release('balanced');
+  await rog.release('performance');
+
+  assert.equal(rog.writes.length, 0);
+  assert.deepEqual(page.getState().curveDraft.map((p) => p.pwm), STORED_PWMS.balanced);
+  page.destroy();
+});
+
+test('a profile change while the write is pending leaves the new profile and its edit alone', async () => {
+  const { rog, page, tick, type, apply, press, status } = await storedPage();
+  type('pct="1"', 44);
+  rog.held = [];
+  await press();
+  await rog.release('performance'); // the re-read answers, the write stays pending
+  await tick('balanced');
+  await rog.release('balanced');
+  type('pct="2"', 45);
+  await rog.release('write');
+
+  assert.equal(rog.writes.length, 1);
+  assert.equal(status(), '', 'nothing about the other profile');
+  assert.equal(page.getState().curveDraft[2].pct, 45);
+  assert.equal(apply().disabled, false);
+
+  rog.held = null;
+  await press();
+  assert.equal(rog.writes[1].profile, 'balanced', 'the new profile still applies over its own curve');
+  page.destroy();
+});
+
+test('an edit made while the write is pending stays applicable', async () => {
+  const { rog, page, type, apply, press } = await storedPage();
+  type('pct="1"', 44);
+  rog.held = [];
+  await press();
+  await rog.release('performance');
+  type('pct="2"', 45);
+  assert.equal(apply().disabled, true, 'busy');
+  await rog.release('write');
+
+  assert.equal(apply().disabled, false);
+  assert.equal(page.getState().curveDraft[2].pct, 45);
+  page.destroy();
+});
+
+test('an emptied curve field keeps its value and is not an edit', async () => {
+  const { page, type, apply } = await storedPage();
+  const before = page.getState().curveDraft;
+  for (const field of ['pct="3"', 'temp="3"']) {
+    for (const raw of ['', ' ']) {
+      type(field, raw);
+      assert.deepEqual(page.getState().curveDraft, before, `${field} "${raw}"`);
+      assert.equal(apply().disabled, true);
+    }
+  }
+  type('pct="0"', 0);
+  assert.equal(page.getState().curveDraft[0].pct, 0, 'a typed 0 still counts');
+  assert.equal(apply().disabled, false);
+  page.destroy();
+});
+
+test('two fan pages applied during the same read do not undo each other', async () => {
+  const rog = storedRog();
+  rog.store.performance.gpu = structuredClone(rog.store.performance.cpu);
+  const cpu = await storedPage({ rog });
+  const gpu = await storedPage({ index: 1, rog });
+  cpu.type('pct="1"', 44);
+  gpu.type('pct="2"', 45);
+  rog.held = [];
+  await cpu.press();
+  await gpu.press();
+  await rog.release('performance'); // both reads answer with the store before either write
+  await rog.release('write');
+
+  assert.equal(rog.writes.length, 1);
+  assert.match(gpu.status(), /Could not apply curve/);
+  assert.equal(gpu.page.getState().curveDraft[2].pct, 45, 'the refused edit stays');
+  assert.equal(gpu.apply().disabled, false);
+
+  rog.held = null;
+  await gpu.press();
+  assert.equal(rog.writes.length, 2);
+  assert.equal(rog.store.performance.cpu.pwms[1], 112);
+  assert.equal(rog.store.performance.gpu.pwms[2], 115);
+  cpu.page.destroy();
+  gpu.page.destroy();
+});
+
+test('typing a new speed and then the saved one back is not an edit, at every point', async () => {
+  const { rog, page, type, apply, press } = await storedPage();
+  const saved = page.getState().curveDraft;
+  for (let i = 0; i < saved.length; i += 1) {
+    type(`pct="${i}"`, saved[i].pct === 90 ? 80 : 90);
+    assert.equal(apply().disabled, false, `point ${i} was edited`);
+    type(`pct="${i}"`, saved[i].pct);
+    assert.deepEqual(page.getState().curveDraft, saved, `point ${i} is back at its exact PWM`);
+    assert.equal(apply().disabled, true, 'a browser sends no click to a disabled button');
+  }
+  assert.equal(rog.writes.length, 0);
+
+  // Beside a real edit, the restored point is written with the value it had.
+  type('pct="2"', 90);
+  type('pct="2"', saved[2].pct);
+  type('pct="1"', 44);
+  await press();
+  assert.equal(rog.writes.length, 1);
+  assert.deepEqual(rog.store.performance.cpu.pwms, STORED_PWMS.performance.with(1, 112));
+  page.destroy();
+});
+
+test('an unmeasured fan under a cap says nothing about what the curve allows', () => {
+  const { doc, container } = createFakeDom('page-fan1', 'en');
+  const page = PageFans.createFanPage({ index: 0, container, document: doc, storage: null });
+  const sentence = () => container.querySelector('[data-v25-fan="going-at"]').textContent;
+  const fans = (extra) => ({ fans: [{ label: 'cpu_fan', rpm: 3600, percent: 60, cap: 6000, ...extra }] });
+
+  page.update(fans({}));
+  assert.equal(sentence(), '');
+  page.update(fans({ max_rpm: 7000 }));
+  assert.equal(sentence(), 'Going at 51 % · your curve allows 86 %');
+  page.destroy();
+});
+
+test('Measure takes the focus back after its dialog and refuses a second run without dropping it', async () => {
+  const { doc, container } = createFakeDom('page-fan1', 'en');
+  let finish;
+  let runs = 0;
+  const fanBenchmark = () => { runs += 1; return new Promise((resolve) => { finish = resolve; }); };
+  const window = { rogConfirm: () => Promise.resolve(true) };
+  const page = PageFans.createFanPage({ index: 0, container, document: doc, window, storage: null, rog: { fanBenchmark } });
+  const button = container.querySelector('[data-v25-fan="calibrate-btn"]');
+  let focused = 0;
+  button.focus = () => { focused += 1; };
+
+  button.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  button.click();
+  assert.deepEqual([runs, focused], [1, 1]);
+  assert.equal(button.disabled, false, 'a disabled button drops the focus');
+  assert.equal(button.getAttribute('aria-disabled'), 'true');
+
+  finish({ ok: false, err: 'x' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(button.getAttribute('aria-disabled'), 'false');
+  page.destroy();
+});
+
+test('a measurement stands when reading it back fails, or when an older read ends late', async () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const OLD = { ok: true, max_rpm: { cpu: 6500 }, calibration: { cpu: [[255, 6500]] } };
+  const measured = { ok: true, max: { cpu: 7300 }, calibration: { cpu: [[255, 7300]] } };
+  const failures = { rejected: () => Promise.reject(new Error('ipc down')), refused: () => Promise.resolve({ ok: false, err: 'x' }) };
+  for (const [name, failed] of Object.entries(failures)) {
+    let read = () => Promise.resolve(OLD);
+    const env = createEnv({ rogDefault: { ok: true }, rog: { getFanConfig: () => read(), fanBenchmark: () => Promise.resolve(measured) } });
+    Object.assign(env.window, { fetch: () => Promise.reject(new Error('offline')), structuredClone, URLSearchParams, CSS: { escape: String } });
+    env.window.console = { ...console, error() {}, warn() {}, log() {} };
+    env.document.querySelectorAll = () => [];
+    env.load(
+      'i18n.js', 'ui-utils.js', 'modal-focus.js', 'cpu-info.js', 'gpu-info.js', 'drivers-info.js', 'capability-reasons.js',
+      'process-action-view.js', 'battery.js', 'sysinfo-view.js', 'disk-depth.js', 'disks.js', 'disk-usage.js',
+      'procs-table.js', 'paged-list.js', 'widget-status-view.js', 'chart-editor-model.js', 'charts-catalog.js',
+      'fan-curve-model.js', 'aura-zones-model.js', 'overlay-metrics.js', 'overlay-view.js', 'overlay-prefs.js',
+      'v25-page-fans.js', 'app.js',
+    );
+    const tick = async (profile) => {
+      const fan = { label: 'cpu_fan', rpm: 3600, percent: 60, cap: 6000 };
+      env.pushStats({ ppd_profile: profile, fans: [fan] });
+      await flush();
+      return [fan.max_rpm, fan.calibration?.[0][1]];
+    };
+
+    await tick('balanced');
+    assert.deepEqual(await tick('balanced'), [6500, 6500], `${name}: before`);
+    let endLateRead;
+    read = () => new Promise((resolve) => { endLateRead = () => resolve(OLD); });
+    await tick('performance');
+    read = failed;
+    await env.run('benchmarkFans()');
+    endLateRead();
+    await flush();
+    await tick('performance');
+    assert.deepEqual(await tick('performance'), [7300, 7300], `${name}: after`);
+  }
 });

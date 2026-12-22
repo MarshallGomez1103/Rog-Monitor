@@ -1976,7 +1976,54 @@ function staleTick() {
 }
 setInterval(staleTick, 1000);
 
+/* Measured fan maxima (rpm) and their calibration points from the fan files. Reading them can block for seconds, so it happens
+ * once per profile and after a measurement, never per tick. */
+let fanMax = {};
+let fanPoints = {};
+let fanMaxProfile = null; // the profile already asked for; null asks again
+let fanMaxSeq = 0; // only the latest read counts
+
+function readFanMax(profile) {
+  fanMaxProfile = profile;
+  const seq = ++fanMaxSeq;
+  const settle = (cfg) => {
+    if (seq !== fanMaxSeq) return;
+    // A failed read keeps what was known; a value saved by this window fills the gaps.
+    const read = cfg && cfg.ok !== false ? cfg.max_rpm || {} : fanMax;
+    const saved = window.RogV25PageFans?.loadCalibration(window.localStorage) || {};
+    const known = Object.entries(saved).map(([key, cal]) => [key, cal?.maxRpm]);
+    fanMax = Object.fromEntries([...known, ...Object.entries(read)].filter(([, rpm]) => rpm > 0));
+    fanPoints = (cfg && cfg.calibration) || fanPoints;
+  };
+  Promise.resolve().then(() => window.rog.getFanConfig(profile)).then(settle, () => settle(null));
+}
+
+// Puts each fan's measured maximum on the snapshot: Summary, sidebar and fan pages scale by it.
+function addFanMax(stats) {
+  const name = stats.ppd_profile || stats.asus_profile;
+  if (name && normalizeFanProfile(name) !== fanMaxProfile) readFanMax(normalizeFanProfile(name));
+  for (const fan of stats.fans || []) {
+    const key = String(fan.label).replace(/_fan$/, '');
+    if (fanMax[key] > 0) fan.max_rpm = fanMax[key];
+    if (fanPoints[key]) fan.calibration = fanPoints[key];
+  }
+}
+
+// Every measurement goes through here, so the new maxima are read even if its page is gone.
+async function benchmarkFans() {
+  const res = await window.rog.fanBenchmark();
+  if (res && res.ok) {
+    // The result stands even if the read after it fails; a read still on its way is older.
+    fanMaxSeq += 1;
+    fanMax = res.max || fanMax;
+    fanPoints = res.calibration || fanPoints;
+    fanMaxProfile = null;
+  }
+  return res;
+}
+
 function update(stats) {
+  addFanMax(stats);
   lastStats = stats;
   lastStatsAt = Date.now();
   backendDown = backendReconnecting = false;
@@ -3583,10 +3630,10 @@ $('fan-dirty-jump').addEventListener('click', () => {
   setTimeout(() => $('fan-save')?.classList.remove('pulse'), 1200);
 });
 
-$('fan-benchmark').addEventListener('click', async () => {
+async function calibrateFromDialog() {
   if (!(await confirmT('confirm.fan_calibrate'))) return;
   toast(t('toast.calibrating'));
-  const res = await window.rog.fanBenchmark();
+  const res = await benchmarkFans();
   if (!res.ok) { toast(`No se pudo: ${res.err}`); return; }
   fanCfg.max_rpm = res.max;
   fanCfg.calibration = res.calibration;
@@ -3598,6 +3645,13 @@ $('fan-benchmark').addEventListener('click', async () => {
   renderCurves();
   refreshFanNotes();
   toast(t('fan.calib_done', { max: fanMaxSummary() }));
+}
+
+// The fan pages measure too: only one measurement runs at a time.
+$('fan-benchmark').addEventListener('click', () => {
+  const pages = window.RogV25PageFans;
+  if (!pages) calibrateFromDialog();
+  else if (!pages.measureOnce(calibrateFromDialog)) toast(t('toast.calibrating'));
 });
 
 $('fan-save').addEventListener('click', async () => {
@@ -4148,7 +4202,7 @@ function syncV25DynamicPages(snapshot) {
             index: Number(fanMatch[1]) - 1,
             container: host,
             t,
-            rog: window.rog,
+            rog: { ...window.rog, fanBenchmark: benchmarkFans },
             storage: window.localStorage,
             onCalibrationChange() {
               if (v25Summary && v25LastSnapshot) v25Summary.update(v25LastSnapshot, { push: false });

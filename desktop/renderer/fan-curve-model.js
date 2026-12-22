@@ -132,6 +132,28 @@
       .join(' · ');
   }
 
+  /* What every fan bar shows. With a measured maximum the bar is rpm over it and the line is the
+     cap in force over it. Without one the backend percent stays and there is no line. An explicit
+     limit percent draws the line either way. `capRpm` is set only when the line is that cap. */
+  function fanScale(fan, measuredMax) {
+    const max = measuredMax > 0 ? measuredMax : null;
+    const pct = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : null);
+    const speed = max && Number.isFinite(fan?.rpm) ? (fan.rpm / max) * 100 : (fan?.percent ?? fan?.pct);
+    const explicit = fan?.curve_limit_percent ?? fan?.limit_percent ?? fan?.curve_limit;
+    const cap = Number.isFinite(fan?.cap) && fan.cap > 0 ? fan.cap : null;
+    // a cap of 100 or less is already a percent
+    let line = null;
+    if (Number.isFinite(explicit)) line = explicit;
+    else if (cap && cap <= 100) line = cap;
+    else if (cap && max) line = (cap / max) * 100;
+    return {
+      max,
+      percent: pct(speed),
+      limit: pct(line),
+      capRpm: max && cap > 100 && !Number.isFinite(explicit) ? Math.round(cap) : null,
+    };
+  }
+
   function tempToGraphX(temp) {
     const t = Math.max(FAN_GRAPH.tempMin, Math.min(FAN_GRAPH.tempMax, Number(temp) || FAN_GRAPH.tempMin));
     return FAN_GRAPH.x0 + ((t - FAN_GRAPH.tempMin) / (FAN_GRAPH.tempMax - FAN_GRAPH.tempMin)) * (FAN_GRAPH.x1 - FAN_GRAPH.x0);
@@ -158,7 +180,7 @@
 
   const api = {
     FAN_NAMES, FAN_GRAPH, fanKeys, fanCalibrated, fanMaxRpm, capToPwm, pwmToRpm, pctToRpm, pctRpmLabel,
-    estimateFanDba, combinedDba, capMapFromSource, capValues, fanCapDisplay,
+    estimateFanDba, combinedDba, capMapFromSource, capValues, fanCapDisplay, fanScale,
     tempToGraphX, pwmToGraphY, graphXToTemp, graphYToPercent,
   };
 
