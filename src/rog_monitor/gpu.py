@@ -60,24 +60,60 @@ def _num(value) -> float | None:
         return None
 
 
-def _nvidia_pci() -> list[Path]:
-    """Funciones PCI de la dGPU NVIDIA (vendor 0x10de, clase display)."""
+def _sysfs_prefix() -> str:
+    return os.environ.get("ROG_SYSFS_ROOT", "").strip().rstrip("/")
+
+
+def _safe_exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
+def _safe_resolve(path: Path) -> Path:
+    try:
+        return path.resolve()
+    except OSError:
+        return path
+
+
+def _pci_display(vendor: str) -> list[Path]:
+    """PCI display functions for a given vendor hex ID (class 0x03*)."""
     out = []
-    for dev in sorted(glob.glob("/sys/bus/pci/devices/*")):
+    prefix = _sysfs_prefix()
+    for dev in sorted(glob.glob(f"{prefix}/sys/bus/pci/devices/*")):
         base = Path(dev)
-        if (hwmon.read_str(base / "vendor") == "0x10de"
+        if (hwmon.read_str(base / "vendor") == vendor
                 and (hwmon.read_str(base / "class") or "").startswith("0x03")):
             out.append(base)
     return out
 
 
+def _pci_asleep(dev: Path) -> bool:
+    """True when a PCI device is in runtime-suspend (D3). Reading sysfs never wakes it."""
+    return hwmon.read_str(dev / "power/runtime_status") in ("suspended", "suspending")
+
+
+def _nvidia_pci() -> list[Path]:
+    """Funciones PCI de la dGPU NVIDIA (vendor 0x10de, clase display)."""
+    return _pci_display("0x10de")
+
+
+def _intel_gpus() -> tuple[Path | None, Path | None]:
+    """(integrated at 0000:00:02.0, first discrete Intel Arc) from PCI sysfs."""
+    igpu = dgpu = None
+    for dev in _pci_display("0x8086"):
+        if dev.name == "0000:00:02.0" and igpu is None:
+            igpu = dev
+        elif dev.name != "0000:00:02.0" and dgpu is None:
+            dgpu = dev
+    return igpu, dgpu
+
+
 def _intel_igpu() -> Path | None:
     """PCI function of the Intel integrated GPU: always 00:02.0, so a discrete Arc is left out."""
-    for dev in glob.glob("/sys/bus/pci/devices/0000:00:02.0"):
-        if (hwmon.read_str(Path(dev) / "vendor") == "0x8086"
-                and (hwmon.read_str(Path(dev) / "class") or "").startswith("0x03")):
-            return Path(dev)
-    return None
+    return _intel_gpus()[0]
 
 
 def _pci_name(dev: Path) -> str | None:
@@ -93,39 +129,99 @@ def _pci_name(dev: Path) -> str | None:
 
 
 class IntelIgpuReader:
-    """Intel integrated GPU from the i915 sysfs files, without root.
+    """Intel GPU reader (integrated or discrete Arc) from i915 or xe sysfs without root."""
 
-    shortcut: the xe driver uses other paths, so there only the name and power show; add
-    them when a machine with it can be tested. An AMD integrated GPU next to an NVIDIA one
-    is not reported either."""
-
-    def __init__(self, dev: Path):
-        card = next(iter(sorted(glob.glob(f"/sys/bus/pci/devices/{dev.name}/drm/card[0-9]*"))), None)
+    def __init__(self, dev: Path, kind: str = "integrated"):
+        self._dev = dev
+        self._kind = kind
+        prefix = _sysfs_prefix()
+        card = next(iter(sorted(glob.glob(f"{prefix}/sys/bus/pci/devices/{dev.name}/drm/card[0-9]*"))), None)
         self._card = Path(card) if card else dev
-        self._rc6 = self._card / "gt/gt0/rc6_residency_ms"
-        self._last: tuple[int, float] | None = None
-        self._rapl = RaplReader("uncore")  # the graphics zone on Intel laptop and desktop CPUs
         driver = dev / "driver"
-        self._base = {"vendor": "intel", "kind": "integrated", "name": _pci_name(dev) or "Intel Graphics",
-                      "driver": driver.resolve().name if driver.exists() else None,
-                      "pci_slot": dev.name, "shared_memory": True,
-                      "temp": None}  # no sensor of its own; the CPU temperature is not its temperature
+        driver_name = _safe_resolve(driver).name if _safe_exists(driver) else None
+        self._driver = driver_name
+        self._is_xe = driver_name == "xe"
+        if self._is_xe:
+            self._rc6 = dev / "tile0/gt0/gtidle/idle_residency_ms"
+            self._rc6_alt = self._card / "device/tile0/gt0/gtidle/idle_residency_ms"
+            self._freq = dev / "tile0/gt0/freq0/act_freq"
+            self._freq_alt = self._card / "device/tile0/gt0/freq0/act_freq"
+        else:
+            self._rc6 = self._card / "gt/gt0/rc6_residency_ms"
+            self._rc6_alt = dev / "tile0/gt0/gtidle/idle_residency_ms"
+            self._freq = self._card / "gt_act_freq_mhz"
+            self._freq_alt = dev / "tile0/gt0/freq0/act_freq"
+        self._last: tuple[int, float] | None = None
+        hw = next(iter(sorted(glob.glob(f"{prefix}/sys/bus/pci/devices/{dev.name}/hwmon/hwmon*"))), None)
+        self._hwmon = Path(hw) if hw else None
+        # Only integrated Intel GPUs share the CPU package's uncore RAPL zone.
+        self._rapl = RaplReader("uncore") if kind == "integrated" else None
+        self._base = {
+            "vendor": "intel",
+            "kind": kind,
+            "name": _pci_name(dev) or "Intel Graphics",
+            "driver": driver_name,
+            "pci_slot": dev.name,
+            "shared_memory": kind == "integrated",
+            "temp": None,  # no sensor on iGPU; dGPU reads hwmon if present
+        }
+
+    def _pick_existing(self, primary: Path, fallback: Path) -> Path:
+        return primary if _safe_exists(primary) else fallback
 
     def _awake_percent(self) -> int | None:
-        """Share of the time out of RC6 sleep. Engine load needs root, and adding it up per
-        process misses the desktop compositor, whose counters are private."""
-        enabled = hwmon.read_int(self._rc6.with_name("rc6_enable"))
-        ms, now = hwmon.read_int(self._rc6), time.monotonic()
+        """Share of the time out of RC6 / GT idle sleep. Engine load needs root, and adding
+        it up per process misses the desktop compositor, whose counters are private."""
+        rc6_path = self._pick_existing(self._rc6, self._rc6_alt)
+        enabled = hwmon.read_int(rc6_path.with_name("rc6_enable"))
+        ms, now = hwmon.read_int(rc6_path), time.monotonic()
         last, self._last = self._last, None if ms is None or enabled == 0 else (ms, now)
         if last is None or self._last is None or ms < last[0] or now <= last[1]:
             return None
         asleep = (ms - last[0]) / 10 / (now - last[1])
-        return round(100 - min(100.0, asleep))
+        return max(0, min(100, round(100 - min(100.0, asleep))))
 
-    def read(self) -> dict:
-        return {**self._base, "util": self._awake_percent(), "util_source": "awake",
-                "clock_mhz": hwmon.read_int(self._card / "gt_act_freq_mhz"),
-                "power": self._rapl.read_watts()}
+    def _hwmon_power_w(self) -> float | None:
+        if self._hwmon is None:
+            return None
+        raw = hwmon.read_int(self._hwmon / "power1_average") or hwmon.read_int(self._hwmon / "power1_input")
+        return round(raw / 1_000_000, 1) if raw else None
+
+    def _hwmon_temp(self) -> float | None:
+        if self._hwmon is None:
+            return None
+        temps = hwmon.temps(self._hwmon)
+        return next(iter(temps.values()), None)
+
+    def _vram_pair(self) -> tuple[int | None, int | None]:
+        total = (hwmon.read_int(self._dev / "tile0/vram0/size")
+                 or hwmon.read_int(self._dev / "mem_info_vram_total"))
+        used = hwmon.read_int(self._dev / "mem_info_vram_used")
+        return (
+            round(used / 1048576) if used is not None and total else None,
+            round(total / 1048576) if total else None,
+        )
+
+    def read(self) -> dict | None:
+        if self._kind == "dedicated" and _pci_asleep(self._dev):
+            return None
+        freq_path = self._pick_existing(self._freq, self._freq_alt)
+        power = self._hwmon_power_w()
+        if power is None and self._rapl is not None:
+            power = self._rapl.read_watts()
+        out = {
+            **self._base,
+            "util": self._awake_percent(),
+            "util_source": "awake",
+            "clock_mhz": hwmon.read_int(freq_path),
+            "power": power,
+        }
+        if self._kind == "dedicated":
+            out["temp"] = self._hwmon_temp()
+            vram_used, vram_total = self._vram_pair()
+            out["vram_used"] = vram_used
+            out["vram_total"] = vram_total
+        return out
 
 
 def _amd_pci_dir(dev: Path) -> Path:
@@ -137,6 +233,25 @@ def _amd_pci_dir(dev: Path) -> Path:
 
 def _amd_vram_total(dev: Path) -> int:
     return hwmon.read_int(_amd_pci_dir(dev) / "mem_info_vram_total") or 0
+
+
+def _split_amdgpus(devs: list[Path], has_nvidia: bool) -> tuple[Path | None, Path | None]:
+    """Return (integrated_hwmon, dedicated_hwmon) for discovered amdgpu chips."""
+    if not devs:
+        return None, None
+    if len(devs) == 1:
+        # Next to an NVIDIA dGPU, the lone amdgpu chip is the APU's integrated GPU.
+        # Standalone, keep it in `active` so single-GPU layouts do not duplicate slots.
+        return (devs[0], None) if has_nvidia else (None, devs[0])
+    ordered = sorted(
+        devs,
+        key=lambda d: (
+            _amd_vram_total(d),
+            0 if hwmon.read_int(_amd_pci_dir(d) / "boot_vga") == 1 else 1,
+            _safe_resolve(_amd_pci_dir(d)).name,
+        ),
+    )
+    return ordered[0], ordered[-1]
 
 
 def _pick_amdgpu(devs: list[Path]) -> Path | None:
@@ -155,9 +270,13 @@ class GpuReader:
         self._nvml_ok = True  # False si no hay libnvidia-ml: todo vía nvidia-smi
         self._nvidia_pci = _nvidia_pci()
         self.has_supergfx = shutil.which("supergfxctl") is not None
-        self.amd = _pick_amdgpu(chips.get("amdgpu", []))
+        amd_chips = chips.get("amdgpu", [])
+        self._amd_igpu, self.amd = _split_amdgpus(amd_chips, bool(self._nvidia_pci))
+        self._amd_dual = len(amd_chips) >= 2
         igpu = _intel_igpu() if enabled else None
-        self._igpu = IntelIgpuReader(igpu) if igpu else None
+        self._igpu = IntelIgpuReader(igpu, kind="integrated") if igpu else None
+        intel_dgpu = _intel_gpus()[1] if enabled else None
+        self._intel_dgpu = IntelIgpuReader(intel_dgpu, kind="dedicated") if intel_dgpu else None
         self._nvidia_dead_until = 0.0
         # NVML o, sin él, hasta 3 llamadas a nvidia-smi (≤6.5 s): siempre en segundo
         # plano; el tick devuelve la última lista (F3-06).
@@ -381,28 +500,43 @@ class GpuReader:
         return {"available": True, "reason": "", "reason_code": None, "vendor": "nvidia",
                 "procs": self._merge_vram_rows(rows)}
 
-    def _read_amd(self) -> dict | None:
-        if self.amd is not None:
-            chip_name = hwmon.read_str(self.amd / "name")
-            if not self.amd.exists() or (chip_name is not None and chip_name != "amdgpu"):
-                self.amd = _pick_amdgpu(hwmon.scan().get("amdgpu", []))
-        if self.amd is None:
+    def _refresh_amd_chips(self) -> None:
+        for attr in ("amd", "_amd_igpu"):
+            hw = getattr(self, attr)
+            if hw is None:
+                continue
+            chip_name = hwmon.read_str(hw / "name")
+            if not _safe_exists(hw) or (chip_name is not None and chip_name != "amdgpu"):
+                chips = hwmon.scan().get("amdgpu", [])
+                self._amd_igpu, self.amd = _split_amdgpus(chips, bool(self._nvidia_pci))
+                self._amd_dual = len(chips) >= 2
+                break
+
+    def _read_amd_dev(self, hw: Path | None, kind: str | None = None) -> dict | None:
+        if hw is None:
             return None
-        temps = hwmon.temps(self.amd)
-        # power1_average on old kernels; power1_input on new ones (RDNA3+)
-        power = hwmon.read_int(self.amd / "power1_average") or hwmon.read_int(self.amd / "power1_input")
         # The card's attributes live in the PCI device (hwmonN/device), not
         # two levels above /sys/class/hwmon/hwmonN (that is /sys/class).
-        pci = _amd_pci_dir(self.amd)
+        pci = _amd_pci_dir(hw)
+        if kind != "integrated" and _pci_asleep(pci):
+            return None
+        temps = hwmon.temps(hw)
+        edge = temps.get("edge")
+        junction = temps.get("junction")
+        # power1_average on old kernels; power1_input on new ones (RDNA3+)
+        power = hwmon.read_int(hw / "power1_average") or hwmon.read_int(hw / "power1_input")
         busy = hwmon.read_int(pci / "gpu_busy_percent")
-        sclk = hwmon.read_int(self.amd / "freq1_input")
-        mclk = hwmon.read_int(self.amd / "freq2_input")
+        sclk = hwmon.read_int(hw / "freq1_input")
+        mclk = hwmon.read_int(hw / "freq2_input")
         used = hwmon.read_int(pci / "mem_info_vram_used")
         total = hwmon.read_int(pci / "mem_info_vram_total")
-        return {
+        pci_real = _safe_resolve(pci) if _safe_exists(pci) else pci
+        out = {
             "vendor": "amd",
-            "name": hwmon.read_str(pci / "product_name") or "AMD GPU",
-            "temp": temps.get("edge") or next(iter(temps.values()), None),
+            "name": hwmon.read_str(pci / "product_name") or _pci_name(pci_real) or "AMD GPU",
+            "driver": "amdgpu",
+            "pci_slot": pci_real.name,
+            "temp": edge if edge is not None else next(iter(temps.values()), None),
             "util": busy,
             "power": round(power / 1_000_000, 1) if power else None,
             "vram_used": round(used / 1048576) if used is not None and total else None,
@@ -410,11 +544,29 @@ class GpuReader:
             "clock_mhz": round(sclk / 1_000_000) if sclk else None,
             "vram_clock_mhz": round(mclk / 1_000_000) if mclk else None,
         }
+        if kind is not None:
+            out["kind"] = kind
+        if edge is not None and junction is not None:
+            out["hotspot"] = junction
+        return out
+
+    def _read_amd(self) -> dict | None:
+        self._refresh_amd_chips()
+        kind = "dedicated" if self._amd_dual else None
+        return self._read_amd_dev(self.amd, kind=kind)
+
+    def _read_amd_igpu(self) -> dict | None:
+        self._refresh_amd_chips()
+        return self._read_amd_dev(self._amd_igpu, kind="integrated")
+
+    def _read_intel_dgpu(self) -> dict | None:
+        return self._intel_dgpu.read() if self._intel_dgpu else None
 
     def read(self) -> dict:
         info = dict(self.mode_info())
         info["active"] = None
+        info["igpu"] = None
         if self.enabled:
-            info["active"] = self._read_nvidia() or self._read_amd()
-        info["igpu"] = self._igpu.read() if self._igpu else None
+            info["active"] = self._read_nvidia() or self._read_amd() or self._read_intel_dgpu()
+            info["igpu"] = self._igpu.read() if self._igpu else self._read_amd_igpu()
         return info

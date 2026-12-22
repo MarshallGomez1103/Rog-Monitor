@@ -215,22 +215,27 @@
     }
 
     if (!entry) {
+      const isHybridMode = gpuWrap.mode === 'Hybrid' || gpuWrap.mode === 'AsusMuxDgpu';
+      const hasIgpu = Boolean(gpuWrap.igpu && typeof gpuWrap.igpu === 'object');
+      const hasDgpu = Boolean(gpuWrap.dgpu && typeof gpuWrap.dgpu === 'object');
       if (idx === 0) {
-        if (gpuWrap.igpu && typeof gpuWrap.igpu === 'object') {
+        if (hasIgpu) {
           entry = gpuWrap.igpu;
         } else if (gpuWrap.active && typeof gpuWrap.active === 'object') {
           const activeKind = explicitKind(gpuWrap.active);
           const v = inferVendor(gpuWrap.active);
-          if (activeKind === 'integrated' || (!activeKind && v !== 'nvidia' && gpuWrap.mode === 'Integrated')) {
+          // Match gpuSlots(): a standalone non-NVIDIA GPU sits in GPU 0 unless in hybrid mode.
+          if (activeKind === 'integrated' || (!hasDgpu && v !== 'nvidia' && !isHybridMode)) {
             entry = gpuWrap.active;
           }
         }
-      } else if (gpuWrap.dgpu && typeof gpuWrap.dgpu === 'object') {
+      } else if (hasDgpu) {
         entry = gpuWrap.dgpu;
       } else if (gpuWrap.active && typeof gpuWrap.active === 'object') {
         const activeKind = explicitKind(gpuWrap.active);
         const v = inferVendor(gpuWrap.active);
-        if (activeKind === 'dedicated' || (!activeKind && (v === 'nvidia' || gpuWrap.mode === 'Hybrid' || gpuWrap.mode === 'AsusMuxDgpu'))) {
+        const placedOnZero = !hasIgpu && !hasDgpu && v !== 'nvidia' && !isHybridMode;
+        if (!placedOnZero && (activeKind === 'dedicated' || (!activeKind && (v === 'nvidia' || hasIgpu || isHybridMode)))) {
           entry = gpuWrap.active;
         }
       }

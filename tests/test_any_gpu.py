@@ -319,11 +319,8 @@ class AmdOnlyTests(AnyGpuTestCase):
         real_read_text = Path.read_text
 
         def guarded_read(self_path, *args, **kwargs):
-            try:
-                if self_path.resolve() == blocked.resolve():
-                    raise PermissionError("permission denied")
-            except OSError:
-                pass
+            if self_path.name == "gpu_busy_percent" and self_path.resolve() == blocked.resolve():
+                raise PermissionError("permission denied")
             return real_read_text(self_path, *args, **kwargs)
 
         with mock.patch.object(Path, "read_text", guarded_read):
