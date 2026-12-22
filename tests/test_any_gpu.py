@@ -518,6 +518,11 @@ class SleepAndNameTests(AnyGpuTestCase):
         out = self.make_reader(chips={"amdgpu": [hw]}).read()
         self.assertEqual((out["igpu"]["vendor"], out["active"]["vendor"]), ("intel", "amd"))
 
+    def test_a_machine_with_an_nvidia_card_gets_no_dgpu_key(self):
+        self.make_pci("0000:01:00.0", "0x10de", driver="nvidia", runtime="suspended")
+        self.make_pci("0000:03:00.0", "0x8086", driver="xe", runtime="suspended")
+        self.assertNotIn("dgpu", self.make_reader().read())
+
     def test_amd_name_is_looked_up_once_and_kept_while_asleep(self):
         pci, hw = self.make_amd_hwmon("0000:03:00.0", "hwmon3", busy=1)
         lookup = mock.Mock(return_value="Radeon RX 7600")
