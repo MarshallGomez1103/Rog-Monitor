@@ -93,6 +93,7 @@
         mem_mb: numOrNull(p.mem_mb),
         user: strOrNull(p.user),
         ppid: Number.isInteger(p.ppid) ? p.ppid : null,
+        uid: Number.isInteger(p.uid) ? p.uid : null, // groupByTree nests only within one owner
         starttime: numOrNull(p.starttime),
       });
     }
@@ -238,14 +239,18 @@
         item.el.remove();
         rowEls.delete(pid);
       }
+      if (hadFocus) stopPid = Number(active.getAttribute('data-pid'));
       if (!shown.has(stopPid)) {
-        stopPid = selected && shown.has(selected.pid) ? selected.pid : (list.length ? list[0].row.pid : null);
+        // the focused row left: its neighbour takes both the focus and the Tab stop
+        if (hadFocus && list.length) stopPid = list[Math.min(focusIndex, list.length - 1)].row.pid;
+        else stopPid = selected && shown.has(selected.pid) ? selected.pid : (list.length ? list[0].row.pid : null);
       }
 
       list.forEach(({ row, level }, index) => {
         const { el, cells } = rowEls.get(row.pid) || makeRow(row.pid);
         for (const [col] of COLUMNS) setText(cells[col], cellText[col](row));
         setAttr(cells.name, 'title', row.name);
+        setAttr(cells.user, 'title', row.user);
         cells.name.style.paddingLeft = `${Math.min(level - 1, MAX_INDENT) * 16}px`;
         const chosen = Boolean(selected) && selected.pid === row.pid;
         setAttr(el, 'class', chosen ? 'v25-it on' : 'v25-it');
@@ -362,7 +367,7 @@
       const ended = Boolean(result && result.ok);
       if (ended) {
         model = { ...model, rows: model.rows.filter((r) => r.pid !== pid) };
-        selected = null;
+        if (selected && selected.pid === pid) selected = null; // another row may be chosen by now
         askedAt = -Infinity;
       }
       const active = doc.activeElement;
