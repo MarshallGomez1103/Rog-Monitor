@@ -115,8 +115,13 @@ test('band names: unknown or missing is the original peak mode', () => {
 
 test('one minute of audio costs well under a second of CPU', () => {
   const sig = track({ seconds: 60, bpm: 120, pad: 0.2 });
-  const t0 = process.hrtime.bigint();
-  run(sig, 'auto');
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  // processor time of the best of three runs: a busy machine must not fail this
+  const costs = [1, 2, 3].map(() => {
+    const start = process.cpuUsage();
+    run(sig, 'auto');
+    const { user, system } = process.cpuUsage(start);
+    return (user + system) / 1000;
+  });
+  const ms = Math.min(...costs);
   assert.ok(ms < 1500, `${ms} ms`);
 });
