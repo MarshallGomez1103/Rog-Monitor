@@ -1132,11 +1132,14 @@
       ctrls.pct.update(buffers.pct.slice(HIST_CAPACITY));
     }
 
+    // Number('') is 0: an emptied field must keep its value, not become 0 %.
+    const parsePoint = (raw) => (String(raw).trim() === '' ? NaN : Math.round(Number(raw)));
+
     function onTempChange(ptIdx, rawVal) {
       if (redrawing) return;
       const prev = ptIdx > 0 ? curveDraft[ptIdx - 1].temp + 1 : CURVE_TEMP_MIN;
       const next = ptIdx < curveDraft.length - 1 ? curveDraft[ptIdx + 1].temp - 1 : CURVE_TEMP_MAX;
-      const parsed = Math.round(Number(rawVal));
+      const parsed = parsePoint(rawVal);
       const temp = Number.isFinite(parsed) ? clamp(parsed, prev, next) : curveDraft[ptIdx].temp;
       curveDraft[ptIdx].temp = temp;
       afterEdit();
@@ -1144,7 +1147,7 @@
 
     function onPctChange(ptIdx, rawVal) {
       if (redrawing) return;
-      const parsed = Math.round(Number(rawVal));
+      const parsed = parsePoint(rawVal);
       const pct = Number.isFinite(parsed) ? clamp(parsed, 0, 100) : curveDraft[ptIdx].pct;
       // The same speed keeps its exact PWM value, which a trip through percent would lose.
       if (pct !== curveDraft[ptIdx].pct) {
@@ -1212,6 +1215,7 @@
       const name = profile;
       const key = fanKey;
       const seq = readSeq;
+      const writes = savedWrites;
       const firstRead = !base && loading;
       const finish = (text, result) => {
         applying = false;
@@ -1244,6 +1248,8 @@
             adopt(fresh);
             return finish(tr(translateFn, 'fans.curve_changed', null, doc), { ok: false, err: 'changed elsewhere' });
           }
+          // Another fan page wrote during the read: writing now would undo its curve.
+          if (writes !== savedWrites) return fail('busy');
           base = fresh;
           const curve = draftCurve();
           const curves = Object.assign({}, fresh.curves, { [key]: curve });

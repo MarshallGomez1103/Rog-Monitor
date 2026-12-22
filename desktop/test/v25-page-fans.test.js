@@ -993,7 +993,7 @@ test('a live tick keeps the curve fields, and a field removed by a redraw is not
 
 const STORED_PWMS = { performance: [37, 53, 83, 113, 153, 193, 233, 252], balanced: [22, 43, 63, 93, 133, 173, 213, 242] };
 
-async function storedPage() {
+function storedRog() {
   const rog = {
     store: Object.fromEntries(Object.entries(STORED_PWMS).map(([name, pwms]) => [name, { cpu: { temps: [30, 40, 50, 60, 70, 80, 90, 100], pwms: pwms.slice() } }])),
     writes: [],
@@ -1013,8 +1013,12 @@ async function storedPage() {
       await flushMicrotasks();
     },
   };
+  return rog;
+}
+
+async function storedPage({ index = 0, rog = storedRog() } = {}) {
   const { doc, container } = createFakeDom('page-fan1', 'en');
-  const page = PageFans.createFanPage({ index: 0, container, document: doc, rog, storage: null });
+  const page = PageFans.createFanPage({ index, container, document: doc, rog, storage: null });
   const tick = async (profile) => { page.update(sampleSnapshot({ ppd_profile: profile })); await flushMicrotasks(); };
   const el = (sel) => container.querySelector(sel);
   const type = (field, value) => { const input = el(`[data-v25-fan-${field}]`); input.value = String(value); input.dispatch('change', input); };
@@ -1088,4 +1092,47 @@ test('an edit made while the write is pending stays applicable', async () => {
   assert.equal(apply().disabled, false);
   assert.equal(page.getState().curveDraft[2].pct, 45);
   page.destroy();
+});
+
+test('an emptied curve field keeps its value and is not an edit', async () => {
+  const { page, type, apply } = await storedPage();
+  const before = page.getState().curveDraft;
+  for (const field of ['pct="3"', 'temp="3"']) {
+    for (const raw of ['', ' ']) {
+      type(field, raw);
+      assert.deepEqual(page.getState().curveDraft, before, `${field} "${raw}"`);
+      assert.equal(apply().disabled, true);
+    }
+  }
+  type('pct="0"', 0);
+  assert.equal(page.getState().curveDraft[0].pct, 0, 'a typed 0 still counts');
+  assert.equal(apply().disabled, false);
+  page.destroy();
+});
+
+test('two fan pages applied during the same read do not undo each other', async () => {
+  const rog = storedRog();
+  rog.store.performance.gpu = structuredClone(rog.store.performance.cpu);
+  const cpu = await storedPage({ rog });
+  const gpu = await storedPage({ index: 1, rog });
+  cpu.type('pct="1"', 44);
+  gpu.type('pct="2"', 45);
+  rog.held = [];
+  await cpu.press();
+  await gpu.press();
+  await rog.release('performance'); // both reads answer with the store before either write
+  await rog.release('write');
+
+  assert.equal(rog.writes.length, 1);
+  assert.match(gpu.status(), /Could not apply curve/);
+  assert.equal(gpu.page.getState().curveDraft[2].pct, 45, 'the refused edit stays');
+  assert.equal(gpu.apply().disabled, false);
+
+  rog.held = null;
+  await gpu.press();
+  assert.equal(rog.writes.length, 2);
+  assert.equal(rog.store.performance.cpu.pwms[1], 112);
+  assert.equal(rog.store.performance.gpu.pwms[2], 115);
+  cpu.page.destroy();
+  gpu.page.destroy();
 });
