@@ -176,7 +176,7 @@
     let errorKey = null;
     const history = graphApi.createRingBuffer(HIST_CAPACITY);
 
-    // every text is written by render(), so the markup holds no strings
+    // render() writes every text; the button also starts named
     container.innerHTML = '<header class="v25-page-head">'
       + '<h1 class="v25-page-title" data-v25-battery="title"></h1>'
       + '</header>'
@@ -190,7 +190,7 @@
       + '<label class="v25-lb" for="v25-battery-limit" data-v25-battery="lbl-limit-input"></label>'
       + '<input id="v25-battery-limit" type="number" class="v25-fan-in" data-v25-battery="limit-input"'
       + ` min="${LIMIT_MIN}" max="${LIMIT_MAX}" step="1" aria-describedby="v25-battery-limit-hint">`
-      + '<button type="button" class="v25-btn" data-v25-battery="limit-apply"></button>'
+      + `<button type="button" class="v25-btn" data-v25-battery="limit-apply">${t('batpage.apply')}</button>`
       + '</div>'
       + '<div class="v25-lb" id="v25-battery-limit-hint" data-v25-battery="limit-hint" hidden></div>'
       + '<div class="v25-lb" role="alert" data-v25-battery="limit-error"></div>'
