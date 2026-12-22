@@ -550,14 +550,21 @@
         return { title: defaultTitle, subtitle: sub, value: fmtPct(bat.capacity) };
       }
       case 'energy': {
-        const prof = snap.asus_profile || snap.ppd_profile || '';
-        const cpuW = typeof snap.cpu_watts === 'number' ? snap.cpu_watts : 0;
+        // the system's power profile wins over the firmware one, as on the profile buttons
+        const prof = String(snap.ppd_profile || snap.asus_profile || '');
+        const known = {
+          'power-saver': ['profile.power_saver', { en: 'Saver', es: 'Ahorro' }],
+          quiet: ['profile.power_saver', { en: 'Saver', es: 'Ahorro' }],
+          balanced: ['profile.balanced', { en: 'Balanced', es: 'Balanceado' }],
+          performance: ['profile.performance', { en: 'Performance', es: 'Rendimiento' }],
+        }[prof.toLowerCase()];
+        // without CPU watts there is no total: the GPU alone would pass for one
+        const cpuW = snap.rapl_available === false ? null : snap.cpu_watts;
         const gpuW = gpus[0] && typeof gpus[0].power === 'number' ? gpus[0].power : 0;
-        const hasW = typeof snap.cpu_watts === 'number' || (gpus[0] && typeof gpus[0].power === 'number');
         return {
           title: defaultTitle,
-          subtitle: prof || defaultSub,
-          value: hasW ? `${Math.round(cpuW + gpuW)} W` : '',
+          subtitle: known ? tr(translateFn, known[0], known[1], doc) : prof || defaultSub,
+          value: typeof cpuW === 'number' ? `${Math.round(cpuW + gpuW)} W` : '',
         };
       }
       case 'procs': {
@@ -769,7 +776,8 @@
     const win = opts.window || (typeof window !== 'undefined' ? window : null);
     const storage = opts.storage !== undefined ? opts.storage : (win && win.localStorage) || null;
     const translateFn = opts.t || (win && (win.t || (win.RogI18n && win.RogI18n.t))) || null;
-    const defaultV25Pages = ['sum', 'cpu', 'mem', 'g0', 'g1', 'd0', 'd1', 'wifi', 'eth', 'ts', 'wg', 'cred'];
+    const defaultV25Pages = ['sum', 'cpu', 'mem', 'g0', 'g1', 'd0', 'd1', 'wifi', 'eth', 'ts', 'wg', 'cred',
+      'thermal', 'bat', 'energy', 'procs', 'svc', 'info'];
     const v25PageSet = new Set(Array.isArray(opts.v25Pages) && opts.v25Pages.length ? opts.v25Pages : defaultV25Pages);
     const isDynamicV25Id = (id) => /^d\d+$/.test(id)
       || /^fan[1-9]\d*$/.test(id)

@@ -1964,6 +1964,31 @@ function renderHeader(stats) {
   headerView(stats, { now: Date.now(), lastRxAt: lastStatsAt, resumedAt: lastResumeAt, backendDown, backendReconnecting, hidden: document.hidden });
 }
 
+/* Thermal, Battery, Power, Processes, Startup & Services and System Info. */
+const V25_LIVE_PAGES = {
+  thermal: 'Thermal', bat: 'Battery', energy: 'Energy', procs: 'Procs', svc: 'Services', info: 'Info',
+};
+const v25LivePages = new Map();
+let v25PageSnap; // undefined before the first snapshot, null once the readings are lost
+let v25SeenStats = null; // the last tick: a repaint passes the same object and must add no graph sample
+
+// Thermal, Battery and Power keep a session graph, so they are fed while hidden too; the other three, which make calls, only on screen.
+function feedV25Pages(snapshot, push) {
+  v25PageSnap = snapshot;
+  for (const [id, page] of v25LivePages) {
+    if (['thermal', 'bat', 'energy'].includes(id) || !$(`page-${id}`).hidden) page.update(snapshot, { push });
+  }
+}
+
+// Called once the page is on screen, so its first read starts with the visit.
+function showV25Page(id) {
+  const page = v25LivePages.get(id);
+  if (!page) return;
+  if (v25PageSnap !== undefined) page.update(v25PageSnap, { push: false });
+  // no snapshot yet: these three still start their reads; a graph page would call it lost data
+  else if (id === 'procs' || id === 'svc' || id === 'info') page.update();
+}
+
 function staleTick() {
   const age = Date.now() - lastStatsAt;
   const stale = !document.hidden && age > (window.RogWidgetStates?.STALE_MS ?? 6000);
@@ -1973,6 +1998,7 @@ function staleTick() {
     const label = $('thermal-label');
     label.className = 'lamp-label';
     label.textContent = t('thermal.stale', { v: Math.round(age / 1000) });
+    if (lastStats && v25PageSnap) feedV25Pages(null, false);
   }
   renderHeader(lastStats);
 }
@@ -2118,6 +2144,10 @@ function update(stats) {
     updateV25Thumbnails(stats);
     syncV25DynamicPages(stats);
   }
+  const freshStats = stats !== v25SeenStats;
+  v25SeenStats = stats;
+  // a repaint of old readings does not bring lost ones back
+  feedV25Pages(freshStats ? stats : v25PageSnap, freshStats);
   if (typeof v25Summary !== 'undefined' && v25Summary) {
     v25Summary.update(stats);
   }
@@ -4297,8 +4327,7 @@ function updateV25Thumbnails(stats) {
     cpu: 'cpu-block', mem: 'mem-block', g0: 'gpu-block', g1: 'gpu-block',
     d0: 'disks-block', d1: 'disks-block', wifi: 'net-block', eth: 'net-block',
     ts: 'net-block', wg: 'net-block', fan1: 'fans-block', fan2: 'fans-block',
-    fan3: 'fans-block', thermal: 'cpu-block', bat: 'battery-block',
-    procs: 'procs-block', svc: 'svc-block',
+    fan3: 'fans-block',
     light: 'aura-block', bench: 'bench-block', ev: 'events-block',
   };
   v25Shell = window.RogV25Shell.createShell({
@@ -4327,8 +4356,11 @@ function updateV25Thumbnails(stats) {
       if (targetId && $(targetId)) $(targetId).click();
     },
     onNavigate(pageId, meta) {
-      if (meta.isV25Page) return;
-      const modalTrigger = { energy: 'power-btn', info: 'sysinfo-btn', srv: 'servers-btn', map: 'disk-usage-btn' }[pageId];
+      if (meta.isV25Page) {
+        showV25Page(pageId);
+        return;
+      }
+      const modalTrigger = { srv: 'servers-btn', map: 'disk-usage-btn' }[pageId];
       if (modalTrigger && $(modalTrigger)) { $(modalTrigger).click(); return; }
       const blockId = LEGACY_BLOCK_MAP[pageId];
       const target = blockId ? $(blockId) : null;
@@ -4398,6 +4430,15 @@ function updateV25Thumbnails(stats) {
     });
   }
   syncV25DynamicPages(null);
+  for (const [id, name] of Object.entries(V25_LIVE_PAGES)) {
+    const host = v25Shell.ensurePageHost(id);
+    const api = window[`RogV25Page${name}`];
+    if (host && api) v25LivePages.set(id, api[`create${name}Page`]({ container: host, t }));
+  }
+  window.addEventListener('pagehide', () => {
+    for (const page of v25LivePages.values()) page.destroy();
+    v25LivePages.clear();
+  });
 
   const sumHost = $('page-sum');
   if (sumHost && window.RogV25Summary) {
@@ -4427,6 +4468,7 @@ function updateV25Thumbnails(stats) {
           for (const p of v25DiskPages.values()) p.update(s);
           for (const p of v25NetPages.values()) p.update(s);
           for (const p of v25FanPages.values()) p.update(s, fanCfg);
+          feedV25Pages(s, true);
         }
       }
     }
@@ -4449,6 +4491,7 @@ function updateV25Thumbnails(stats) {
       for (const p of v25DiskPages.values()) p.refreshLabels();
       for (const p of v25NetPages.values()) p.refreshLabels();
       for (const p of v25FanPages.values()) p.refreshLabels();
+      for (const p of v25LivePages.values()) p.refreshLabels();
       if (v25Credits) v25Credits.refresh(t);
     });
   }
@@ -4462,6 +4505,7 @@ function updateV25Thumbnails(stats) {
     for (const p of v25DiskPages.values()) p.refreshLabels();
     for (const p of v25NetPages.values()) p.refreshLabels();
     for (const p of v25FanPages.values()) p.refreshLabels();
+    for (const p of v25LivePages.values()) p.refreshLabels();
     if (v25Credits) v25Credits.refresh(t);
   });
 }());

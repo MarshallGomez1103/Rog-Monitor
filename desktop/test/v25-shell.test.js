@@ -509,14 +509,14 @@ test('createShell() navigate() updates ARIA current, roving tabindex, live regio
   assert.equal(sumItem.classList.contains('on'), false);
   assert.equal(sumItem.getAttribute('tabindex'), '-1');
 
-  assert.equal(shell.navigate('procs'), 'procs');
-  assert.equal(shell.activePage, 'procs');
+  assert.equal(shell.navigate('light'), 'light');
+  assert.equal(shell.activePage, 'light');
   assert.equal(sumPage.hidden, true);
   assert.equal(cpuPage.hidden, true);
   assert.equal(credPage.hidden, true);
   assert.equal(legacyHost.hidden, false);
-  assert.equal(legacyHost.getAttribute('data-v25-page'), 'procs');
-  assert.equal(win.location.search, '?page=procs');
+  assert.equal(legacyHost.getAttribute('data-v25-page'), 'light');
+  assert.equal(win.location.search, '?page=light');
 
   assert.equal(shell.navigate('cred'), 'cred');
   assert.equal(credPage.hidden, false);
