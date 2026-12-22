@@ -2354,7 +2354,7 @@ document.querySelectorAll('#profile-seg button').forEach((btn) => {
     const real = normalizeProfile(res.profile) || '';
     holdProfile(real, PROFILE_REPLY_MS);
     if (!real) toast(t('profile.unconfirmed', { p: label }), 'err');
-    else if (real === profile) toast(t('profile.not_steady', { p: label }), 'err');
+    else if (real === profile) toast(t('profile.not_sure', { p: label }), 'err');
     else toast(t('profile.not_switched', { p: label, a: t(PROFILE_KEY[real] || real) }), 'err');
   });
 });

@@ -301,16 +301,16 @@ for (const [code, real] of [
   });
 }
 
-test('a switch that ended on the requested profile without holding is not called a failure, in every language', async () => {
+test('an unconfirmed switch that ended on the requested profile is not called a failure, in every language', async () => {
   for (const lang of LANGS) {
     const app = await openApp(lang);
     app.press('performance');
-    await app.answer(0, failure('performance', 'performance'));
+    await app.answer(0, failure('performance', 'performance', 'profile_set_failed'));
     app.shows('performance');
     assert.equal(app.messages.length, 1);
     const [message] = app.messages;
-    assertPlainMessage(message, 'profile_not_held');
-    assert.equal(message, app.t('profile.not_steady').replace('{p}', app.t(LABEL_KEY.performance)), lang);
+    assertPlainMessage(message, 'profile_set_failed');
+    assert.equal(message, app.t('profile.not_sure').replace('{p}', app.t(LABEL_KEY.performance)), lang);
     assert.equal(message.split(app.t(LABEL_KEY.performance)).length, 2, `${lang}: the profile is named once: "${message}"`);
   }
 });
