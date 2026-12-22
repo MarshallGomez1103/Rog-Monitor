@@ -34,7 +34,7 @@ _OPENED: list[str] | None = None
 
 SAFE_WHILE_ASLEEP = {
     "vendor", "device", "class", "revision", "subsystem_vendor", "subsystem_device", "uevent",
-    "boot_vga", "runtime_status", "name", "product_name", "mem_info_vram_total",
+    "boot_vga", "runtime_status", "name", "mem_info_vram_total",
 }
 READINGS = ("util", "temp", "power", "clock_mhz", "vram_used")
 

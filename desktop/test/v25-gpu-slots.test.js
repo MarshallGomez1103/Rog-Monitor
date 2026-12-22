@@ -7,8 +7,9 @@
 // - `dgpu` exists only while an AMD or Intel card that is not integrated is asleep:
 //   { vendor, state: 'suspended' }, with no readings. Such a card still exists and is a
 //   dedicated one, even without a `kind`.
-// - With `active`, `igpu` and `dgpu` all empty, `reason_code` 'no_nvidia' means no graphics
-//   chip at all; any other reason means an NVIDIA card without readings.
+// - With `active`, `igpu` and `dgpu` all empty there is nothing to list when `reason_code`
+//   is 'no_nvidia' (no graphics chip) or 'gpu_disabled' (graphics reading switched off).
+//   Any other reason means an NVIDIA card without readings.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -29,7 +30,7 @@ const ARC = { vendor: 'intel', kind: 'dedicated', name: 'Intel Arc A750', util: 
 const SLEEPING_AMD = { vendor: 'amd', state: 'suspended' };
 const SLEEPING_ARC = { vendor: 'intel', state: 'suspended' };
 
-const STATE_OF = { no_nvidia: 'unavailable', runtime_unknown: 'unavailable', dgpu_asleep: 'asleep' };
+const STATE_OF = { no_nvidia: 'unavailable', runtime_unknown: 'unavailable', dgpu_asleep: 'asleep', gpu_disabled: 'disabled' };
 
 function snap({ igpu = null, active = null, dgpu, reason = null, mode = null, supported = [] }) {
   return {
@@ -60,7 +61,9 @@ const TOPOLOGIES = {
   'Intel + Arc awake': snap({ igpu: UHD, active: ARC, reason: 'no_nvidia' }),
   'Intel + Arc asleep': snap({ igpu: UHD, dgpu: SLEEPING_ARC, reason: 'no_nvidia' }),
   'AMD + Arc awake': snap({ igpu: APU, active: ARC, reason: 'no_nvidia' }),
+  'Intel + AMD awake': snap({ igpu: UHD, active: LONE_AMD, reason: 'no_nvidia' }),
   'no graphics chip': snap({ reason: 'no_nvidia' }),
+  'graphics reading disabled': snap({ reason: 'gpu_disabled' }),
 };
 
 const isGpu = (id) => id === 'g0' || id === 'g1';
@@ -72,7 +75,6 @@ function rows(snapshot) {
   return items.map((i) => [i.id, i.subtitle, i.value]);
 }
 
-const ids = (snapshot) => rows(snapshot).map((r) => r[0]);
 const page = (snapshot, index) => PageGpu.extractGpuModel(snapshot, index);
 const hasChip = (model) => model.sleeping || model.vendor !== null;
 const summary = (snapshot) => Summary.extractSummaryModel(snapshot).gpu;
@@ -102,6 +104,10 @@ test('a computer with no graphics chip has no graphics entry', () => {
   assert.deepEqual(rows(none), []);
   const thumbs = Shell.extractThumbValues(none);
   assert.deepEqual([thumbs.g0, thumbs.g1], [null, null]);
+});
+
+test('switched-off graphics reading lists no graphics entry', () => {
+  assert.deepEqual(rows(TOPOLOGIES['graphics reading disabled']), []);
 });
 
 test('AMD alone or Arc alone is one entry on GPU 0', () => {
@@ -141,6 +147,7 @@ test('two chips are two entries, integrated first', () => {
     ['Intel + Arc awake', UHD.name, ARC.name],
     ['AMD + Arc awake', APU.name, ARC.name],
     ['AMD integrated + NVIDIA awake', APU.name, RTX.name],
+    ['Intel + AMD awake', UHD.name, LONE_AMD.name],
   ]) {
     assert.deepEqual(rows(TOPOLOGIES[name]).map((r) => r.slice(0, 2)), [['g0', first], ['g1', second]], name);
   }
@@ -188,11 +195,11 @@ test('Summary shows the integrated chip when it is the only one', () => {
 test('Summary names the dedicated or only card, and never lends it another chip numbers', () => {
   for (const [name, expected] of [
     ['AMD alone awake', LONE_AMD.name], ['Arc alone awake', ARC.name], ['AMD + AMD awake', RX.name],
-    ['Intel + Arc awake', ARC.name], ['AMD + Arc awake', ARC.name], ['NVIDIA alone awake', RTX.name],
+    ['Intel + Arc awake', ARC.name], ['AMD + Arc awake', ARC.name], ['Intel + AMD awake', LONE_AMD.name], ['NVIDIA alone awake', RTX.name],
   ]) {
     assert.equal(summary(TOPOLOGIES[name]).name, expected, name);
   }
-  for (const name of Object.keys(TOPOLOGIES).filter((n) => /asleep|unreadable|no graphics/.test(n))) {
+  for (const name of Object.keys(TOPOLOGIES).filter((n) => /asleep|unreadable|no graphics|disabled/.test(n))) {
     const gpu = summary(TOPOLOGIES[name]);
     assert.deepEqual([gpu.name, gpu.usage, gpu.temp, gpu.power], [null, null, null, null], name);
   }
