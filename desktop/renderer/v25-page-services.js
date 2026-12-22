@@ -210,11 +210,13 @@
 
     // every text is written with textContent by render(), so the markup holds no strings
     container.innerHTML = '<header class="v25-page-head"><h1 class="v25-page-title" data-v25-svc="title"></h1>'
-      + '<button type="button" class="v25-btn" data-v25-svc="refresh" style="height:36px"></button></header>'
+      + '<button type="button" class="v25-btn" data-v25-svc="refresh" data-i18n="svcpage.refresh" style="height:36px"></button></header>'
       + '<section class="v25-card">'
       + '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">'
       + '<div class="v25-segs" role="group" data-v25-svc="views">'
-      + GROUPS.map((g) => `<button type="button" class="v25-seg" data-v25-svc-view="${g}" data-v25-svc-label="${g}"></button>`).join('')
+      + GROUPS.map((g) => (
+        `<button type="button" class="v25-seg" data-v25-svc-view="${g}" data-v25-svc-label="${g}" data-i18n="svcpage.${g}"></button>`
+      )).join('')
       + '</div>'
       + '<input type="search" class="v25-btn" data-v25-svc="filter" autocomplete="off" spellcheck="false"'
       + ' style="flex:1;min-width:220px;height:36px;cursor:text;font-weight:400">'
@@ -222,7 +224,7 @@
       + '<div data-v25-svc="alert" hidden>'
       + '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">'
       + '<span role="alert" data-v25-svc="error"></span>'
-      + '<button type="button" class="v25-btn" data-v25-svc="retry" style="height:36px"></button>'
+      + '<button type="button" class="v25-btn" data-v25-svc="retry" data-i18n="svcpage.retry" style="height:36px"></button>'
       + '</div></div>'
       + '<div class="v25-lb" role="status" data-v25-svc="partial" hidden></div>'
       + '<div class="v25-lb" role="status" data-v25-svc="status" hidden></div>'
@@ -294,7 +296,7 @@
       if (!failed && doc.activeElement === refs.retry) refs.refresh.focus();
       refs.alert.hidden = !failed;
       setText(refs.error, failed ? t(model ? 'svcpage.stale' : 'svcpage.error') : '');
-      setText(refs.retry, failed ? t('svcpage.retry') : '');
+      setText(refs.retry, t('svcpage.retry'));
 
       const missing = model ? GROUPS.filter((g) => model.partial.includes(g)) : [];
       refs.partial.hidden = !missing.length;
