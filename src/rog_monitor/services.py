@@ -26,8 +26,16 @@ from . import flatpak_host
 TIMEOUT_S = 5
 MAX_ENTRY_CHARS = 65536
 SCOPES = (("system", ()), ("user", ("--user",)))
-# An absolute or "~/" path inside a sentence; "TCP/IP" and URLs are not one.
-_PATH = re.compile(r"""(?<![\w/.~-])(?:file://)?~?/(?=[^\s/'"(),;=:])[^\s'"(),;=:]*""")
+# Free text does not say where a path with spaces ends, so a path runs to the last "/" before the
+# next path, option or URL: a few words can be lost, a folder name is not shown.
+_PATH = re.compile(r"""
+    (?P<url>\b(?!file:)[a-z][a-z0-9+.-]{0,30}://[^\s/'"(),;=]+(?:(?!(?:/var)?/home/|~/)[^\s'"(),;=:])*)
+  | (?: (?P<option>(?<![\w/.~-])-[\w-]+)/+            # -I/usr/include
+      | (?<![\w/.~])(?:file://[^\s/]*|[~$][\w.-]*)?/+  # "TCP/IP" does not start a path
+      | (?:/var)?/home/+ | ~/+                         # a home folder does, anywhere
+    ) (?=[^\s/'"(),;=:])
+    (?:(?:(?![\s(,;=:]['"]?[/~]|\s-\S|\s[a-z][a-z0-9+.-]{0,30}://).)*/)?
+    [^\s/'"),;=:]*""", re.VERBOSE | re.IGNORECASE)
 
 
 def _scrubber():
@@ -42,7 +50,7 @@ def _scrubber():
         text = str(text or "")
         for pattern in patterns:
             text = pattern.sub("~", text)
-        return _PATH.sub(lambda m: m.group().rstrip("/").rsplit("/", 1)[-1], text)
+        return _PATH.sub(lambda m: m["url"] or (m["option"] or "") + m.group().rstrip("/").rsplit("/", 1)[-1], text)
 
     return clean
 
