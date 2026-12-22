@@ -457,6 +457,7 @@
         };
         return {
           schema: 1,
+          version: '25.0.0',
           ts: 1760000000 + step,
           cpu: {
             model: 'Intel Core i7-13650HX',
