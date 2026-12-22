@@ -523,6 +523,30 @@ class SleepAndNameTests(AnyGpuTestCase):
         self.make_pci("0000:03:00.0", "0x8086", driver="xe", runtime="suspended")
         self.assertNotIn("dgpu", self.make_reader().read())
 
+    def test_arc_next_to_nvidia_with_no_other_chip_takes_the_first_slot(self):
+        nvidia = self.make_pci("0000:01:00.0", "0x10de", driver="nvidia", runtime="active")
+        arc = self.make_pci("0000:03:00.0", "0x8086", driver="xe", runtime="active")
+        with mock.patch.object(gpu_clocks, "read_telemetry", lambda: {"name": "RTX 4060"}):
+            reader = self.make_reader()
+            out = reader.read()
+            self.assertEqual((out["igpu"]["vendor"], out["igpu"]["kind"]), ("intel", "dedicated"))
+            self.assertEqual(out["active"]["vendor"], "nvidia")
+            (nvidia / "power/runtime_status").write_text("suspended\n")
+            out = reader.read()
+            self.assertEqual(out["igpu"]["vendor"], "intel")
+            self.assertIsNone(out["active"])
+            (nvidia / "power/runtime_status").write_text("active\n")
+            (arc / "power/runtime_status").write_text("suspended\n")
+            out = reader.read()
+        self.assertEqual((out["igpu"]["vendor"], out["igpu"]["state"]), ("intel", "suspended"))
+        self.assertEqual(out["active"]["vendor"], "nvidia")
+
+    def test_arc_next_to_nvidia_leaves_the_first_slot_to_an_amd_integrated_chip(self):
+        self.make_pci("0000:01:00.0", "0x10de", driver="nvidia", runtime="suspended")
+        self.make_pci("0000:03:00.0", "0x8086", driver="xe", runtime="active")
+        _, hw = self.make_amd_hwmon("0000:65:00.0", "hwmon3", busy=5)
+        self.assertEqual(self.make_reader(chips={"amdgpu": [hw]}).read()["igpu"]["vendor"], "amd")
+
     def test_a_sleeping_amd_card_does_not_hide_an_awake_arc(self):
         self.make_pci("0000:00:02.0", "0x8086", driver="i915")
         self.make_pci("0000:04:00.0", "0x8086", driver="xe", runtime="active")

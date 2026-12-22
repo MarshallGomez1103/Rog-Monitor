@@ -275,6 +275,8 @@ class GpuReader:
         self._amd_dual = len(amd_chips) >= 2
         self._amd_names: dict[str, str | None] = {}  # one read of the PCI database per card
         self._intel_dgpu = IntelIgpuReader(intel_dgpu, kind="dedicated") if intel_dgpu else None
+        if self._nvidia_pci and not igpu and not amd_chips:  # an Arc next to an NVIDIA card takes the first slot
+            self._igpu, self._intel_dgpu = self._intel_dgpu, None
         self._nvidia_dead_until = 0.0
         # NVML o, sin él, hasta 3 llamadas a nvidia-smi (≤6.5 s): siempre en segundo
         # plano; el tick devuelve la última lista (F3-06).
