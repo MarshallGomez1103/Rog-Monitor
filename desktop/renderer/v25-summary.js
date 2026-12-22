@@ -525,7 +525,7 @@
           },
           sensors: [
             { chip: 'iwlwifi_1', label: 'temp1', temp_c: 47, kind: 'wifi' },
-            { chip: 'spd5118', label: 'temp1', temp_c: 41, kind: 'memory' },
+            { chip: 'acpitz', label: 'temp1', temp_c: 41, kind: 'board' },
           ],
           sys: {
             ram_used_gb: 13.2,
