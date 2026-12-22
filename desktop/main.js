@@ -27,6 +27,7 @@ const mango = require('./mangohud-block');
 const { createDiskScanManager } = require('./disk-usage-runner');
 const { createFleetStream } = require('./fleet-stream');
 const { switchProfile } = require('./profile-switch');
+const closing = require('./close-action');
 
 // En dev: la raíz del repo es el padre de desktop/. Empaquetado (AppImage): el
 // backend Python, scripts y VERSION viajan como extraResources en resourcesPath.
@@ -164,10 +165,7 @@ function writeAppConfig(patch) {
   } catch (_) { /* close behavior must never crash the app */ }
 }
 
-function closeAction() {
-  const action = String(readAppConfig().close_action || 'quit');
-  return ['quit', 'tray', 'ask'].includes(action) ? action : 'quit';
-}
+const closeAction = () => closing.closeAction(readAppConfig().close_action);
 
 let closePromptOpen = false;
 
@@ -1535,18 +1533,12 @@ function createWindow() {
   // quien quiera comportamiento tipo Steam puede elegir "bandeja" en Config.
   win.on('close', async (e) => {
     if (isQuitting) return;
-    const action = closeAction();
-    if (action === 'tray') {
-      e.preventDefault();
-      win.hide();
-      return;
-    }
-    if (action !== 'ask') {
-      e.preventDefault();
-      realQuit();
-      return;
-    }
     e.preventDefault();
+    const action = closeAction();
+    if (action !== 'ask') {
+      leaveWindow(action);
+      return;
+    }
     if (closePromptOpen) return;
     closePromptOpen = true;
     win.webContents.send('close-request');
@@ -1554,6 +1546,28 @@ function createWindow() {
   // closing the main window tears down the overlay too
   win.on('closed', () => {
     if (overlay && !overlay.isDestroyed()) overlay.close();
+  });
+}
+
+/* What a close does, from the preference or from the answer to the question. */
+function leaveWindow(action) {
+  if (action === 'quit') realQuit();
+  else if (!win || win.isDestroyed()) return;
+  else if (action === 'minimize') win.minimize();
+  else if (action === 'tray') hideToTray();
+}
+
+/* Hides at once. With no tray host on Linux the window comes back minimized, so it never
+   disappears without a way back. Asked on every close: the host can come and go. */
+function hideToTray() {
+  win.hide();
+  if (process.platform !== 'linux') return;
+  runHost('busctl', closing.TRAY_HOST_QUERY, 2000).then((reply) => {
+    // Meanwhile the app may be leaving, or the user may have brought the window back.
+    if (closing.hasTrayHost(reply) || isQuitting || !win || win.isDestroyed() || win.isVisible()) return;
+    win.showInactive();
+    win.minimize();
+    bridge.setMainVisible(false);
   });
 }
 
@@ -1609,10 +1623,8 @@ ipcMain.handle('app-quit', () => { realQuit(); return { ok: true }; });
 
 ipcMain.handle('close-choice', (_e, { choice, remember } = {}) => {
   closePromptOpen = false;
-  if (remember && choice === 'quit') writeAppConfig({ close_action: 'quit' });
-  if (remember && choice === 'tray') writeAppConfig({ close_action: 'tray' });
-  if (choice === 'quit') realQuit();
-  else if (choice === 'tray' && win && !win.isDestroyed()) win.hide();
+  if (remember && ['quit', 'minimize', 'tray'].includes(choice)) writeAppConfig({ close_action: choice });
+  leaveWindow(choice);
   return { ok: true };
 });
 
