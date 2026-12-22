@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('rog', {
   uninstallApp: (opts) => ipcRenderer.invoke('uninstall-app', opts),
   killProcess: (pid) => ipcRenderer.invoke('kill-process', pid),
   listAllProcs: () => ipcRenderer.invoke('list-all-procs'),
+  listServices: () => ipcRenderer.invoke('list-services'),
   setRecording: (on) => ipcRenderer.invoke('set-recording', on),
   exportEvents: (text) => ipcRenderer.invoke('export-events', text),
   getFanConfig: (profile) => ipcRenderer.invoke('get-fan-config', profile),

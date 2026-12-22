@@ -51,6 +51,7 @@ MODULE_LAYERS: dict[str, str] = {
     "procs": "readers_collectors",
     "provenance": "readers_collectors",
     "rgb_devices": "readers_collectors",
+    "services": "readers_collectors",
     "sysinfo": "readers_collectors",
     "winsys": "readers_collectors",
     # Domain workflows and hardware/system controllers (includes frozen fans co-location)

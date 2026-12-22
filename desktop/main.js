@@ -298,6 +298,8 @@ async function runJsonModule(module, args, timeoutMs = 10000) {
 ipcMain.handle('get-gpu-apis', () => runJsonModule('rog_monitor.gpu_info', ['--json', '--apis'], 12000));
 // Read-only driver inventory on demand (DRIVERS modal): never installs anything.
 ipcMain.handle('get-drivers', () => runJsonModule('rog_monitor.drivers', ['--json'], 20000));
+// Services and autostart apps, read only. Up to four commands of 5 s each, so more than 20 s.
+ipcMain.handle('list-services', () => runJsonModule('rog_monitor.services', ['--json'], 25000));
 
 ipcMain.handle('list-all-procs', () =>
   runJsonModule('rog_monitor', ['--procs-all'], 8000));
