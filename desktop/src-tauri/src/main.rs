@@ -72,10 +72,15 @@ fn early_env() -> bool {
 
 fn main() {
     let x11_forced = early_env();
-    let start_minimized = std::env::args().any(|a| a == "--minimized");
+    let start = app::start_mode(&std::env::args().collect::<Vec<_>>());
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| app::show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // A second start by the login entry must not pop the window up.
+            if app::start_mode(&args) == app::Start::Window {
+                app::show_main(app);
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler({
             let generated: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![rog_call];
@@ -142,13 +147,15 @@ fn main() {
             let bridge = Bridge::new(ctx.python.clone(), args, ctx.py_env.clone(), sink, has_window, overlay_needed);
             *app::state(&handle).bridge.lock().unwrap() = Some(bridge.clone());
 
-            app::create_main_window(&handle, start_minimized)?;
+            app::create_main_window(&handle, start)?;
             app::create_tray(&handle)?;
             let overlay_on = app::state(&handle).overlay_cfg.lock().unwrap().enabled;
             if overlay_on {
                 app::apply_overlay(&handle);
             }
             bridge.start();
+            // A window that starts hidden may get no window event: pause the backend now that it runs.
+            bridge.update_power();
             bridge.start_watchdog();
             tauri::async_runtime::spawn(commands::aura_startup_with_retry(ctx));
             Ok(())

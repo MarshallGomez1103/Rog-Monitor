@@ -231,6 +231,31 @@ async fn run_benchmark(ctx: &Ctx, kind: &str, seconds: &Value, opts: &Value) -> 
     run_json_module(ctx, "rog_monitor.benchmarks", &args, timeout).await
 }
 
+/// What the renderer asks of the login entry; the older on/off switch sent booleans.
+fn requested_mode(v: &Value) -> Option<&'static str> {
+    match v {
+        Value::Bool(true) => Some("background"),
+        Value::Bool(false) => Some("off"),
+        _ => ["off", "background", "window"].into_iter().find(|m| v.as_str() == Some(*m)),
+    }
+}
+
+/// What an existing autostart entry asks for; `--minimized` is what older entries carry.
+fn entry_mode(text: &str) -> &'static str {
+    let exec = text.lines().find_map(|l| l.strip_prefix("Exec=")).unwrap_or("");
+    // The flags follow the quoted command path, which may hold anything.
+    let args = exec.rsplit('"').next().unwrap_or(exec);
+    if args.split_whitespace().any(|a| a == "--background" || a == "--minimized") {
+        "background"
+    } else {
+        "window"
+    }
+}
+
+fn autostart_reply(mode: &str) -> Value {
+    json!({"ok": true, "enabled": mode != "off", "mode": mode})
+}
+
 fn stamp_date() -> String {
     now_iso()[..10].to_string()
 }
@@ -814,10 +839,16 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
         }
         "app-info" => json!({"appVersion": ctx.version, "coreVersion": ctx.version, "repo": ctx.repo.to_string_lossy(), "shell": "tauri"}),
         // ---- autostart and maintenance ----
-        "get-autostart" => json!({"ok": true, "enabled": ctx.autostart_desktop().exists()}),
+        "get-autostart" => match std::fs::read_to_string(ctx.autostart_desktop()) {
+            Ok(text) => autostart_reply(entry_mode(&text)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => autostart_reply("off"),
+            Err(e) => err(e.to_string()),
+        },
         "set-autostart" => {
+            let Some(mode) = requested_mode(&a0) else { return json!({"ok": false, "code": "invalid_mode"}) };
             let file = ctx.autostart_desktop();
-            if overlay::truthy(&a0) {
+            if mode != "off" {
+                let flag = if mode == "background" { " --background" } else { "" };
                 let exe = std::env::var("APPIMAGE")
                     .ok()
                     .filter(|p| !p.is_empty())
@@ -830,7 +861,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                     "Type=Application".into(),
                     "Name=ROG Monitor".into(),
                     "Comment=Monitor de hardware para portátiles ASUS ROG".into(),
-                    format!("Exec=\"{exe}\" --minimized"),
+                    format!("Exec=\"{exe}\"{flag}"),
                     format!("Icon={icon}"),
                     "Terminal=false".into(),
                     "Categories=System;Monitor;".into(),
@@ -848,7 +879,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                     return err(e.to_string());
                 }
             }
-            json!({"ok": true, "enabled": overlay::truthy(&a0)})
+            autostart_reply(mode)
         }
         "reinstall-app" => {
             let res = run_app(ctx, "bash", &[ctx.repo.join("scripts/install.sh").to_string_lossy().into_owned()], 180000).await;
@@ -1171,6 +1202,21 @@ async fn update_desktop_deps(ctx: &Ctx, before: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn autostart_modes_are_checked_and_read_back() {
+        assert_eq!(requested_mode(&json!(true)), Some("background"));
+        assert_eq!(requested_mode(&json!(false)), Some("off"));
+        for mode in ["off", "background", "window"] {
+            assert_eq!(requested_mode(&json!(mode)), Some(mode));
+        }
+        for bad in [json!("minimized"), json!("OFF"), json!(""), json!(null), json!(1), json!(["window"])] {
+            assert_eq!(requested_mode(&bad), None, "{bad}");
+        }
+        assert_eq!(entry_mode("[Desktop Entry]\nExec=/opt/rog/start.sh --minimized\n"), "background");
+        assert_eq!(entry_mode("Exec=\"/opt/rog monitor/rog-monitor\" --background\n"), "background");
+        assert_eq!(entry_mode("Exec=\"/opt/a --minimized/rog-monitor\"\n"), "window");
+    }
 
     #[test]
     fn fan_requests_are_recognized_like_the_command_reads_them() {

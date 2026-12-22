@@ -97,7 +97,26 @@ pub fn send_to_main<S: serde::Serialize + Clone>(app: &AppHandle, channel: &str,
 
 // ---------- main window ----------
 
-pub fn create_main_window(app: &AppHandle, minimized: bool) -> tauri::Result<WebviewWindow> {
+/// How a launch wants the main window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Start {
+    Window,
+    Minimized,
+    Background,
+}
+
+/// Read from the command line of the login entry; `--minimized` is what older entries carry.
+pub fn start_mode(args: &[String]) -> Start {
+    if args.iter().any(|a| a == "--background") {
+        Start::Background
+    } else if args.iter().any(|a| a == "--minimized") {
+        Start::Minimized
+    } else {
+        Start::Window
+    }
+}
+
+pub fn create_main_window(app: &AppHandle, start: Start) -> tauri::Result<WebviewWindow> {
     let mut b = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
         .title("ROG Monitor")
         .inner_size(1320.0, 860.0)
@@ -108,13 +127,18 @@ pub fn create_main_window(app: &AppHandle, minimized: bool) -> tauri::Result<Web
         b = b.icon(icon.clone())?;
     }
     let win = b.build()?;
-    if minimized {
-        state(app).set_main_visible(false);
-        let _ = win.show();
-        let _ = win.minimize();
-        state(app).update_power();
-    } else {
-        let _ = win.show();
+    match start {
+        // Tray, or minimized when the desktop shows none; never shown first.
+        Start::Background => close_to_tray(app),
+        Start::Minimized => {
+            state(app).set_main_visible(false);
+            let _ = win.show();
+            let _ = win.minimize();
+            state(app).update_power();
+        }
+        Start::Window => {
+            let _ = win.show();
+        }
     }
     Ok(win)
 }
@@ -420,6 +444,14 @@ mod tests {
         assert_eq!(normalize_close_action(Some("TRAY")), "quit");
         assert_eq!(normalize_close_action(Some("")), "quit");
         assert_eq!(normalize_close_action(None), "quit");
+    }
+
+    #[test]
+    fn start_mode_reads_the_login_flags() {
+        assert_eq!(start_mode(&sv(&["rog-monitor"])), Start::Window);
+        assert_eq!(start_mode(&sv(&["rog-monitor", "--background"])), Start::Background);
+        assert_eq!(start_mode(&sv(&["rog-monitor", "--minimized"])), Start::Minimized);
+        assert_eq!(start_mode(&sv(&["rog-monitor", "--background-mode"])), Start::Window);
     }
 
     #[test]
