@@ -10,7 +10,8 @@
 //  - The app is exiting on the window "pagehide" event (beforeunload can be cancelled).
 //  - With ?fixture=v25-demo the pages show the demo snapshots. Their calls are answered by
 //    PRELOAD_STUB_JS in scripts/visual-regression.py, whose IMPLEMENTED_PAGES lists them.
-//    The demo snapshots carry what Thermal and Battery show: sensors, throttled_now and voltage_v.
+//    Nothing on them stays empty: the demo snapshots carry sensors, the throttling fields and the
+//    battery cycles, energy and voltage; the replies carry the guardian ceilings, drivers and displays.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -476,7 +477,7 @@ test('each tick reaches the open page', async () => {
   assert.equal(app.calls.getDrivers + app.calls.listDisplays, 2);
 });
 
-test('Thermal, Battery and Power graphs hold one sample per tick, also from ticks while hidden', async () => {
+test('Thermal and Battery graphs keep one sample per tick while hidden; the Power graph follows open ticks', async () => {
   const app = await bootApp();
   for (let i = 0; i < 6; i += 1) {
     await app.tick({
@@ -495,7 +496,9 @@ test('Thermal, Battery and Power graphs hold one sample per tick, also from tick
     const drawn = line(id);
     await app.open('sum');
     await app.open(id);
-    assert.equal(line(id), drawn, `${id}: a visit adds no sample`);
+    app.win.i18n.set('es');
+    app.win.i18n.set('en');
+    assert.equal(line(id), drawn, `${id}: a visit or a language change adds no sample`);
   }
   // Power is only required to get ticks while it is on screen.
   await app.open('energy');
@@ -524,6 +527,11 @@ test('stale readings leave no old value on the pages, and a new tick recovers', 
   assert.equal(app.text('bat', '[data-v25-battery="notice"]'), app.t('batpage.no_data'), 'a hidden page is told too');
   assert.equal(app.text('bat', '[data-v25-battery="charge"]'), '—');
   assert.equal(app.text('energy', '[data-v25-energy="cpu-watts"]'), '—');
+
+  await app.open('bat');
+  await app.wait(1000);
+  assert.equal(app.text('bat', '[data-v25-battery="notice"]'), app.t('batpage.no_data'), 'opened while stale');
+  assert.equal(app.text('bat', '[data-v25-battery="charge"]'), '—');
 
   await app.tick();
   assert.equal(app.text('thermal', '[data-v25-thermal="notice"]'), '');
@@ -649,14 +657,14 @@ test('with the demo data every page of the six is full, with no error and no emp
     const quiet = (selector) => assert.equal(app.find(id, selector)?.hidden, true, `${id} shows no error`);
     if (id === 'thermal') {
       assert.equal(app.text(id, '[data-v25-thermal="notice"]'), '');
-      filled('[data-v25-thermal="throttle"]');
+      for (const slot of ['throttle', 'throttle-count', 'guard-cpu', 'guard-gpu']) filled(`[data-v25-thermal="${slot}"]`);
       const extra = app.section(id).querySelectorAll('[data-v25-thermal-row]')
         .filter((row) => !['cpu', 'gpu', 'disk'].includes(row.getAttribute('data-v25-thermal-row')));
       assert.ok(extra.some((row) => /\d °C/.test(row.textContent)), 'the demo has other sensors with a reading');
     }
     if (id === 'bat') {
       assert.equal(app.text(id, '[data-v25-battery="notice"]'), '');
-      for (const slot of ['charge', 'health', 'voltage', 'limit']) filled(`[data-v25-battery="${slot}"]`);
+      for (const slot of ['charge', 'health', 'cycles', 'energy-now', 'energy-full', 'energy-design', 'voltage', 'limit']) filled(`[data-v25-battery="${slot}"]`);
     }
     if (id === 'energy') for (const slot of ['cpu-watts', 'gpu-watts', 'profile']) filled(`[data-v25-energy="${slot}"]`);
     if (id === 'procs') {
@@ -671,6 +679,7 @@ test('with the demo data every page of the six is full, with no error and no emp
       for (const button of app.section(id).querySelectorAll('[data-v25-info-retry]')) {
         assert.equal(button.parentNode.hidden, true, 'the demo reads drivers and displays');
       }
+      for (const row of ['distro', 'kernel', 'driver', 'display']) filled(`[data-v25-info-row="${row}"] [data-v25-info-value]`);
     }
   }
 });
