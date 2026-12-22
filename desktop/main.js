@@ -28,6 +28,7 @@ const { createDiskScanManager } = require('./disk-usage-runner');
 const { createFleetStream } = require('./fleet-stream');
 const { switchProfile } = require('./profile-switch');
 const closing = require('./close-action');
+const startup = require('./startup-mode');
 
 // En dev: la raíz del repo es el padre de desktop/. Empaquetado (AppImage): el
 // backend Python, scripts y VERSION viajan como extraResources en resourcesPath.
@@ -137,8 +138,9 @@ const gotSingleInstanceLock = !RELAUNCH_X11 && app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (!win || win.isDestroyed()) return;
+  app.on('second-instance', (_e, argv = []) => {
+    // A second start by the login entry must not pop the window up.
+    if (!win || win.isDestroyed() || startup.hasStartupFlag(argv)) return;
     bridge.setMainVisible(true);
     try {
       if (win.isMinimized()) win.restore();
@@ -1300,16 +1302,26 @@ ipcMain.handle('app-info', () => ({
   repo: REPO,
 }));
 
-/* ---------- autoarranque minimizado (XDG autostart) ----------
-   Sin daemon: solo una entrada .desktop en ~/.config/autostart que lanza la
-   app minimizada al iniciar sesión. El backend queda congelado (SIGSTOP) hasta
-   que abras la ventana, así que no consume CPU en reposo. */
+/* ---------- start with the computer (XDG autostart) ----------
+   No daemon: one .desktop entry in ~/.config/autostart, and it alone says the mode. In the
+   background the backend stays frozen (SIGSTOP) until the window is opened. */
 const AUTOSTART_DESKTOP = path.join(
   os.homedir(), '.config', 'autostart', 'rog-monitor.desktop');
 
+function readStartupMode() {
+  try {
+    return startup.entryMode(fs.readFileSync(AUTOSTART_DESKTOP, 'utf-8'));
+  } catch (e) {
+    if (e.code === 'ENOENT') return 'off';
+    throw e;
+  }
+}
+
 ipcMain.handle('get-autostart', () => {
-  try { return { ok: true, enabled: fs.existsSync(AUTOSTART_DESKTOP) }; }
-  catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+  try {
+    const mode = readStartupMode();
+    return { ok: true, enabled: mode !== 'off', mode };
+  } catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
 });
 
 /* ---------- mantenimiento: reinstalar / desinstalar ---------- */
@@ -1347,30 +1359,21 @@ ipcMain.handle('uninstall-app', async (_e, { purge } = {}) => {
   return { ok: true, systemRemoved: sys.ok, systemErr: sys.ok ? '' : sys.err };
 });
 
-ipcMain.handle('set-autostart', (_e, enabled) => {
+ipcMain.handle('set-autostart', (_e, value) => {
+  const mode = startup.requestedMode(value);
+  if (!mode) return { ok: false, code: 'invalid_mode' };
   try {
-    if (enabled) {
-      const startSh = path.join(__dirname, 'start.sh');
-      const icon = path.join(__dirname, 'assets', 'icon.png');
-      const content = [
-        '[Desktop Entry]',
-        'Type=Application',
-        'Name=ROG Monitor',
-        'Comment=Monitor de hardware para portátiles ASUS ROG',
-        `Exec=${startSh} --minimized`,
-        `Icon=${icon}`,
-        'Terminal=false',
-        'Categories=System;Monitor;',
-        'StartupWMClass=rog-monitor',
-        'X-GNOME-Autostart-enabled=true',
-        '',
-      ].join('\n');
+    if (mode === 'off') {
+      fs.rmSync(AUTOSTART_DESKTOP, { force: true });
+    } else {
+      const content = startup.entryText(mode, {
+        command: process.env.APPIMAGE || path.join(__dirname, 'start.sh'),
+        icon: path.join(__dirname, 'assets', 'icon.png'),
+      });
       fs.mkdirSync(path.dirname(AUTOSTART_DESKTOP), { recursive: true });
       writeAtomic(AUTOSTART_DESKTOP, content);
-    } else {
-      fs.rmSync(AUTOSTART_DESKTOP, { force: true });
     }
-    return { ok: true, enabled: !!enabled };
+    return { ok: true, enabled: mode !== 'off', mode };
   } catch (e) {
     return { ok: false, err: String((e && e.message) || e) };
   }
@@ -1488,10 +1491,9 @@ ipcMain.handle('relaunch-app', () => {
   return { ok: true };
 });
 
-// Arranque minimizado: lo usa la entrada de autostart (start.sh --minimized).
-// Al estar minimizada, los listeners de abajo ponen mainVisible=false y el
-// backend Python queda en SIGSTOP (0% CPU): "iniciar con el sistema" no roba
-// rendimiento hasta que abres la ventana.
+// How the login entry starts the app: --background (tray, or minimized without a tray host) or the
+// older --minimized. Either way the backend stays in SIGSTOP (0 % CPU) until the window is opened.
+const START_BACKGROUND = process.argv.includes('--background');
 const START_MINIMIZED = process.argv.includes('--minimized');
 
 function createWindow() {
@@ -1500,7 +1502,7 @@ function createWindow() {
     height: 860,
     minWidth: 980,
     minHeight: 640,
-    show: !START_MINIMIZED,
+    show: !startup.hasStartupFlag(process.argv),
     backgroundColor: '#0b0d10',
     autoHideMenuBar: true,
     title: 'ROG Monitor',
@@ -1514,7 +1516,11 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => {
-    if (START_MINIMIZED) {
+    if (START_BACKGROUND) {
+      if (win.isVisible()) return; // opened while the page was loading
+      bridge.setMainVisible(false); // never shown: no 'hide' event will say it
+      hideToTray();
+    } else if (START_MINIMIZED) {
       bridge.setMainVisible(false);
       win.showInactive();   // aparece en la barra de tareas…
       win.minimize();        // …pero minimizada, sin robar foco
