@@ -202,19 +202,21 @@ class IntelIgpuReader:
             round(total / 1048576) if total else None,
         )
 
-    def read(self) -> dict | None:
-        if self._kind == "dedicated" and _pci_asleep(self._dev):
-            return None
+    def read(self) -> dict:
+        asleep = _pci_asleep(self._dev)  # reading its own files would wake it
+        if asleep:
+            self._last = None  # no awake share across a sleep
+            if self._kind == "dedicated":
+                ident = {k: self._base[k] for k in ("vendor", "kind", "name", "driver", "pci_slot")}
+                return {**ident, "state": "suspended"}
         freq_path = self._pick_existing(self._freq, self._freq_alt)
-        power = self._hwmon_power_w()
-        if power is None and self._rapl is not None:
-            power = self._rapl.read_watts()
         out = {
             **self._base,
-            "util": self._awake_percent(),
+            "util": None if asleep else self._awake_percent(),
             "util_source": "awake",
-            "clock_mhz": hwmon.read_int(freq_path),
-            "power": power,
+            "clock_mhz": None if asleep else hwmon.read_int(freq_path),
+            # RAPL counts in the CPU package, so it can be read while the chip sleeps.
+            "power": self._rapl.read_watts() if self._rapl else self._hwmon_power_w(),
         }
         if self._kind == "dedicated":
             out["temp"] = self._hwmon_temp()
@@ -235,14 +237,14 @@ def _amd_vram_total(dev: Path) -> int:
     return hwmon.read_int(_amd_pci_dir(dev) / "mem_info_vram_total") or 0
 
 
-def _split_amdgpus(devs: list[Path], has_nvidia: bool) -> tuple[Path | None, Path | None]:
+def _split_amdgpus(devs: list[Path], lone_is_integrated: bool) -> tuple[Path | None, Path | None]:
     """Return (integrated_hwmon, dedicated_hwmon) for discovered amdgpu chips."""
     if not devs:
         return None, None
     if len(devs) == 1:
-        # Next to an NVIDIA dGPU, the lone amdgpu chip is the APU's integrated GPU.
+        # Next to another dedicated card, the lone amdgpu chip is the APU's integrated GPU.
         # Standalone, keep it in `active` so single-GPU layouts do not duplicate slots.
-        return (devs[0], None) if has_nvidia else (None, devs[0])
+        return (devs[0], None) if lone_is_integrated else (None, devs[0])
     ordered = sorted(
         devs,
         key=lambda d: (
@@ -254,14 +256,6 @@ def _split_amdgpus(devs: list[Path], has_nvidia: bool) -> tuple[Path | None, Pat
     return ordered[0], ordered[-1]
 
 
-def _pick_amdgpu(devs: list[Path]) -> Path | None:
-    """With an AMD iGPU + dGPU there are two `amdgpu` chips: the one with more dedicated
-    VRAM is shown (the discrete one). With only one, that one."""
-    if not devs:
-        return None
-    return max(devs, key=_amd_vram_total)
-
-
 class GpuReader:
     def __init__(self, chips: dict, enabled: bool = True):
         self.enabled = enabled
@@ -270,12 +264,16 @@ class GpuReader:
         self._nvml_ok = True  # False si no hay libnvidia-ml: todo vía nvidia-smi
         self._nvidia_pci = _nvidia_pci()
         self.has_supergfx = shutil.which("supergfxctl") is not None
-        amd_chips = chips.get("amdgpu", [])
-        self._amd_igpu, self.amd = _split_amdgpus(amd_chips, bool(self._nvidia_pci))
-        self._amd_dual = len(amd_chips) >= 2
         igpu = _intel_igpu() if enabled else None
         self._igpu = IntelIgpuReader(igpu, kind="integrated") if igpu else None
         intel_dgpu = _intel_gpus()[1] if enabled else None
+        # A lone amdgpu chip is the integrated one next to an NVIDIA card, or next to an Arc
+        # when there is no Intel integrated chip.
+        self._lone_amd_integrated = bool(self._nvidia_pci or (intel_dgpu and not igpu))
+        amd_chips = chips.get("amdgpu", [])
+        self._amd_igpu, self.amd = _split_amdgpus(amd_chips, self._lone_amd_integrated)
+        self._amd_dual = len(amd_chips) >= 2
+        self._amd_names: dict[str, str | None] = {}  # one read of the PCI database per card
         self._intel_dgpu = IntelIgpuReader(intel_dgpu, kind="dedicated") if intel_dgpu else None
         self._nvidia_dead_until = 0.0
         # NVML o, sin él, hasta 3 llamadas a nvidia-smi (≤6.5 s): siempre en segundo
@@ -508,7 +506,7 @@ class GpuReader:
             chip_name = hwmon.read_str(hw / "name")
             if not _safe_exists(hw) or (chip_name is not None and chip_name != "amdgpu"):
                 chips = hwmon.scan().get("amdgpu", [])
-                self._amd_igpu, self.amd = _split_amdgpus(chips, bool(self._nvidia_pci))
+                self._amd_igpu, self.amd = _split_amdgpus(chips, self._lone_amd_integrated)
                 self._amd_dual = len(chips) >= 2
                 break
 
@@ -518,8 +516,15 @@ class GpuReader:
         # The card's attributes live in the PCI device (hwmonN/device), not
         # two levels above /sys/class/hwmon/hwmonN (that is /sys/class).
         pci = _amd_pci_dir(hw)
-        if kind != "integrated" and _pci_asleep(pci):
-            return None
+        pci_real = _safe_resolve(pci) if _safe_exists(pci) else pci
+        slot = pci_real.name
+        if slot not in self._amd_names:
+            self._amd_names[slot] = _pci_name(pci_real)
+        ident = {"vendor": "amd", "driver": "amdgpu", "pci_slot": slot}
+        if kind is not None:
+            ident["kind"] = kind
+        if _pci_asleep(pci):  # opening a sensor would wake it: identity only
+            return {**ident, "state": "suspended", "name": self._amd_names[slot] or "AMD GPU"}
         temps = hwmon.temps(hw)
         edge = temps.get("edge")
         junction = temps.get("junction")
@@ -530,12 +535,9 @@ class GpuReader:
         mclk = hwmon.read_int(hw / "freq2_input")
         used = hwmon.read_int(pci / "mem_info_vram_used")
         total = hwmon.read_int(pci / "mem_info_vram_total")
-        pci_real = _safe_resolve(pci) if _safe_exists(pci) else pci
         out = {
-            "vendor": "amd",
-            "name": hwmon.read_str(pci / "product_name") or _pci_name(pci_real) or "AMD GPU",
-            "driver": "amdgpu",
-            "pci_slot": pci_real.name,
+            **ident,
+            "name": hwmon.read_str(pci / "product_name") or self._amd_names[slot] or "AMD GPU",
             "temp": edge if edge is not None else next(iter(temps.values()), None),
             "util": busy,
             "power": round(power / 1_000_000, 1) if power else None,
@@ -544,8 +546,6 @@ class GpuReader:
             "clock_mhz": round(sclk / 1_000_000) if sclk else None,
             "vram_clock_mhz": round(mclk / 1_000_000) if mclk else None,
         }
-        if kind is not None:
-            out["kind"] = kind
         if edge is not None and junction is not None:
             out["hotspot"] = junction
         return out
@@ -567,6 +567,10 @@ class GpuReader:
         info["active"] = None
         info["igpu"] = None
         if self.enabled:
-            info["active"] = self._read_nvidia() or self._read_amd() or self._read_intel_dgpu()
+            card = self._read_nvidia() or self._read_amd() or self._read_intel_dgpu()
+            if not card or card.get("state") != "suspended":
+                info["active"] = card
+            elif not self._nvidia_pci:  # next to NVIDIA, sleep is told by gpu_info only
+                info["dgpu"] = card
             info["igpu"] = self._igpu.read() if self._igpu else self._read_amd_igpu()
         return info

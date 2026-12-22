@@ -491,6 +491,49 @@ class IntelArcDedicatedTests(AnyGpuTestCase):
         self.assertIsNone(out["igpu"])
 
 
+class SleepAndNameTests(AnyGpuTestCase):
+    def test_sleeping_intel_integrated_chip_is_not_read(self):
+        igpu = self.make_pci("0000:00:02.0", "0x8086", driver="i915", runtime="active")
+        rc6 = igpu / "drm/card0/gt/gt0/rc6_residency_ms"
+        rc6.parent.mkdir(parents=True)
+        rc6.write_text("1000\n")
+        (igpu / "drm/card0/gt_act_freq_mhz").write_text("1550\n")
+        reader = self.make_reader()
+        awake = reader.read()["igpu"]
+        (igpu / "power/runtime_status").write_text("suspended\n")
+        self.clock.advance(1.0)
+        with mock.patch.object(gpu.hwmon, "read_int", _forbid("a read that wakes the chip")):
+            asleep = reader.read()["igpu"]
+        self.assertEqual(asleep.keys(), awake.keys())
+        self.assertEqual((asleep["util"], asleep["clock_mhz"]), (None, None))
+        (igpu / "power/runtime_status").write_text("active\n")
+        rc6.write_text("1001\n")
+        self.clock.advance(1.0)
+        self.assertIsNone(reader.read()["igpu"]["util"])  # no share across the sleep
+
+    def test_lone_amd_card_stays_dedicated_when_an_intel_chip_and_an_arc_are_present(self):
+        self.make_pci("0000:00:02.0", "0x8086", driver="i915")
+        self.make_pci("0000:04:00.0", "0x8086", driver="xe")
+        _, hw = self.make_amd_hwmon("0000:03:00.0", "hwmon3", busy=42)
+        out = self.make_reader(chips={"amdgpu": [hw]}).read()
+        self.assertEqual((out["igpu"]["vendor"], out["active"]["vendor"]), ("intel", "amd"))
+
+    def test_amd_name_is_looked_up_once_and_kept_while_asleep(self):
+        pci, hw = self.make_amd_hwmon("0000:03:00.0", "hwmon3", busy=1)
+        lookup = mock.Mock(return_value="Radeon RX 7600")
+        with mock.patch.object(gpu, "_pci_name", lookup):
+            reader = self.make_reader(chips={"amdgpu": [hw]})
+            reader.read()
+            reader.read()
+            (pci / "power").mkdir(exist_ok=True)
+            (pci / "power/runtime_status").write_text("suspended\n")
+            out = reader.read()
+        self.assertEqual(lookup.call_count, 1)
+        self.assertIsNone(out["active"])
+        self.assertEqual(out["dgpu"], {"vendor": "amd", "state": "suspended", "name": "Radeon RX 7600",
+                                       "driver": "amdgpu", "pci_slot": "0000:03:00.0"})
+
+
 class NvidiaOnlyAndNoGpuTests(AnyGpuTestCase):
     def test_nvidia_only_awake_and_sleeping(self):
         pci = self.make_pci("0000:01:00.0", "0x10de", driver="nvidia", runtime="active")

@@ -62,6 +62,7 @@ def make_reader(which=(), pci=(), chips=None, enabled=True, run=None):
     with mock.patch.object(gpu.shutil, "which", lambda n: n if n in which else None), \
             mock.patch.object(gpu, "_nvidia_pci", lambda: list(pci)), \
             mock.patch.object(gpu, "_intel_igpu", lambda: None), \
+            mock.patch.object(gpu, "_intel_gpus", lambda: (None, None)), \
             mock.patch.object(gpu, "_run", run or (lambda *a, **k: None)):
         return gpu.GpuReader(chips or {}, enabled=enabled)
 
