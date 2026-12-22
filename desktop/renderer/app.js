@@ -113,6 +113,8 @@ function rogChoiceDialog({
     const onAlt2 = () => cleanup('alt2');
     const onBackdrop = (event) => { if (event.target === modal) cleanup('cancel'); };
     const onKey = (event) => {
+      // A key still held from the press that opened the question must not answer it.
+      if (event.key === 'Enter' && event.repeat) { event.preventDefault(); return; }
       if (event.key === 'Escape') cleanup('cancel');
       // Enter on one of the buttons presses that button, so it answers for itself.
       if (event.key === 'Enter' && ![okBtn, cancelBtn, altBtn, alt2Btn].includes(event.target)) cleanup('ok');

@@ -469,6 +469,18 @@ for (const [choice, id] of Object.entries(BUTTONS)) {
   });
 }
 
+test('a held Enter key never answers a question', async () => {
+  const app = await openRenderer();
+  const answers = await app.ask((el) => {
+    const { document } = app.env;
+    const held = (target) => document.dispatchEvent({ type: 'keydown', key: 'Enter', repeat: true, target });
+    held(document.body);
+    if (held(el('confirm-ok'))) el('confirm-ok').click();
+    el('confirm-cancel').click();
+  });
+  assert.deepEqual(answers, [{ choice: 'cancel', remember: false }]);
+});
+
 test('another question does not show the Minimize button', async () => {
   assert.ok(tagOf('confirm-alt2'), 'no #confirm-alt2 button');
   const app = await openRenderer();
