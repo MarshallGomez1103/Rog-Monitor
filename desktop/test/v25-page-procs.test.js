@@ -18,14 +18,17 @@
 //   shows its own messages: the page adds no dialog, no toast and no rog.killProcess call.
 //   The tree is built with window.RogProcsGroups.groupByTree when that module is loaded.
 //   Elements:
-//       [data-v25-procs="search"]        input; "input" events filter by name (any case) or PID
+//       [data-v25-procs="search"]        input; "input" events filter by name (any case) or PID;
+//           named by aria-label, a label or a placeholder, in the chosen language
 //       [data-v25-procs-view="list|tree"]    the two view buttons, aria-pressed on each
 //       [data-v25-procs-sort="name|pid|cpu|mem"]  click to sort; that element or an ancestor
 //           carries aria-sort="ascending|descending". Starts at CPU descending; a new column
 //           starts descending (name: ascending); a second click reverses. Missing values last.
 //       [data-pid="N"]                   one per listed process; aria-selected="true" when chosen;
 //           in the tree, aria-level 1 for a root, 2 for its child, and so on (all expanded).
-//           It is, or contains, a button or an element with tabindex >= 0 (Enter selects).
+//           It is, or contains, a button or an element with a tabindex; Enter or Space selects.
+//           Either every row is a tab stop, or one is and ArrowUp/ArrowDown move among them.
+//           Focus stays on the same process when the rows are reordered.
 //       [data-v25-procs-cell="name|pid|cpu|mem|user"]  inside each row (user: list view);
 //           a missing value is exactly "—". cpu is the `cpu` field, in %.
 //       [data-v25-procs="end"]           the End process button, disabled with nothing selected
@@ -193,6 +196,7 @@ function createFakeDom() {
     append(...nodes) { for (const n of nodes) this.appendChild(typeof n === 'object' ? n : new TextNode(n)); }
     prepend(...nodes) { for (const n of nodes.reverse()) this.insertBefore(typeof n === 'object' ? n : new TextNode(n), this.firstChild); }
     removeChild(node) {
+      if (active && node.nodeType === 1 && node.contains(active)) active = null;
       this.childNodes = this.childNodes.filter((n) => n !== node);
       node.parentNode = null;
       return node;
@@ -200,7 +204,10 @@ function createFakeDom() {
     replaceChild(next, old) { this.insertBefore(next, old); this.removeChild(old); return old; }
     replaceWith(node) { this.parentNode?.replaceChild(node, this); }
     replaceChildren(...nodes) {
-      for (const n of this.childNodes) n.parentNode = null;
+      for (const n of this.childNodes) {
+        if (active && n.nodeType === 1 && n.contains(active)) active = null;
+        n.parentNode = null;
+      }
       this.childNodes = [];
       this._html = '';
       this.append(...nodes);
@@ -498,7 +505,7 @@ async function mount({ lang = 'en', groups = true, list = family(), reply, answe
     .map((el) => Number(el.getAttribute('data-pid')));
   const focusTarget = (pid) => {
     const el = row(pid);
-    const target = [el, ...el.querySelectorAll('*')].find((n) => n.tagName === 'BUTTON' || (n.hasAttribute('tabindex') && n.tabIndex >= 0));
+    const target = [el, ...el.querySelectorAll('*')].find((n) => n.tagName === 'BUTTON' || n.hasAttribute('tabindex'));
     assert.ok(target, `row ${pid} can take keyboard focus`);
     return target;
   };
@@ -734,12 +741,14 @@ test('selection, search, sort, focus and scroll survive every tick', async () =>
   }
   const before = p.pids();
 
-  p.state.list = family().map((r) => (r.pid === 101 ? { ...r, cpu: 31.5 } : r));
+  assert.deepEqual(before, [200, 101, 100, 102]);
+  p.state.list = family().map((r) => (r.pid === 101 ? { ...r, cpu: 31.5, mem_mb: 1200, rss_bytes: 1200 * 1048576 } : r));
   p.state.snap = snapshot([proc(999, 'zz-top-only', { cpu: 90 })]);
   await p.advance(12);
 
   assert.match(p.cell(101, 'cpu'), /31[.,]5/, 'new values arrive');
-  assert.deepEqual(p.pids(), before, 'the top list of the snapshot replaces nothing');
+  const after = [101, 200, 100, 102];
+  assert.deepEqual(p.pids(), after, 'rows follow the sort; the top list of the snapshot replaces nothing');
   assert.deepEqual(p.selected(), [101]);
   assert.equal(p.end().disabled, false);
   assert.equal(p.sortState('mem'), 'descending');
@@ -754,7 +763,7 @@ test('selection, search, sort, focus and scroll survive every tick', async () =>
   p.state.snap = snapshot([]);
   p.state.reply = never;
   await p.advance(12);
-  assert.deepEqual(p.pids(), before, 'rows stay while the next list is on its way');
+  assert.deepEqual(p.pids(), after, 'rows stay while the next list is on its way');
   assert.doesNotMatch(p.shown(), /reading processes/i);
 });
 
@@ -871,8 +880,23 @@ test('a chosen process that exits takes the choice with it', async () => {
 
 test('a row can be chosen with the keyboard', async () => {
   const p = await mount();
-  const target = p.focusTarget(200);
-  target.focus();
+  const targets = p.pids().map((pid) => p.focusTarget(pid));
+  const stop = targets.find((el) => el.tabIndex >= 0);
+  assert.ok(stop, 'the rows can be reached with Tab');
+  let target = p.focusTarget(200);
+  if (target.tabIndex >= 0) {
+    target.focus();
+  } else {
+    stop.focus();
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      for (let i = 0; i < targets.length && !p.row(200).contains(p.doc.activeElement); i += 1) {
+        p.fire(p.doc.activeElement, 'keydown', { key });
+        await flush();
+      }
+    }
+    assert.ok(p.row(200).contains(p.doc.activeElement), 'the arrow keys reach every row');
+    target = p.doc.activeElement;
+  }
   if (target.tagName === 'BUTTON') {
     target.click(); // Enter and Space on a button arrive as a click
   } else {
@@ -933,6 +957,29 @@ test('title, views, button and state messages are translated', async () => {
   }
   assert.match(seen.en.title, /^processes$/i);
   assert.match(seen.es.title, /^procesos$/i);
+});
+
+test('the search box has a name in the chosen language', async () => {
+  const nameOf = (p) => {
+    const input = p.need('[data-v25-procs="search"]');
+    const label = input.closest('label') || (input.id && p.container.querySelector(`label[for="${input.id}"]`));
+    return (input.getAttribute('aria-label') || (label && label.textContent.trim()) || input.getAttribute('placeholder') || '').trim();
+  };
+  const hints = (p) => {
+    const input = p.need('[data-v25-procs="search"]');
+    return [nameOf(p), input.getAttribute('placeholder') || '', input.getAttribute('title') || ''];
+  };
+  const p = await mount();
+  const es = await mount({ lang: 'es' });
+  for (const page of [p, es]) {
+    assert.ok(nameOf(page), 'the search box has a name');
+    assert.doesNotMatch(nameOf(page), /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/, 'not a raw key');
+  }
+  assert.notEqual(nameOf(es), nameOf(p));
+  p.win.i18n.set('es');
+  p.page.refreshLabels();
+  await flush();
+  assert.deepEqual(hints(p), hints(es), 'no hint is left in the old language');
 });
 
 test('refreshLabels switches language in place without loading again', async () => {
