@@ -17,6 +17,7 @@
 //  - Measure opens the app's confirmation dialog (#confirm-modal, as window.rogConfirm does) and
 //    calls rog.fanBenchmark only after OK. The old fan dialog's #fan-benchmark stays a second way
 //    to calibrate. A fan page with no window.rogConfirm at all (its own unit tests) runs unasked.
+//  - While a measurement runs, neither way starts another one.
 //  - An explicit curve_limit_percent still sets the line, measured or not.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -340,6 +341,7 @@ async function bootApp({ rog = fakeRog(), fanPages = true, localStorage } = {}) 
         fill: () => widthOf(el('bar-fill')),
         pct: () => el('hero-pct').textContent,
         max: () => el('spec-max_rpm').textContent,
+        limit: () => el('spec-limit').textContent,
         // The page itself is hidden while another one is on screen; only what hides inside it counts.
         text: () => hosts[i].children.map(visibleText).join(''),
         measure: () => el('calibrate-btn'),
@@ -369,6 +371,7 @@ function assertFan(app, i, { pct, line }, note) {
   assert.deepEqual([row.pct(), row.fill(), row.line()], [`${pct} %`, pct, line], `${at} on Summary (%, bar, line)`);
   assert.ok(app.side(i).includes(`${pct} %`), `${at} in the sidebar reads ${pct} %: ${app.side(i)}`);
   assert.deepEqual([page.pct(), page.fill(), page.line()], [`${pct} %`, pct, line], `${at} on the fan page (%, bar, line)`);
+  if (line !== null) assert.ok(page.limit().includes(`${line} %`), `${at}: the page's limit figure matches its line: ${page.limit()}`);
 }
 
 /* ---------- measured maximum ---------- */
@@ -535,6 +538,29 @@ test('a measurement is never started twice, from the same page or another', asyn
     await app.page(i).press();
     if (app.asking()) await app.answer(true);
     assert.equal(app.rog.benches, 1, `refused from fan page ${i + 1} while one runs`);
+  }
+});
+
+test('the old fan dialog and the fan pages never measure at the same time', async () => {
+  const oldDialog = async (app) => {
+    app.env.el('fans-block').click();
+    await flush();
+    app.env.el('fan-benchmark').click();
+    await flush();
+    if (app.asking()) await app.answer(true);
+  };
+  const fanPage = async (app) => {
+    await app.page(0).press();
+    if (app.asking()) await app.answer(true);
+  };
+  for (const [name, first, second] of [['old dialog first', oldDialog, fanPage], ['fan page first', fanPage, oldDialog]]) {
+    const app = await bootApp({ rog: fakeRog({ max: {} }) });
+    await app.settle('performance', 6000);
+    await first(app);
+    assert.equal(app.rog.benches, 1, `${name}: it starts`);
+    await app.tick(snapshot('performance', 6000));
+    await second(app);
+    assert.equal(app.rog.benches, 1, `${name}: the other way is refused while it runs`);
   }
 });
 
