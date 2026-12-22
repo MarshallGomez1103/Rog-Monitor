@@ -123,6 +123,22 @@
     'svcpage.generated': {
       en: 'Automatic', es: 'Automático', fr: 'Automatique', it: 'Automatico', pt: 'Automático', zh: '自动生成', ja: '自動生成', ko: '자동 생성',
     },
+    'svcpage.alias': {
+      en: 'Alias', es: 'Otro nombre', fr: 'Autre nom', it: 'Altro nome', pt: 'Outro nome', zh: '别名', ja: '別名', ko: '별칭',
+    },
+    'svcpage.transient': {
+      en: 'Temporary', es: 'Temporal', fr: 'Temporaire', it: 'Temporaneo', pt: 'Temporário', zh: '临时', ja: '一時的', ko: '임시',
+    },
+    'svcpage.linked': {
+      en: 'Linked', es: 'Enlazado', fr: 'Lié', it: 'Collegato', pt: 'Ligado por atalho', zh: '已链接', ja: 'リンク済み', ko: '연결됨',
+    },
+    'svcpage.bad': {
+      en: 'Not valid', es: 'No válido', fr: 'Non valide', it: 'Non valido', pt: 'Inválido', zh: '无效', ja: '無効な設定', ko: '잘못됨',
+    },
+    'svcpage.maintenance': {
+      en: 'Maintenance', es: 'En mantenimiento', fr: 'En maintenance', it: 'In manutenzione', pt: 'Em manutenção',
+      zh: '维护中', ja: 'メンテナンス中', ko: '유지 관리 중',
+    },
   };
 
   if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
@@ -130,11 +146,13 @@
   // systemd words; one that is not listed is shown as the system wrote it
   const ACTIVE_KEYS = new Map([
     ['inactive', 'stopped'], ['failed', 'failed'], ['activating', 'starting'],
-    ['deactivating', 'stopping'], ['reloading', 'reloading'],
+    ['deactivating', 'stopping'], ['reloading', 'reloading'], ['refreshing', 'reloading'], ['maintenance', 'maintenance'],
   ]);
   const ENABLED_KEYS = new Map([
     ['enabled', 'enabled'], ['enabled-runtime', 'enabled_runtime'], ['disabled', 'disabled'],
-    ['static', 'on_demand'], ['masked', 'masked'], ['masked-runtime', 'masked'], ['generated', 'generated'],
+    ['static', 'on_demand'], ['indirect', 'on_demand'], ['masked', 'masked'], ['masked-runtime', 'masked'],
+    ['generated', 'generated'], ['alias', 'alias'], ['transient', 'transient'], ['linked', 'linked'], ['linked-runtime', 'linked'],
+    ['bad', 'bad'],
   ]);
 
   const COLUMNS = {
