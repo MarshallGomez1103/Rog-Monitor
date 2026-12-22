@@ -1314,7 +1314,10 @@
       if (!run) return Promise.resolve({ ok: false, err: 'busy' });
       // drawn again once the lock is free, so Measure can be pressed at once
       return run.then((res) => {
-        if (!destroyed) renderModel(currentModel());
+        if (destroyed) return res;
+        renderModel(currentModel());
+        // a cancelled dialog hands the keyboard back to the button that opened it
+        if (res && res.err === 'cancelled') refs['calibrate-btn']?.focus?.();
         return res;
       });
     }
