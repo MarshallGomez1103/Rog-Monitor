@@ -35,6 +35,14 @@
   // Bumped on every curve write, so the other fan pages read the saved curves again.
   let savedWrites = 0;
 
+  // One measurement at a time, across the fan pages and the old fan dialog.
+  let measuring = false;
+  function measureOnce(task) {
+    if (measuring) return null;
+    measuring = true;
+    return task().finally(() => { measuring = false; });
+  }
+
   const I18N_FALLBACKS = {
     'fans.title_cpu': { en: 'CPU Fan', es: 'Ventilador CPU' },
     'fans.title_gpu': { en: 'GPU Fan', es: 'Ventilador GPU' },
@@ -44,7 +52,7 @@
     'fans.sensor_gpu': { en: 'GPU core', es: 'Núcleo GPU' },
     'fans.sensor_mid': { en: 'System peak', es: 'Pico del sistema' },
     'fans.sensor_label': { en: '{label}', es: '{label}' },
-    'fans.bar_aria': { en: 'Fan speed versus curve limit', es: 'Velocidad del ventilador frente al límite de curva' },
+    'fans.bar_aria': { en: 'Fan speed versus limit', es: 'Velocidad del ventilador frente al límite' },
     'fans.going_at': { en: 'Going at {pct} % · your curve allows {lim} % at {temp} °C', es: 'Va en {pct} % · tu curva permite {lim} % a {temp} °C' },
     'fans.going_at_notemp': { en: 'Going at {pct} % · your curve allows {lim} %', es: 'Va en {pct} % · tu curva permite {lim} %' },
     'fans.reason_intel_cpu': { en: 'The risk zone starts at {risk} °C because Intel sets the {model} limit at {limit} °C: the processor slows itself down there. {risk} °C leaves a {margin} °C margin. You can change it.', es: 'La zona de riesgo empieza en {risk} °C porque Intel fija el límite del {model} en {limit} °C: ahí el procesador se frena solo. {risk} °C deja {margin} °C de margen. Puedes cambiarlo.' },
@@ -68,8 +76,10 @@
     'fans.curve_temp_col': { en: 'Temp (°C)', es: 'Temp (°C)' },
     'fans.curve_pct_col': { en: 'Speed (%)', es: 'Velocidad (%)' },
     'fans.curve_rpm_col': { en: 'Est. RPM', es: 'RPM est.' },
-    'fans.calibrate_btn': { en: 'Calibrate limits', es: 'Calibrar límites' },
-    'fans.calibrating': { en: 'Calibrating…', es: 'Calibrando…' },
+    'fans.calibrate_btn': { en: 'Measure', es: 'Medir' },
+    'fans.max_estimated': { en: 'maximum estimated', es: 'máximo estimado' },
+    'fans.measure_confirm': { en: 'Measure the maximum speed of the fans? They run at several speeds for 1-3 min and get loud. The system asks for your password.', es: '¿Medir la velocidad máxima de los ventiladores? Giran a varias velocidades durante 1-3 min y suenan fuerte. El sistema pide tu contraseña.' },
+    'fans.calibrating': { en: 'Measuring… 1-3 min', es: 'Midiendo… 1-3 min' },
     'fans.calibrated_saved': { en: 'Calibrated limits saved.', es: 'Límites calibrados guardados.' },
     'fans.calibrate_error': { en: 'Calibration failed: {err}', es: 'Error de calibración: {err}' },
     'fans.calibrated_range': { en: '{min}–{max} rpm', es: '{min}–{max} rpm' },
@@ -79,12 +89,11 @@
     'fans.spec_sensor': { en: 'Sensor', es: 'Sensor' },
     'fans.spec_rpm': { en: 'Current RPM', es: 'RPM actuales' },
     'fans.spec_pct': { en: 'Duty', es: 'Ciclo' },
-    'fans.spec_limit': { en: 'Curve limit', es: 'Límite de curva' },
+    'fans.spec_limit': { en: 'Limit', es: 'Límite' },
     'fans.spec_max_rpm': { en: 'Max RPM', es: 'RPM máx.' },
-    'fans.spec_calibrated': { en: 'Calibrated range', es: 'Rango calibrado' },
+    'fans.spec_calibrated': { en: 'Measured range', es: 'Rango medido' },
     'fans.spec_noise': { en: 'Estimated noise', es: 'Ruido estimado' },
     'fans.dba_fmt': { en: '{v} dBA', es: '{v} dBA' },
-    'fans.not_calibrated': { en: 'Not calibrated', es: 'Sin calibrar' },
     'fans.no_data': { en: '—', es: '—' },
   };
 
@@ -440,7 +449,10 @@
     const f = fan && typeof fan === 'object' ? fan : {};
     const store = calibrationStore && typeof calibrationStore === 'object' ? calibrationStore : {};
     const fanKey = String(f.key || f.role || f.id || 'cpu');
-    const storeEntry = store[fanKey] || store[f.id] || store[f.label] || null;
+    const configMax = numOrNull(f.max_rpm ?? f.maxRpm);
+    let storeEntry = store[fanKey] || store[f.id] || store[f.label] || null;
+    // saved before a newer measurement
+    if (configMax > 0 && storeEntry && (storeEntry.maxRpm ?? storeEntry.max_rpm) !== configMax) storeEntry = null;
     const pts = normalizeCalPoints(storeEntry).length >= 2
       ? normalizeCalPoints(storeEntry)
       : normalizeCalPoints(f.calibration);
@@ -450,9 +462,10 @@
     const minFromPts = pts.length ? pts[0][1] : null;
     const explicitMax = numOrNull(storeEntry && (storeEntry.maxRpm ?? storeEntry.max_rpm))
       ?? numOrNull(f.max_rpm ?? f.maxRpm);
-    const maxCandidate = maxFromPts !== null && explicitMax !== null
+    let maxCandidate = maxFromPts !== null && explicitMax !== null
       ? Math.max(maxFromPts, explicitMax)
       : (explicitMax !== null ? explicitMax : maxFromPts);
+    if (configMax > 0) maxCandidate = configMax;
 
     const synCfg = {
       curves: f.curve ? { [fanKey]: f.curve } : {},
@@ -490,7 +503,7 @@
       curveLimitPct = 100;
     }
 
-    return { minRpm, maxRpm, calibrated, curveLimitPct };
+    return { minRpm, maxRpm, calibrated, curveLimitPct, measured: maxCandidate > 0 ? maxCandidate : null, points: pts };
   }
 
   function resolveFanMeta(fanObj, index) {
@@ -614,7 +627,11 @@
     );
 
     const rpm = fanObj ? numOrNull(fanObj.rpm) : null;
-    const percent = fanObj ? numOrNull(fanObj.percent ?? fanObj.pct) : null;
+    const curveModel = getCurveModel();
+    const scale = curveModel
+      ? curveModel.fanScale(fanObj, headroom.measured)
+      : { percent: fanObj ? numOrNull(fanObj.percent ?? fanObj.pct) : null, limit: null };
+    const percent = scale.percent;
     const sensor = resolveSensorForRole(meta.role, fanObj, snap);
     const riskZone = deriveRiskZone(meta.role, snap, o.customOverrides);
     const dbaEst = estimateNoiseDba(rpm, headroom.maxRpm, meta.key, fanCfg);
@@ -626,7 +643,11 @@
       label,
       rpm,
       percent,
-      curveLimitPct: headroom.curveLimitPct,
+      // `limitPct` is the line on the bar (null: none); `curveLimitPct` is what the sentence says
+      limitPct: scale.limit,
+      curveLimitPct: scale.limit ?? headroom.curveLimitPct,
+      measured: Boolean(headroom.measured),
+      calPoints: headroom.points,
       sensorTempC: sensor.tempC,
       sensorLabel: sensor.labelKey,
       riskZone,
@@ -787,8 +808,9 @@
       + '</div>'
       + `<div class="v25-fanbar" data-v25-fan="bar" role="img" aria-label="${esc(barAria)}">`
       + '<div class="v25-fanbar-fill" data-v25-fan="bar-fill" style="width: 0%; color: var(--fan)"></div>'
-      + '<div class="v25-fanbar-limit" data-v25-fan="bar-limit" style="left: 100%"></div>'
+      + '<div class="v25-fanbar-limit" data-v25-fan="bar-limit" style="display: none"></div>'
       + '</div>'
+      + '<div class="v25-lb" data-v25-fan="max-note" hidden></div>'
       + '<div class="v25-lb v25-nowrap" data-v25-fan="going-at" style="white-space: nowrap">—</div>'
       + '<div class="v25-lb" data-v25-fan="risk-reason">—</div>'
       + '</section>'
@@ -1031,10 +1053,8 @@
     function syncCurveEditorInputs(model) {
       syncApplyButton();
       showStatus();
-      const calEntry = calibrationStore[model.key] || calibrationStore[model.id];
-      const calPts = normalizeCalPoints(calEntry);
       if (refs['curve-tbody']) {
-        const rows = renderCurveTableRows(curveDraft, model.maxRpm, calPts);
+        const rows = renderCurveTableRows(curveDraft, model.maxRpm, model.calPoints);
         // Rebuilt only when it differs: a live tick must not take the field being typed in.
         if (`${Boolean(base)}${rows}` !== shownRows) {
           shownRows = `${Boolean(base)}${rows}`;
@@ -1074,9 +1094,20 @@
 
       setBarWidth(refs['bar-fill'], isNum(model.percent) ? model.percent : 0);
       if (refs['bar-limit']) {
-        const leftVal = `${clampPct(model.curveLimitPct)}%`;
-        if (refs['bar-limit'].style && typeof refs['bar-limit'].style === 'object') refs['bar-limit'].style.left = leftVal;
-        else if (typeof refs['bar-limit'].setAttribute === 'function') refs['bar-limit'].setAttribute('style', `left: ${leftVal}`);
+        const none = model.limitPct === null;
+        const leftVal = `${clampPct(model.limitPct)}%`;
+        if (refs['bar-limit'].style && typeof refs['bar-limit'].style === 'object') {
+          refs['bar-limit'].style.display = none ? 'none' : '';
+          refs['bar-limit'].style.left = leftVal;
+        } else if (typeof refs['bar-limit'].setAttribute === 'function') {
+          refs['bar-limit'].setAttribute('style', none ? 'display: none' : `left: ${leftVal}`);
+        }
+      }
+      // nothing to say before the first reading
+      const estimated = !model.measured && isNum(model.rpm);
+      if (refs['max-note']) {
+        refs['max-note'].textContent = estimated ? tr(translateFn, 'fans.max_estimated', null, doc) : '';
+        refs['max-note'].hidden = !estimated;
       }
 
       if (refs['going-at']) {
@@ -1104,12 +1135,12 @@
       if (refs['spec-sensor']) refs['spec-sensor'].textContent = sensorName;
       if (refs['spec-rpm']) refs['spec-rpm'].textContent = rpmTxt;
       if (refs['spec-pct']) refs['spec-pct'].textContent = pctTxt;
-      if (refs['spec-limit']) refs['spec-limit'].textContent = `${Math.round(model.curveLimitPct)} %`;
-      if (refs['spec-max_rpm']) refs['spec-max_rpm'].textContent = `${Math.round(model.maxRpm)} rpm`;
+      if (refs['spec-limit']) refs['spec-limit'].textContent = model.limitPct === null ? noData : `${model.limitPct} %`;
+      if (refs['spec-max_rpm']) refs['spec-max_rpm'].textContent = model.measured ? `${Math.round(model.maxRpm)} rpm` : noData;
       if (refs['spec-calibrated']) {
         refs['spec-calibrated'].textContent = model.calibrated && isNum(model.minRpm)
           ? tr(translateFn, 'fans.calibrated_range', { min: Math.round(model.minRpm), max: Math.round(model.maxRpm) }, doc)
-          : (model.calibrated ? `${Math.round(model.maxRpm)} rpm` : tr(translateFn, 'fans.not_calibrated', null, doc));
+          : (model.measured ? `${Math.round(model.maxRpm)} rpm` : noData);
       }
       if (refs['spec-noise']) {
         refs['spec-noise'].textContent = isNum(model.dbaEst)
@@ -1118,7 +1149,7 @@
       }
 
       if (refs['calibrate-btn']) {
-        refs['calibrate-btn'].disabled = calibrating;
+        refs['calibrate-btn'].disabled = measuring;
         refs['calibrate-btn'].textContent = tr(translateFn, calibrating ? 'fans.calibrating' : 'fans.calibrate_btn', null, doc);
       }
 
@@ -1279,13 +1310,29 @@
     }
 
     function runCalibration() {
-      if (destroyed || calibrating) return Promise.resolve({ ok: false, err: 'busy' });
+      const run = destroyed ? null : measureOnce(measure);
+      if (!run) return Promise.resolve({ ok: false, err: 'busy' });
+      // drawn again once the lock is free, so Measure can be pressed at once
+      return run.then((res) => {
+        if (!destroyed) renderModel(currentModel());
+        return res;
+      });
+    }
+
+    // Asks first when the app has its dialog: it takes minutes and is loud.
+    async function measure() {
       const benchFn = rogApi && rogApi.fanBenchmark;
       if (typeof benchFn !== 'function') {
         const err = 'fanBenchmark unavailable';
         setStatus(tr(translateFn, 'fans.calibrate_error', { err }, doc));
-        return Promise.resolve({ ok: false, err });
+        return { ok: false, err };
       }
+      const ask = win && win.rogConfirm;
+      const label = tr(translateFn, 'fans.calibrate_btn', null, doc);
+      if (ask && !(await ask(tr(translateFn, 'fans.measure_confirm', null, doc), { title: label, okLabel: label }))) {
+        return { ok: false, err: 'cancelled' };
+      }
+      if (destroyed) return { ok: false, err: 'destroyed' };
       calibrating = true;
       setStatus(tr(translateFn, 'fans.calibrating', null, doc));
       renderModel(currentModel());
@@ -1351,6 +1398,7 @@
 
     function update(snapshot, fanCfg) {
       if (snapshot !== undefined) lastSnapshot = snapshot || null;
+      calibrationStore = loadCalibration(storage); // another page may have measured
       let cfgChanged = false;
       if (fanCfg !== undefined && fanCfg !== null) {
         cfgChanged = fanCfg !== lastFanCfg;
@@ -1441,6 +1489,7 @@
     extractFanModel,
     renderCurveSvg,
     createFanPage,
+    measureOnce,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
