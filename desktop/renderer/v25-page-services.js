@@ -138,8 +138,8 @@
   ]);
 
   const COLUMNS = {
-    system: [['name', 28], ['state', 14], ['startup', 18], ['desc', 40]],
-    user: [['name', 28], ['state', 14], ['startup', 18], ['desc', 40]],
+    system: [['name', 27], ['state', 17], ['startup', 18], ['desc', 38]],
+    user: [['name', 27], ['state', 17], ['startup', 18], ['desc', 38]],
     // the reply says neither what a startup app does nor whether it is running
     autostart: [['name', 72], ['startup', 28]],
   };
@@ -209,7 +209,8 @@
     const rows = { system: [], user: [], autostart: [] };
 
     // every text is written with textContent by render(), so the markup holds no strings
-    container.innerHTML = '<header class="v25-page-head"><h1 class="v25-page-title" data-v25-svc="title"></h1></header>'
+    container.innerHTML = '<header class="v25-page-head"><h1 class="v25-page-title" data-v25-svc="title"></h1>'
+      + '<button type="button" class="v25-btn" data-v25-svc="refresh" style="height:36px"></button></header>'
       + '<section class="v25-card">'
       + '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">'
       + '<div class="v25-segs" role="group" data-v25-svc="views">'
@@ -217,7 +218,6 @@
       + '</div>'
       + '<input type="search" class="v25-btn" data-v25-svc="filter" autocomplete="off" spellcheck="false"'
       + ' style="flex:1;min-width:220px;height:36px;cursor:text;font-weight:400">'
-      + '<button type="button" class="v25-btn" data-v25-svc="refresh" style="height:36px"></button>'
       + '</div>'
       + '<div data-v25-svc="alert" hidden>'
       + '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">'
