@@ -1136,3 +1136,25 @@ test('two fan pages applied during the same read do not undo each other', async 
   cpu.page.destroy();
   gpu.page.destroy();
 });
+
+test('typing a new speed and then the saved one back is not an edit, at every point', async () => {
+  const { rog, page, type, apply, press } = await storedPage();
+  const saved = page.getState().curveDraft;
+  for (let i = 0; i < saved.length; i += 1) {
+    type(`pct="${i}"`, saved[i].pct === 90 ? 80 : 90);
+    assert.equal(apply().disabled, false, `point ${i} was edited`);
+    type(`pct="${i}"`, saved[i].pct);
+    assert.deepEqual(page.getState().curveDraft, saved, `point ${i} is back at its exact PWM`);
+    assert.equal(apply().disabled, true, 'a browser sends no click to a disabled button');
+  }
+  assert.equal(rog.writes.length, 0);
+
+  // Beside a real edit, the restored point is written with the value it had.
+  type('pct="2"', 90);
+  type('pct="2"', saved[2].pct);
+  type('pct="1"', 44);
+  await press();
+  assert.equal(rog.writes.length, 1);
+  assert.deepEqual(rog.store.performance.cpu.pwms, STORED_PWMS.performance.with(1, 112));
+  page.destroy();
+});

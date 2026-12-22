@@ -1149,10 +1149,11 @@
       if (redrawing) return;
       const parsed = parsePoint(rawVal);
       const pct = Number.isFinite(parsed) ? clamp(parsed, 0, 100) : curveDraft[ptIdx].pct;
-      // The same speed keeps its exact PWM value, which a trip through percent would lose.
+      // The same speed, or the saved one typed back, keeps its exact PWM value, which a trip through percent would lose.
       if (pct !== curveDraft[ptIdx].pct) {
+        const saved = normalizeCurvePoints(savedCurve(base, fanKey))[ptIdx];
         curveDraft[ptIdx].pct = pct;
-        curveDraft[ptIdx].pwm = pctToPwm(pct);
+        curveDraft[ptIdx].pwm = pct === saved.pct ? saved.pwm : pctToPwm(pct);
       }
       afterEdit();
     }
