@@ -109,6 +109,8 @@ def _desktop_entry(path) -> dict:
 
 def read_autostart(clean):
     """(entries, whether something could not be read, whether any folder could be listed)."""
+    if flatpak_host.FLATPAK_INFO.exists():
+        return [], True, False  # the sandbox does not see the autostart folders of the host
     entries, seen, failed, listed = [], set(), False, False
     for scope, folder in _autostart_dirs():
         try:
