@@ -165,11 +165,12 @@
       + '<div class="v25-lb" role="status" data-v25-procs="note" hidden></div>'
       + '<div data-v25-procs="table" hidden>'
       // its own scroll, so search and End process stay in reach on a long list
-      + '<div role="grid" data-v25-procs="grid" style="max-height:calc(100vh - 250px);min-height:200px;overflow:auto">'
+      // no scroll anchoring: a re-sort must not carry the view along with a row that moved
+      + '<div role="grid" data-v25-procs="grid" style="max-height:calc(100vh - 250px);min-height:200px;overflow:auto;overflow-anchor:none">'
       + `<div role="row" style="${GRID};position:sticky;top:0;z-index:1;padding:0 8px;background:var(--card)">`
       + COLUMNS.map(([col, key, right]) => {
         const align = `text-align:${right ? 'right' : 'left'}`;
-        if (!key) return `<div role="columnheader" class="v25-lb" style="${align}" data-v25-procs="head-${col}"></div>`;
+        if (!key) return `<div role="columnheader" style="font-size:13px;font-weight:600;${align}" data-v25-procs="head-${col}"></div>`;
         return '<div role="columnheader">'
           + `<button type="button" class="v25-seg" data-v25-procs-sort="${col}" style="width:100%;padding:0;${align}">`
           + `<span data-v25-procs="head-${col}"></span><span aria-hidden="true" data-v25-procs="arrow-${col}"></span>`
@@ -395,6 +396,7 @@
       next.setAttribute('tabindex', '0');
       stopPid = Number(next.getAttribute('data-pid'));
       next.focus();
+      next.scrollIntoView({ block: 'nearest' }); // already focused but scrolled away
     });
     refs.search.addEventListener('input', () => {
       query = refs.search.value.trim().toLowerCase();
