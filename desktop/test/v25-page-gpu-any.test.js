@@ -8,6 +8,7 @@ const path = require('node:path');
 const RENDERER_DIR = path.resolve(__dirname, '..', 'renderer');
 const PageGpu = require(path.join(RENDERER_DIR, 'v25-page-gpu.js'));
 const Shell = require(path.join(RENDERER_DIR, 'v25-shell.js'));
+const Summary = require(path.join(RENDERER_DIR, 'v25-summary.js'));
 
 function createFakeDom(id = 'page-g0', lang = 'en') {
   let doc;
@@ -280,4 +281,11 @@ test('the sidebar lists only the graphics chips that exist', () => {
   assert.deepEqual(listed({ active: { vendor: 'amd', name: 'RX 7600S' } }), ['g0']);
   // a reader that failed tells nothing about the chips: both stay
   assert.deepEqual(listed({ igpu: null, active: null, info: {} }), ['g0', 'g1']);
+});
+
+test('Summary names a sleeping card as the sidebar does, with no numbers', () => {
+  const igpu = { vendor: 'intel', kind: 'integrated', name: 'UHD', util: 8 };
+  const dgpu = { vendor: 'intel', state: 'suspended', name: 'Intel Arc A750' };
+  const gpu = Summary.extractSummaryModel({ gpu: { igpu, active: null, dgpu, info: { reason_code: 'no_nvidia' } } }).gpu;
+  assert.deepEqual([gpu.name, gpu.usage, gpu.temp, gpu.power], ['Intel Arc A750', null, null, null]);
 });
