@@ -179,8 +179,8 @@
     // render() writes every text; the button also starts named
     container.innerHTML = '<header class="v25-page-head">'
       + '<h1 class="v25-page-title" data-v25-battery="title"></h1>'
+      + '<span class="v25-page-sub" role="status" data-v25-battery="notice"></span>'
       + '</header>'
-      + '<div class="v25-lb" role="status" data-v25-battery="notice"></div>'
       + '<div class="v25-split"><div class="v25-split-main">'
       + '<section class="v25-card"><div data-v25-battery="graph"></div></section>'
       + '<section class="v25-card">'
@@ -193,7 +193,7 @@
       + `<button type="button" class="v25-btn" data-v25-battery="limit-apply">${t('batpage.apply')}</button>`
       + '</div>'
       + '<div class="v25-lb" id="v25-battery-limit-hint" data-v25-battery="limit-hint" hidden></div>'
-      + '<div class="v25-lb" role="alert" data-v25-battery="limit-error"></div>'
+      + '<div role="alert" data-v25-battery="limit-error"></div>'
       + '</section>'
       + '</div>'
       + '<aside class="v25-split-side"><section class="v25-card">'
