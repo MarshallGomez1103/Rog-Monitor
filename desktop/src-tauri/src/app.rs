@@ -1,5 +1,5 @@
 //! Shared state and windows: main window, transparent click-through overlay,
-//! tray, close behaviour (quit / tray / ask) and native dialogs.
+//! tray, close behaviour (quit / minimize / tray / ask) and native dialogs.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,10 +16,12 @@ use crate::ctx::Ctx;
 use crate::music::Music;
 use crate::overlay::{self, Display, OverlayCfg};
 use crate::procs::Killer;
-use crate::util::{read_json_object, write_json_pretty};
+use crate::util::{read_json_object, run_app, sv, write_json_pretty};
 
 pub const MAIN: &str = "main";
 pub const OVERLAY: &str = "overlay";
+// Who to ask whether something on the desktop shows tray icons (Linux).
+const TRAY_HOST: [&str; 3] = ["org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.kde.StatusNotifierWatcher"];
 
 pub struct AppState {
     pub ctx: Arc<Ctx>,
@@ -37,6 +39,7 @@ pub struct AppState {
 
 fn normalize_close_action(raw: Option<&str>) -> &'static str {
     match raw {
+        Some("minimize") => "minimize",
         Some("tray") => "tray",
         Some("ask") => "ask",
         _ => "quit",
@@ -94,7 +97,26 @@ pub fn send_to_main<S: serde::Serialize + Clone>(app: &AppHandle, channel: &str,
 
 // ---------- main window ----------
 
-pub fn create_main_window(app: &AppHandle, minimized: bool) -> tauri::Result<WebviewWindow> {
+/// How a launch wants the main window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Start {
+    Window,
+    Minimized,
+    Background,
+}
+
+/// Read from the command line of the login entry; `--minimized` is what older entries carry.
+pub fn start_mode(args: &[String]) -> Start {
+    if args.iter().any(|a| a == "--background") {
+        Start::Background
+    } else if args.iter().any(|a| a == "--minimized") {
+        Start::Minimized
+    } else {
+        Start::Window
+    }
+}
+
+pub fn create_main_window(app: &AppHandle, start: Start) -> tauri::Result<WebviewWindow> {
     let mut b = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
         .title("ROG Monitor")
         .inner_size(1320.0, 860.0)
@@ -105,13 +127,18 @@ pub fn create_main_window(app: &AppHandle, minimized: bool) -> tauri::Result<Web
         b = b.icon(icon.clone())?;
     }
     let win = b.build()?;
-    if minimized {
-        state(app).set_main_visible(false);
-        let _ = win.show();
-        let _ = win.minimize();
-        state(app).update_power();
-    } else {
-        let _ = win.show();
+    match start {
+        // Tray, or minimized when the desktop shows none; never shown first.
+        Start::Background => close_to_tray(app),
+        Start::Minimized => {
+            state(app).set_main_visible(false);
+            let _ = win.show();
+            let _ = win.minimize();
+            state(app).update_power();
+        }
+        Start::Window => {
+            let _ = win.show();
+        }
     }
     Ok(win)
 }
@@ -133,6 +160,40 @@ pub fn hide_main(app: &AppHandle) {
     }
 }
 
+pub fn minimize_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(MAIN) {
+        let _ = w.show();
+        let _ = w.minimize();
+        state(app).set_main_visible(false);
+        state(app).update_power();
+    }
+}
+
+/// Hides to the tray at once. With no tray host on Linux the window comes back minimized, so it never
+/// disappears without a way back. Asked on every close: the host can come and go.
+pub fn close_to_tray(app: &AppHandle) {
+    hide_main(app);
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let ctx = state(&app).ctx.clone();
+        let mut args = sv(&["--user", "get-property"]);
+        args.extend(sv(&TRAY_HOST));
+        args.push("IsStatusNotifierHostRegistered".into());
+        let got = run_app(&ctx, "busctl", &args, 2000).await;
+        if got.ok && got.out.trim() == "b true" {
+            return;
+        }
+        // Meanwhile the app may be leaving, or the user may have brought the window back.
+        let leaving = state(&app).quitting.load(Ordering::SeqCst);
+        if !leaving && app.get_webview_window(MAIN).is_some_and(|w| !w.is_visible().unwrap_or(true)) {
+            minimize_main(&app);
+        }
+    });
+}
+
 pub fn toggle_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MAIN) {
         if w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) {
@@ -143,7 +204,7 @@ pub fn toggle_main(app: &AppHandle) {
     }
 }
 
-/// X button: follows the preference (really quit, tray or ask).
+/// X button: follows the preference (really quit, minimize, tray or ask).
 pub fn on_close_requested(app: &AppHandle, api: &tauri::CloseRequestApi) {
     let st = state(app);
     if st.quitting.load(Ordering::SeqCst) {
@@ -151,7 +212,8 @@ pub fn on_close_requested(app: &AppHandle, api: &tauri::CloseRequestApi) {
     }
     api.prevent_close();
     match st.close_action().as_str() {
-        "tray" => hide_main(app),
+        "minimize" => minimize_main(app),
+        "tray" => close_to_tray(app),
         "ask" => {
             if !st.close_prompt_open.swap(true, Ordering::SeqCst) {
                 send_to_main(app, "close-request", ());
@@ -378,10 +440,18 @@ mod tests {
         assert_eq!(normalize_close_action(Some("quit")), "quit");
         assert_eq!(normalize_close_action(Some("tray")), "tray");
         assert_eq!(normalize_close_action(Some("ask")), "ask");
-        assert_eq!(normalize_close_action(Some("minimize")), "quit");
+        assert_eq!(normalize_close_action(Some("minimize")), "minimize");
         assert_eq!(normalize_close_action(Some("TRAY")), "quit");
         assert_eq!(normalize_close_action(Some("")), "quit");
         assert_eq!(normalize_close_action(None), "quit");
+    }
+
+    #[test]
+    fn start_mode_reads_the_login_flags() {
+        assert_eq!(start_mode(&sv(&["rog-monitor"])), Start::Window);
+        assert_eq!(start_mode(&sv(&["rog-monitor", "--background"])), Start::Background);
+        assert_eq!(start_mode(&sv(&["rog-monitor", "--minimized"])), Start::Minimized);
+        assert_eq!(start_mode(&sv(&["rog-monitor", "--background-mode"])), Start::Window);
     }
 
     #[test]

@@ -50,6 +50,7 @@ function rogChoiceDialog({
   okLabel,
   cancelLabel,
   altLabel,
+  alt2Label,
   rememberLabel,
 } = {}) {
   if (activeConfirmResolve) {
@@ -62,6 +63,7 @@ function rogChoiceDialog({
     const okBtn = $('confirm-ok');
     const cancelBtn = $('confirm-cancel');
     const altBtn = $('confirm-alt');
+    const alt2Btn = $('confirm-alt2');
     const rememberRow = $('confirm-remember-row');
     const remember = $('confirm-remember');
     const rememberText = $('confirm-remember-label');
@@ -77,6 +79,11 @@ function rogChoiceDialog({
     } else {
       altBtn.classList.add('hidden');
     }
+    alt2Btn.textContent = alt2Label || '';
+    alt2Btn.classList.toggle('hidden', !alt2Label);
+    // Four buttons would leave one alone on a second row of the three columns: two by two.
+    const actions = okBtn.parentNode;
+    if (actions) actions.style.gridTemplateColumns = alt2Label ? 'repeat(2, minmax(0, 1fr))' : '';
     if (rememberLabel) {
       remember.checked = false;
       rememberText.textContent = rememberLabel;
@@ -92,6 +99,7 @@ function rogChoiceDialog({
       okBtn.removeEventListener('click', onOk);
       cancelBtn.removeEventListener('click', onCancel);
       altBtn.removeEventListener('click', onAlt);
+      alt2Btn.removeEventListener('click', onAlt2);
       modal.removeEventListener('click', onBackdrop);
       document.removeEventListener('keydown', onKey);
       const out = { choice, remember: remember.checked };
@@ -102,15 +110,20 @@ function rogChoiceDialog({
     const onOk = () => cleanup('ok');
     const onCancel = () => cleanup('cancel');
     const onAlt = () => cleanup('alt');
+    const onAlt2 = () => cleanup('alt2');
     const onBackdrop = (event) => { if (event.target === modal) cleanup('cancel'); };
     const onKey = (event) => {
+      // A key still held from the press that opened the question must not answer it.
+      if (event.key === 'Enter' && event.repeat) { event.preventDefault(); return; }
       if (event.key === 'Escape') cleanup('cancel');
-      if (event.key === 'Enter') cleanup('ok');
+      // Enter on one of the buttons presses that button, so it answers for itself.
+      if (event.key === 'Enter' && ![okBtn, cancelBtn, altBtn, alt2Btn].includes(event.target)) cleanup('ok');
     };
 
     okBtn.addEventListener('click', onOk);
     cancelBtn.addEventListener('click', onCancel);
     altBtn.addEventListener('click', onAlt);
+    alt2Btn.addEventListener('click', onAlt2);
     modal.addEventListener('click', onBackdrop);
     document.addEventListener('keydown', onKey);
     // If another modal is already visible, float this one above it (z-index 60 > 30)
@@ -138,13 +151,14 @@ if (window.rog?.onCloseRequest) {
     const res = await rogChoiceDialog({
       title: dialogText('close.title', 'Cerrar ROG Monitor'),
       message: dialogText('close.message',
-        '¿Qué quieres hacer con ROG Monitor?\n\nSalir detiene el monitor y quita el icono de bandeja. Minimizar lo deja pausado en bandeja para abrirlo rápido después.'),
+        '¿Qué quieres hacer con ROG Monitor?\n\nSalir detiene el monitor. Minimizar lo deja en la barra de tareas. Minimizar a bandeja oculta la ventana; si no hay bandeja, queda minimizada.'),
       okLabel: dialogText('close.quit', 'Salir / Quit'),
       altLabel: dialogText('close.tray', 'Minimizar a bandeja'),
+      alt2Label: dialogText('close.minimize', 'Minimizar'),
       cancelLabel: t('common.cancel'),
       rememberLabel: dialogText('close.remember', 'Recordar mi elección'),
     });
-    const choice = res.choice === 'ok' ? 'quit' : (res.choice === 'alt' ? 'tray' : 'cancel');
+    const choice = { ok: 'quit', alt: 'tray', alt2: 'minimize' }[res.choice] || 'cancel';
     await window.rog.closeChoice({ choice, remember: res.remember });
   });
 }
@@ -287,12 +301,12 @@ if (window.i18n && window.i18n.register) {
     'config.import_failed': { es: 'No se importó: {err}', en: 'Not imported: {err}', fr: 'Non importé : {err}', it: 'Non importato: {err}', pt: 'Não importado: {err}', zh: '未导入：{err}', ja: 'インポートされませんでした：{err}', ko: '가져오지 않음: {err}' },
     'config.imported': { es: 'Importado: {items} ✓\nAbre VENTILADORES → GUARDAR Y APLICAR para mandar las curvas al sistema.', en: 'Imported: {items} ✓\nOpen FANS → SAVE & APPLY to push the curves to the system.', fr: 'Importé : {items} ✓\nOuvrez VENTILATEURS → ENREGISTRER & APPLIQUER pour envoyer les courbes au système.', it: 'Importato: {items} ✓\nApri VENTOLE → SALVA E APPLICA per inviare le curve al sistema.', pt: 'Importado: {items} ✓\nAbre VENTOINHAS → GUARDAR E APLICAR para enviar as curvas ao sistema.', zh: '已导入：{items} ✓\n打开“风扇”→“保存并应用”将曲线发送到系统。', ja: 'インポートしました：{items} ✓\n「ファン」→「保存して適用」を開いてカーブをシステムに送信してください。', ko: '가져옴: {items} ✓\n"팬" → "저장 및 적용"을 열어 커브를 시스템에 전송하세요.' },
     'config.current_lang': { es: 'Idioma: {lang}', en: 'Language: {lang}', fr: 'Langue : {lang}', it: 'Lingua: {lang}', pt: 'Idioma: {lang}', zh: '语言：{lang}', ja: '言語：{lang}', ko: '언어: {lang}' },
-    'config.autostart_failed': { es: 'No pude cambiar el autoarranque: {err}', en: 'Could not change autostart: {err}', fr: 'Impossible de modifier le démarrage automatique : {err}', it: 'Impossibile modificare l\'avvio automatico: {err}', pt: 'Não foi possível alterar o autoarranque: {err}', zh: '无法更改自动启动：{err}', ja: '自動起動を変更できませんでした: {err}', ko: '자동 시작을 변경할 수 없습니다: {err}' },
-    'config.autostart_on': { es: 'Autoarranque activado: la app abrirá minimizada al iniciar sesión.', en: 'Autostart enabled: the app will open minimized when you sign in.', fr: 'Démarrage automatique activé : l\'app s\'ouvrira minimisée à la connexion.', it: 'Avvio automatico attivato: l\'app si aprirà minimizzata all\'accesso.', pt: 'Autoarranque ativado: a app abrirá minimizada ao iniciar sessão.', zh: '自动启动已启用：登录时应用将最小化打开。', ja: '自動起動を有効化しました。サインイン時にアプリは最小化して開きます。', ko: '자동 시작이 켜졌습니다. 로그인할 때 앱이 최소화되어 열립니다.' },
-    'config.autostart_off': { es: 'Autoarranque desactivado.', en: 'Autostart disabled.', fr: 'Démarrage automatique désactivé.', it: 'Avvio automatico disattivato.', pt: 'Autoarranque desativado.', zh: '自动启动已禁用。', ja: '自動起動を無効化しました。', ko: '자동 시작이 꺼졌습니다.' },
     'config.notifications_failed': { es: 'No pude guardar notificaciones: {err}', en: 'Could not save notifications: {err}', fr: 'Impossible d\'enregistrer les notifications : {err}', it: 'Impossibile salvare le notifiche: {err}', pt: 'Não foi possível guardar notificações: {err}', zh: '无法保存通知：{err}', ja: '通知を保存できませんでした: {err}', ko: '알림을 저장할 수 없습니다: {err}' },
+    'close.minimize': { es: 'Minimizar', en: 'Minimize', fr: 'Réduire', it: 'Riduci', pt: 'Minimizar', zh: '最小化', ja: '最小化', ko: '최소화' },
+    'close.message': { es: '¿Qué quieres hacer con ROG Monitor?\n\nSalir detiene el monitor. Minimizar lo deja en la barra de tareas. Minimizar a bandeja oculta la ventana; si no hay bandeja, queda minimizada.', en: 'What do you want to do with ROG Monitor?\n\nQuit stops the monitor. Minimize keeps it in the taskbar. Minimize to tray hides the window; without a tray it stays minimized.', fr: 'Que voulez-vous faire avec ROG Monitor ?\n\nQuitter arrête le moniteur. Réduire le garde dans la barre des tâches. Réduire dans la zone de notification masque la fenêtre ; sans zone de notification, elle reste réduite.', it: 'Cosa vuoi fare con ROG Monitor?\n\nEsci ferma il monitor. Riduci lo lascia nella barra delle applicazioni. Riduci nella tray nasconde la finestra; senza tray resta ridotta a icona.', pt: 'O que queres fazer com o ROG Monitor?\n\nSair para o monitor. Minimizar mantém-no na barra de tarefas. Minimizar para a bandeja esconde a janela; sem bandeja, fica minimizada.', zh: '您想对 ROG Monitor 做什么？\n\n退出会停止监控。最小化会把它留在任务栏。最小化到托盘会隐藏窗口；没有托盘时窗口保持最小化。', ja: 'ROG Monitor をどうしますか？\n\n終了するとモニターを停止します。最小化するとタスクバーに残ります。トレイに最小化するとウィンドウを隠します。トレイがない場合は最小化のままになります。', ko: 'ROG Monitor를 어떻게 하시겠습니까?\n\n종료하면 모니터가 중지됩니다. 최소화하면 작업 표시줄에 남습니다. 트레이로 최소화하면 창이 숨겨지며, 트레이가 없으면 최소화 상태로 남습니다.' },
     'config.close_failed': { es: 'No pude guardar el cierre de ventana: {err}', en: 'Could not save the window close action: {err}', fr: 'Impossible d\'enregistrer l\'action de fermeture : {err}', it: 'Impossibile salvare l\'azione di chiusura finestra: {err}', pt: 'Não foi possível guardar a ação de fecho da janela: {err}', zh: '无法保存窗口关闭操作：{err}', ja: 'ウィンドウを閉じる動作を保存できませんでした: {err}', ko: '창 닫기 동작을 저장할 수 없습니다: {err}' },
     'config.close_saved_quit': { es: 'El botón X ahora cierra ROG Monitor por completo.', en: 'The X button now quits ROG Monitor completely.', fr: 'Le bouton X quitte maintenant complètement ROG Monitor.', it: 'Il pulsante X ora chiude completamente ROG Monitor.', pt: 'O botão X agora fecha o ROG Monitor por completo.', zh: 'X 按钮现在会完全退出 ROG Monitor。', ja: 'X ボタンで ROG Monitor を完全に終了するようになりました。', ko: 'X 버튼이 이제 ROG Monitor를 완전히 종료합니다.' },
+    'config.close_saved_minimize': { es: 'El botón X ahora minimiza ROG Monitor.', en: 'The X button now minimizes ROG Monitor.', fr: 'Le bouton X réduit maintenant ROG Monitor.', it: 'Il pulsante X ora riduce a icona ROG Monitor.', pt: 'O botão X agora minimiza o ROG Monitor.', zh: 'X 按钮现在会最小化 ROG Monitor。', ja: 'X ボタンで ROG Monitor を最小化するようになりました。', ko: 'X 버튼이 이제 ROG Monitor를 최소화합니다.' },
     'config.close_saved_tray': { es: 'El botón X ahora minimiza ROG Monitor a la bandeja.', en: 'The X button now minimizes ROG Monitor to the tray.', fr: 'Le bouton X réduit maintenant ROG Monitor dans la zone de notification.', it: 'Il pulsante X ora riduce ROG Monitor nella tray.', pt: 'O botão X agora minimiza o ROG Monitor para a bandeja.', zh: 'X 按钮现在会将 ROG Monitor 最小化到托盘。', ja: 'X ボタンで ROG Monitor をトレイに最小化するようになりました。', ko: 'X 버튼이 이제 ROG Monitor를 트레이로 최소화합니다.' },
     'config.close_saved_ask': { es: 'El botón X preguntará qué hacer.', en: 'The X button will ask what to do.', fr: 'Le bouton X demandera quoi faire.', it: 'Il pulsante X chiederà cosa fare.', pt: 'O botão X perguntará o que fazer.', zh: 'X 按钮会询问要执行的操作。', ja: 'X ボタンはどうするか確認します。', ko: 'X 버튼이 무엇을 할지 묻습니다.' },
     'maint.status_checking': { es: 'Buscando actualización…', en: 'Checking for updates…', fr: 'Recherche de mises à jour…', it: 'Ricerca aggiornamenti…', pt: 'A procurar atualização…', zh: '正在检查更新…', ja: '更新を確認中…', ko: '업데이트 확인 중…' },
@@ -328,14 +342,23 @@ if (window.i18n && window.i18n.register) {
 
 let lastStats = null;
 let gpuBusy = false;
-// Perfil de energía "pendiente": al hacer clic mantenemos resaltado el perfil
-// elegido hasta que el stream del sistema confirme el cambio (o expire). Sin
-// esto, el refresco 1 Hz pisaba el resaltado con el perfil viejo mientras el
-// daemon aplicaba el cambio → el botón "rebotaba" al anterior y luego saltaba.
-let pendingProfile = null;
-let pendingProfileTs = 0;
-let pendingProfileConfirmed = false;  // true cuando el sistema confirmó (busctl read-back)
-const PENDING_PROFILE_MS = 8000;
+// Power profile marked after a click, over the 1 Hz stream. It always expires: 20 s while the
+// switch is in flight, then 5 s over the reply (the stream value is cached for 3 s).
+let pendingProfile = null;   // { profile, until }; profile '' = active one unknown, mark none
+let profileClick = 0;        // only the reply to the newest click counts
+const PROFILE_IN_FLIGHT_MS = 20000;
+const PROFILE_REPLY_MS = 5000;
+function holdProfile(profile, ms) {
+  pendingProfile = { profile, until: Date.now() + ms };
+  showProfile(lastStats?.ppd_profile);
+}
+function showProfile(streamProfile) {
+  if (pendingProfile && Date.now() >= pendingProfile.until) pendingProfile = null;
+  const shown = pendingProfile ? pendingProfile.profile : normalizeProfile(streamProfile);
+  document.querySelectorAll('#profile-seg button').forEach((b) =>
+    setSegActive(b, b.dataset.profile === shown));
+  if (typeof v25Shell !== 'undefined' && v25Shell) v25Shell.setProfile(shown, true);
+}
 // PowerProfilesDaemon usa power-saver/balanced/performance; algunos equipos
 // reportan el perfil ASUS "quiet". Normalizamos para comparar contra los botones.
 function normalizeProfile(p) {
@@ -1955,7 +1978,54 @@ function staleTick() {
 }
 setInterval(staleTick, 1000);
 
+/* Measured fan maxima (rpm) and their calibration points from the fan files. Reading them can block for seconds, so it happens
+ * once per profile and after a measurement, never per tick. */
+let fanMax = {};
+let fanPoints = {};
+let fanMaxProfile = null; // the profile already asked for; null asks again
+let fanMaxSeq = 0; // only the latest read counts
+
+function readFanMax(profile) {
+  fanMaxProfile = profile;
+  const seq = ++fanMaxSeq;
+  const settle = (cfg) => {
+    if (seq !== fanMaxSeq) return;
+    // A failed read keeps what was known; a value saved by this window fills the gaps.
+    const read = cfg && cfg.ok !== false ? cfg.max_rpm || {} : fanMax;
+    const saved = window.RogV25PageFans?.loadCalibration(window.localStorage) || {};
+    const known = Object.entries(saved).map(([key, cal]) => [key, cal?.maxRpm]);
+    fanMax = Object.fromEntries([...known, ...Object.entries(read)].filter(([, rpm]) => rpm > 0));
+    fanPoints = (cfg && cfg.calibration) || fanPoints;
+  };
+  Promise.resolve().then(() => window.rog.getFanConfig(profile)).then(settle, () => settle(null));
+}
+
+// Puts each fan's measured maximum on the snapshot: Summary, sidebar and fan pages scale by it.
+function addFanMax(stats) {
+  const name = stats.ppd_profile || stats.asus_profile;
+  if (name && normalizeFanProfile(name) !== fanMaxProfile) readFanMax(normalizeFanProfile(name));
+  for (const fan of stats.fans || []) {
+    const key = String(fan.label).replace(/_fan$/, '');
+    if (fanMax[key] > 0) fan.max_rpm = fanMax[key];
+    if (fanPoints[key]) fan.calibration = fanPoints[key];
+  }
+}
+
+// Every measurement goes through here, so the new maxima are read even if its page is gone.
+async function benchmarkFans() {
+  const res = await window.rog.fanBenchmark();
+  if (res && res.ok) {
+    // The result stands even if the read after it fails; a read still on its way is older.
+    fanMaxSeq += 1;
+    fanMax = res.max || fanMax;
+    fanPoints = res.calibration || fanPoints;
+    fanMaxProfile = null;
+  }
+  return res;
+}
+
 function update(stats) {
+  addFanMax(stats);
   lastStats = stats;
   lastStatsAt = Date.now();
   backendDown = backendReconnecting = false;
@@ -2041,27 +2111,9 @@ function update(stats) {
   }
 
   /* segmented controls */
-  const sysProfile = normalizeProfile(stats.ppd_profile);
-  let shownProfile = sysProfile;
-  if (pendingProfile) {
-    if (sysProfile === pendingProfile) {
-      pendingProfile = null;            // el sistema ya reporta el perfil elegido
-    } else if (pendingProfileConfirmed) {
-      // El sistema confirmó el cambio (busctl read-back). El perfil ES el que
-      // el usuario eligió; si el stream 1 Hz aún reporta el viejo es solo
-      // rezago. NO revertimos: el usuario manda, se queda donde lo puso.
-      shownProfile = pendingProfile;
-    } else if (Date.now() - pendingProfileTs > PENDING_PROFILE_MS) {
-      pendingProfile = null;            // nunca se confirmó y expiró: reflejar realidad
-    } else {
-      shownProfile = pendingProfile;    // mantener el elegido mientras se aplica
-    }
-  }
-  document.querySelectorAll('#profile-seg button').forEach((b) =>
-    setSegActive(b, b.dataset.profile === shownProfile));
+  showProfile(stats.ppd_profile);
   if (typeof v25Shell !== 'undefined' && v25Shell) {
     v25LastSnapshot = stats;
-    v25Shell.setProfile(shownProfile, true);
     v25Shell.updateSnapshot(stats);
     updateV25Thumbnails(stats);
     syncV25DynamicPages(stats);
@@ -2291,28 +2343,21 @@ const PROFILE_KEY = {
 document.querySelectorAll('#profile-seg button').forEach((btn) => {
   btn.addEventListener('click', async () => {
     const profile = btn.dataset.profile;
-    // Marcar como PENDIENTE: el resaltado se mantiene en este perfil hasta que el
-    // sistema lo confirme (ver bloque en update()). Esto elimina el "rebote" que
-    // ocurría cuando el refresco 1 Hz pisaba el resaltado con el perfil viejo.
-    pendingProfile = profile;
-    pendingProfileTs = Date.now();
-    pendingProfileConfirmed = false;
-    document.querySelectorAll('#profile-seg button').forEach((b) =>
-      setSegActive(b, b === btn));
+    const click = ++profileClick;
+    holdProfile(profile, PROFILE_IN_FLIGHT_MS);
     const label = t(PROFILE_KEY[profile] || 'profile.balanced');
     const res = await window.rog.setProfile(profile);
-    if (!res.ok) {
-      pendingProfile = null;            // falló: volver a reflejar la realidad
-      toast(t('profile.error', { e: res.err }));
-      if (lastStats) update(lastStats);
+    if (click !== profileClick || res.code === 'superseded') return;
+    if (res.ok) {
+      holdProfile(profile, PROFILE_REPLY_MS);
+      toast(t('profile.changed', { p: label }));
       return;
     }
-    // applied === true → busctl confirmó que el perfil realmente quedó. A
-    // partir de aquí el resaltado se queda fijo en lo que elegiste (no rebota).
-    if (res.applied && pendingProfile === profile) pendingProfileConfirmed = true;
-    toast(res.applied
-      ? t('profile.changed', { p: label })
-      : t('profile.requested', { p: label }));
+    const real = normalizeProfile(res.profile) || '';
+    holdProfile(real, PROFILE_REPLY_MS);
+    if (!real) toast(t('profile.unconfirmed', { p: label }), 'err');
+    else if (real === profile) toast(t('profile.not_sure', { p: label }), 'err');
+    else toast(t('profile.not_switched', { p: label, a: t(PROFILE_KEY[real] || real) }), 'err');
   });
 });
 
@@ -2729,13 +2774,14 @@ $('alerts-save').addEventListener('click', async () => {
       'topbar.quit':          { es:'SALIR', en:'QUIT', fr:'QUITTER', it:'ESCI', pt:'SAIR', zh:'退出', ja:'終了', ko:'종료' },
       'topbar.quit_title':    { es:'Cerrar ROG Monitor por completo (sale de la bandeja y detiene el monitor)', en:'Quit ROG Monitor completely (leaves the tray and stops the monitor)', fr:'Quitter complètement ROG Monitor (quitte la zone de notification et arrête le moniteur)', it:'Chiudi completamente ROG Monitor (esce dalla tray e ferma il monitor)', pt:'Fechar o ROG Monitor por completo (sai da bandeja e para o monitor)', zh:'完全退出 ROG Monitor（离开托盘并停止监控）', ja:'ROG Monitor を完全に終了（トレイから抜けてモニターを停止）', ko:'ROG Monitor 완전히 종료 (트레이에서 나가고 모니터 중지)' },
       'config.title':         { es:'Configuración', en:'Configuration', fr:'Configuration', it:'Configurazione', pt:'Configuração', zh:'配置', ja:'設定', ko:'구성' },
-      'config.sub':           { es:'Apariencia, autoarranque y notificaciones. Todo se guarda automáticamente. Cambia el idioma con el botón de idioma de la barra.', en:'Appearance, autostart and notifications. Everything is saved automatically. Change the language with the language button in the toolbar.', fr:'Apparence, démarrage automatique et notifications. Tout est enregistré automatiquement. Changez la langue avec le bouton de langue de la barre.', it:'Aspetto, avvio automatico e notifiche. Tutto viene salvato automaticamente. Cambia lingua con il pulsante della lingua nella barra.', pt:'Aparência, início automático e notificações. Tudo é salvo automaticamente. Muda o idioma com o botão de idioma na barra.', zh:'外观、开机启动和通知。所有内容都会自动保存。通过工具栏的语言按钮更改语言。', ja:'外観、自動起動、通知。すべて自動的に保存されます。ツールバーの言語ボタンで言語を変更。', ko:'모양, 자동 시작 및 알림. 모든 것이 자동으로 저장됩니다. 도구 모음의 언어 버튼으로 언어를 변경하세요.' },
+      'config.sub':           { es:'Inicio con el equipo, cierre de la ventana, notificaciones y apariencia. Los cambios se guardan al momento. El idioma está en el menú.', en:'Startup, closing the window, notifications and appearance. Changes are saved as you make them. The language is in the menu.', fr:'Démarrage, fermeture de la fenêtre, notifications et apparence. Les changements sont enregistrés aussitôt. La langue se trouve dans le menu.', it:'Avvio, chiusura della finestra, notifiche e aspetto. Le modifiche vengono salvate subito. La lingua è nel menu.', pt:'Início, fecho da janela, notificações e aparência. As alterações são guardadas na hora. O idioma está no menu.', zh:'开机启动、关闭窗口、通知和外观。更改会立即保存。语言在菜单中切换。', ja:'起動、ウィンドウを閉じる動作、通知、外観。変更はすぐに保存されます。言語はメニューで変更できます。', ko:'시작, 창 닫기, 알림 및 모양. 변경 사항은 바로 저장됩니다. 언어는 메뉴에서 바꿉니다.' },
       'config.lang_title':    { es:'Idioma', en:'Language', fr:'Langue', it:'Lingua', pt:'Idioma', zh:'语言', ja:'言語', ko:'언어' },
       'config.system_title':  { es:'Sistema', en:'System', fr:'Système', it:'Sistema', pt:'Sistema', zh:'系统', ja:'システム', ko:'시스템' },
       'config.fan_eco':       { es:'Animación de ventiladores en modo ahorro (menos CPU)', en:'Fan animation in saver mode (less CPU)', fr:'Animation des ventilateurs en mode économie (moins de CPU)', it:'Animazione ventole in modalità risparmio (meno CPU)', pt:'Animação das ventoinhas no modo economia (menos CPU)', zh:'风扇动画节能模式（更少 CPU）', ja:'ファンのアニメーションを省電力モードに（CPU 削減）', ko:'팬 애니메이션 절약 모드(CPU 절감)' },
       'config.fan_eco_title': { es:'Los ventiladores giran a saltos en vez de fluido: la app con la ventana abierta gasta mucha menos CPU (en Wayland cada fotograma redibuja toda la ventana).', en:'Fans turn in steps instead of smoothly: the open app uses much less CPU (on Wayland every frame redraws the whole window).', fr:'Les ventilateurs tournent par paliers au lieu d\u2019être fluides : l\u2019app ouverte consomme beaucoup moins de CPU (sous Wayland chaque image redessine toute la fenêtre).', it:'Le ventole girano a scatti invece che in modo fluido: l\u2019app aperta usa molta meno CPU (su Wayland ogni fotogramma ridisegna tutta la finestra).', pt:'As ventoinhas giram em passos em vez de suave: o app aberto gasta muito menos CPU (no Wayland cada quadro redesenha a janela inteira).', zh:'风扇分步转动而非平滑：打开的应用 CPU 占用大幅降低（在 Wayland 上每一帧都会重绘整个窗口）。', ja:'ファンが滑らかではなく段階的に回転：開いたアプリの CPU 使用が大幅に減ります（Wayland では毎フレームでウィンドウ全体を再描画）。', ko:'팬이 부드럽게 대신 단계적으로 회전: 열린 앱의 CPU 사용이 크게 줄어듭니다(Wayland에서는 매 프레임마다 창 전체를 다시 그림).' },
       'config.close_action':  { es:'Al cerrar la ventana', en:'When closing the window', fr:'À la fermeture de la fenêtre', it:'Alla chiusura della finestra', pt:'Ao fechar a janela', zh:'关闭窗口时', ja:'ウィンドウを閉じるとき', ko:'창을 닫을 때' },
       'config.close_quit':    { es:'Salir completo', en:'Quit completely', fr:'Quitter complètement', it:'Esci completamente', pt:'Sair por completo', zh:'完全退出', ja:'完全に終了', ko:'완전히 종료' },
+      'config.close_minimize': { es:'Minimizar', en:'Minimize', fr:'Réduire', it:'Riduci', pt:'Minimizar', zh:'最小化', ja:'最小化', ko:'최소화' },
       'config.close_tray':    { es:'Minimizar a bandeja', en:'Minimize to tray', fr:'Réduire dans la zone de notification', it:'Riduci nella tray', pt:'Minimizar para a bandeja', zh:'最小化到托盘', ja:'トレイに最小化', ko:'트레이로 최소화' },
       'config.close_ask':     { es:'Preguntar cada vez', en:'Ask every time', fr:'Demander à chaque fois', it:'Chiedi ogni volta', pt:'Perguntar sempre', zh:'每次询问', ja:'毎回確認', ko:'매번 묻기' },
     });
@@ -2744,23 +2790,48 @@ $('alerts-save').addEventListener('click', async () => {
 
   /* --- abrir/cerrar #config-modal y cargar estados --- */
   /* El selector de idioma vive en #lang-modal (fuente única); el botón 🌐 lo abre. */
-  async function openConfigModal() {
-    try {
-      const a = await window.rog.getAutostart();
-      if (a && a.ok) $('set-autostart').checked = !!a.enabled;
-    } catch (_) { /* no crítico */ }
-    try {
-      const s = await window.rog.getSettings();
-      if (s && s.ok) {
-        $('set-notifications').checked = s.notifications !== false;
-        if ($('set-close-action')) {
-          $('set-close-action').value = s.close_action || 'quit';
-          $('set-close-action').dataset.previous = $('set-close-action').value;
-        }
-      }
-    } catch (_) { /* no crítico */ }
-    $('config-modal').classList.remove('hidden');
+  /* The dialog opens at once. A control stays disabled until its own value has arrived; a failed
+     read is reported inside the dialog with a retry. Loading never writes. */
+  let configLoad = 0; // replies to an older load are dropped
+  function showConfigError(failed) {
+    const status = $('config-status');
+    status.textContent = failed ? t('config.load_failed') : '';
+    status.classList.toggle('hidden', !failed);
+    $('config-retry').classList.toggle('hidden', !failed);
   }
+  function loadConfigValues() {
+    const load = ++configLoad;
+    showConfigError(false);
+    for (const id of ['set-autostart', 'set-close-action', 'set-notifications']) $(id).disabled = true;
+    const read = async (method, show) => {
+      let res = null;
+      try { res = await window.rog[method](); } catch (_) { /* reported below */ }
+      if (load !== configLoad) return;
+      if (res && res.ok) show(res);
+      else showConfigError(true);
+    };
+    read('getAutostart', (a) => {
+      $('set-autostart').value = a.mode;
+      $('set-autostart').dataset.previous = a.mode;
+      $('set-autostart').disabled = false;
+    });
+    read('getSettings', (s) => {
+      $('set-notifications').checked = s.notifications !== false;
+      $('set-notifications').disabled = false;
+      $('set-close-action').value = s.close_action || 'quit';
+      $('set-close-action').dataset.previous = $('set-close-action').value;
+      $('set-close-action').disabled = false;
+    });
+  }
+  function openConfigModal() {
+    $('config-modal').classList.remove('hidden');
+    $('config-modal').querySelector('.modal-card').scrollTop = 0; // only works once shown
+    loadConfigValues();
+  }
+  $('config-retry').addEventListener('click', () => {
+    $('config-modal').focus(); // the button is about to hide: keep the keyboard inside the dialog
+    loadConfigValues();
+  });
   if ($('config-btn')) $('config-btn').addEventListener('click', () => {
     closeControlMenus(); // cierra dropdowns abiertos antes de abrir el modal
     openConfigModal();
@@ -2773,15 +2844,16 @@ $('alerts-save').addEventListener('click', async () => {
 
   /* --- autoarranque: estado independiente (.desktop en autostart) --- */
   $('set-autostart').addEventListener('change', async (e) => {
-    const res = await window.rog.setAutostart(e.target.checked);
+    const previous = e.target.dataset.previous || 'off';
+    const mode = e.target.value;
+    const res = await window.rog.setAutostart(mode);
     if (!res || res.ok === false) {
-      toast(t('config.autostart_failed', { err: (res && res.err) || '?' }));
-      e.target.checked = !e.target.checked;
+      toast(t('config.startup_failed'), 'err');
+      e.target.value = previous;
       return;
     }
-    toast(e.target.checked
-      ? t('config.autostart_on')
-      : t('config.autostart_off'));
+    e.target.dataset.previous = mode;
+    toast(t(`config.startup_saved_${mode}`));
   });
 
   /* --- notificaciones: merge en settings.json (no reinicia perfiles) --- */
@@ -2802,11 +2874,7 @@ $('alerts-save').addEventListener('click', async () => {
       return;
     }
     e.target.dataset.previous = e.target.value;
-    toast(e.target.value === 'quit'
-      ? t('config.close_saved_quit')
-      : e.target.value === 'tray'
-        ? t('config.close_saved_tray')
-        : t('config.close_saved_ask'));
+    toast(t(`config.close_saved_${e.target.value}`));
   });
 
   /* --- SALIR (tipo Steam): cierra de verdad la app --- */
@@ -3564,10 +3632,10 @@ $('fan-dirty-jump').addEventListener('click', () => {
   setTimeout(() => $('fan-save')?.classList.remove('pulse'), 1200);
 });
 
-$('fan-benchmark').addEventListener('click', async () => {
+async function calibrateFromDialog() {
   if (!(await confirmT('confirm.fan_calibrate'))) return;
   toast(t('toast.calibrating'));
-  const res = await window.rog.fanBenchmark();
+  const res = await benchmarkFans();
   if (!res.ok) { toast(`No se pudo: ${res.err}`); return; }
   fanCfg.max_rpm = res.max;
   fanCfg.calibration = res.calibration;
@@ -3579,6 +3647,13 @@ $('fan-benchmark').addEventListener('click', async () => {
   renderCurves();
   refreshFanNotes();
   toast(t('fan.calib_done', { max: fanMaxSummary() }));
+}
+
+// The fan pages measure too: only one measurement runs at a time.
+$('fan-benchmark').addEventListener('click', () => {
+  const pages = window.RogV25PageFans;
+  if (!pages) calibrateFromDialog();
+  else if (!pages.measureOnce(calibrateFromDialog)) toast(t('toast.calibrating'));
 });
 
 $('fan-save').addEventListener('click', async () => {
@@ -4129,7 +4204,7 @@ function syncV25DynamicPages(snapshot) {
             index: Number(fanMatch[1]) - 1,
             container: host,
             t,
-            rog: window.rog,
+            rog: { ...window.rog, fanBenchmark: benchmarkFans },
             storage: window.localStorage,
             onCalibrationChange() {
               if (v25Summary && v25LastSnapshot) v25Summary.update(v25LastSnapshot, { push: false });

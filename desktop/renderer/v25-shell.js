@@ -231,6 +231,13 @@
     return `↓ ${mbps.toFixed(1)} Mb/s`;
   }
 
+  // The same bar value as Summary and the fan page. Looked up late: Node has no script tags.
+  function fanPct(fan) {
+    const model = (root && root.RogFanCurveModel)
+      || (typeof require === 'function' ? require('./fan-curve-model.js') : null);
+    return model ? model.fanScale(fan, fan.max_rpm).percent : (fan.percent ?? fan.pct);
+  }
+
   function extractThumbValues(snapshot) {
     const snap = unwrapSnapshot(snapshot);
     if (!snap) return {};
@@ -264,9 +271,9 @@
       eth: netPct,
       ts: netPct,
       wg: netPct,
-      fan1: fans[0] && typeof (fans[0].percent ?? fans[0].pct) === 'number' ? (fans[0].percent ?? fans[0].pct) : null,
-      fan2: fans[1] && typeof (fans[1].percent ?? fans[1].pct) === 'number' ? (fans[1].percent ?? fans[1].pct) : null,
-      fan3: fans[2] && typeof (fans[2].percent ?? fans[2].pct) === 'number' ? (fans[2].percent ?? fans[2].pct) : null,
+      fan1: fans[0] ? fanPct(fans[0]) ?? null : null,
+      fan2: fans[1] ? fanPct(fans[1]) ?? null : null,
+      fan3: fans[2] ? fanPct(fans[2]) ?? null : null,
       thermal: maxT,
       bat: snap.battery && typeof snap.battery.capacity === 'number' ? snap.battery.capacity : null,
     };
@@ -278,7 +285,7 @@
 
     for (let i = 3; i < fans.length; i += 1) {
       const f = fans[i];
-      out[`fan${i + 1}`] = f && typeof (f.percent ?? f.pct) === 'number' ? (f.percent ?? f.pct) : null;
+      out[`fan${i + 1}`] = f ? fanPct(f) ?? null : null;
     }
 
     if (netIfaces !== null) {
@@ -450,7 +457,7 @@
       return {
         title: defaultTitle,
         subtitle: f && typeof f.rpm === 'number' ? `${Math.round(f.rpm)} rpm` : defaultSub,
-        value: f ? fmtPct(f.percent ?? f.pct) : '',
+        value: f ? fmtPct(fanPct(f)) : '',
       };
     }
 
@@ -698,6 +705,7 @@
     const devicesLabel = tr(tFn, 'v25.nav.devices', { en: 'Devices', es: 'Dispositivos' }, doc);
     const profLabel = tr(tFn, 'topbar.profiles', { en: 'Power profile', es: 'Perfil de energía' }, doc);
     const skipLabel = tr(tFn, 'v25.nav.skip', { en: 'Skip to content', es: 'Saltar al contenido' }, doc);
+    const settingsLabel = tr(tFn, 'topbar.config', { en: 'Settings', es: 'Configuración' }, doc);
 
     return '<div class="v25-app" id="v25-app">'
       + `<a class="v25-skip-link" href="#v25-main">${esc(skipLabel)}</a>`
@@ -709,6 +717,9 @@
       + `<button class="v25-seg on" type="button" data-v25-profile="balanced" aria-pressed="true">${esc(tr(tFn, 'profile.balanced', { en: 'Balanced', es: 'Balanceado' }, doc))}</button>`
       + `<button class="v25-seg" type="button" data-v25-profile="performance" aria-pressed="false">${esc(tr(tFn, 'profile.performance', { en: 'Performance', es: 'Rendimiento' }, doc))}</button>`
       + '</div></div>'
+      + `<button id="v25-settings-btn" class="v25-hb" type="button" aria-label="${esc(settingsLabel)}" data-i18n-attr="aria-label:topbar.config">`
+      + '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true">'
+      + '<path d="M6.54 3.22L6.74 1.52L9.26 1.52L9.46 3.22L10.35 3.59L11.69 2.53L13.47 4.31L12.41 5.65L12.78 6.54L14.48 6.74L14.48 9.26L12.78 9.46L12.41 10.35L13.47 11.69L11.69 13.47L10.35 12.41L9.46 12.78L9.26 14.48L6.74 14.48L6.54 12.78L5.65 12.41L4.31 13.47L2.53 11.69L3.59 10.35L3.22 9.46L1.52 9.26L1.52 6.74L3.22 6.54L3.59 5.65L2.53 4.31L4.31 2.53L5.65 3.59zM8 5.8a2.2 2.2 0 1 0 .01 0"></path></svg></button>'
       + `<button id="v25-theme-btn" class="v25-hb" type="button" aria-label="${esc(cycleLabel)}">${iconSvg('theme', 16)}<span class="v25-theme-label">${esc(themeDisplayLabel(theme, tFn, doc))}</span></button>`
       + '<div class="v25-more-wrap">'
       + `<button id="v25-more-btn" class="v25-hb" type="button" aria-label="${esc(moreLabel)}" aria-expanded="false" aria-haspopup="menu" aria-controls="v25-more-menu">${iconSvg('more', 16)}</button>`
@@ -789,6 +800,7 @@
     const sidebarListEl = q('v25-sidebar-list') || sidebarEl;
     const openBtn = q('v25-sidebar-open-btn');
     const closeBtn = q('v25-sidebar-close-btn');
+    const settingsBtn = q('v25-settings-btn');
     const themeBtn = q('v25-theme-btn');
     const moreBtn = q('v25-more-btn');
     const moreMenu = q('v25-more-menu');
@@ -1072,6 +1084,9 @@
 
     listen(openBtn, 'click', () => toggleSidebar(true, true));
     listen(closeBtn, 'click', () => toggleSidebar(false, true));
+    listen(settingsBtn, 'click', () => {
+      if (typeof opts.onMenuAction === 'function') opts.onMenuAction('settings');
+    });
     listen(themeBtn, 'click', () => cycleTheme());
     listen(moreBtn, 'click', (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();

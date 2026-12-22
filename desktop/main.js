@@ -26,6 +26,9 @@ const overlayWin = require('./overlay-window');
 const mango = require('./mangohud-block');
 const { createDiskScanManager } = require('./disk-usage-runner');
 const { createFleetStream } = require('./fleet-stream');
+const { switchProfile } = require('./profile-switch');
+const closing = require('./close-action');
+const startup = require('./startup-mode');
 
 // En dev: la raíz del repo es el padre de desktop/. Empaquetado (AppImage): el
 // backend Python, scripts y VERSION viajan como extraResources en resourcesPath.
@@ -120,8 +123,8 @@ if (process.platform === 'linux') {
 // Modo compatibilidad del overlay (ADR-0007 A2): la plataforma ozone solo cambia desde la línea de
 // órdenes (appendSwitch aquí no surte efecto en Electron 44, medido), así que se relanza con la bandera.
 // En AppImage process.execPath vive en un montaje temporal: se relanza el propio .AppImage.
-function relaunchApp(x11) {
-  const opts = { args: overlayWin.relaunchArgs(process.argv.slice(1), x11) };
+function relaunchApp(x11, argv = process.argv.slice(1)) {
+  const opts = { args: overlayWin.relaunchArgs(argv, x11) };
   if (process.env.APPIMAGE) opts.execPath = process.env.APPIMAGE;
   app.relaunch(opts);
 }
@@ -135,8 +138,9 @@ const gotSingleInstanceLock = !RELAUNCH_X11 && app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (!win || win.isDestroyed()) return;
+  app.on('second-instance', (_e, argv = []) => {
+    // A second start by the login entry must not pop the window up.
+    if (!win || win.isDestroyed() || startup.hasStartupFlag(argv)) return;
     bridge.setMainVisible(true);
     try {
       if (win.isMinimized()) win.restore();
@@ -163,10 +167,7 @@ function writeAppConfig(patch) {
   } catch (_) { /* close behavior must never crash the app */ }
 }
 
-function closeAction() {
-  const action = String(readAppConfig().close_action || 'quit');
-  return ['quit', 'tray', 'ask'].includes(action) ? action : 'quit';
-}
+const closeAction = () => closing.closeAction(readAppConfig().close_action);
 
 let closePromptOpen = false;
 
@@ -301,24 +302,12 @@ ipcMain.handle('get-drivers', () => runJsonModule('rog_monitor.drivers', ['--jso
 ipcMain.handle('list-all-procs', () =>
   runJsonModule('rog_monitor', ['--procs-all'], 8000));
 
-const PPD = [
-  'org.freedesktop.UPower.PowerProfiles',
-  '/org/freedesktop/UPower/PowerProfiles',
-  'org.freedesktop.UPower.PowerProfiles',
-];
-
-// Sets the PPD profile and reads it back so the renderer can confirm the
-// change really landed (the 1 Hz stats refresh made it look unresponsive).
-ipcMain.handle('set-profile', async (_e, profile) => {
-  const res = await runHost('busctl', ['--system', 'set-property', ...PPD, 'ActiveProfile', 's', profile]);
-  if (!res.ok) return res;
-  for (let i = 0; i < 5; i++) {
-    const got = await runHost('busctl', ['--system', 'get-property', ...PPD, 'ActiveProfile'], 3000);
-    if (got.ok && got.out.includes(`"${profile}"`)) return { ok: true, profile, applied: true };
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  return { ok: true, profile, applied: false };
-});
+// Replies only when the profile holds, or with the profile the system really kept.
+ipcMain.handle('set-profile', (_e, profile) => switchProfile(profile, {
+  run: runHost,
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  now: () => performance.now(),
+}));
 
 const GPU_MODES = new Set(['Integrated', 'Hybrid', 'AsusMuxDgpu']);
 
@@ -1313,16 +1302,26 @@ ipcMain.handle('app-info', () => ({
   repo: REPO,
 }));
 
-/* ---------- autoarranque minimizado (XDG autostart) ----------
-   Sin daemon: solo una entrada .desktop en ~/.config/autostart que lanza la
-   app minimizada al iniciar sesión. El backend queda congelado (SIGSTOP) hasta
-   que abras la ventana, así que no consume CPU en reposo. */
+/* ---------- start with the computer (XDG autostart) ----------
+   No daemon: one .desktop entry in ~/.config/autostart, and it alone says the mode. In the
+   background the backend stays frozen (SIGSTOP) until the window is opened. */
 const AUTOSTART_DESKTOP = path.join(
   os.homedir(), '.config', 'autostart', 'rog-monitor.desktop');
 
+function readStartupMode() {
+  try {
+    return startup.entryMode(fs.readFileSync(AUTOSTART_DESKTOP, 'utf-8'));
+  } catch (e) {
+    if (e.code === 'ENOENT') return 'off';
+    throw e;
+  }
+}
+
 ipcMain.handle('get-autostart', () => {
-  try { return { ok: true, enabled: fs.existsSync(AUTOSTART_DESKTOP) }; }
-  catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
+  try {
+    const mode = readStartupMode();
+    return { ok: true, enabled: mode !== 'off', mode };
+  } catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
 });
 
 /* ---------- mantenimiento: reinstalar / desinstalar ---------- */
@@ -1360,30 +1359,21 @@ ipcMain.handle('uninstall-app', async (_e, { purge } = {}) => {
   return { ok: true, systemRemoved: sys.ok, systemErr: sys.ok ? '' : sys.err };
 });
 
-ipcMain.handle('set-autostart', (_e, enabled) => {
+ipcMain.handle('set-autostart', (_e, value) => {
+  const mode = startup.requestedMode(value);
+  if (!mode) return { ok: false, code: 'invalid_mode' };
   try {
-    if (enabled) {
-      const startSh = path.join(__dirname, 'start.sh');
-      const icon = path.join(__dirname, 'assets', 'icon.png');
-      const content = [
-        '[Desktop Entry]',
-        'Type=Application',
-        'Name=ROG Monitor',
-        'Comment=Monitor de hardware para portátiles ASUS ROG',
-        `Exec=${startSh} --minimized`,
-        `Icon=${icon}`,
-        'Terminal=false',
-        'Categories=System;Monitor;',
-        'StartupWMClass=rog-monitor',
-        'X-GNOME-Autostart-enabled=true',
-        '',
-      ].join('\n');
+    if (mode === 'off') {
+      fs.rmSync(AUTOSTART_DESKTOP, { force: true });
+    } else {
+      const content = startup.entryText(mode, {
+        command: process.env.APPIMAGE || path.join(__dirname, 'start.sh'),
+        icon: path.join(__dirname, 'assets', 'icon.png'),
+      });
       fs.mkdirSync(path.dirname(AUTOSTART_DESKTOP), { recursive: true });
       writeAtomic(AUTOSTART_DESKTOP, content);
-    } else {
-      fs.rmSync(AUTOSTART_DESKTOP, { force: true });
     }
-    return { ok: true, enabled: !!enabled };
+    return { ok: true, enabled: mode !== 'off', mode };
   } catch (e) {
     return { ok: false, err: String((e && e.message) || e) };
   }
@@ -1496,15 +1486,15 @@ ipcMain.handle('set-overlay-compat', (_e, on) => {
 
 // Reinicio pedido por la UI tras cambiar el modo compatibilidad (con confirmación del usuario).
 ipcMain.handle('relaunch-app', () => {
-  relaunchApp(overlayMode().compat);
+  // Asked from an open window: the login flags must not hide the app that comes back.
+  relaunchApp(overlayMode().compat, process.argv.slice(1).filter((a) => !startup.hasStartupFlag([a])));
   realQuit();
   return { ok: true };
 });
 
-// Arranque minimizado: lo usa la entrada de autostart (start.sh --minimized).
-// Al estar minimizada, los listeners de abajo ponen mainVisible=false y el
-// backend Python queda en SIGSTOP (0% CPU): "iniciar con el sistema" no roba
-// rendimiento hasta que abres la ventana.
+// How the login entry starts the app: --background (tray, or minimized without a tray host) or the
+// older --minimized. Either way the backend stays in SIGSTOP (0 % CPU) until the window is opened.
+const START_BACKGROUND = process.argv.includes('--background');
 const START_MINIMIZED = process.argv.includes('--minimized');
 
 function createWindow() {
@@ -1513,7 +1503,7 @@ function createWindow() {
     height: 860,
     minWidth: 980,
     minHeight: 640,
-    show: !START_MINIMIZED,
+    show: !startup.hasStartupFlag(process.argv),
     backgroundColor: '#0b0d10',
     autoHideMenuBar: true,
     title: 'ROG Monitor',
@@ -1527,7 +1517,11 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => {
-    if (START_MINIMIZED) {
+    if (START_BACKGROUND) {
+      if (win.isVisible()) return; // opened while the page was loading
+      bridge.setMainVisible(false); // never shown: no 'hide' event will say it
+      hideToTray();
+    } else if (START_MINIMIZED) {
       bridge.setMainVisible(false);
       win.showInactive();   // aparece en la barra de tareas…
       win.minimize();        // …pero minimizada, sin robar foco
@@ -1546,18 +1540,12 @@ function createWindow() {
   // quien quiera comportamiento tipo Steam puede elegir "bandeja" en Config.
   win.on('close', async (e) => {
     if (isQuitting) return;
-    const action = closeAction();
-    if (action === 'tray') {
-      e.preventDefault();
-      win.hide();
-      return;
-    }
-    if (action !== 'ask') {
-      e.preventDefault();
-      realQuit();
-      return;
-    }
     e.preventDefault();
+    const action = closeAction();
+    if (action !== 'ask') {
+      leaveWindow(action);
+      return;
+    }
     if (closePromptOpen) return;
     closePromptOpen = true;
     win.webContents.send('close-request');
@@ -1565,6 +1553,28 @@ function createWindow() {
   // closing the main window tears down the overlay too
   win.on('closed', () => {
     if (overlay && !overlay.isDestroyed()) overlay.close();
+  });
+}
+
+/* What a close does, from the preference or from the answer to the question. */
+function leaveWindow(action) {
+  if (action === 'quit') realQuit();
+  else if (!win || win.isDestroyed()) return;
+  else if (action === 'minimize') win.minimize();
+  else if (action === 'tray') hideToTray();
+}
+
+/* Hides at once. With no tray host on Linux the window comes back minimized, so it never
+   disappears without a way back. Asked on every close: the host can come and go. */
+function hideToTray() {
+  win.hide();
+  if (process.platform !== 'linux') return;
+  runHost('busctl', closing.TRAY_HOST_QUERY, 2000).then((reply) => {
+    // Meanwhile the app may be leaving, or the user may have brought the window back.
+    if (closing.hasTrayHost(reply) || isQuitting || !win || win.isDestroyed() || win.isVisible()) return;
+    win.showInactive();
+    win.minimize();
+    bridge.setMainVisible(false);
   });
 }
 
@@ -1620,10 +1630,8 @@ ipcMain.handle('app-quit', () => { realQuit(); return { ok: true }; });
 
 ipcMain.handle('close-choice', (_e, { choice, remember } = {}) => {
   closePromptOpen = false;
-  if (remember && choice === 'quit') writeAppConfig({ close_action: 'quit' });
-  if (remember && choice === 'tray') writeAppConfig({ close_action: 'tray' });
-  if (choice === 'quit') realQuit();
-  else if (choice === 'tray' && win && !win.isDestroyed()) win.hide();
+  if (remember && ['quit', 'minimize', 'tray'].includes(choice)) writeAppConfig({ close_action: choice });
+  leaveWindow(choice);
   return { ok: true };
 });
 
