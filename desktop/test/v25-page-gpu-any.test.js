@@ -1,12 +1,13 @@
 'use strict';
-// Multi-vendor GPU page resolution tests covering all 7 topologies
-// plus verification of the proposed v25-shell.js gpuSlots() wiring snippet.
+// Multi-vendor GPU page resolution tests covering all 7 topologies, and the pages the
+// sidebar lists for them.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const RENDERER_DIR = path.resolve(__dirname, '..', 'renderer');
 const PageGpu = require(path.join(RENDERER_DIR, 'v25-page-gpu.js'));
+const Shell = require(path.join(RENDERER_DIR, 'v25-shell.js'));
 
 function createFakeDom(id = 'page-g0', lang = 'en') {
   let doc;
@@ -266,48 +267,17 @@ test('Intel xe iGPU + Intel Arc dGPU, Arc only, NVIDIA only, and no GPU', () => 
   pNone.destroy();
 });
 
-test('proposed v25-shell gpuSlots wiring snippet hides phantom integrated slot when NVIDIA-only sleeps', () => {
-  // Proposed gpuSlots() implementation for desktop/renderer/v25-shell.js
-  function proposedGpuSlots(snap) {
-    const gpu = (snap && snap.gpu) || {};
-    const active = gpu.active || null;
-    const reason = gpu.info && gpu.info.reason_code;
-    const hasIgpu = Boolean(gpu.igpu);
-    if (hasIgpu || (active && active.vendor === 'nvidia' && !active.kind)) {
-      const lacksDedicated = !active && reason === 'no_nvidia';
-      return [gpu.igpu || null, active || (lacksDedicated ? null : {})];
-    }
-    if (!active && gpu.igpu === null) {
-      if (reason === 'dgpu_asleep') return [null, {}];
-      if (reason === 'no_nvidia') return [null, null];
-    }
-    const list = Array.isArray(snap && snap.gpus) ? snap.gpus
-      : (gpu.active ? [gpu.active] : null);
-    return list && [list[0] || {}, list[1] || null];
-  }
-
-  assert.deepEqual(
-    proposedGpuSlots({ gpu: { igpu: null, active: null, info: { reason_code: 'dgpu_asleep' } } }),
-    [null, {}]
-  );
-  assert.deepEqual(
-    proposedGpuSlots({ gpu: { igpu: null, active: null, info: { reason_code: 'no_nvidia' } } }),
-    [null, null]
-  );
-  assert.deepEqual(
-    proposedGpuSlots({ gpu: { igpu: { name: 'UHD' }, active: null, info: { reason_code: 'dgpu_asleep' } } }),
-    [{ name: 'UHD' }, {}]
-  );
-  assert.deepEqual(
-    proposedGpuSlots({ gpu: { igpu: { name: 'UHD' }, active: null, info: { reason_code: 'no_nvidia' } } }),
-    [{ name: 'UHD' }, null]
-  );
-  assert.deepEqual(
-    proposedGpuSlots({ gpu: { active: { vendor: 'nvidia', name: 'RTX 4060' } } }),
-    [null, { vendor: 'nvidia', name: 'RTX 4060' }]
-  );
-  assert.deepEqual(
-    proposedGpuSlots({ gpu: { active: { vendor: 'amd', name: 'RX 7600S' } } }),
-    [{ vendor: 'amd', name: 'RX 7600S' }, null]
-  );
+test('the sidebar lists only the graphics chips that exist', () => {
+  const listed = (gpu) => Shell.visiblePages({ gpu: { supported: [], ...gpu } })
+    .map((p) => p.id).filter((id) => id === 'g0' || id === 'g1');
+  const uhd = { vendor: 'intel', name: 'UHD' };
+  const reason = (code) => ({ info: { reason_code: code } });
+  assert.deepEqual(listed({ igpu: null, active: null, ...reason('dgpu_asleep') }), ['g1']);
+  assert.deepEqual(listed({ igpu: null, active: null, ...reason('no_nvidia') }), []);
+  assert.deepEqual(listed({ igpu: uhd, active: null, ...reason('dgpu_asleep') }), ['g0', 'g1']);
+  assert.deepEqual(listed({ igpu: uhd, active: null, ...reason('no_nvidia') }), ['g0']);
+  assert.deepEqual(listed({ active: { vendor: 'nvidia', name: 'RTX 4060' } }), ['g1']);
+  assert.deepEqual(listed({ active: { vendor: 'amd', name: 'RX 7600S' } }), ['g0']);
+  // a reader that failed tells nothing about the chips: both stay
+  assert.deepEqual(listed({ igpu: null, active: null, info: {} }), ['g0', 'g1']);
 });

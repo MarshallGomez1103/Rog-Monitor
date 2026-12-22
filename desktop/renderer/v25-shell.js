@@ -144,12 +144,19 @@
 
   // [GPU 0, GPU 1]: the integrated and the dedicated one, null for a GPU the machine lacks and
   // {} for one without readings (asleep). Returns null when the snapshot does not tell them apart.
+  // `gpu.dgpu` is a sleeping AMD or Intel card; `info.reason_code` speaks for the NVIDIA one only.
   function gpuSlots(snap) {
     const gpu = (snap && snap.gpu) || {};
+    const info = gpu.info || {};
     const active = gpu.active || null;
-    if (gpu.igpu || (active && active.vendor === 'nvidia' && !active.kind)) {
-      const lacksDedicated = !active && gpu.info && gpu.info.reason_code === 'no_nvidia';
-      return [gpu.igpu || null, active || (lacksDedicated ? null : {})];
+    const card = active || gpu.dgpu || null;
+    if (gpu.igpu) return [gpu.igpu, card || (info.reason_code === 'no_nvidia' ? null : {})];
+    if (active && active.vendor === 'nvidia' && !active.kind) return [null, active];
+    // AMD or Arc with no other chip: one card, on GPU 0
+    if (active ? active.vendor && active.vendor !== 'nvidia' : gpu.dgpu) return [card, null];
+    if (!card && 'reason_code' in info) {
+      const none = info.reason_code === 'no_nvidia' || info.reason_code === 'gpu_disabled';
+      return [null, none ? null : {}];
     }
     const list = extractGpus(snap);
     return list && [list[0] || {}, list[1] || null];
@@ -486,9 +493,13 @@
       case 'g1': {
         const idx = page.id === 'g0' ? 0 : 1;
         const g = (gpuSlots(snap) || gpus)[idx];
+        // a sleeping dedicated card on GPU 0 must not read "Integrated"
+        const dedicated = V25_PAGES.find((p) => p.id === 'g1');
+        const sub = g && g === (snap.gpu && snap.gpu.dgpu)
+          ? tr(translateFn, `${dedicated.titleKey}_sub`, dedicated.sub, doc) : defaultSub;
         return {
           title: defaultTitle,
-          subtitle: (g && g.name) || defaultSub,
+          subtitle: (g && g.name) || sub,
           value: g ? joinDots([fmtPct(g.util), fmtTemp(g.temp)]) : '',
         };
       }
@@ -1211,6 +1222,7 @@
     THEME_CYCLE,
     iconSvg,
     visiblePages,
+    gpuSlots,
     extractThumbValues,
     buildSidebarModel,
     nextThemeInCycle,

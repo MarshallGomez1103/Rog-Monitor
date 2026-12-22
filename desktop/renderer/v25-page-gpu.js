@@ -214,28 +214,28 @@
       }
     }
 
-    if (!entry) {
-      const isHybridMode = gpuWrap.mode === 'Hybrid' || gpuWrap.mode === 'AsusMuxDgpu';
-      const hasIgpu = Boolean(gpuWrap.igpu && typeof gpuWrap.igpu === 'object');
-      const hasDgpu = Boolean(gpuWrap.dgpu && typeof gpuWrap.dgpu === 'object');
+    // The same slots as the sidebar; {} there is a chip without readings.
+    const shell = (root && root.RogV25Shell) || FALLBACK_SHELL;
+    const slots = !list && shell && shell.gpuSlots ? shell.gpuSlots(snap) : null;
+    if (slots) {
+      entry = slots[idx] && Object.keys(slots[idx]).length ? slots[idx] : null;
+    } else if (!entry) {
       if (idx === 0) {
-        if (hasIgpu) {
+        if (gpuWrap.igpu && typeof gpuWrap.igpu === 'object') {
           entry = gpuWrap.igpu;
         } else if (gpuWrap.active && typeof gpuWrap.active === 'object') {
           const activeKind = explicitKind(gpuWrap.active);
           const v = inferVendor(gpuWrap.active);
-          // Match gpuSlots(): a standalone non-NVIDIA GPU sits in GPU 0 unless in hybrid mode.
-          if (activeKind === 'integrated' || (!hasDgpu && v !== 'nvidia' && !isHybridMode)) {
+          if (activeKind === 'integrated' || (!activeKind && v !== 'nvidia' && gpuWrap.mode === 'Integrated')) {
             entry = gpuWrap.active;
           }
         }
-      } else if (hasDgpu) {
+      } else if (gpuWrap.dgpu && typeof gpuWrap.dgpu === 'object') {
         entry = gpuWrap.dgpu;
       } else if (gpuWrap.active && typeof gpuWrap.active === 'object') {
         const activeKind = explicitKind(gpuWrap.active);
         const v = inferVendor(gpuWrap.active);
-        const placedOnZero = !hasIgpu && !hasDgpu && v !== 'nvidia' && !isHybridMode;
-        if (!placedOnZero && (activeKind === 'dedicated' || (!activeKind && (v === 'nvidia' || hasIgpu || isHybridMode)))) {
+        if (activeKind === 'dedicated' || (!activeKind && (v === 'nvidia' || gpuWrap.mode === 'Hybrid' || gpuWrap.mode === 'AsusMuxDgpu'))) {
           entry = gpuWrap.active;
         }
       }
@@ -246,14 +246,15 @@
     const rawState = strOrNull((entry && entry.state) || gpuWrap.state || (gpuInfo && readInfoVal(gpuInfo.state)));
     const reasonCode = strOrNull(gpuInfo && readInfoVal(gpuInfo.reason_code));
     const disabled = gpuWrap.mode === 'Integrated' || reasonCode === 'no_nvidia' || reasonCode === 'gpu_disabled';
-    const sleeping = idx === 1 && !disabled && (
-      (entry && SLEEP_STATES.has(String(entry.state || '').toLowerCase()))
-      || (entry === null && (gpuWrap.active === null || SLEEP_STATES.has(String(rawState || '').toLowerCase()) || reasonCode === 'dgpu_asleep'))
-    );
+    // A card that says it sleeps does, on either slot: the reason code only speaks for NVIDIA.
+    const sleeping = Boolean(entry && SLEEP_STATES.has(String(entry.state || '').toLowerCase())) || (idx === 1 && !disabled
+      && entry === null && (gpuWrap.active === null || SLEEP_STATES.has(String(rawState || '').toLowerCase()) || reasonCode === 'dgpu_asleep'));
+    // `dgpu` is a dedicated card by definition, even with no `kind` and on GPU 0
+    const dgpuKind = entry && entry === gpuWrap.dgpu && !explicitKind(entry) ? 'dedicated' : null;
 
     return {
       gpu: entry,
-      kind: inferKind(entry, idx),
+      kind: dgpuKind || inferKind(entry, idx),
       sleeping,
     };
   }
