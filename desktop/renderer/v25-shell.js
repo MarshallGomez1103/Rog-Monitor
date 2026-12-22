@@ -194,17 +194,16 @@
     if (!Array.isArray(netIfaces)) {
       return { wifi: null, eth: null, ts: null, wg: null, extraVpns: [] };
     }
-    const wifi = netIfaces.find((e) => e && e.kind === 'wifi' && e.link_up === true)
-      || netIfaces.find((e) => e && e.kind === 'wifi') || null;
-    const eth = netIfaces.find((e) => e && e.kind === 'ethernet' && e.link_up === true)
-      || netIfaces.find((e) => e && e.kind === 'ethernet') || null;
-    const ts = netIfaces.find((e) => e && e.kind === 'vpn' && e.vpn_kind === 'tailscale')
-      || netIfaces.find((e) => e && typeof e.iface === 'string' && e.iface.startsWith('tailscale')) || null;
-    const wg = netIfaces.find((e) => e && e.kind === 'vpn' && e.vpn_kind === 'wireguard') || null;
+    const up = netIfaces.filter((e) => e && e.link_up === true);
+    const wifi = up.find((e) => e.kind === 'wifi') || null;
+    const eth = up.find((e) => e.kind === 'ethernet') || null;
+    const ts = up.find((e) => e.kind === 'vpn' && e.vpn_kind === 'tailscale')
+      || up.find((e) => typeof e.iface === 'string' && e.iface.startsWith('tailscale')) || null;
+    const wg = up.find((e) => e.kind === 'vpn' && e.vpn_kind === 'wireguard') || null;
     const extraVpns = [];
     const seenIds = new Set();
-    for (const e of netIfaces) {
-      if (!e || typeof e.iface !== 'string' || !e.iface || e.kind !== 'vpn') continue;
+    for (const e of up) {
+      if (typeof e.iface !== 'string' || !e.iface || e.kind !== 'vpn') continue;
       if (e === ts || e === wg) continue;
       const pid = `vpn-${e.iface}`;
       if (seenIds.has(pid)) continue;
@@ -366,7 +365,8 @@
       if (page.id === 'fan2' && fans && fans.length < 2) continue;
       if (page.id === 'fan3' && fans && fans.length < 3) continue;
       if (page.id === 'bat' && hideBat) continue;
-      out.push(page);
+      // Without network data every page stays. Not `continue`: extra VPNs are added after 'wg' below.
+      if (netIfaces === null || !(page.id in netMatches) || netMatches[page.id]) out.push(page);
       if (page.id === 'fan3' && fans && fans.length >= 4) {
         for (let i = 3; i < fans.length; i += 1) {
           out.push(makeDynamicFanPage(i));
@@ -583,12 +583,14 @@
     }
     const groups = [];
     for (const g of V25_GROUPS) {
-      const items = byGroup.get(g.id);
-      if (!items || !items.length) continue;
+      const items = byGroup.get(g.id) || [];
+      // The Network group stays when nothing is connected, and says so.
+      if (!items.length && g.id !== 'network') continue;
       groups.push({
         id: g.id,
         label: tr(translateFn, g.labelKey, g.label, doc),
         items,
+        emptyText: items.length ? '' : tr(translateFn, 'v25.net.none', { en: 'No connection', es: 'Sin conexión' }, doc),
       });
     }
     return groups;
@@ -648,7 +650,8 @@
 
   function renderSidebarItemsHtml(groups) {
     return groups.map((g) => {
-      const header = `<div class="v25-sg">${esc(g.label)}</div>`;
+      const header = `<div class="v25-sg">${esc(g.label)}</div>`
+        + (g.emptyText ? `<div class="v25-sg-empty">${esc(g.emptyText)}</div>` : '');
       const items = g.items.map((item) => {
         const lead = item.resource
           ? `<span class="v25-thumb-slot" data-v25-thumb="${esc(item.id)}" data-v25-resource="${esc(item.resource)}" aria-hidden="true"></span>`
@@ -952,15 +955,26 @@
       const nextSig = nextGroups.flatMap((g) => g.items.map((i) => i.id)).join(',');
       if (sidebarListEl && nextSig !== lastVisibleSignature) {
         lastVisibleSignature = nextSig;
+        const focused = sidebarItems().find((el) => el === doc.activeElement);
+        const focusedId = focused && getAttr(focused, 'data-v25-page');
         sidebarListEl.innerHTML = renderSidebarItemsHtml(nextGroups);
         rebuildThumbCache();
         if (typeof opts.onSidebarRebuild === 'function') opts.onSidebarRebuild(nextGroups);
         if (!nextGroups.some((g) => g.items.some((i) => i.id === activePage))) {
           navigate('sum');
         }
+        if (focusedId) {
+          const items = sidebarItems();
+          setRovingFocus(items.find((el) => getAttr(el, 'data-v25-page') === focusedId)
+            || items.find((el) => getAttr(el, 'aria-current') === 'page'));
+        }
         return true;
       }
       if (!sidebarEl || typeof sidebarEl.querySelectorAll !== 'function') return false;
+      const emptyText = nextGroups.map((g) => g.emptyText).join('');
+      for (const el of sidebarEl.querySelectorAll('.v25-sg-empty')) {
+        if (el.textContent !== emptyText) el.textContent = emptyText;
+      }
       const itemMap = new Map();
       for (const g of nextGroups) for (const item of g.items) itemMap.set(item.id, item);
 

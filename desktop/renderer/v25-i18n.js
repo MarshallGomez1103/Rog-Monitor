@@ -45,6 +45,7 @@
     'v25.page.ts_sub':       { en: 'Mesh VPN', es: 'Red en malla', fr: 'VPN maillé', it: 'VPN mesh', pt: 'VPN em malha', zh: '网状 VPN', ja: 'メッシュ VPN', ko: '메시 VPN' },
     'v25.page.wg':           { en: 'WireGuard', es: 'WireGuard', fr: 'WireGuard', it: 'WireGuard', pt: 'WireGuard', zh: 'WireGuard', ja: 'WireGuard', ko: 'WireGuard' },
     'v25.page.wg_sub':       { en: 'VPN tunnel', es: 'Túnel VPN', fr: 'Tunnel VPN', it: 'Tunnel VPN', pt: 'Túnel VPN', zh: 'VPN 隧道', ja: 'VPN トンネル', ko: 'VPN 터널' },
+    'v25.net.none':          { en: 'No connection', es: 'Sin conexión', fr: 'Aucune connexion', it: 'Nessuna connessione', pt: 'Sem ligação', zh: '无网络连接', ja: '接続なし', ko: '연결 없음' },
     'v25.page.fan1':         { en: 'CPU Fan', es: 'Ventilador CPU', fr: 'Ventilateur CPU', it: 'Ventola CPU', pt: 'Ventoinha CPU', zh: 'CPU 风扇', ja: 'CPU ファン', ko: 'CPU 팬' },
     'v25.page.fan2':         { en: 'GPU Fan', es: 'Ventilador GPU', fr: 'Ventilateur GPU', it: 'Ventola GPU', pt: 'Ventoinha GPU', zh: 'GPU 风扇', ja: 'GPU ファン', ko: 'GPU 팬' },
     'v25.page.fan3':         { en: 'Mid Fan', es: 'Ventilador medio', fr: 'Ventilateur central', it: 'Ventola centrale', pt: 'Ventoinha central', zh: '中间风扇', ja: '中央ファン', ko: '중앙 팬' },
