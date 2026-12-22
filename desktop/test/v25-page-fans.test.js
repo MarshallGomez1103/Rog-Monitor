@@ -1171,3 +1171,27 @@ test('an unmeasured fan under a cap says nothing about what the curve allows', (
   assert.equal(sentence(), 'Going at 51 % · your curve allows 86 %');
   page.destroy();
 });
+
+test('Measure takes the focus back after its dialog and refuses a second run without dropping it', async () => {
+  const { doc, container } = createFakeDom('page-fan1', 'en');
+  let finish;
+  let runs = 0;
+  const fanBenchmark = () => { runs += 1; return new Promise((resolve) => { finish = resolve; }); };
+  const window = { rogConfirm: () => Promise.resolve(true) };
+  const page = PageFans.createFanPage({ index: 0, container, document: doc, window, storage: null, rog: { fanBenchmark } });
+  const button = container.querySelector('[data-v25-fan="calibrate-btn"]');
+  let focused = 0;
+  button.focus = () => { focused += 1; };
+
+  button.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  button.click();
+  assert.deepEqual([runs, focused], [1, 1]);
+  assert.equal(button.disabled, false, 'a disabled button drops the focus');
+  assert.equal(button.getAttribute('aria-disabled'), 'true');
+
+  finish({ ok: false, err: 'x' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(button.getAttribute('aria-disabled'), 'false');
+  page.destroy();
+});

@@ -1153,7 +1153,8 @@
       }
 
       if (refs['calibrate-btn']) {
-        refs['calibrate-btn'].disabled = measuring;
+        // not `disabled`: it takes the focus back when its dialog closes
+        refs['calibrate-btn'].setAttribute('aria-disabled', String(measuring));
         refs['calibrate-btn'].textContent = tr(translateFn, calibrating ? 'fans.calibrating' : 'fans.calibrate_btn', null, doc);
       }
 
@@ -1318,10 +1319,7 @@
       if (!run) return Promise.resolve({ ok: false, err: 'busy' });
       // drawn again once the lock is free, so Measure can be pressed at once
       return run.then((res) => {
-        if (destroyed) return res;
-        renderModel(currentModel());
-        // a cancelled dialog hands the keyboard back to the button that opened it
-        if (res && res.err === 'cancelled') refs['calibrate-btn']?.focus?.();
+        if (!destroyed) renderModel(currentModel());
         return res;
       });
     }
@@ -1336,8 +1334,10 @@
       }
       const ask = win && win.rogConfirm;
       const label = tr(translateFn, 'fans.calibrate_btn', null, doc);
-      if (ask && !(await ask(tr(translateFn, 'fans.measure_confirm', null, doc), { title: label, okLabel: label }))) {
-        return { ok: false, err: 'cancelled' };
+      if (ask) {
+        const yes = await ask(tr(translateFn, 'fans.measure_confirm', null, doc), { title: label, okLabel: label });
+        refs['calibrate-btn']?.focus?.(); // the dialog does not hand the keyboard back
+        if (!yes) return { ok: false, err: 'cancelled' };
       }
       if (destroyed) return { ok: false, err: 'destroyed' };
       calibrating = true;
