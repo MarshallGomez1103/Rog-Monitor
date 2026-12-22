@@ -79,6 +79,7 @@ SYS = {"ram_percent": 40, "swap_percent": 10, "ram_used_gb": 6.123456,
 FANS = [{"label": "cpu_fan", "rpm": 2000, "percent": 50, "cap": None}]
 FAN_META = {"schema_version": 2, "active_profile": "performance",
             "guardian": {"mode": "active", "running": True}}
+SENSORS = [{"chip": "coretemp", "label": "Package id 0", "temp_c": 55.0, "kind": "cpu"}]
 PROCS = [{"pid": 1, "name": "init", "cpu": 1.0, "cpu_core": 0, "mem_mb": 10}]
 VRAM = {"available": True, "reason": "", "vendor": "nvidia", "procs": []}
 SERIES_NAMES = ("cpu_temp", "gpu_temp", "cpu_power", "gpu_power", "cpu_usage",
@@ -133,6 +134,7 @@ class AppCase(unittest.TestCase):
         a.rapl = reader(read_watts=14.5)
         a.rapl.available = True
         a.battery = reader(read={"capacity": 80})
+        a.sensors = reader(read=[dict(s) for s in SENSORS])
         a.sys = reader(read=dict(SYS))
         a.provenance = reader(read={"ts_epoch": 0, "fields": []})
         a.procs = reader(read=[dict(p) for p in PROCS], by_core={0: [dict(PROCS[0])]},
@@ -247,7 +249,7 @@ class Sample(AppCase):
     def test_devuelve_las_claves_del_estado_con_los_valores_de_los_lectores(self):
         s = self.app.sample()
         self.assertEqual(set(s), {
-            "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available",
+            "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available", "sensors",
             "asus_profile", "ppd_profile", "platform_profile", "battery", "sys", "procs", "procs_by_core",
             "procs_mem", "procs_vram", "aura", "power_control", "fps", "fps_low1", "provenance", "series", "events",
             "limits", "theme", "detail_view", "detail_page", "drivers", "help_visible", "events_visible", "events_filter", "message",
@@ -354,7 +356,7 @@ class SnapshotJson(AppCase):
         "cpu", "gpu", "fans", "fan_meta", "cpu_watts", "rapl_available", "asus_profile",
         "ppd_profile", "platform_profile", "battery", "sys", "procs", "procs_by_core", "procs_mem",
         "procs_vram", "aura", "power_control", "fps", "fps_low1", "provenance", "series", "events", "limits",
-        "version", "ts", "schema"}
+        "sensors", "version", "ts", "schema"}
 
     def test_claves_schema_version_ts(self):
         data = json.loads(self.app.snapshot_json())
@@ -414,6 +416,7 @@ READER_FAILURES = [
     ("fans.meta", "fan_meta", {"schema_version": None, "active_profile": None,
                                "guardian": {"mode": None, "running": False}}),
     ("battery.read", "battery", None),
+    ("sensors.read", "sensors", []),
     ("procs.read", "procs", []),
     ("procs.by_core", "procs_by_core", {}),
     ("procs.top_memory", "procs_mem", []),

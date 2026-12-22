@@ -113,9 +113,9 @@ class BatteryReader:
         if self.path is None:
             return None
         power_uw = hwmon.read_int(self.path / "power_now")
+        voltage = hwmon.read_int(self.path / "voltage_now")
         if power_uw is None:
             current = hwmon.read_int(self.path / "current_now")
-            voltage = hwmon.read_int(self.path / "voltage_now")
             if current and voltage:
                 power_uw = current * voltage // 1_000_000
         on_ac = self._on_ac()
@@ -157,6 +157,7 @@ class BatteryReader:
             # 0 es válido (enchufado y sin cargar = 0 W); solo None si no se pudo leer.
             "watts": round(power_uw / 1_000_000, 1) if power_uw is not None else None,
             "charge_limit": hwmon.read_int(self.path / "charge_control_end_threshold"),
+            "voltage_v": round(voltage / 1_000_000, 2) if voltage is not None else None,
             "on_ac": on_ac,
             "energy_full_wh": energy_full_wh,
             "energy_full_design_wh": energy_full_design_wh,

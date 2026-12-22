@@ -60,6 +60,9 @@ REQUIRED = {
     "battery.health_percent": "num|null", "battery.cycle_count": "num|null",
     "battery.energy_full_wh": "num|null", "battery.energy_full_design_wh": "num|null",
     "battery.energy_now_wh": "num|null",
+    # every temperature sensor (hwmon); [] where none can be read
+    "sensors": "list", "sensors[].chip": "str", "sensors[].label": "str",
+    "sensors[].temp_c": "num|null", "sensors[].kind": "str",
     # sys
     "sys": "dict", "sys.uptime_s": "num|null", "sys.ram_used_gb": "num|null",
     "sys.ram_total_gb": "num|null", "sys.ram_percent": "num|null",
@@ -99,6 +102,9 @@ REQUIRED = {
     "series.cpu_usage": "list", "series.ram_used": "list", "series.swap_used": "list",
     "events": "list",
 }
+
+# Keys only the Linux readers emit: the Windows and macOS battery readers have no voltage.
+LINUX_ONLY = {"battery.voltage_v": "num|null"}
 
 
 # Evento = [hora, nivel, mensaje, categoría, ctx]; ctx es aditivo (los 4 primeros
@@ -149,7 +155,7 @@ class SnapshotContract(unittest.TestCase):
     def test_fixture_matches_spec(self):
         with open(FIXTURE) as fh:
             fixture = json.load(fh)
-        self.assertEqual(check(fixture, REQUIRED), [])
+        self.assertEqual(check(fixture, {**REQUIRED, **LINUX_ONLY}), [])
         self.assertEqual(fixture["schema"], EXPECTED_SCHEMA)
 
     def test_fixture_events_carry_ctx(self):

@@ -108,6 +108,7 @@
     "health_percent": 96,
     "cycle_count": 42
   },
+  "sensors": [],
   "sys": {
     "ram_total_gb": 16.0,
     "ram_used_gb": 8.2,
