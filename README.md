@@ -624,8 +624,10 @@ TUI theme (`rog`, `ice` or `matrix`); `appearance.theme` is the desktop palette
 `history` controls the persistent long-term history (one row per minute in
 `~/.local/share/rog-monitor/history.sqlite`, kept `retention_days` days, 1-365); see it
 with **Long-term** in the app's History block or `l` in the TUI.
-`close_action` is `quit`, `tray` or `ask`. The alert `*_percent_warn` values are
-percentages and `hysteresis_temp` is in °C.
+`close_action` is what the window's close button does: `quit`, `minimize`, `tray` or
+`ask`. With `tray` on a Linux desktop that shows no tray icons, the window is minimized
+instead (also in the Flatpak without the opt-in host bridge, which cannot check). The
+alert `*_percent_warn` values are percentages and `hysteresis_temp` is in °C.
 
 `temp_colors` defines personal temperature bands: `[green_before,
 yellow_before, orange_before]`. Above the last value, the UI turns red.

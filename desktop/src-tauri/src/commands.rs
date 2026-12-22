@@ -946,15 +946,16 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
         "close-choice" => {
             st.close_prompt_open.store(false, Ordering::SeqCst);
             let choice = s(&a0["choice"]);
-            if overlay::truthy(&a0["remember"]) && (choice == "quit" || choice == "tray") {
+            if overlay::truthy(&a0["remember"]) && ["quit", "minimize", "tray"].contains(&choice.as_str()) {
                 let mut patch = Map::new();
                 patch.insert("close_action".into(), json!(choice));
                 st.write_config(patch);
             }
-            if choice == "quit" {
-                app::real_quit(&app);
-            } else if choice == "tray" {
-                app::hide_main(&app);
+            match choice.as_str() {
+                "quit" => app::real_quit(&app),
+                "minimize" => app::minimize_main(&app),
+                "tray" => app::close_to_tray(&app),
+                _ => {}
             }
             json!({"ok": true})
         }
