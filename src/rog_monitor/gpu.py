@@ -567,10 +567,15 @@ class GpuReader:
         info["active"] = None
         info["igpu"] = None
         if self.enabled:
-            card = self._read_nvidia() or self._read_amd() or self._read_intel_dgpu()
-            if not card or card.get("state") != "suspended":
-                info["active"] = card
-            elif not self._nvidia_pci:  # next to NVIDIA, sleep is told by gpu_info only
-                info["dgpu"] = card
+            asleep = None
+            for read_card in (self._read_nvidia, self._read_amd, self._read_intel_dgpu):
+                card = read_card()
+                if card and card.get("state") == "suspended":
+                    asleep = asleep or card  # an awake card further on still wins
+                elif card:
+                    info["active"] = card
+                    break
+            if asleep and not info["active"] and not self._nvidia_pci:  # NVIDIA: gpu_info tells
+                info["dgpu"] = asleep
             info["igpu"] = self._igpu.read() if self._igpu else self._read_amd_igpu()
         return info
