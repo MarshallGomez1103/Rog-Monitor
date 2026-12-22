@@ -162,6 +162,12 @@
   function resolveActiveGpu(snap) {
     if (!snap) return null;
     if (snap.gpu && snap.gpu.active && typeof snap.gpu.active === 'object') return snap.gpu.active;
+    if (snap.gpu && snap.gpu.dgpu) return snap.gpu.dgpu; // asleep: a name, no readings
+    // No dedicated card at all: the only chip is shown. A sleeping one lends no other numbers.
+    const shell = (root && root.RogV25Shell)
+      || (typeof require === 'function' ? require('./v25-shell.js') : null);
+    const slots = shell && shell.gpuSlots ? shell.gpuSlots(snap) : null;
+    if (slots && !slots[1]) return slots[0];
     if (Array.isArray(snap.gpus) && snap.gpus[0] && typeof snap.gpus[0] === 'object') return snap.gpus[0];
     if (snap.gpu && Array.isArray(snap.gpu.gpus) && snap.gpu.gpus[0]) return snap.gpu.gpus[0];
     if (snap.gpu && Array.isArray(snap.gpu.devices) && snap.gpu.devices[0]) return snap.gpu.devices[0];

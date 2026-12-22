@@ -214,7 +214,12 @@
       }
     }
 
-    if (!entry) {
+    // The same slots as the sidebar; {} there is a chip without readings.
+    const shell = (root && root.RogV25Shell) || FALLBACK_SHELL;
+    const slots = !list && shell && shell.gpuSlots ? shell.gpuSlots(snap) : null;
+    if (slots) {
+      entry = slots[idx] && Object.keys(slots[idx]).length ? slots[idx] : null;
+    } else if (!entry) {
       if (idx === 0) {
         if (gpuWrap.igpu && typeof gpuWrap.igpu === 'object') {
           entry = gpuWrap.igpu;
@@ -241,14 +246,19 @@
     const rawState = strOrNull((entry && entry.state) || gpuWrap.state || (gpuInfo && readInfoVal(gpuInfo.state)));
     const reasonCode = strOrNull(gpuInfo && readInfoVal(gpuInfo.reason_code));
     const disabled = gpuWrap.mode === 'Integrated' || reasonCode === 'no_nvidia' || reasonCode === 'gpu_disabled';
-    const sleeping = idx === 1 && !disabled && (
-      (entry && SLEEP_STATES.has(String(entry.state || '').toLowerCase()))
-      || (entry === null && (gpuWrap.active === null || SLEEP_STATES.has(String(rawState || '').toLowerCase()) || reasonCode === 'dgpu_asleep'))
-    );
+    // A card that says it sleeps does, on either slot: the reason code only speaks for NVIDIA.
+    const sleeping = Boolean(entry && SLEEP_STATES.has(String(entry.state || '').toLowerCase())) || (idx === 1 && !disabled
+      && entry === null && (gpuWrap.active === null || SLEEP_STATES.has(String(rawState || '').toLowerCase()) || reasonCode === 'dgpu_asleep'));
+    let kind = inferKind(entry, idx);
+    if (entry && !explicitKind(entry)) {
+      // `dgpu` is a dedicated card by definition; a lone AMD card does not say which sort it is
+      if (entry === gpuWrap.dgpu) kind = 'dedicated';
+      else if (idx === 0 && entry === gpuWrap.active && gpuWrap.mode !== 'Integrated') kind = null;
+    }
 
     return {
       gpu: entry,
-      kind: inferKind(entry, idx),
+      kind,
       sleeping,
     };
   }
@@ -572,7 +582,7 @@
         );
         const parts = [];
         if (model.name) parts.push(model.name);
-        parts.push(kindLabel);
+        if (model.kind) parts.push(kindLabel);
         if (model.sleeping) parts.push(tr(translateFn, 'gpu.state_suspended', null, doc));
         refs.subtitle.textContent = parts.join(' · ');
       }
