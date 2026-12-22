@@ -5,12 +5,15 @@ Interface these tests rely on:
    object and returns 0, also when nothing could be read (the desktop shells drop the output
    of a module that exits with an error).
  - Commands run through ``subprocess.run``, looked up when the reader is called, with an argv
-   list, ``stdin=DEVNULL`` and ``timeout=5``. ``systemctl`` is named in the argv (a bare name
-   or a path). The argv goes through ``flatpak_host.host_argv``.
+   list, ``stdin=DEVNULL`` and ``timeout=5``. The argv goes through ``flatpak_host.host_argv``.
+ - The command is the bare name ``systemctl``, found through PATH when it runs. The reader does
+   not check first that it exists (no ``shutil.which``): a missing command is the
+   ``FileNotFoundError`` of ``subprocess.run``, and through the bridge it lives on the host.
  - ``systemctl --user`` is the user scope; without ``--user`` it is the system scope.
  - Autostart files are ``*.desktop`` in ``$XDG_CONFIG_HOME/autostart`` (else
    ``$HOME/.config/autostart``; scope "user") and in ``autostart`` under each directory of
-   ``$XDG_CONFIG_DIRS`` (scope "system"). A user file hides the system file of the same name.
+   ``$XDG_CONFIG_DIRS`` (else ``/etc/xdg``; scope "system"). A user file hides the system
+   file of the same name.
    ``id`` is the file name. ``Hidden=true`` or ``X-GNOME-Autostart-enabled=false`` means
    ``enabled: false``.
  - A directory that does not exist is empty, not unreadable.
