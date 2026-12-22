@@ -249,12 +249,16 @@
     // A card that says it sleeps does, on either slot: the reason code only speaks for NVIDIA.
     const sleeping = Boolean(entry && SLEEP_STATES.has(String(entry.state || '').toLowerCase())) || (idx === 1 && !disabled
       && entry === null && (gpuWrap.active === null || SLEEP_STATES.has(String(rawState || '').toLowerCase()) || reasonCode === 'dgpu_asleep'));
-    // `dgpu` is a dedicated card by definition, even with no `kind` and on GPU 0
-    const dgpuKind = entry && entry === gpuWrap.dgpu && !explicitKind(entry) ? 'dedicated' : null;
+    let kind = inferKind(entry, idx);
+    if (entry && !explicitKind(entry)) {
+      // `dgpu` is a dedicated card by definition; a lone AMD card does not say which sort it is
+      if (entry === gpuWrap.dgpu) kind = 'dedicated';
+      else if (idx === 0 && entry === gpuWrap.active && gpuWrap.mode !== 'Integrated') kind = null;
+    }
 
     return {
       gpu: entry,
-      kind: dgpuKind || inferKind(entry, idx),
+      kind,
       sleeping,
     };
   }
@@ -578,7 +582,7 @@
         );
         const parts = [];
         if (model.name) parts.push(model.name);
-        parts.push(kindLabel);
+        if (model.kind) parts.push(kindLabel);
         if (model.sleeping) parts.push(tr(translateFn, 'gpu.state_suspended', null, doc));
         refs.subtitle.textContent = parts.join(' · ');
       }

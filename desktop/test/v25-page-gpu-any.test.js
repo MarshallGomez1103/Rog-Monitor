@@ -168,12 +168,17 @@ test('AMD-only GPU renders on GPU 0 (not blank) and does not duplicate onto GPU 
   };
   const { doc, container } = createFakeDom('page-g0');
   const page = PageGpu.createGpuPage({ index: 0, container, document: doc, snapshot: amdOnly });
-  assert.equal(container.querySelector('[data-v25-gpu="subtitle"]').textContent, 'Radeon RX 7600S · Integrated');
+  assert.equal(container.querySelector('[data-v25-gpu="subtitle"]').textContent, 'Radeon RX 7600S');
   assert.equal(container.querySelector('[data-v25-gpu="stat-usage"]').textContent, '37 %');
   assert.equal(container.querySelector('[data-v25-gpu="stat-temp"]').textContent, '50 °C');
   assert.equal(container.querySelector('[data-v25-gpu="stat-power"]').textContent, '24.5 W');
   assert.equal(PageGpu.resolveGpuEntry(amdOnly, 1).gpu, null);
   page.destroy();
+  // Integrated mode does tell which sort the lone chip is.
+  assert.equal(PageGpu.resolveGpuEntry({ gpu: { ...amdOnly.gpu, mode: 'Integrated' } }, 0).kind, 'integrated');
+  // Next to another chip the slot tells it.
+  const withIgpu = { gpu: { ...amdOnly.gpu, igpu: { vendor: 'intel', name: 'UHD' } } };
+  assert.deepEqual([0, 1].map((i) => PageGpu.resolveGpuEntry(withIgpu, i).kind), ['integrated', 'dedicated']);
 
   // Explicit kind: 'dedicated' on an AMD-only desktop card keeps its Dedicated label on GPU 0.
   const amdDesk = {
