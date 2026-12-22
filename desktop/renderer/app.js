@@ -2762,6 +2762,7 @@ $('alerts-save').addEventListener('click', async () => {
   }
   function openConfigModal() {
     $('config-modal').classList.remove('hidden');
+    $('config-modal').querySelector('.modal-card').scrollTop = 0; // only works once shown
     loadConfigValues();
   }
   $('config-retry').addEventListener('click', () => {
