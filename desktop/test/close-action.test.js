@@ -10,7 +10,8 @@
 //                 window ends minimized, not hidden. Windows and macOS always have a tray.
 //                 Asking first and hiding first are both fine here. main-ipc.test.js reads the window
 //                 right after close-choice 'tray', with a busctl that answers nothing, and expects it
-//                 hidden at that moment: so hide at once and bring it back when there is no host.
+//                 hidden at that moment: so hide at once, do not make close-choice wait for the
+//                 check, and bring the window back minimized when there is no host.
 //   close-choice  { choice: 'quit' | 'minimize' | 'tray' | 'cancel', remember }. With remember,
 //                 the first three are saved as close_action.
 //   index.html    #set-close-action offers the four values, each with a data-i18n label.
@@ -18,6 +19,8 @@
 //                 #confirm-alt stays "tray" and its fallback text says so.
 //   app.js        the close question writes the label of #confirm-alt2 (textContent) and shows it,
 //                 as it does for #confirm-alt; other questions keep it hidden.
+//                 Enter on a focused button of the question answers that button (today it always
+//                 answers quit).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const cp = require('node:child_process');
@@ -431,6 +434,7 @@ async function openRenderer(lang = 'en') {
 }
 
 test('the close question offers quit, minimize, tray and cancel', async () => {
+  assert.ok(tagOf('confirm-alt2'), 'no #confirm-alt2 button'); // the shim would invent it
   const app = await openRenderer();
   await app.ask((el) => {
     for (const id of Object.values(BUTTONS)) assert.ok(app.shown(id), `#${id} is hidden`);
@@ -466,6 +470,7 @@ for (const [choice, id] of Object.entries(BUTTONS)) {
 }
 
 test('another question does not show the Minimize button', async () => {
+  assert.ok(tagOf('confirm-alt2'), 'no #confirm-alt2 button');
   const app = await openRenderer();
   await app.ask((el) => el('confirm-cancel').click());
   const other = app.env.window.rogConfirm('Proceed?');
