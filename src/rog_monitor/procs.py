@@ -63,6 +63,24 @@ class ProcReader:
         # Every process of the last read() pass, idle ones included: the TUI process view
         # (key o) sorts and pages it without walking /proc a second time.
         self._table: list[dict] = []
+        self._users: dict[int, str] = {}  # uid -> name, unknown uids included
+
+    def _owner(self, entry: Path) -> tuple[int | None, str | None]:
+        """(uid, user name) from the owner of /proc/<pid>: one stat call, no file read."""
+        try:
+            uid = entry.stat().st_uid
+        except OSError:
+            return None, None
+        if uid not in self._users:
+            # ponytail: kept for the life of the reader, so a recycled dynamic uid shows its
+            # first name; expire the entries if that ever matters.
+            try:
+                import pwd  # not on Windows, where this module is still imported
+
+                self._users[uid] = pwd.getpwuid(uid).pw_name
+            except (ImportError, KeyError, OSError):
+                self._users[uid] = str(uid)
+        return uid, self._users[uid]
 
     def read(self, top: int = 5, include_idle: bool = False) -> list[dict]:
         total = _total_jiffies()
@@ -100,6 +118,7 @@ class ProcReader:
                     # field 39 (1-based) = processor: last logical CPU this task ran
                     # on. Index 36 here because fields[] starts after "comm) ".
                     last_cpu = int(fields[36]) if len(fields) > 36 else None
+                    ppid, starttime = int(fields[1]), int(fields[19])
                 except (IndexError, ValueError):
                     continue
                 current[pid] = jiffies
@@ -118,6 +137,7 @@ class ProcReader:
                               "last_cpu": last_cpu})
                 if cpu <= 0 and not include_idle:
                     continue
+                uid, user = self._owner(entry)  # listed rows only: idle ones cost nothing
                 rows.append(
                     {
                         "pid": pid,
@@ -126,6 +146,12 @@ class ProcReader:
                         "cpu_core": round(cpu * ncpu, 1),
                         "mem_mb": mem_mb,
                         "last_cpu": last_cpu,
+                        "ppid": ppid,
+                        "uid": uid,
+                        "user": user,
+                        "state": fields[0],
+                        "starttime": starttime,
+                        "rss_bytes": rss_pages * PAGE_KB * 1024,
                     }
                 )
 
