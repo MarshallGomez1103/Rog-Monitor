@@ -231,7 +231,7 @@
       const body = refs.rows;
       const active = doc.activeElement;
       const hadFocus = Boolean(active) && body.contains(active);
-      const focusIndex = hadFocus ? Array.from(body.children).indexOf(active) : -1;
+      const before = [...shown];
 
       shown = new Set(list.map((item) => item.row.pid));
       for (const [pid, item] of rowEls) {
@@ -241,8 +241,10 @@
       }
       if (hadFocus) stopPid = Number(active.getAttribute('data-pid'));
       if (!shown.has(stopPid)) {
-        // the focused row left: its neighbour takes both the focus and the Tab stop
-        if (hadFocus && list.length) stopPid = list[Math.min(focusIndex, list.length - 1)].row.pid;
+        // a process that ended leaves its place to its neighbour; one the search hides does not
+        const at = before.indexOf(stopPid);
+        const left = hadFocus || !model.rows.some((r) => r.pid === stopPid);
+        if (at >= 0 && left && list.length) stopPid = list[Math.min(at, list.length - 1)].row.pid;
         else stopPid = selected && shown.has(selected.pid) ? selected.pid : (list.length ? list[0].row.pid : null);
       }
 
@@ -264,12 +266,12 @@
 
       // moving or removing the focused row drops focus: give it back without moving the scroll
       if (hadFocus && doc.activeElement !== active) {
-        const target = active.parentNode === body ? active : body.children[Math.min(focusIndex, list.length - 1)];
-        if (target) target.focus({ preventScroll: true });
+        rowEls.get(stopPid)?.el.focus({ preventScroll: true });
       }
     }
 
     function render() {
+      const held = container.contains(doc.activeElement);
       setText(refs.title, t('v25.page.procs'));
       refs.views.setAttribute('aria-label', t('procspage.view'));
       for (const button of viewButtons) {
@@ -317,6 +319,12 @@
       refs.end.disabled = ending || !selected || !shown.has(selected.pid);
       refs.end.style.opacity = refs.end.disabled ? '.5' : '';
       refs.end.style.cursor = refs.end.disabled ? 'default' : '';
+
+      // a control that left, hid or was disabled hands its focus to the search; End process
+      // gets it back, or passes it on, once its confirmation is answered
+      const active = doc.activeElement;
+      const lost = !container.contains(active) || active.closest('[hidden]') || (active.disabled && !ending);
+      if (held && lost) refs.search.focus({ preventScroll: true });
     }
 
     function load() {
@@ -356,6 +364,7 @@
       const { pid } = selected;
       const row = model.rows.find((r) => r.pid === pid);
       ending = true;
+      stopPid = pid; // so the neighbour is counted from the process that ends
       render();
       let result = null;
       try {
@@ -374,8 +383,8 @@
       const lost = !active || active === doc.body || active === refs.end;
       render();
       if (!lost) return;
-      const target = ended ? rowEls.get(stopPid)?.el : refs.end;
-      if (target) target.focus({ preventScroll: !ended });
+      const target = (ended ? rowEls.get(stopPid)?.el : !refs.end.disabled && refs.end) || refs.search;
+      target.focus({ preventScroll: !ended });
     }
 
     refs.rows.addEventListener('click', (event) => {
@@ -410,7 +419,6 @@
     refs.end.addEventListener('click', endSelected);
     refs.retry.addEventListener('click', () => {
       failed = false;
-      if (doc.activeElement === refs.retry) refs.search.focus();
       if (!pending) load();
       render();
     });
