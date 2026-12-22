@@ -1955,9 +1955,10 @@ function staleTick() {
 }
 setInterval(staleTick, 1000);
 
-/* Measured fan maxima (rpm) from the fan files. Reading them can block for seconds, so it happens
+/* Measured fan maxima (rpm) and their calibration points from the fan files. Reading them can block for seconds, so it happens
  * once per profile and after a measurement, never per tick. */
 let fanMax = {};
+let fanPoints = {};
 let fanMaxProfile = null; // the profile already asked for; null asks again
 let fanMaxSeq = 0; // only the latest read counts
 
@@ -1971,6 +1972,7 @@ function readFanMax(profile) {
     const saved = window.RogV25PageFans?.loadCalibration(window.localStorage) || {};
     const known = Object.entries(saved).map(([key, cal]) => [key, cal?.maxRpm]);
     fanMax = Object.fromEntries([...known, ...Object.entries(read)].filter(([, rpm]) => rpm > 0));
+    fanPoints = (cfg && cfg.calibration) || fanPoints;
   };
   Promise.resolve().then(() => window.rog.getFanConfig(profile)).then(settle, () => settle(null));
 }
@@ -1980,8 +1982,9 @@ function addFanMax(stats) {
   const name = stats.ppd_profile || stats.asus_profile;
   if (name && normalizeFanProfile(name) !== fanMaxProfile) readFanMax(normalizeFanProfile(name));
   for (const fan of stats.fans || []) {
-    const rpm = fanMax[String(fan.label).replace(/_fan$/, '')];
-    if (rpm > 0) fan.max_rpm = rpm;
+    const key = String(fan.label).replace(/_fan$/, '');
+    if (fanMax[key] > 0) fan.max_rpm = fanMax[key];
+    if (fanPoints[key]) fan.calibration = fanPoints[key];
   }
 }
 

@@ -1158,3 +1158,16 @@ test('typing a new speed and then the saved one back is not an edit, at every po
   assert.deepEqual(rog.store.performance.cpu.pwms, STORED_PWMS.performance.with(1, 112));
   page.destroy();
 });
+
+test('an unmeasured fan under a cap says nothing about what the curve allows', () => {
+  const { doc, container } = createFakeDom('page-fan1', 'en');
+  const page = PageFans.createFanPage({ index: 0, container, document: doc, storage: null });
+  const sentence = () => container.querySelector('[data-v25-fan="going-at"]').textContent;
+  const fans = (extra) => ({ fans: [{ label: 'cpu_fan', rpm: 3600, percent: 60, cap: 6000, ...extra }] });
+
+  page.update(fans({}));
+  assert.equal(sentence(), '');
+  page.update(fans({ max_rpm: 7000 }));
+  assert.equal(sentence(), 'Going at 51 % · your curve allows 86 %');
+  page.destroy();
+});

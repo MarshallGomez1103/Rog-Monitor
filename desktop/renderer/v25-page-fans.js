@@ -648,6 +648,8 @@
       curveLimitPct: scale.limit ?? headroom.curveLimitPct,
       measured: Boolean(headroom.measured),
       calPoints: headroom.points,
+      // an unmeasured fan under a cap: its percent and the curve's are on different scales
+      mixedScales: !headroom.measured && fanObj?.cap > 100 && scale.limit === null,
       sensorTempC: sensor.tempC,
       sensorLabel: sensor.labelKey,
       riskZone,
@@ -1112,7 +1114,9 @@
 
       if (refs['going-at']) {
         const lim = Math.round(model.curveLimitPct);
-        if (isNum(model.percent) && isNum(model.sensorTempC)) {
+        if (model.mixedScales) {
+          refs['going-at'].textContent = '';
+        } else if (isNum(model.percent) && isNum(model.sensorTempC)) {
           refs['going-at'].textContent = tr(translateFn, 'fans.going_at', {
             pct: Math.round(model.percent),
             lim,
