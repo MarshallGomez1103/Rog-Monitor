@@ -11,6 +11,9 @@
 //   app.js        values come from window.rog.getSettings() and window.rog.getAutostart(); a load
 //                 has failed when one of them rejects or replies { ok: false }. Until its value
 //                 has arrived, #set-autostart, #set-close-action and #set-notifications are disabled.
+//                 The dialog opens at the top. What scrolls is its card (style.css .modal-card),
+//                 reached as $('config-modal').querySelector('.modal-card'); the position is reset by
+//                 assigning card.scrollTop while the dialog is shown (a hidden box ignores it).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -321,5 +324,29 @@ test('the subtitle names startup and closing in the 8 languages', async () => {
   for (const lang of LANGS) {
     app.setLanguage(lang);
     for (const word of words[lang]) assert.match(app.t(key), word, lang);
+  }
+});
+
+test('the dialog reopens at the top, with startup and close on screen', async () => {
+  const app = await openApp();
+  const modal = app.el('config-modal');
+  const card = modal.querySelector('.modal-card'); // the part that scrolls
+  // As in a browser: the position survives hiding, and a hidden box reads 0 and ignores writes.
+  let top = 0;
+  Object.defineProperty(card, 'scrollTop', {
+    get: () => (visible(modal) ? top : 0),
+    set: (value) => { if (visible(modal)) top = value; },
+  });
+  // Close button, then a click on the backdrop.
+  for (const closer of ['config-close', 'config-modal']) {
+    await app.click('v25-settings-btn');
+    card.scrollTop = 240;
+    assert.equal(card.scrollTop, 240);
+    await app.click(closer);
+    assert.ok(!visible(modal), `${closer} did not close the dialog`);
+    await app.click('v25-settings-btn');
+    assert.ok(visible(modal), 'the dialog did not reopen');
+    assert.equal(card.scrollTop, 0, `after ${closer} the dialog reopens where it was left`);
+    await app.click('config-close');
   }
 });
