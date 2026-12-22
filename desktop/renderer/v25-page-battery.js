@@ -27,7 +27,7 @@
     },
     'batpage.energy_now': {
       en: 'Energy now', es: 'Energía actual', fr: 'Énergie actuelle', it: 'Energia attuale',
-      pt: 'Energia atual', zh: '当前电量（Wh）', ja: '現在の電力量', ko: '현재 에너지',
+      pt: 'Energia atual', zh: '当前能量', ja: '現在の電力量', ko: '현재 에너지',
     },
     'batpage.energy_full': {
       en: 'Full charge capacity', es: 'Capacidad con carga completa', fr: 'Capacité à pleine charge',
@@ -261,7 +261,11 @@
     // the field follows the snapshot until the user types in it
     function syncInput() {
       const limit = extractBatteryModel(lastSnapshot).chargeLimit;
-      if (limit === null) edited = false;
+      if (limit === null) {
+        edited = false;
+        // the refused entry is gone with the field; a failed change stays told
+        if (errorKey === 'batpage.invalid') errorKey = null;
+      }
       if (edited) return;
       const next = limit === null ? '' : String(limit);
       if (input.value !== next) input.value = next;
