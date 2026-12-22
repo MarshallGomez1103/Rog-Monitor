@@ -629,6 +629,14 @@ with **Long-term** in the app's History block or `l` in the TUI.
 instead (also in the Flatpak without the opt-in host bridge, which cannot check). The
 alert `*_percent_warn` values are percentages and `hysteresis_temp` is in °C.
 
+Starting with the computer is chosen in the app's settings: **Do not start**, **In the
+background** or **With the window open**. It is not a key of this file: the choice is the
+login entry `~/.config/autostart/rog-monitor.desktop`. With `--background` in its command
+the app waits in the tray, or minimized when the desktop shows no tray icons, and
+monitoring stays paused until you open it (unless the game overlay is on); with no flag
+the window opens. An entry written by an earlier version (`--minimized`) keeps starting
+minimized until you choose again. The Flatpak cannot set this up.
+
 `temp_colors` defines personal temperature bands: `[green_before,
 yellow_before, orange_before]`. Above the last value, the UI turns red.
 
