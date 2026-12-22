@@ -686,9 +686,13 @@
       <button class="ghost hidden" id="config-retry" type="button" data-i18n="config.retry">Intentar de nuevo</button>
 
       <h3 class="size-title" data-i18n="config.system_title">Sistema</h3>
-      <label class="check-row" for="set-autostart" data-i18n-attr="title:alerts.autostart_title" title="Crea una entrada de inicio de sesión. La app abre minimizada y el monitor queda congelado (0% CPU) hasta que la abras.">
-        <input type="checkbox" id="set-autostart">
-        <span data-i18n="alerts.autostart">Iniciar con el sistema (minimizado, sin consumir recursos)</span>
+      <label class="select-row" for="set-autostart" data-i18n-attr="title:config.startup_title" title="En segundo plano la app espera en la bandeja, o minimizada si el escritorio no muestra bandeja, hasta que la abras.">
+        <span data-i18n="config.startup">Iniciar con el equipo</span>
+        <select id="set-autostart">
+          <option value="off" data-i18n="config.startup_off">No iniciar</option>
+          <option value="background" data-i18n="config.startup_background">En segundo plano</option>
+          <option value="window" data-i18n="config.startup_window">Con la ventana abierta</option>
+        </select>
       </label>
       <label class="select-row" for="set-close-action">
         <span data-i18n="config.close_action">Al cerrar la ventana</span>

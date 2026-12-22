@@ -299,9 +299,6 @@ if (window.i18n && window.i18n.register) {
     'config.import_failed': { es: 'No se importó: {err}', en: 'Not imported: {err}', fr: 'Non importé : {err}', it: 'Non importato: {err}', pt: 'Não importado: {err}', zh: '未导入：{err}', ja: 'インポートされませんでした：{err}', ko: '가져오지 않음: {err}' },
     'config.imported': { es: 'Importado: {items} ✓\nAbre VENTILADORES → GUARDAR Y APLICAR para mandar las curvas al sistema.', en: 'Imported: {items} ✓\nOpen FANS → SAVE & APPLY to push the curves to the system.', fr: 'Importé : {items} ✓\nOuvrez VENTILATEURS → ENREGISTRER & APPLIQUER pour envoyer les courbes au système.', it: 'Importato: {items} ✓\nApri VENTOLE → SALVA E APPLICA per inviare le curve al sistema.', pt: 'Importado: {items} ✓\nAbre VENTOINHAS → GUARDAR E APLICAR para enviar as curvas ao sistema.', zh: '已导入：{items} ✓\n打开“风扇”→“保存并应用”将曲线发送到系统。', ja: 'インポートしました：{items} ✓\n「ファン」→「保存して適用」を開いてカーブをシステムに送信してください。', ko: '가져옴: {items} ✓\n"팬" → "저장 및 적용"을 열어 커브를 시스템에 전송하세요.' },
     'config.current_lang': { es: 'Idioma: {lang}', en: 'Language: {lang}', fr: 'Langue : {lang}', it: 'Lingua: {lang}', pt: 'Idioma: {lang}', zh: '语言：{lang}', ja: '言語：{lang}', ko: '언어: {lang}' },
-    'config.autostart_failed': { es: 'No pude cambiar el autoarranque: {err}', en: 'Could not change autostart: {err}', fr: 'Impossible de modifier le démarrage automatique : {err}', it: 'Impossibile modificare l\'avvio automatico: {err}', pt: 'Não foi possível alterar o autoarranque: {err}', zh: '无法更改自动启动：{err}', ja: '自動起動を変更できませんでした: {err}', ko: '자동 시작을 변경할 수 없습니다: {err}' },
-    'config.autostart_on': { es: 'Autoarranque activado: la app abrirá minimizada al iniciar sesión.', en: 'Autostart enabled: the app will open minimized when you sign in.', fr: 'Démarrage automatique activé : l\'app s\'ouvrira minimisée à la connexion.', it: 'Avvio automatico attivato: l\'app si aprirà minimizzata all\'accesso.', pt: 'Autoarranque ativado: a app abrirá minimizada ao iniciar sessão.', zh: '自动启动已启用：登录时应用将最小化打开。', ja: '自動起動を有効化しました。サインイン時にアプリは最小化して開きます。', ko: '자동 시작이 켜졌습니다. 로그인할 때 앱이 최소화되어 열립니다.' },
-    'config.autostart_off': { es: 'Autoarranque desactivado.', en: 'Autostart disabled.', fr: 'Démarrage automatique désactivé.', it: 'Avvio automatico disattivato.', pt: 'Autoarranque desativado.', zh: '自动启动已禁用。', ja: '自動起動を無効化しました。', ko: '자동 시작이 꺼졌습니다.' },
     'config.notifications_failed': { es: 'No pude guardar notificaciones: {err}', en: 'Could not save notifications: {err}', fr: 'Impossible d\'enregistrer les notifications : {err}', it: 'Impossibile salvare le notifiche: {err}', pt: 'Não foi possível guardar notificações: {err}', zh: '无法保存通知：{err}', ja: '通知を保存できませんでした: {err}', ko: '알림을 저장할 수 없습니다: {err}' },
     'close.minimize': { es: 'Minimizar', en: 'Minimize', fr: 'Réduire', it: 'Riduci', pt: 'Minimizar', zh: '最小化', ja: '最小化', ko: '최소화' },
     'close.message': { es: '¿Qué quieres hacer con ROG Monitor?\n\nSalir detiene el monitor. Minimizar lo deja en la barra de tareas. Minimizar a bandeja oculta la ventana; si no hay bandeja, queda minimizada.', en: 'What do you want to do with ROG Monitor?\n\nQuit stops the monitor. Minimize keeps it in the taskbar. Minimize to tray hides the window; without a tray it stays minimized.', fr: 'Que voulez-vous faire avec ROG Monitor ?\n\nQuitter arrête le moniteur. Réduire le garde dans la barre des tâches. Réduire dans la zone de notification masque la fenêtre ; sans zone de notification, elle reste réduite.', it: 'Cosa vuoi fare con ROG Monitor?\n\nEsci ferma il monitor. Riduci lo lascia nella barra delle applicazioni. Riduci nella tray nasconde la finestra; senza tray resta ridotta a icona.', pt: 'O que queres fazer com o ROG Monitor?\n\nSair para o monitor. Minimizar mantém-no na barra de tarefas. Minimizar para a bandeja esconde a janela; sem bandeja, fica minimizada.', zh: '您想对 ROG Monitor 做什么？\n\n退出会停止监控。最小化会把它留在任务栏。最小化到托盘会隐藏窗口；没有托盘时窗口保持最小化。', ja: 'ROG Monitor をどうしますか？\n\n終了するとモニターを停止します。最小化するとタスクバーに残ります。トレイに最小化するとウィンドウを隠します。トレイがない場合は最小化のままになります。', ko: 'ROG Monitor를 어떻게 하시겠습니까?\n\n종료하면 모니터가 중지됩니다. 최소화하면 작업 표시줄에 남습니다. 트레이로 최소화하면 창이 숨겨지며, 트레이가 없으면 최소화 상태로 남습니다.' },
@@ -2765,7 +2762,8 @@ $('alerts-save').addEventListener('click', async () => {
       else showConfigError(true);
     };
     read('getAutostart', (a) => {
-      $('set-autostart').checked = !!a.enabled;
+      $('set-autostart').value = a.mode;
+      $('set-autostart').dataset.previous = a.mode;
       $('set-autostart').disabled = false;
     });
     read('getSettings', (s) => {
@@ -2797,15 +2795,16 @@ $('alerts-save').addEventListener('click', async () => {
 
   /* --- autoarranque: estado independiente (.desktop en autostart) --- */
   $('set-autostart').addEventListener('change', async (e) => {
-    const res = await window.rog.setAutostart(e.target.checked);
+    const previous = e.target.dataset.previous || 'off';
+    const mode = e.target.value;
+    const res = await window.rog.setAutostart(mode);
     if (!res || res.ok === false) {
-      toast(t('config.autostart_failed', { err: (res && res.err) || '?' }));
-      e.target.checked = !e.target.checked;
+      toast(t('config.startup_failed'));
+      e.target.value = previous;
       return;
     }
-    toast(e.target.checked
-      ? t('config.autostart_on')
-      : t('config.autostart_off'));
+    e.target.dataset.previous = mode;
+    toast(t(`config.startup_saved_${mode}`));
   });
 
   /* --- notificaciones: merge en settings.json (no reinicia perfiles) --- */
