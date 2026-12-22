@@ -32,7 +32,8 @@
 //           empty group or a filter with no match; hidden, empty or absent otherwise. A group that
 //           could not be read is never "Nothing found".
 //       [data-v25-svc="error"]     what failed; hidden, empty or absent otherwise
-//       [data-v25-svc="retry"]     "Try again", shown with the error
+//       [data-v25-svc="retry"]     "Try again", shown with the error; keyboard focus stays on a
+//           visible control of the page while the read it started is out, and after it
 //       [data-v25-svc="partial"]   names what could not be read; hidden, empty or absent otherwise
 //   Buttons have type="button". There are no others than view, refresh and retry.
 //   Classes: the existing v25-* ones, plus the modifiers "on" and "sug".
@@ -656,6 +657,14 @@ test('running, stopped and failed, enabled and disabled are told apart in words'
   for (const name of Object.keys(seen.en)) assert.notEqual(seen.es[name], seen.en[name], `${name} is translated`);
 });
 
+test('a service that is active but has exited is not called running', async () => {
+  const services = [svc('setup.service', 'system', { active: 'active', sub: 'exited' })];
+  const p = await mount({ answer: () => Promise.resolve(reply({ services })) });
+  const state = p.cell(p.row('system', 'setup.service'), 'state');
+  assert.ok(state && state !== DASH);
+  assert.doesNotMatch(state, /running/i);
+});
+
 test('autostart apps are listed with their name and whether they start', async () => {
   const p = await mount();
   assert.deepEqual(p.ids('autostart'), ['org.example.Chat.desktop', 'printer applet.desktop', 'steam.desktop']);
@@ -812,6 +821,26 @@ test('failed read: says what failed with Try again, no internal detail, and reco
     assert.ok(focus !== p.doc.body && p.container.contains(focus) && p.visible(focus),
       `${name}: keyboard focus is not lost`);
   }
+});
+
+test('Try again keeps the keyboard on a visible control while it reads', async () => {
+  const p = await mount({ answer: FAILURES['a failed reply'] });
+  const slow = later();
+  p.state.answer = slow.call;
+  const held = (when) => {
+    const focus = p.doc.activeElement;
+    assert.ok(focus !== p.doc.body && p.container.contains(focus) && p.visible(focus), `focus is lost ${when}`);
+  };
+  const button = p.control('retry');
+  button.focus();
+  button.click();
+  button.click();
+  await flush();
+  assert.equal(p.count(), 2, 'no second read while one is out');
+  held('while reading');
+  slow.pending[0].resolve(reply());
+  await flush();
+  held('after the read');
 });
 
 test('a bridge without the call does not break the page', async () => {
@@ -1010,6 +1039,7 @@ test('title, states, notices and controls are translated in the 8 languages', as
     const bad = await mount({ lang, answer: FAILURES['a failed reply'] });
     seen[lang] = {
       title: loading.title(),
+      groups: GROUPS.map((g) => empty.groupLabel(g)).join(' | '),
       reading: loading.textOf('status'),
       nothing: empty.textOf('status'),
       partial: part.textOf('partial'),
