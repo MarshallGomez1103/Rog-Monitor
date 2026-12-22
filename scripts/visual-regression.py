@@ -2,7 +2,7 @@
 """Headless visual regression harness for the v25 renderer UI.
 
 Serves ``desktop/renderer/`` over an ephemeral read-only ``127.0.0.1:0`` HTTP
-server, renders the 40 theme/viewport/page scenarios using Chromium CDP or
+server, renders the 58 theme/viewport/page scenarios using Chromium CDP or
 WebKitGTK, enforces DOM/layout/zero-scroll assertions, and compares PNGs using
 a pure-Python stdlib PNG decoder and pixel differ.
 """
@@ -36,7 +36,8 @@ RENDERER_DIR = REPO_ROOT / "desktop" / "renderer"
 DEFAULT_BASELINE_ROOT = REPO_ROOT / "tests" / "visual-baselines"
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
 THEMES = ("neon", "dark", "light")
-IMPLEMENTED_PAGES = ("sum", "cpu", "mem", "g0", "g1", "d0", "d1", "wifi", "eth", "ts", "wg", "cred")
+IMPLEMENTED_PAGES = ("sum", "cpu", "mem", "g0", "g1", "d0", "d1", "wifi", "eth", "ts", "wg", "cred",
+                     "thermal", "bat", "energy", "procs", "svc", "info")
 ZERO_SCROLL_PAGES = ("sum", "cred")
 
 PRELOAD_STUB_JS = """
@@ -65,6 +66,40 @@ PRELOAD_STUB_JS = """
     appInfo: () => Promise.resolve({ appVersion: '0.0.0', coreVersion: '0.0.0', repo: '' }),
     getSettings: () => Promise.resolve({ ok: false }),
     getAuraState: () => Promise.resolve({ ok: true, aura: { available: false } }),
+    getThermalGuardian: () => Promise.resolve({ ok: true, active: true, cpuCeiling: 95, gpuCeiling: 83 }),
+    listAllProcs: () => Promise.resolve({
+      ok: true,
+      procs: [
+        { pid: 1, ppid: 0, uid: 0, user: 'root', name: 'systemd', cpu: 0.1, mem_mb: 14,
+          starttime: 1 },
+        { pid: 500, ppid: 1, uid: 1000, user: 'demo', name: 'bash', cpu: 0.3, mem_mb: 8,
+          starttime: 10 },
+        { pid: 812, ppid: 500, uid: 1000, user: 'demo', name: 'node', cpu: 4.2, mem_mb: 210,
+          starttime: 20 },
+        { pid: 930, ppid: 1, uid: 1000, user: 'demo', name: 'firefox', cpu: 11.5, mem_mb: 1480,
+          starttime: 30 },
+      ],
+    }),
+    listServices: () => Promise.resolve({
+      ok: true,
+      partial: [],
+      services: [
+        { id: 'NetworkManager.service', scope: 'system', description: 'Network Manager',
+          active: 'active', sub: 'running', enabled: 'enabled' },
+        { id: 'sshd.service', scope: 'system', description: 'OpenSSH server', active: 'inactive',
+          sub: 'dead', enabled: 'disabled' },
+        { id: 'pipewire.service', scope: 'user', description: 'PipeWire', active: 'active',
+          sub: 'running', enabled: 'enabled' },
+      ],
+      autostart: [{ id: 'example.desktop', name: 'Example', enabled: true, scope: 'user' }],
+    }),
+    getDrivers: () => Promise.resolve({
+      ok: true,
+      drivers: [{ device: 'Graphics', driver: 'nvidia', version: '580' }],
+      distro: { name: 'Linux' },
+      kernel: { release: '6.12.0' },
+    }),
+    listDisplays: () => Promise.resolve({ ok: true, displays: [{ name: 'eDP-1', width: 2560, height: 1600 }] }),
     setOverlay: () => Promise.resolve({ ok: true }),
     zoom: noop,
     zoomTo: noop,
@@ -117,7 +152,7 @@ class EngineUnavailableError(RuntimeError):
 
 
 def build_scenarios() -> list[Scenario]:
-    """Return the 40 v25 visual regression scenarios (12 pages x 3 themes + sum 1920x1080 + extreme)."""
+    """Return the 58 v25 visual regression scenarios (18 pages x 3 themes + sum 1920x1080 + extreme)."""
     cases: list[Scenario] = []
     for page in IMPLEMENTED_PAGES:
         for theme in THEMES:
