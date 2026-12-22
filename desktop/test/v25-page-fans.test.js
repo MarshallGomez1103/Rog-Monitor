@@ -8,6 +8,7 @@ const vm = require('node:vm');
 
 const FANS_PAGE_PATH = path.resolve(__dirname, '..', 'renderer', 'v25-page-fans.js');
 const PageFans = require(FANS_PAGE_PATH);
+const { createEnv } = require('./helpers/dom-shim.js');
 
 const BANNED_COPY = [
   'Normal', 'Healthy', 'Connected', 'Disconnected',
@@ -1194,4 +1195,43 @@ test('Measure takes the focus back after its dialog and refuses a second run wit
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(button.getAttribute('aria-disabled'), 'false');
   page.destroy();
+});
+
+test('a measurement stands when reading it back fails, or when an older read ends late', async () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const OLD = { ok: true, max_rpm: { cpu: 6500 }, calibration: { cpu: [[255, 6500]] } };
+  const measured = { ok: true, max: { cpu: 7300 }, calibration: { cpu: [[255, 7300]] } };
+  const failures = { rejected: () => Promise.reject(new Error('ipc down')), refused: () => Promise.resolve({ ok: false, err: 'x' }) };
+  for (const [name, failed] of Object.entries(failures)) {
+    let read = () => Promise.resolve(OLD);
+    const env = createEnv({ rogDefault: { ok: true }, rog: { getFanConfig: () => read(), fanBenchmark: () => Promise.resolve(measured) } });
+    Object.assign(env.window, { fetch: () => Promise.reject(new Error('offline')), structuredClone, URLSearchParams, CSS: { escape: String } });
+    env.window.console = { ...console, error() {}, warn() {}, log() {} };
+    env.document.querySelectorAll = () => [];
+    env.load(
+      'i18n.js', 'ui-utils.js', 'modal-focus.js', 'cpu-info.js', 'gpu-info.js', 'drivers-info.js', 'capability-reasons.js',
+      'process-action-view.js', 'battery.js', 'sysinfo-view.js', 'disk-depth.js', 'disks.js', 'disk-usage.js',
+      'procs-table.js', 'paged-list.js', 'widget-status-view.js', 'chart-editor-model.js', 'charts-catalog.js',
+      'fan-curve-model.js', 'aura-zones-model.js', 'overlay-metrics.js', 'overlay-view.js', 'overlay-prefs.js',
+      'v25-page-fans.js', 'app.js',
+    );
+    const tick = async (profile) => {
+      const fan = { label: 'cpu_fan', rpm: 3600, percent: 60, cap: 6000 };
+      env.pushStats({ ppd_profile: profile, fans: [fan] });
+      await flush();
+      return [fan.max_rpm, fan.calibration?.[0][1]];
+    };
+
+    await tick('balanced');
+    assert.deepEqual(await tick('balanced'), [6500, 6500], `${name}: before`);
+    let endLateRead;
+    read = () => new Promise((resolve) => { endLateRead = () => resolve(OLD); });
+    await tick('performance');
+    read = failed;
+    await env.run('benchmarkFans()');
+    endLateRead();
+    await flush();
+    await tick('performance');
+    assert.deepEqual(await tick('performance'), [7300, 7300], `${name}: after`);
+  }
 });

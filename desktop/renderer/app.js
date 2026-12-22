@@ -1991,7 +1991,13 @@ function addFanMax(stats) {
 // Every measurement goes through here, so the new maxima are read even if its page is gone.
 async function benchmarkFans() {
   const res = await window.rog.fanBenchmark();
-  if (res && res.ok) fanMaxProfile = null;
+  if (res && res.ok) {
+    // The result stands even if the read after it fails; a read still on its way is older.
+    fanMaxSeq += 1;
+    fanMax = res.max || fanMax;
+    fanPoints = res.calibration || fanPoints;
+    fanMaxProfile = null;
+  }
   return res;
 }
 
