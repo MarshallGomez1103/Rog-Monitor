@@ -2799,7 +2799,7 @@ $('alerts-save').addEventListener('click', async () => {
     const mode = e.target.value;
     const res = await window.rog.setAutostart(mode);
     if (!res || res.ok === false) {
-      toast(t('config.startup_failed'));
+      toast(t('config.startup_failed'), 'err');
       e.target.value = previous;
       return;
     }

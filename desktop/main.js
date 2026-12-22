@@ -123,8 +123,8 @@ if (process.platform === 'linux') {
 // Modo compatibilidad del overlay (ADR-0007 A2): la plataforma ozone solo cambia desde la línea de
 // órdenes (appendSwitch aquí no surte efecto en Electron 44, medido), así que se relanza con la bandera.
 // En AppImage process.execPath vive en un montaje temporal: se relanza el propio .AppImage.
-function relaunchApp(x11) {
-  const opts = { args: overlayWin.relaunchArgs(process.argv.slice(1), x11) };
+function relaunchApp(x11, argv = process.argv.slice(1)) {
+  const opts = { args: overlayWin.relaunchArgs(argv, x11) };
   if (process.env.APPIMAGE) opts.execPath = process.env.APPIMAGE;
   app.relaunch(opts);
 }
@@ -1486,7 +1486,8 @@ ipcMain.handle('set-overlay-compat', (_e, on) => {
 
 // Reinicio pedido por la UI tras cambiar el modo compatibilidad (con confirmación del usuario).
 ipcMain.handle('relaunch-app', () => {
-  relaunchApp(overlayMode().compat);
+  // Asked from an open window: the login flags must not hide the app that comes back.
+  relaunchApp(overlayMode().compat, process.argv.slice(1).filter((a) => !startup.hasStartupFlag([a])));
   realQuit();
   return { ok: true };
 });
