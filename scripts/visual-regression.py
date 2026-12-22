@@ -66,7 +66,8 @@ PRELOAD_STUB_JS = """
     appInfo: () => Promise.resolve({ appVersion: '0.0.0', coreVersion: '0.0.0', repo: '' }),
     getSettings: () => Promise.resolve({ ok: false }),
     getAuraState: () => Promise.resolve({ ok: true, aura: { available: false } }),
-    getThermalGuardian: () => Promise.resolve({ ok: true, active: true, cpuCeiling: 95, gpuCeiling: 83 }),
+    getThermalGuardian: () =>
+      Promise.resolve({ ok: true, active: true, cpuCeiling: 95, gpuCeiling: 83 }),
     listAllProcs: () => Promise.resolve({
       ok: true,
       procs: [
@@ -99,7 +100,8 @@ PRELOAD_STUB_JS = """
       distro: { name: 'Linux' },
       kernel: { release: '6.12.0' },
     }),
-    listDisplays: () => Promise.resolve({ ok: true, displays: [{ name: 'eDP-1', width: 2560, height: 1600 }] }),
+    listDisplays: () =>
+      Promise.resolve({ ok: true, displays: [{ name: 'eDP-1', width: 2560, height: 1600 }] }),
     setOverlay: () => Promise.resolve({ ok: true }),
     zoom: noop,
     zoomTo: noop,
@@ -152,7 +154,7 @@ class EngineUnavailableError(RuntimeError):
 
 
 def build_scenarios() -> list[Scenario]:
-    """Return the 58 v25 visual regression scenarios (18 pages x 3 themes + sum 1920x1080 + extreme)."""
+    """Return the 58 v25 scenarios (18 pages x 3 themes + sum 1920x1080 + extreme)."""
     cases: list[Scenario] = []
     for page in IMPLEMENTED_PAGES:
         for theme in THEMES:
