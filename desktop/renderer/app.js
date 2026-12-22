@@ -50,6 +50,7 @@ function rogChoiceDialog({
   okLabel,
   cancelLabel,
   altLabel,
+  alt2Label,
   rememberLabel,
 } = {}) {
   if (activeConfirmResolve) {
@@ -62,6 +63,7 @@ function rogChoiceDialog({
     const okBtn = $('confirm-ok');
     const cancelBtn = $('confirm-cancel');
     const altBtn = $('confirm-alt');
+    const alt2Btn = $('confirm-alt2');
     const rememberRow = $('confirm-remember-row');
     const remember = $('confirm-remember');
     const rememberText = $('confirm-remember-label');
@@ -77,6 +79,11 @@ function rogChoiceDialog({
     } else {
       altBtn.classList.add('hidden');
     }
+    alt2Btn.textContent = alt2Label || '';
+    alt2Btn.classList.toggle('hidden', !alt2Label);
+    // Four buttons would leave one alone on a second row of the three columns: two by two.
+    const actions = okBtn.parentNode;
+    if (actions) actions.style.gridTemplateColumns = alt2Label ? 'repeat(2, minmax(0, 1fr))' : '';
     if (rememberLabel) {
       remember.checked = false;
       rememberText.textContent = rememberLabel;
@@ -92,6 +99,7 @@ function rogChoiceDialog({
       okBtn.removeEventListener('click', onOk);
       cancelBtn.removeEventListener('click', onCancel);
       altBtn.removeEventListener('click', onAlt);
+      alt2Btn.removeEventListener('click', onAlt2);
       modal.removeEventListener('click', onBackdrop);
       document.removeEventListener('keydown', onKey);
       const out = { choice, remember: remember.checked };
@@ -102,15 +110,18 @@ function rogChoiceDialog({
     const onOk = () => cleanup('ok');
     const onCancel = () => cleanup('cancel');
     const onAlt = () => cleanup('alt');
+    const onAlt2 = () => cleanup('alt2');
     const onBackdrop = (event) => { if (event.target === modal) cleanup('cancel'); };
     const onKey = (event) => {
       if (event.key === 'Escape') cleanup('cancel');
-      if (event.key === 'Enter') cleanup('ok');
+      // Enter on one of the buttons presses that button, so it answers for itself.
+      if (event.key === 'Enter' && ![okBtn, cancelBtn, altBtn, alt2Btn].includes(event.target)) cleanup('ok');
     };
 
     okBtn.addEventListener('click', onOk);
     cancelBtn.addEventListener('click', onCancel);
     altBtn.addEventListener('click', onAlt);
+    alt2Btn.addEventListener('click', onAlt2);
     modal.addEventListener('click', onBackdrop);
     document.addEventListener('keydown', onKey);
     // If another modal is already visible, float this one above it (z-index 60 > 30)
@@ -138,13 +149,14 @@ if (window.rog?.onCloseRequest) {
     const res = await rogChoiceDialog({
       title: dialogText('close.title', 'Cerrar ROG Monitor'),
       message: dialogText('close.message',
-        '¿Qué quieres hacer con ROG Monitor?\n\nSalir detiene el monitor y quita el icono de bandeja. Minimizar lo deja pausado en bandeja para abrirlo rápido después.'),
+        '¿Qué quieres hacer con ROG Monitor?\n\nSalir detiene el monitor. Minimizar lo deja en la barra de tareas. Minimizar a bandeja oculta la ventana; si no hay bandeja, queda minimizada.'),
       okLabel: dialogText('close.quit', 'Salir / Quit'),
       altLabel: dialogText('close.tray', 'Minimizar a bandeja'),
+      alt2Label: dialogText('close.minimize', 'Minimizar'),
       cancelLabel: t('common.cancel'),
       rememberLabel: dialogText('close.remember', 'Recordar mi elección'),
     });
-    const choice = res.choice === 'ok' ? 'quit' : (res.choice === 'alt' ? 'tray' : 'cancel');
+    const choice = { ok: 'quit', alt: 'tray', alt2: 'minimize' }[res.choice] || 'cancel';
     await window.rog.closeChoice({ choice, remember: res.remember });
   });
 }
@@ -291,8 +303,11 @@ if (window.i18n && window.i18n.register) {
     'config.autostart_on': { es: 'Autoarranque activado: la app abrirá minimizada al iniciar sesión.', en: 'Autostart enabled: the app will open minimized when you sign in.', fr: 'Démarrage automatique activé : l\'app s\'ouvrira minimisée à la connexion.', it: 'Avvio automatico attivato: l\'app si aprirà minimizzata all\'accesso.', pt: 'Autoarranque ativado: a app abrirá minimizada ao iniciar sessão.', zh: '自动启动已启用：登录时应用将最小化打开。', ja: '自動起動を有効化しました。サインイン時にアプリは最小化して開きます。', ko: '자동 시작이 켜졌습니다. 로그인할 때 앱이 최소화되어 열립니다.' },
     'config.autostart_off': { es: 'Autoarranque desactivado.', en: 'Autostart disabled.', fr: 'Démarrage automatique désactivé.', it: 'Avvio automatico disattivato.', pt: 'Autoarranque desativado.', zh: '自动启动已禁用。', ja: '自動起動を無効化しました。', ko: '자동 시작이 꺼졌습니다.' },
     'config.notifications_failed': { es: 'No pude guardar notificaciones: {err}', en: 'Could not save notifications: {err}', fr: 'Impossible d\'enregistrer les notifications : {err}', it: 'Impossibile salvare le notifiche: {err}', pt: 'Não foi possível guardar notificações: {err}', zh: '无法保存通知：{err}', ja: '通知を保存できませんでした: {err}', ko: '알림을 저장할 수 없습니다: {err}' },
+    'close.minimize': { es: 'Minimizar', en: 'Minimize', fr: 'Réduire', it: 'Riduci', pt: 'Minimizar', zh: '最小化', ja: '最小化', ko: '최소화' },
+    'close.message': { es: '¿Qué quieres hacer con ROG Monitor?\n\nSalir detiene el monitor. Minimizar lo deja en la barra de tareas. Minimizar a bandeja oculta la ventana; si no hay bandeja, queda minimizada.', en: 'What do you want to do with ROG Monitor?\n\nQuit stops the monitor. Minimize keeps it in the taskbar. Minimize to tray hides the window; without a tray it stays minimized.', fr: 'Que voulez-vous faire avec ROG Monitor ?\n\nQuitter arrête le moniteur. Réduire le garde dans la barre des tâches. Réduire dans la zone de notification masque la fenêtre ; sans zone de notification, elle reste réduite.', it: 'Cosa vuoi fare con ROG Monitor?\n\nEsci ferma il monitor. Riduci lo lascia nella barra delle applicazioni. Riduci nella tray nasconde la finestra; senza tray resta ridotta a icona.', pt: 'O que queres fazer com o ROG Monitor?\n\nSair para o monitor. Minimizar mantém-no na barra de tarefas. Minimizar para a bandeja esconde a janela; sem bandeja, fica minimizada.', zh: '您想对 ROG Monitor 做什么？\n\n退出会停止监控。最小化会把它留在任务栏。最小化到托盘会隐藏窗口；没有托盘时窗口保持最小化。', ja: 'ROG Monitor をどうしますか？\n\n終了するとモニターを停止します。最小化するとタスクバーに残ります。トレイに最小化するとウィンドウを隠します。トレイがない場合は最小化のままになります。', ko: 'ROG Monitor를 어떻게 하시겠습니까?\n\n종료하면 모니터가 중지됩니다. 최소화하면 작업 표시줄에 남습니다. 트레이로 최소화하면 창이 숨겨지며, 트레이가 없으면 최소화 상태로 남습니다.' },
     'config.close_failed': { es: 'No pude guardar el cierre de ventana: {err}', en: 'Could not save the window close action: {err}', fr: 'Impossible d\'enregistrer l\'action de fermeture : {err}', it: 'Impossibile salvare l\'azione di chiusura finestra: {err}', pt: 'Não foi possível guardar a ação de fecho da janela: {err}', zh: '无法保存窗口关闭操作：{err}', ja: 'ウィンドウを閉じる動作を保存できませんでした: {err}', ko: '창 닫기 동작을 저장할 수 없습니다: {err}' },
     'config.close_saved_quit': { es: 'El botón X ahora cierra ROG Monitor por completo.', en: 'The X button now quits ROG Monitor completely.', fr: 'Le bouton X quitte maintenant complètement ROG Monitor.', it: 'Il pulsante X ora chiude completamente ROG Monitor.', pt: 'O botão X agora fecha o ROG Monitor por completo.', zh: 'X 按钮现在会完全退出 ROG Monitor。', ja: 'X ボタンで ROG Monitor を完全に終了するようになりました。', ko: 'X 버튼이 이제 ROG Monitor를 완전히 종료합니다.' },
+    'config.close_saved_minimize': { es: 'El botón X ahora minimiza ROG Monitor.', en: 'The X button now minimizes ROG Monitor.', fr: 'Le bouton X réduit maintenant ROG Monitor.', it: 'Il pulsante X ora riduce a icona ROG Monitor.', pt: 'O botão X agora minimiza o ROG Monitor.', zh: 'X 按钮现在会最小化 ROG Monitor。', ja: 'X ボタンで ROG Monitor を最小化するようになりました。', ko: 'X 버튼이 이제 ROG Monitor를 최소화합니다.' },
     'config.close_saved_tray': { es: 'El botón X ahora minimiza ROG Monitor a la bandeja.', en: 'The X button now minimizes ROG Monitor to the tray.', fr: 'Le bouton X réduit maintenant ROG Monitor dans la zone de notification.', it: 'Il pulsante X ora riduce ROG Monitor nella tray.', pt: 'O botão X agora minimiza o ROG Monitor para a bandeja.', zh: 'X 按钮现在会将 ROG Monitor 最小化到托盘。', ja: 'X ボタンで ROG Monitor をトレイに最小化するようになりました。', ko: 'X 버튼이 이제 ROG Monitor를 트레이로 최소화합니다.' },
     'config.close_saved_ask': { es: 'El botón X preguntará qué hacer.', en: 'The X button will ask what to do.', fr: 'Le bouton X demandera quoi faire.', it: 'Il pulsante X chiederà cosa fare.', pt: 'O botão X perguntará o que fazer.', zh: 'X 按钮会询问要执行的操作。', ja: 'X ボタンはどうするか確認します。', ko: 'X 버튼이 무엇을 할지 묻습니다.' },
     'maint.status_checking': { es: 'Buscando actualización…', en: 'Checking for updates…', fr: 'Recherche de mises à jour…', it: 'Ricerca aggiornamenti…', pt: 'A procurar atualização…', zh: '正在检查更新…', ja: '更新を確認中…', ko: '업데이트 확인 중…' },
@@ -2720,6 +2735,7 @@ $('alerts-save').addEventListener('click', async () => {
       'config.fan_eco_title': { es:'Los ventiladores giran a saltos en vez de fluido: la app con la ventana abierta gasta mucha menos CPU (en Wayland cada fotograma redibuja toda la ventana).', en:'Fans turn in steps instead of smoothly: the open app uses much less CPU (on Wayland every frame redraws the whole window).', fr:'Les ventilateurs tournent par paliers au lieu d\u2019être fluides : l\u2019app ouverte consomme beaucoup moins de CPU (sous Wayland chaque image redessine toute la fenêtre).', it:'Le ventole girano a scatti invece che in modo fluido: l\u2019app aperta usa molta meno CPU (su Wayland ogni fotogramma ridisegna tutta la finestra).', pt:'As ventoinhas giram em passos em vez de suave: o app aberto gasta muito menos CPU (no Wayland cada quadro redesenha a janela inteira).', zh:'风扇分步转动而非平滑：打开的应用 CPU 占用大幅降低（在 Wayland 上每一帧都会重绘整个窗口）。', ja:'ファンが滑らかではなく段階的に回転：開いたアプリの CPU 使用が大幅に減ります（Wayland では毎フレームでウィンドウ全体を再描画）。', ko:'팬이 부드럽게 대신 단계적으로 회전: 열린 앱의 CPU 사용이 크게 줄어듭니다(Wayland에서는 매 프레임마다 창 전체를 다시 그림).' },
       'config.close_action':  { es:'Al cerrar la ventana', en:'When closing the window', fr:'À la fermeture de la fenêtre', it:'Alla chiusura della finestra', pt:'Ao fechar a janela', zh:'关闭窗口时', ja:'ウィンドウを閉じるとき', ko:'창을 닫을 때' },
       'config.close_quit':    { es:'Salir completo', en:'Quit completely', fr:'Quitter complètement', it:'Esci completamente', pt:'Sair por completo', zh:'完全退出', ja:'完全に終了', ko:'완전히 종료' },
+      'config.close_minimize': { es:'Minimizar', en:'Minimize', fr:'Réduire', it:'Riduci', pt:'Minimizar', zh:'最小化', ja:'最小化', ko:'최소화' },
       'config.close_tray':    { es:'Minimizar a bandeja', en:'Minimize to tray', fr:'Réduire dans la zone de notification', it:'Riduci nella tray', pt:'Minimizar para a bandeja', zh:'最小化到托盘', ja:'トレイに最小化', ko:'트레이로 최소화' },
       'config.close_ask':     { es:'Preguntar cada vez', en:'Ask every time', fr:'Demander à chaque fois', it:'Chiedi ogni volta', pt:'Perguntar sempre', zh:'每次询问', ja:'毎回確認', ko:'매번 묻기' },
     });
@@ -2810,11 +2826,7 @@ $('alerts-save').addEventListener('click', async () => {
       return;
     }
     e.target.dataset.previous = e.target.value;
-    toast(e.target.value === 'quit'
-      ? t('config.close_saved_quit')
-      : e.target.value === 'tray'
-        ? t('config.close_saved_tray')
-        : t('config.close_saved_ask'));
+    toast(t(`config.close_saved_${e.target.value}`));
   });
 
   /* --- SALIR (tipo Steam): cierra de verdad la app --- */

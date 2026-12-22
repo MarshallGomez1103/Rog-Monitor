@@ -506,7 +506,8 @@
       </label>
       <div class="confirm-actions">
         <button class="ghost" id="confirm-cancel" type="button">Cancelar</button>
-        <button class="ghost hidden" id="confirm-alt" type="button">Minimizar</button>
+        <button class="ghost hidden" id="confirm-alt2" type="button">Minimizar</button>
+        <button class="ghost hidden" id="confirm-alt" type="button">Minimizar a bandeja</button>
         <button class="ghost aura-primary" id="confirm-ok" type="button">Aceptar</button>
       </div>
     </div>
@@ -693,6 +694,7 @@
         <span data-i18n="config.close_action">Al cerrar la ventana</span>
         <select id="set-close-action">
           <option value="quit" data-i18n="config.close_quit">Salir completo</option>
+          <option value="minimize" data-i18n="config.close_minimize">Minimizar</option>
           <option value="tray" data-i18n="config.close_tray">Minimizar a bandeja</option>
           <option value="ask" data-i18n="config.close_ask">Preguntar cada vez</option>
         </select>
