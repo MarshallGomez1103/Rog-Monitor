@@ -27,7 +27,7 @@ TIMEOUT_S = 5
 MAX_ENTRY_CHARS = 65536
 SCOPES = (("system", ()), ("user", ("--user",)))
 # An absolute or "~/" path inside a sentence; "TCP/IP" and URLs are not one.
-_PATH = re.compile(r"""(?<![\w/.~-])~?/(?=[^\s/'"(),;=:])[^\s'"(),;=:]*""")
+_PATH = re.compile(r"""(?<![\w/.~-])(?:file://)?~?/(?=[^\s/'"(),;=:])[^\s'"(),;=:]*""")
 
 
 def _scrubber():
