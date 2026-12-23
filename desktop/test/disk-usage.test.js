@@ -610,6 +610,14 @@ test('UI: a mounted disk scans in one click; files, bars and the type view are c
   assert.equal(b.qa('.du-disk').length, 1);
 });
 
+test('UI: a redraw after a size change keeps the keyboard focus on the map', async () => {
+  const b = await scanned();
+  b.q('.du-map button').focus();
+  b.ro().cb([{ contentRect: { width: 640, height: 300 } }]);
+  assert.ok(b.document.activeElement.isConnected);
+  assert.equal(b.document.activeElement, b.q('.du-map button'));
+});
+
 test('folder hues cycle and extension shades are stable', () => {
   assert.equal(M.FOLDER_HUES, 12);
   assert.deepEqual([0, 1, 11, 12, 25, -1].map(M.folderHue), [0, 1, 11, 0, 1, 11]);

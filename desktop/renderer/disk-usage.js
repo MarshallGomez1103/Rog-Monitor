@@ -14,7 +14,7 @@
   const LANGS = ['es', 'en', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
   const WORDS = {
     open: ['USO DE ESPACIO', 'SPACE USAGE', 'ESPACE UTILISÉ', 'USO SPAZIO', 'USO DE ESPAÇO', '空间占用', '容量の内訳', '공간 사용량'],
-    intro: ["Elige una carpeta o un disco para ver qué ocupa más espacio. Nada se borra para siempre: solo va a la papelera lo que tú confirmes.", "Choose a folder or a disk to see what takes the most space. Nothing is deleted for good: only what you confirm goes to the trash.", "Choisissez un dossier ou un disque pour voir ce qui occupe le plus d’espace. Rien n’est supprimé définitivement : seul ce que vous confirmez va à la corbeille.", "Scegli una cartella o un disco per vedere cosa occupa più spazio. Nulla viene eliminato per sempre: va nel cestino solo ciò che confermi.", "Escolha uma pasta ou um disco para ver o que ocupa mais espaço. Nada é apagado para sempre: só vai para o lixo o que confirmar.", "选择文件夹或磁盘，查看占用空间最多的内容。不会永久删除任何内容：只有你确认的项目才会移到回收站。", "フォルダーかディスクを選ぶと、容量を多く使っているものがわかります。完全に削除されるものはなく、確認したものだけがゴミ箱へ移動します。", "폴더나 디스크를 선택하면 공간을 가장 많이 차지하는 항목을 볼 수 있습니다. 영구 삭제되는 것은 없으며, 확인한 항목만 휴지통으로 이동합니다."],
+    intro: ["Elige una carpeta o un disco para ver qué ocupa más espacio. Nada se borra para siempre: solo va a la papelera lo que tú confirmes.", "Choose a folder or a disk to see what takes the most space. Nothing is deleted for good: only what you confirm goes to the trash.", "Choisissez un dossier ou un disque pour voir ce qui occupe le plus d’espace. Rien n’est supprimé définitivement\u00a0: seul ce que vous confirmez va à la corbeille.", "Scegli una cartella o un disco per vedere cosa occupa più spazio. Nulla viene eliminato per sempre: va nel cestino solo ciò che confermi.", "Escolha uma pasta ou um disco para ver o que ocupa mais espaço. Nada é apagado para sempre: só vai para o lixo o que confirmar.", "选择文件夹或磁盘，查看占用空间最多的内容。不会永久删除任何内容：只有你确认的项目才会移到回收站。", "フォルダーかディスクを選ぶと、容量を多く使っているものがわかります。完全に削除されるものはなく、確認したものだけがゴミ箱へ移動します。", "폴더나 디스크를 선택하면 공간을 가장 많이 차지하는 항목을 볼 수 있습니다. 영구 삭제되는 것은 없으며, 확인한 항목만 휴지통으로 이동합니다."],
     scope: ["El análisis se queda en el disco elegido y no sigue enlaces.", "The scan stays on the disk you choose and does not follow links.", "L’analyse reste sur le disque choisi et ne suit pas les liens.", "L’analisi resta sul disco scelto e non segue i collegamenti.", "A análise fica no disco escolhido e não segue ligações.", "扫描只在所选磁盘内进行，不跟随链接。", "スキャンは選んだディスク内だけを対象にし、リンクはたどりません。", "분석은 선택한 디스크 안에서만 하며 링크를 따라가지 않습니다."],
     pick: ['Elegir carpeta y analizar…', 'Choose folder and scan…', 'Choisir un dossier et analyser…', 'Scegli cartella e analizza…', 'Escolher pasta e analisar…', '选择文件夹并扫描…', 'フォルダーを選んでスキャン…', '폴더 선택 후 분석…'],
     disks: ['Discos:', 'Disks:', 'Disques :', 'Dischi:', 'Discos:', '磁盘：', 'ディスク：', '디스크:'],
@@ -797,10 +797,10 @@
       li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
       return li;
     }));
-    side.appendChild(el('h4', null, text('by_ext')));
     const rows = (res.extensions || []).filter((r) => r && r.bytes > 0);
     const otherExt = res.extensions_other;
     if (otherExt && otherExt.kinds) rows.push({ ext: null, bytes: otherExt.bytes, count: otherExt.count, kinds: otherExt.kinds });
+    if (rows.length) side.appendChild(el('h4', null, text('by_ext')));
     const extBars = barWidths(rows.map((r) => r.bytes));
     side.appendChild(pagedList(rows, 'ext', (r, i) => {
       const li = el('li');
@@ -1040,7 +1040,10 @@
         const box = entries[0] && entries[0].contentRect;
         const w = Math.floor(box ? box.width : 0); const h = Math.floor(box ? box.height : 0);
         if (w && (Math.abs(w - lastW) > 4 || Math.abs(h - lastH) > 4) && state.phase === 'done') {
+          // the redraw replaces every block and row: the keyboard focus stays on the map
+          const had = $('#du-body').contains(doc.activeElement);
           lastW = w; lastH = h; renderBody();
+          if (had) panel.querySelector('.du-map button')?.focus({ preventScroll: true });
         }
       });
     }
