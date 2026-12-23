@@ -51,17 +51,29 @@ class LogText(unittest.TestCase):
                            for e in entries)
 
         with mock.patch.object(ls, "run_journal", run):
-            lines = incidents._log_lines({"ts": AT, "kind": "app_crash", "program": "a-very-long-program-name"})
+            lines = incidents._log_lines({"id": "crash-1700000000000000-42", "ts": AT, "kind": "app_crash",
+                                          "program": "a-very-long-program-name"})
         return asked[0], lines
 
     def test_a_long_stack_trace_is_read_whole_and_then_bounded(self):
-        stack = "\n".join(f"#{i} frame" for i in range(500))
+        stack = "\n".join(["Process 42 (game) dumped core.", *(f"#{i} frame" for i in range(500))])
         argv, lines = self.journal({"MESSAGE": "before", "_PID": "1", "SYSLOG_IDENTIFIER": "systemd"},
                                    {"MESSAGE": stack, "SYSLOG_IDENTIFIER": "systemd-coredump"})
         self.assertIn("--all", argv)  # without it journalctl gives null for a message over 4 KiB
         self.assertIn("before", lines[0])  # one trace does not push out what led to it
         self.assertEqual(len(lines), 1 + incidents.MESSAGE_LINES)
-        self.assertIn("#0 frame", lines[1])  # the thread that crashed comes first
+        self.assertIn("#0 frame", lines[2])  # the thread that crashed comes first
+
+    def test_the_traces_of_other_crashes_do_not_push_out_what_led_to_this_one(self):
+        def dump(pid):
+            text = "\n".join([f"Process {pid} (game) dumped core.", *(f"#{i} frame" for i in range(60))])
+            return {"MESSAGE": text, "SYSLOG_IDENTIFIER": "systemd-coredump"}
+
+        early = {"MESSAGE": "early warning", "_TRANSPORT": "kernel"}
+        _argv, lines = self.journal(early, *(dump(pid) for pid in (4, 420, *range(100, 113))), dump(42))
+        self.assertIn("early warning", lines[0])
+        # fifteen other crashes (also pids that start or end alike) in one line each, this one in full
+        self.assertEqual(len(lines), 1 + 15 + incidents.MESSAGE_LINES)
 
     def test_only_the_system_warnings_and_the_program_itself_are_quoted(self):
         _argv, lines = self.journal(

@@ -39,7 +39,7 @@ KEPT = {"app_crash": LIMIT, "shutdown": 20, "manual": 20}  # files that stay on 
 TIMEOUT_S = 10
 LOG_READ = 4000
 LOG_LINES = 400
-MESSAGE_LINES = 40  # of a stack trace; the thread that crashed comes first
+MESSAGE_LINES = 40  # of a long message; in a stack trace the thread that crashed comes first
 SAMPLE_KEYS = ("cpu_temp", "gpu_temp", "gpu_power", "ram_gib", "vram_gib")
 
 # From the first path, option, command line or secret on, the rest of a log line is dropped:
@@ -250,6 +250,7 @@ def _log_lines(item: dict):
     if text is None:
         return None
     program = (item.get("program") or "")[:15]  # the kernel cuts names there
+    own = f"Process {item['id'].rsplit('-', 1)[-1]} (" if item["kind"] == "app_crash" else None
     lines = []
     for ts, _boot, raw, message in ls._entries(text, ""):
         source = str(raw.get("SYSLOG_IDENTIFIER") or raw.get("_COMM") or raw.get("_TRANSPORT") or "")
@@ -259,7 +260,10 @@ def _log_lines(item: dict):
         if not about or raw.get("_TRANSPORT") == "audit" or not start <= ts <= end + 1:
             continue
         head = f"{time.strftime('%H:%M:%S', time.localtime(ts))} {_scrub(source)}: "
-        lines += [head + _clean(part) for part in [p for p in message.splitlines() if p.strip()][:MESSAGE_LINES]]
+        parts = [p for p in message.splitlines() if p.strip()]
+        # the trace of this crash only: a program that dies again and again would fill the whole log
+        other = source == "systemd-coredump" and not (own and message.startswith(own))
+        lines += [head + _clean(part) for part in parts[:1 if other else MESSAGE_LINES]]
     return lines[-LOG_LINES:]
 
 
