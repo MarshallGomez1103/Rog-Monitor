@@ -1,25 +1,19 @@
 /* Servers page (fleet-view.js). Overrides the sheet of the old dialog; page tokens only. */
-#page-srv #fleet-sub { margin: -8px 0 14px; }
+#page-srv .v25-page-head { align-items: center; margin-bottom: 16px; }
 #page-srv .v25-card { flex: none; }
-#page-srv #fleet-body { margin-bottom: 12px; }
 #page-srv #fleet-body:focus { outline: none; } /* it only holds the reading position, there is nothing to press */
-#page-srv .fleet-message { align-items: flex-start; margin-bottom: 12px; }
+#page-srv .fleet-message { align-items: flex-start; margin-bottom: 16px; }
 #page-srv #fleet-status { margin: 0; font-size: 13px; color: inherit; }
-#page-srv .fleet-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
-#page-srv .fleet-card { border: 0; border-radius: 12px; padding: 16px; gap: 10px; }
+#page-srv .fleet-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+#page-srv .fleet-card { border: 0; border-radius: 12px; padding: 16px; gap: 11px; min-width: 0; }
 #page-srv .fleet-card:hover { box-shadow: 0 0 0 1px var(--dim); }
 #page-srv .fleet-card:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-#page-srv .fleet-card.has-alarm { box-shadow: 0 0 0 1px var(--bad); }
-#page-srv .fleet-card header { flex-wrap: wrap; }
-#page-srv .fleet-card header .v25-ch { font-family: inherit; font-size: 15px; color: inherit; overflow-wrap: anywhere; }
-#page-srv .fleet-state { font-family: inherit; font-size: 13px; font-weight: 600; color: var(--dim); }
-#page-srv .state-online .fleet-state { color: var(--fg); }
-#page-srv .state-unreachable .fleet-state,
-#page-srv .state-error .fleet-state,
-#page-srv .state-no_python .fleet-state { color: var(--warn); }
-#page-srv .state-auth_failed .fleet-state,
+#page-srv .fleet-card header { flex-wrap: wrap; align-items: center; min-height: 21px; }
+#page-srv .fleet-card header .v25-ch { font-family: inherit; font-size: 14px; color: inherit; overflow-wrap: anywhere; }
+#page-srv .fleet-state { font-family: inherit; font-size: 12px; color: var(--dim); }
+/* a changed identity is a security warning: it does not read like the other states */
 #page-srv .state-host_key_changed .fleet-state { color: var(--bad); font-weight: 700; }
-#page-srv .state-host_key_unknown .fleet-state { color: var(--acc); }
+#page-srv .fleet-load { font-size: 12px; line-height: 15px; color: var(--dim); font-variant-numeric: tabular-nums; }
 #page-srv .fleet-host,
 #page-srv .fleet-meta { font-size: 12px; color: var(--dim); }
 #page-srv .fleet-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
@@ -27,10 +21,13 @@
 #page-srv .fleet-metrics dd { font-family: inherit; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: inherit; }
 #page-srv .fleet-metrics .lvl-hot dd { color: var(--warn); }
 #page-srv .fleet-metrics .lvl-crit dd { color: var(--bad); }
-#page-srv .fleet-bar { height: 4px; background: var(--btn); }
-#page-srv .fleet-bar span { background: var(--acc); }
-#page-srv .fleet-bar .lvl-hot { background: var(--warn); }
-#page-srv .fleet-bar .lvl-crit { background: var(--bad); }
+#page-srv .fleet-bar { flex: none; height: 6px; margin: 0; border-radius: 99px; background: var(--btn); }
+#page-srv .fleet-bar span { border-radius: 99px; color: var(--acc); background: currentColor; filter: var(--glow-filter); }
+#page-srv .fleet-bar.cpu span { color: var(--cpu); }
+#page-srv .fleet-bar.ram span { color: var(--mem); }
+#page-srv .fleet-metrics .lvl-hot .fleet-bar span { color: var(--warn); }
+#page-srv .fleet-metrics .lvl-crit .fleet-bar span { color: var(--bad); }
+#page-srv .fleet-metrics .fleet-bar { height: 4px; margin-top: 3px; }
 #page-srv .fleet-hint { font-size: 13px; color: inherit; background: var(--hov); border: 0; border-radius: 8px; padding: 10px 12px; }
 #page-srv .fleet-hint code { white-space: nowrap; }
 #page-srv .fleet-alarm { font-size: 13px; color: var(--bad); }
@@ -43,11 +40,20 @@
 #page-srv .fleet-table .lvl-hot { color: var(--warn); }
 #page-srv .fleet-table .lvl-crit { color: var(--bad); }
 #page-srv .fleet-empty { margin: 0; font-size: 13px; color: inherit; }
-#page-srv .fleet-cmd { margin: 0; background: var(--btn); border: 0; border-radius: 8px; padding: 12px 14px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-#page-srv .fleet-note { margin: 0; font-size: 12px; color: var(--dim); }
 /* the detail of an open server reads as two short tables, not as columns across the window */
+#page-srv .fleet-card.open .fleet-bar,
 #page-srv .fleet-table,
 #page-srv .fleet-card.open .fleet-metrics { max-width: 640px; }
 #page-srv .fleet-table td:first-child { text-align: left; }
+/* the dialog that adds a server */
+#page-srv #fleet-add-dialog { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .55); }
+#page-srv #fleet-add-dialog form { width: min(420px, 100%); max-height: 100%; overflow-y: auto; padding: 20px; gap: 12px; }
+#page-srv #fleet-add-dialog h2 { font-size: 17px; }
+#page-srv #fleet-add-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
+#page-srv #fleet-add-dialog input { height: 34px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--dim) 45%, transparent); border-radius: 8px; background: var(--btn); color: var(--fg); font: inherit; font-size: 14px; }
+#page-srv #fleet-add-dialog input::placeholder { color: var(--dim); }
+#page-srv #fleet-add-dialog input:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+#page-srv #fleet-add-dialog [role="alert"] { margin: 0; font-size: 13px; color: var(--bad); }
+#page-srv #fleet-add-dialog .fleet-add-actions { display: flex; justify-content: flex-end; gap: 8px; }
 /* the accent ring drawn inside an accent button cannot be seen: draw it outside */
 #page-srv .v25-btn.sug:focus-visible { outline-offset: 2px !important; } /* a11y.css forces -2px */
