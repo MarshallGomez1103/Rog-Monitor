@@ -36,7 +36,6 @@ if (window.i18n && typeof window.i18n.register === 'function') {
     'diag.mb_vendor':     { es: 'Fabricante placa', en: 'Board maker', fr: 'Fabricant carte', it: 'Produttore scheda', pt: 'Fabricante placa', zh: '主板厂商', ja: 'マザーボードメーカー', ko: '보드 제조사' },
     'diag.mb_name':       { es: 'Modelo placa', en: 'Board model', fr: 'Modèle carte', it: 'Modello scheda', pt: 'Modelo placa', zh: '主板型号', ja: 'マザーボードモデル', ko: '보드 모델' },
     'diag.bios':          { es: 'BIOS', en: 'BIOS', fr: 'BIOS', it: 'BIOS', pt: 'BIOS', zh: 'BIOS', ja: 'BIOS', ko: 'BIOS' },
-    'diag.no_data':       { es: 'sin datos', en: 'no data', fr: 'pas de données', it: 'nessun dato', pt: 'sem dados', zh: '无数据', ja: 'データなし', ko: '데이터 없음' },
     'diag.waiting_backend': { es: 'Esperando datos del backend…', en: 'Waiting for backend data…', fr: 'En attente des données du backend…', it: 'In attesa dei dati del backend…', pt: 'A aguardar dados do backend…', zh: '正在等待后端数据…', ja: 'バックエンドのデータを待機中…', ko: '백엔드 데이터 대기 중…' },
     'diag.ac_short':      { es: 'AC', en: 'AC', fr: 'Secteur', it: 'AC', pt: 'AC', zh: '外接电源', ja: 'AC', ko: 'AC' },
     'diag.battery_short': { es: 'Batería', en: 'Battery', fr: 'Batterie', it: 'Batteria', pt: 'Bateria', zh: '电池', ja: 'バッテリー', ko: '배터리' },
@@ -95,12 +94,15 @@ if (window.i18n && typeof window.i18n.register === 'function') {
    ============================================================ */
 const _$ = (id) => document.getElementById(id);
 const _dt  = (k, vars) => (window.t ? window.t(k, vars) : k);
+// The latest sample; the demo data only fills the second one.
+const _diagStats = () => (typeof lastStats !== 'undefined' && lastStats)
+  || (typeof v25LastSnapshot !== 'undefined' && v25LastSnapshot) || null;
 
 /* ============================================================
    INFO CARDS — leer de lastStats (referencia a la var de app.js)
    ============================================================ */
 function _diagFmt(v, decimals = 0, unit = '') {
-  if (v == null || v !== v) return _dt('diag.no_data');
+  if (v == null || v !== v) return '—';
   return (typeof v === 'number' ? v.toFixed(decimals) : v) + (unit ? ' ' + unit : '');
 }
 
@@ -118,7 +120,7 @@ function _buildInfoCards(stats) {
   const fanRPMs = fans
     .filter((f) => f && f.rpm != null)
     .map((f) => `${f.label || '?'}: ${f.rpm} RPM`)
-    .join(' · ') || _dt('diag.no_data');
+    .join(' · ') || '—';
 
   const batText = bat.capacity != null
     ? [
@@ -126,21 +128,21 @@ function _buildInfoCards(stats) {
         bat.on_ac ? `⚡ ${_dt('diag.ac_short')}` : `🔋 ${_dt('diag.battery_short')}`,
         bat.charge_limit ? _dt('diag.charge_limit_short', { pct: bat.charge_limit }) : '',
       ].filter(Boolean).join(' · ')
-    : _dt('diag.no_data');
+    : '—';
 
   const cards = [
-    { label: _dt('diag.cpu_model'),  value: cpu.model  || _dt('diag.no_data') },
+    { label: _dt('diag.cpu_model'),  value: cpu.model  || '—' },
     { label: _dt('diag.cpu_temp'),   value: _diagFmt(cpu.avg, 1), sub: [cpu.avg != null ? '°C' : '', cpu.package != null ? `pkg ${cpu.package.toFixed(0)} °C` : ''].filter(Boolean).join(' · ') },
-    { label: _dt('diag.cpu_freq'),   value: _diagFmt(cpu.freq_ghz, 2), sub: 'GHz' },
-    { label: _dt('diag.gpu_name'),   value: active.name || _dt('diag.no_data') },
+    { label: _dt('diag.cpu_freq'),   value: _diagFmt(cpu.freq_ghz, 2), sub: cpu.freq_ghz != null ? 'GHz' : '' },
+    { label: _dt('diag.gpu_name'),   value: active.name || '—' },
     { label: _dt('diag.gpu_temp'),   value: _diagFmt(active.temp, 1), sub: active.temp != null ? '°C' : '' },
-    { label: _dt('diag.gpu_util'),   value: active.util != null ? `${active.util.toFixed(0)}%` : _dt('diag.no_data') },
-    { label: _dt('diag.igpu_mode'),  value: gpu.mode   || _dt('diag.no_data') },
+    { label: _dt('diag.gpu_util'),   value: active.util != null ? `${active.util.toFixed(0)}%` : '—' },
+    { label: _dt('diag.igpu_mode'),  value: gpu.mode   || '—' },
     { label: _dt('diag.battery'),    value: batText },
     { label: _dt('diag.fans'),       value: fanRPMs, small: true },
-    { label: _dt('diag.mb_vendor'),  value: dmi.board_vendor || _dt('diag.no_data') },
-    { label: _dt('diag.mb_name'),    value: dmi.board_name   || _dt('diag.no_data') },
-    { label: _dt('diag.bios'),       value: dmi.bios_version || _dt('diag.no_data'), sub: dmi.product_name || '' },
+    { label: _dt('diag.mb_vendor'),  value: dmi.board_vendor || '—' },
+    { label: _dt('diag.mb_name'),    value: dmi.board_name   || '—' },
+    { label: _dt('diag.bios'),       value: dmi.bios_version || '—', sub: dmi.product_name || '' },
   ];
 
   return `<div class="v25-kv-list">` + cards.map(({ label, value, sub }) => `
@@ -446,7 +448,7 @@ function _diagNoReadings() {
   if (retry) retry.addEventListener('click', () => {
     _$('diag-close')?.focus?.();
     _diagWait = null;
-    diagUpdateInfo(typeof lastStats !== 'undefined' ? lastStats : null);
+    diagUpdateInfo(_diagStats());
   });
 }
 
@@ -508,7 +510,7 @@ function openDiag() {
   if (!modal) return;
   modal.classList.remove('hidden');
   _deactivateKb(); // el test de teclado arranca apagado; se activa con clic
-  try { diagUpdateInfo(typeof lastStats !== 'undefined' ? lastStats : null); } catch (_) {}
+  try { diagUpdateInfo(_diagStats()); } catch (_) {}
   if (window.i18n && window.i18n.apply) window.i18n.apply(modal);
 }
 
