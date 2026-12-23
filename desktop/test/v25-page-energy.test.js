@@ -16,7 +16,7 @@
 //       cpu-reason  why CPU power cannot be read; hidden or empty when it can
 //       gpu-watts   "30.2 W" or "—"   (snapshot.gpu.active.power)
 //       battery     watts plus the direction in words ("Charging" / "Discharging"), or "—"
-//       total       "88.4 W" or "—"
+//       total       "88.4 W", "Plugged in" or "—"
 //       profile     the profile name in the chosen language, or "—"
 //   The CPU and GPU watts history is drawn with controllers made by the graph passed in
 //   (graph.createGraphController).
@@ -478,7 +478,8 @@ test('whole-machine watts appear only on battery power, never on the charger', (
   for (const [name, battery] of Object.entries(cases)) {
     p.page.update(snap());
     p.page.update(snap({ battery }));
-    assert.equal(p.value('total'), DASH, name);
+    // on the charger the row says so; it never shows watts and is only empty when nothing is known
+    assert.equal(p.value('total'), battery && battery.on_ac === true ? 'Plugged in' : DASH, name);
   }
 });
 
@@ -521,7 +522,7 @@ test('the demo snapshot, with a partial battery, renders cleanly', () => {
   const p = mount(last);
   assert.match(p.value('cpu-watts'), /^\d+([.,]\d+)?\s*W$/);
   assert.match(p.value('gpu-watts'), /^\d+([.,]\d+)?\s*W$/);
-  assert.equal(p.value('total'), DASH, 'the demo laptop is on the charger');
+  assert.equal(p.value('total'), 'Plugged in', 'the demo laptop is on the charger');
   noJunk(p.container.textContent);
 });
 
@@ -635,7 +636,7 @@ test('update keeps the page in place instead of rebuilding it', () => {
   const paths = p.container.querySelectorAll('path');
   p.page.update(snap({ cpu_watts: 12.5, battery: ON_CHARGER, asus_profile: 'performance', ppd_profile: 'performance' }));
   assert.match(p.value('cpu-watts'), watts(12.5));
-  assert.equal(p.value('total'), DASH);
+  assert.equal(p.value('total'), 'Plugged in');
   SLOTS.forEach((name, i) => assert.equal(p.slot(name), nodes[i], `${name} node is kept`));
   const after = p.container.querySelectorAll('path');
   assert.equal(after.length, paths.length, 'no graph is added on a tick');

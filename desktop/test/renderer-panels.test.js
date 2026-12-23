@@ -411,7 +411,7 @@ describe('game-session.js', () => {
     return {
       controls, bodyEl, listEl, gridEl, costEl, noteEl, startBtn, stopBtn, backBtn,
       openCompareBtn, compareRunBtn, pickA, pickB, kwhInput, copInput, amountEl,
-      noteTa, noteStatus, recNodes, rowMap, cmpMinis, cmpRows, zoomCanvas, zoomTip,
+      noteTa, noteStatus, recNodes, rowMap, cmpMinis, cmpRows, cmpCanvases, zoomCanvas, zoomTip,
       zoomIn, zoomOut, zoomReset, zoomClose, zoomTitle, zoomHint, closeBtn,
     };
   }
@@ -581,6 +581,14 @@ describe('game-session.js', () => {
     assert.match(dom.bodyEl.innerHTML, /Session comparison/);
     assert.match(dom.bodyEl.innerHTML, /Energy/);
     assert.match(dom.bodyEl.innerHTML, /Suggested tweaks/);
+    // the value labels of a small chart do not sit on top of each other
+    const labelYs = [];
+    dom.cmpCanvases[0]._h = 64; // the height of .gs-cmp-canvas
+    const smallCtx = dom.cmpCanvases[0].getContext();
+    smallCtx.fillText = (_text, x, y) => { if (smallCtx.textBaseline === 'middle') labelYs.push(y); };
+    env.tick();
+    assert.ok(labelYs.length >= 3);
+    labelYs.slice(1).forEach((y, i) => assert.ok(labelYs[i] - y >= 16, `labels ${labelYs[i] - y} px apart`));
     dom.cmpMinis[0].click();
     dom.cmpRows[0].click();
     dom.zoomClose.click();
@@ -826,6 +834,29 @@ describe('bench-detail.js', () => {
     assert.equal(api.fmtRate(2e6, 'iter/s'), '2 M iter/s');
     assert.match(api.verdictBlock({ verdict: { verdict: 'unknown' } }), /NO VERDICT/);
     assert.match(api.splitBlock({ cpu_split: { groups: [{ name: 'P', pinned: true, results: {} }], kinds: ['int'], avx: { reason: 'no_compiler' } } }), /C compiler/);
+  });
+
+  it('draws a missing reading as a dash and gives the two temperatures different colours', () => {
+    // the shipped dark and light themes give both accents the same colour
+    const env = createPanelEnv({ lang: 'en', cssVars: { '--accent': '#1c71d8', '--accent2': '#1c71d8' } });
+    const dom = setupBenchDom(env);
+    env.load('bench-detail.js');
+    env.window.RogBenchDetail.open({ ...cpuItem,
+      summary: { ...cpuItem.summary, cpu_watts_max: null },
+      conditions: { ppd_profile: 'performance', ambient_start: { cpu_temp: 48 } },
+      samples: cpuItem.samples.map((s) => ({ ...s, cpu_watts: null })) });
+    assert.doesNotMatch(dom.bodyEl.innerHTML, /--/);
+    assert.match(dom.bodyEl.innerHTML, /— \/ performance/);
+    const colours = [...dom.bodyEl.innerHTML.matchAll(/<i style="background:([^"]+)">/g)].map((m) => m[1]);
+    assert.notEqual(colours[0], colours[1]);
+
+    const drawn = [];
+    const power = env.el('benchd-chart-1');
+    const ctx = power.getContext();
+    ctx.fillText = (text) => drawn.push(text);
+    power.getContext = () => ctx;
+    env.tick();
+    assert.deepEqual(drawn, ['—']);
   });
 
   it('builds valid JSON/CSV export and handles exportItem outcomes', async () => {

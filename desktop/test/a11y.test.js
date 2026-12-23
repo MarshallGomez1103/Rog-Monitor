@@ -31,7 +31,6 @@ const FILLED_BY_JS = {
   'drivers-more': ['drivers-info.js', /more\.textContent = text\('drivers\.more'/],
   'drivers-refresh': ['drivers-info.js', /querySelector\('#drivers-refresh'\)\.textContent = text\('drivers\.refresh'/],
   'drivers-close': ['drivers-info.js', /querySelector\('#drivers-close'\)\.textContent = text\('drivers\.close'/],
-  'fleet-close': ['fleet-view.js', /querySelector\('#fleet-close'\)\.textContent = text\('fleet\.close'/],
   'lt-export': ['history-longterm.js', /\$m\('#lt-export'\)\.textContent = t\('lt\.export'\)/],
   'lt-close': ['history-longterm.js', /\$m\('#lt-close'\)\.textContent = t\('common\.close'\)/],
   // the range segments have no id: they are recognised by their class

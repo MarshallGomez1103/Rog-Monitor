@@ -18,7 +18,7 @@ test('confirmación confiable sustituye identidad y normaliza idioma sin aceptar
 });
 test('resultados cancelados silenciosos y códigos estables producen mensajes localizados', () => {
   assert.equal(V.notice({ok:false,reason_code:'cancelled'}, 'x'), null);
-  assert.deepEqual(V.notice({ok:true}, 'x'), {key:'proc.kill_sent',vars:{name:'x'},kind:'ok'});
+  assert.equal(V.notice({ok:true}, 'x'), null, 'the process leaves the list: no message box');
   for (const code of ['invalid_pid','action_unavailable','owner_unavailable','action_in_progress','process_unavailable','not_owner','confirmation_failed','process_changed','permission_denied','signal_failed','future']) {
     const notice=V.notice({ok:false,reason_code:code},'x');
     assert.ok(notice.key.startsWith('process.action.'));

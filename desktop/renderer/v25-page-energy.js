@@ -14,14 +14,18 @@
 
   const TEXT = {
     'energy.total': {
-      en: 'Whole computer, on battery',
-      es: 'Equipo completo, en batería',
-      fr: 'Ordinateur entier, sur batterie',
-      it: 'Intero computer, a batteria',
-      pt: 'Computador inteiro, na bateria',
-      zh: '整机（电池供电时）',
-      ja: '本体全体（バッテリー駆動時）',
-      ko: '전체 컴퓨터(배터리 사용 시)',
+      en: 'Whole computer',
+      es: 'Equipo completo',
+      fr: 'Ordinateur entier',
+      it: 'Intero computer',
+      pt: 'Computador inteiro',
+      zh: '整机',
+      ja: '本体全体',
+      ko: '전체 컴퓨터',
+    },
+    'energy.plugged': {
+      en: 'Plugged in', es: 'Conectado', fr: 'Branché', it: 'Collegato',
+      pt: 'Ligado', zh: '已插电', ja: '接続中', ko: '연결됨',
     },
     'energy.charging': {
       en: 'Charging', es: 'Cargando', fr: 'En charge', it: 'In carica',
@@ -42,14 +46,14 @@
       ko: '이 컴퓨터에서는 CPU 전력을 읽을 수 없습니다. 시스템이 프로세서의 에너지 카운터 접근을 허용하지 않습니다.',
     },
     'energy.graph': {
-      en: 'GPU (solid) and CPU (dashed)',
-      es: 'GPU (línea continua) y CPU (discontinua)',
-      fr: 'GPU (trait plein) et CPU (pointillés)',
-      it: 'GPU (linea continua) e CPU (tratteggiata)',
-      pt: 'GPU (linha contínua) e CPU (tracejada)',
-      zh: 'GPU（实线）和 CPU（虚线）',
-      ja: 'GPU（実線）と CPU（破線）',
-      ko: 'GPU(실선)와 CPU(점선)',
+      en: 'GPU (red) and CPU (blue, dashed)',
+      es: 'GPU (rojo) y CPU (azul, discontinua)',
+      fr: 'GPU (rouge) et CPU (bleu, pointillés)',
+      it: 'GPU (rosso) e CPU (blu, tratteggiata)',
+      pt: 'GPU (vermelho) e CPU (azul, tracejada)',
+      zh: 'GPU（红色）和 CPU（蓝色虚线）',
+      ja: 'GPU（赤）と CPU（青の破線）',
+      ko: 'GPU(빨강)와 CPU(파랑 점선)',
     },
   };
 
@@ -85,6 +89,7 @@
       gpuWatts: numOrNull(gpu.power),
       batteryWatts,
       // the battery drain is the whole machine only when nothing else is feeding it
+      plugged: battery.on_ac === true,
       totalWatts: battery.on_ac === false && battery.status === 'Discharging' ? batteryWatts : null,
       profile: PROFILES.includes(profile) ? profile : null,
     };
@@ -144,7 +149,7 @@
       refs.profile.textContent = m.profile ? t(`profile.${m.profile.replace('-', '_')}`) : DASH;
       refs['cpu-watts'].textContent = fmtWatts(m.cpuWatts);
       refs['gpu-watts'].textContent = fmtWatts(m.gpuWatts);
-      refs.total.textContent = fmtWatts(m.totalWatts);
+      refs.total.textContent = m.plugged ? t('energy.plugged') : fmtWatts(m.totalWatts);
 
       const status = lastSnapshot && lastSnapshot.battery && lastSnapshot.battery.status;
       const flow = { Charging: 'energy.charging', Discharging: 'energy.discharging' }[status];

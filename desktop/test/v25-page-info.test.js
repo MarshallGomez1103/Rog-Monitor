@@ -350,7 +350,7 @@ const inventory = (over = {}) => ({
   drivers: [
     { category: 'gpu', device: 'Test RTX 9000', driver: 'nvidia', version: '610.1', status: 'consistent' },
     { category: 'wifi', device: 'Test Wireless 7', driver: 'mt7925e', version: '7.3.9-test', status: 'unchecked' },
-    { category: 'audio', device: 'Test HD Audio', driver: null, version: null, status: 'unchecked' },
+    { category: 'audio', device: 'Test HD Audio', driver: 'snd_hda_intel', version: null, status: 'unchecked' },
   ],
   asus: {},
   mesa: { version: '26.1' },
