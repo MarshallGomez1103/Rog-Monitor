@@ -199,7 +199,7 @@ test('main.js: IPC channels wired to the manager (no shell, default folder = hom
     ipcMain: { handle: (key, fn) => { handlers[key] = fn; } },
     runJsonModule: async (module, args, ms) => { modules.push([module, args, ms]); return { ok: true, path: args[3] }; },
   });
-  assert.deepEqual(Object.keys(handlers).sort(), ['disk-usage-cancel', 'disk-usage-pick-folder', 'disk-usage-reveal', 'disk-usage-start', 'disk-usage-trash']);
+  assert.deepEqual(Object.keys(handlers).sort(), ['disk-usage-cancel', 'disk-usage-check', 'disk-usage-pick-folder', 'disk-usage-reveal', 'disk-usage-start', 'disk-usage-trash']);
   // nothing can go to the trash before a scan has finished, nor a bad path
   assert.equal((await handlers['disk-usage-trash']({}, { path: '/home/tester/x' })).reason, 'no_scan');
   assert.equal((await handlers['disk-usage-trash']({}, { path: '' })).reason, 'invalid_path');
