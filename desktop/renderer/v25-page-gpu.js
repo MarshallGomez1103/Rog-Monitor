@@ -604,7 +604,11 @@
       }
       if (refs['stat-vram_clock']) refs['stat-vram_clock'].textContent = fmtClock(model.vramClockMhz) || noData;
       if (refs['stat-temp']) {
-        if (isNum(model.temp) && isNum(model.hotspot)) {
+        const hot = isNum(model.temp) && isNum(model.hotspot);
+        // with a hotspot the text is long: it takes the whole row instead of two lines
+        const cell = refs['stat-temp'].parentNode;
+        if (cell && cell.style) cell.style.gridColumn = hot ? '1 / -1' : '';
+        if (hot) {
           refs['stat-temp'].textContent = tr(translateFn, 'gpu.hotspot_fmt', {
             core: Math.round(model.temp),
             hot: Math.round(model.hotspot),
@@ -658,9 +662,17 @@
       }
 
       if (refs['spec-boot_hours']) {
-        refs['spec-boot_hours'].textContent = isNum(sp.bootHours)
+        // one line: only the hours show; the (i) button says where they come from
+        const [hours, source] = (isNum(sp.bootHours)
           ? tr(translateFn, 'gpu.boot_hours_val', { h: group3(sp.bootHours) }, doc)
-          : noData;
+          : noData).split(' · ');
+        refs['spec-boot_hours'].textContent = hours;
+        if (source) {
+          const hidden = doc.createElement('span');
+          hidden.hidden = true;
+          hidden.textContent = ` · ${source}`;
+          refs['spec-boot_hours'].appendChild(hidden);
+        }
       }
       if (refs['spec-gpu_hours']) {
         if (isNum(sp.gpuHours)) {

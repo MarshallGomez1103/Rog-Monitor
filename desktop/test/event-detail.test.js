@@ -105,9 +105,50 @@ test('foco al cierre: vuelve a la fila o al listado si llegó una actualización
   assert.equal(f.doc.activeElement, f.get('close'));
   f.get('close').dispatch('click');
   assert.equal(f.doc.activeElement, row);
-  f.open(); f.render(); f.win.dispatch('keydown', { key: 'Escape' });
-  assert.equal(f.doc.activeElement, f.ul);
+  /* the event left the list: the list itself takes the focus */
+  f.open(); f.render([['10:00:01', 'info', 'Nuevo evento']]); f.win.dispatch('keydown', { key: 'Escape' });
+  assert.ok(f.doc.activeElement === f.ul);
   assert.equal(f.ul.getAttribute('tabindex'), '-1');
+});
+
+test('closing the detail returns the focus to the same event when the list was redrawn meanwhile', () => {
+  const f = fixture();
+  const alert = (time, msg, key) => [time, 'warn', msg, 'thermal', { key }];
+  const other = alert('10:00:02', 'CPU hot', 'cpu');
+  const first = alert('10:00:01', 'RAM at 91 %', 'ram');
+  for (const [name, ...redraws] of [
+    ['a new event', [alert('10:00:03', 'Disk full', 'disk'), other, first]],
+    ['the alert repeated twice', [alert('10:00:04', 'RAM at 92 % ×2', 'ram'), other], [other, alert('10:00:05', 'RAM at 93 % ×3', 'ram')]],
+  ]) {
+    f.render([first, other]);
+    const opened = f.open();
+    redraws.forEach((events) => f.render(events));
+    f.win.dispatch('keydown', { key: 'Escape' });
+    assert.equal(opened.isConnected, false, name);
+    assert.equal(f.doc.activeElement.getAttribute('data-alert'), 'ram', name);
+    assert.equal(f.doc.activeElement.isConnected, true, name);
+  }
+});
+
+test('a new event does not push the row in use behind "Show more"', () => {
+  const events = Array.from({ length: 12 }, (_, i) => [`09:00:${40 - i}`, 'info', `Event ${i}`, 'system']);
+  const added = ['10:00:00', 'info', 'New', 'system'];
+  for (const dialog of [true, false]) {
+    const f = fixture(true, true);
+    f.render(events);
+    const row = f.ul.children[9];
+    row.focus();
+    if (dialog) row.dispatch('click');
+    f.render([added, ...events]);
+    if (dialog) f.win.dispatch('keydown', { key: 'Escape' });
+    assert.equal(f.doc.activeElement.getAttribute('data-id'), '09:00:31 Event 9');
+    assert.equal(f.doc.activeElement.isConnected, true);
+  }
+  const f = fixture(true, true);
+  f.render(events);
+  f.open(); f.render(events.slice(1)); f.win.dispatch('keydown', { key: 'Escape' });
+  assert.ok(f.doc.activeElement === f.ul, 'the event is gone: the list takes the focus');
+  assert.equal(f.ul.children.length, 10, 'and it does not grow');
 });
 
 test('filas accesibles: Enter y Espacio abren; otra tecla no abre', () => {

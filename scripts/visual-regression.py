@@ -44,6 +44,24 @@ ZERO_SCROLL_PAGES = ("sum", "cred")
 PRELOAD_STUB_JS = """
 (() => {
   try { localStorage.setItem('wizardDone', '1'); } catch (_) {}
+  // demo history of the Benchmarks page, with fixed dates so the captures do not change
+  const benchSamples = (peak) => Array.from({ length: 46 }, (_, t) => {
+    const rise = 1 - Math.exp(-t / 9);
+    return { t, rep: 1, warmup: false, cpu_temp: 55 + (peak - 55) * rise,
+      cpu_package: 58 + (peak - 56) * rise, cpu_watts: 20 + 45 * rise,
+      gpu_temp: 48 + (peak - 62) * rise, gpu_watts: 15 + 70 * rise, gpu_util: 99 };
+  });
+  const benchRun = (kind, peak, when) => ({
+    ok: true, kind, seconds: 45, when, id: `demo-${kind}-${peak}`,
+    started_at: '2026-01-10T18:00:00+00:00', samples: benchSamples(peak),
+    summary: { cpu_temp_max: peak, cpu_package_max: peak + 2, cpu_watts_max: 64.8,
+      gpu_temp_max: peak - 14, gpu_watts_max: 85, gpu_util_max: 99,
+      throttle_events: 0, throttle_ms: 0,
+      fan_rpm_max: { cpu_fan: 5200, gpu_fan: 4900 } } });
+  try {
+    localStorage.setItem('benchmarkHistoryV2', JSON.stringify([
+      benchRun('cpu', 89.4, '1/10/2026, 18:00:00'), benchRun('gpu', 86.1, '1/8/2026, 21:30:00')]));
+  } catch (_) {}
   window.__v25Errors = [];
   window.addEventListener('error', (ev) => {
     const msg = ev && (ev.message || (ev.error && ev.error.message) || 'uncaught error');
@@ -66,7 +84,6 @@ PRELOAD_STUB_JS = """
   const handlers = {
     appInfo: () => Promise.resolve({ appVersion: '0.0.0', coreVersion: '0.0.0', repo: '' }),
     getSettings: () => Promise.resolve({ ok: false }),
-    getAuraState: () => Promise.resolve({ ok: true, aura: { available: false } }),
     getFanConfig: (profile) => {
       const curve = { temps: [50, 58, 65, 72, 79, 86, 93, 100], pwms: [0, 40, 77, 110, 150, 190, 230, 255] };
       return Promise.resolve({
@@ -104,15 +121,178 @@ PRELOAD_STUB_JS = """
     }),
     getDrivers: () => Promise.resolve({
       ok: true,
-      drivers: [{ device: 'Graphics', driver: 'nvidia', version: '580' }],
+      drivers: [
+        { category: 'gpu', device: 'Intel Corporation Example Lake-S UHD Graphics',
+          driver: 'i915', version: '6.12.0', version_source: 'in-kernel' },
+        { category: 'gpu', device: 'NVIDIA Corporation EX107M [GeForce RTX 9060 Laptop GPU]',
+          driver: 'nvidia', version: '620.85.02', version_source: 'module' },
+        { category: 'wifi', device: 'Intel Corporation Example Series CNVi Wi-Fi',
+          driver: 'iwlwifi', version: '6.12.0', version_source: 'in-kernel' },
+        { category: 'ethernet',
+          device: 'Realtek Semiconductor Co., Ltd. RTL9999 PCI Express Gigabit Ethernet',
+          driver: 'r8169', version: '6.12.0', version_source: 'in-kernel' },
+        { category: 'bluetooth', device: 'USB 9999:0001',
+          driver: 'btusb', version: '0.8', version_source: 'module' },
+        { category: 'audio', device: 'Intel Corporation Example Series HD Audio',
+          driver: 'snd_hda_intel', version: '6.12.0', version_source: 'in-kernel' },
+        { category: 'storage', device: 'Micron Technology Inc 9999 NVMe SSD (DRAM-less)',
+          driver: 'nvme', version: '1.0', version_source: 'module' },
+        { category: 'bridge', device: 'Intel Corporation Example Series PCIe Root Port #9',
+          driver: 'pcieport', version: '6.12.0', version_source: 'in-kernel' },
+        { category: 'usb', device: 'Intel Corporation Example Series xHCI Host Controller',
+          driver: 'xhci_hcd', version: '6.12.0', version_source: 'in-kernel' },
+        { category: 'smbus', device: 'Intel Corporation Example Series SMBus',
+          driver: 'i801_smbus', version: '6.12.0', version_source: 'in-kernel' },
+        { category: 'other', device: 'Intel Corporation Example Series Shared SRAM',
+          driver: null, version: null, version_source: 'in-kernel' },
+      ],
       distro: { name: 'Linux' },
       kernel: { release: '6.12.0' },
     }),
     // demo replies: events
+    // the list is drawn from live readings, so only the captured Events page gets one
+    onStats: (cb) => {
+      const q = window.location.search;
+      if (!q.includes('page=ev') || !q.includes('fixture=v25-demo')) return noop;
+      const at = (time, level, msg, cat, source) =>
+        [time, level, msg, cat, { source, type: 'alert' }];
+      const events = [
+        at('09:02:11', 'info', 'Profile changed to Balanced', 'power', 'system'),
+        at('09:05:40', 'warn', 'RAM at 91 %', 'memory', 'ram'),
+        at('09:11:02', 'warn', 'Disk /mnt/games at 96 %', 'disk', 'disk'),
+        at('09:18:27', 'info', 'Plugged in', 'battery', 'power'),
+        at('09:26:53', 'warn', 'Abnormal CPU power: 96 W', 'power', 'power'),
+        at('09:31:08', 'crit', 'GPU hot: 86°C', 'thermal', 'gpu'),
+        at('09:40:15', 'info', 'Profile changed to Performance', 'power', 'system'),
+        at('09:44:36', 'warn', 'Thermal throttling: the CPU lowered its frequency to protect '
+          + 'itself (7 times, 240 ms, package 98°C). If it happens often under load, check '
+          + 'cooling. ×3', 'throttle', 'cpu'),
+        at('09:47:02', 'crit', 'Fan gpu stopped while CPU at 88°C', 'fan', 'fan'),
+        at('09:52:19', 'crit', 'CPU hot: 95°C', 'thermal', 'cpu'),
+        at('09:58:44', 'info', 'Profile changed to Balanced', 'power', 'system'),
+        at('10:03:30', 'warn', 'Swap at 82 %', 'memory', 'ram'),
+      ];
+      window.addEventListener('load', () => {
+        const fixture = window.RogV25Summary.buildDemoFixture();
+        cb({ ...fixture.snapshots[fixture.snapshots.length - 1], events });
+      });
+      return noop;
+    },
     // demo replies: lights
+    getAuraState: () => {
+      const effect = (id, label, extra) => Object.assign({ id, label, colours: 1 }, extra);
+      const tile = (id, label, icon, kind, supported, reason_code) =>
+        ({ id, label, icon, kind, supported, reason: null, reason_code });
+      return Promise.resolve({ ok: true, aura: {
+        available: true,
+        asus: {
+          available: true,
+          effects: [
+            effect('static', 'Static'), effect('breathe', 'Breathe', { colours: 2, speed: true }),
+            effect('pulse', 'Pulse'), effect('rainbow-cycle', 'Color Cycle', { speed: true }),
+            effect('rainbow-wave', 'Rainbow', { speed: true, direction: true }),
+          ],
+          brightness_levels: ['off', 'low', 'med', 'high'], current_brightness: 'med', hint: null,
+        },
+        openrgb: { available: true, sdk_reachable: true, hint: null },
+        music: { available: true, zones: { supported: true, ids: ['1', '2', '3', '4'],
+          reason_code: null } },
+        peripherals: [{ name: 'Demo keyboard', kind: 'keyboard', link: 'usb', vid_pid: '1234:5678',
+          status: 'openrgb_active', openrgb_name: 'Demo keyboard', supported: true,
+            family: 'Demo' }],
+        profiles: [{ name: 'Night', state: { effect: 'static', colour: '2040ff',
+          brightness: 'low' } }],
+        apply_on_startup: true, startup_profile: 'Night',
+        current: { effect: 'static', colour: 'ff5500', colour2: '000000', speed: 'med',
+          direction: 'right',
+          brightness: 'med' },
+        mode_grid: [
+          tile('static', 'Static', '■', 'hardware', true), tile('breathe', 'Breathing', '◎',
+            'hardware', true),
+          tile('pulse', 'Strobing', '⚡', 'hardware', true),
+          tile('rainbow-cycle', 'Color Cycle', '◑', 'hardware', true),
+          tile('rainbow-wave', 'Rainbow', '≋', 'hardware', true), tile('music', 'Music', '♪',
+            'software', true),
+          tile('stars', 'Starry Night', '★', 'hardware', false, 'internal_keyboard_unsupported'),
+          tile('smart', 'Smart', '⊛', 'future', false, 'external_keyboard_required'),
+          tile('adaptive', 'Adaptive', '◈', 'future', false, 'external_keyboard_required'),
+        ],
+      } });
+    },
     // demo replies: bench
+    cpuBenchmark: () => Promise.resolve(benchRun('cpu', 90.2, '')),
+    gpuBenchmark: () => Promise.resolve(benchRun('gpu', 84.7, '')),
+    gameSessionList: () => Promise.resolve({ ok: true, sessions: [
+      { id: 'demo-s1', baseline: true, started_at: '2026-01-09T20:00:00+00:00',
+        game: { name: 'Demo game' } },
+      { id: 'demo-s2', baseline: false, started_at: '2026-01-10T20:00:00+00:00',
+        game: { name: 'Demo game' } },
+    ] }),
+    gameSessionStart: () => Promise.resolve({ ok: true, session_id: 'demo-s3', baseline: false }),
+    gameSessionSample: () => Promise.resolve({ ok: true, count: 1 }),
     // demo replies: servers
+    onFleetUpdate: (cb) => { handlers.fleetFrame = cb; return () => { handlers.fleetFrame = null;
+      }; },
+    onFleetState: () => noop,
+    fleetStart: () => {
+      setTimeout(() => handlers.fleetFrame && handlers.fleetFrame({ schema: 1, servers: [
+        { alias: 'nas-home', host: '192.0.2.10', state: 'online', mode: 'full',
+          card: { cpu: 12.3, ram: 40, disk: 61, temp: 49, load: 0.52, uptime_h: 312.4,
+            model: 'Xeon E-2224' },
+          disks: [{ mount: '/srv/data', percent: 61, used_gb: 2440, total_gb: 4000, temp: 36 }],
+          procs: [{ pid: 812, name: 'nginx', cpu: 2.5, mem_mb: 100 }, { pid: 977,
+            name: 'postgres', cpu: 1.1, mem_mb: 420 }],
+          alarms: [], limits: { cpu: 95, ram: 90, disk: 90, temp: 85 } },
+        { alias: 'web-01', host: '192.0.2.24', state: 'online', mode: 'basic',
+          card: { cpu: 71.8, ram: 83, disk: 93, temp: null, load: 3.4, uptime_h: 41.2 },
+          alarms: ['disk 93%'], limits: { cpu: 95, ram: 90, disk: 90 } },
+        { alias: 'lab-box', host: '192.0.2.11', state: 'unreachable' },
+        { alias: 'pi-garage', host: '192.0.2.40', state: 'host_key_unknown' },
+      ] }), 30);
+      return Promise.resolve({ ok: true });
+    },
+    fleetStop: () => Promise.resolve({ ok: true }),
+    fleetCommand: () => Promise.resolve({ ok: true }),
     // demo replies: disk usage
+    onDiskUsageProgress: (cb) => { handlers.duProgress = cb; return noop; },
+    onDiskUsageDone: (cb) => { handlers.duDone = cb; return noop; },
+    diskUsagePickFolder: () => Promise.resolve({ ok: true, path: '/home/demo' }),
+    diskUsageCancel: () => Promise.resolve({ ok: true }),
+    diskUsageReveal: () => Promise.resolve({ ok: true }),
+    diskUsageTrash: () => Promise.resolve({ ok: true }),
+    diskUsageStart: (path) => {
+      const G = 1073741824;
+      const file = (name, gb, mine = gb) => ({ name, size: gb * G, mine: mine * G, kind: 'file' });
+      const dir = (name, children) => ({
+        name, kind: 'dir', children, files: children.length, dirs: 0,
+        size: children.reduce((n, c) => n + c.size, 0), mine: children.reduce((n,
+          c) => n + c.mine, 0),
+      });
+      const tree = dir(path, [
+        dir('Gaming', [file('world.pak', 58), file('textures.pak', 31), file('voices.pak', 9)]),
+        dir('Videos', [file('trip.mkv', 22), file('match.mp4', 14), file('clip.webm', 3)]),
+        dir('VirtualMachines', [file('test.qcow2', 40)]),
+        dir('Downloads', [file('system.iso', 6), file('photos.zip', 4), file('setup.appimage', 1)]),
+        dir('shared', [file('backup.tar', 12, 0)]),
+        file('notes.pdf', 1),
+      ]);
+      const top = (p, gb, mine = true) => ({ path: path + '/' + p, size: gb * G, mine });
+      setTimeout(() => handlers.duDone && handlers.duDone({ id: 1, ok: true, result: {
+        root: path, total_bytes: tree.size, mine_bytes: tree.mine, files: 48213, dirs: 3911,
+          elapsed_s: 8.4,
+        partial: false, errors: { permission: 3 }, skipped: {}, tree,
+        top_files: [top('Gaming/world.pak', 58), top('VirtualMachines/test.qcow2', 40),
+          top('Gaming/textures.pak', 31),
+          top('Videos/trip.mkv', 22), top('Videos/match.mp4', 14), top('shared/backup.tar', 12,
+            false),
+          top('Gaming/voices.pak', 9), top('Downloads/system.iso', 6)],
+        extensions: [{ ext: 'pak', bytes: 98 * G, count: 3 }, { ext: 'qcow2', bytes: 40 * G,
+          count: 1 },
+          { ext: 'mkv', bytes: 22 * G, count: 1 }, { ext: 'mp4', bytes: 14 * G, count: 1 },
+          { ext: 'tar', bytes: 12 * G, count: 1 }, { ext: 'iso', bytes: 6 * G, count: 1 }],
+      } }), 60);
+      return Promise.resolve({ ok: true, id: 1, path });
+    },
     // demo replies: dialogs
     listDisplays: () =>
       Promise.resolve({ ok: true, displays: [{ name: 'eDP-1', width: 2560, height: 1600 }] }),

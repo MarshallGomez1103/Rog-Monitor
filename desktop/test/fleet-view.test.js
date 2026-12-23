@@ -1,7 +1,9 @@
 'use strict';
-// renderer/fleet-view.js: the Servers view model and its HTML (no DOM needed).
+// renderer/fleet-view.js: the Servers view model, its HTML and what the page does between frames.
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const vm = require('node:vm');
 const view = require('../renderer/fleet-view.js');
 
 const LANGS = ['es', 'en', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
@@ -55,9 +57,136 @@ test('changed key and refused key say what to do; unknown states fall back to er
   assert.equal(m.cards[2].state, 'error');
 });
 
+test('the late answer to our own stop is not an error; an end by itself is', () => {
+  for (const echo of [{ reason: 'stopped' }, { reason: 'stopped', code: 0 }, { reason: 'stopped', code: null }]) {
+    assert.equal(view.endedByItself({ running: false, ...echo }), false);
+  }
+  for (const end of [{ reason: 'exited', code: 1 }, { reason: 'spawn_failed' }, { reason: 'stopped', code: 2 }]) {
+    assert.equal(view.endedByItself({ running: false, ...end }), true);
+  }
+  assert.equal(view.endedByItself({ running: true }), false);
+});
+
 test('basic mode is named and an empty fleet shows how to add one', () => {
   const html = view.render({ servers: [{ ...online, mode: 'basic', alarms: [] }] }, null);
   assert.match(html, /basic mode \(no Python\)/);
   assert.match(view.render({ servers: [] }, null), /monitor --fleet-add/);
   assert.match(view.render(null, null), /monitor --fleet-add/);
+});
+
+/* ------------------------------------------------------------ the page between frames */
+
+// The smallest document the page needs: its own nodes plus the cards and buttons of the HTML it writes.
+function openPage() {
+  const doc = { activeElement: null, createElement: () => new Node() };
+  class Node {
+    constructor(attrs = {}) { Object.assign(this, { attrs, kids: [], parent: null, on: {}, hidden: false, textContent: '' }); }
+    get ownerDocument() { return doc; }
+    get dataset() { return { alias: this.attrs['data-alias'], cmd: this.attrs['data-cmd'] }; }
+    get isConnected() { return host.contains(this); }
+    setAttribute(k, v) { this.attrs[k] = v; }
+    removeAttribute(k) { delete this.attrs[k]; }
+    append(...nodes) { for (const n of nodes) { n.parent = this; this.kids.push(n); } }
+    contains(n) { for (let c = n; c; c = c.parent) if (c === this) return true; return false; }
+    set innerHTML(html) {
+      if (this.contains(doc.activeElement)) doc.activeElement = null; // a browser gives the focus back to the body
+      this.kids.forEach((n) => { n.parent = null; });
+      this.kids = [];
+      for (const [, tag] of html.matchAll(/<((?:article|button) [^>]*)>/g)) {
+        this.append(new Node(Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]))));
+      }
+    }
+    querySelectorAll(sel) {
+      return this.kids.filter((n) => (sel === '.fleet-card' ? /fleet-card/.test(n.attrs.class)
+        : [...sel.matchAll(/\[([\w-]+)\]/g)].every((m) => m[1] in n.attrs)));
+    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    addEventListener(type, fn) { this.on[type] = fn; }
+    focus() { doc.activeElement = this; }
+  }
+  const host = new Node();
+  const timers = new Map();
+  const subs = {};
+  let last = 0;
+  const window = {
+    RogUiUtils: require('../renderer/ui-utils.js'),
+    rog: { fleetStart: async () => ({ ok: true }), fleetStop: async () => ({ ok: true }),
+      onFleetUpdate: (fn) => { subs.frame = fn; }, onFleetState: (fn) => { subs.state = fn; } },
+    setTimeout: (fn, ms) => { timers.set(++last, { fn, ms }); return last; },
+    clearTimeout: (id) => timers.delete(id),
+  };
+  const file = require.resolve('../renderer/fleet-view.js');
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), { window }, { filename: file });
+  window.RogFleet.enter(host);
+  const [, message, body] = host.kids;
+  const [status, again] = message.kids;
+  return { doc, body, status, again, host, message, timers, leave: () => window.RogFleet.leave(),
+    frame: (...servers) => subs.frame({ schema: 1, servers }), state: (s) => subs.state(s),
+    focused: (alias, cmd) => doc.activeElement?.dataset.alias === alias && doc.activeElement.dataset.cmd === cmd,
+    find: (alias, cmd) => body.kids.find((n) => n.dataset.alias === alias && n.dataset.cmd === cmd) };
+}
+const down = { alias: 'lab', host: 'h', state: 'unreachable' };
+
+test('the keyboard focus stays on the page when a redraw takes the focused control away', () => {
+  const p = openPage();
+  p.frame(online, down);
+  p.find('lab', 'silence').focus();
+  p.frame({ ...online, card: { cpu: 1 } }, down);
+  assert.ok(p.focused('lab', 'silence'), 'the same button while it is there');
+  p.find('lab', 'retry').focus();
+  p.frame(online, { ...down, state: 'connecting' });
+  assert.ok(p.focused('lab', undefined), 'the server’s card once its "Try again" is gone');
+  p.frame(online);
+  assert.ok(p.focused('Casa', undefined), 'another card once the server is gone');
+  p.state({ running: false, reason: 'exited', code: 1 });
+  assert.ok(p.doc.activeElement === p.again, 'the page’s "Try again" once the cards are gone');
+  p.again.on.click();
+  assert.ok(p.doc.activeElement === p.status);
+  p.frame(online);
+  assert.ok(p.focused('Casa', undefined), 'the first card when the message goes away');
+  p.state({ running: false, reason: 'exited', code: 1 });
+  p.again.on.click();
+  p.frame();
+  assert.ok(p.doc.activeElement === p.body, 'the list itself when there is no server');
+  assert.equal(p.body.attrs.tabindex, '-1', 'and it can take the focus');
+});
+
+test('a redraw never takes the focus from outside the page', () => {
+  const p = openPage();
+  const outside = p.doc.createElement('button');
+  outside.focus();
+  p.frame(online, down);
+  p.state({ running: false, reason: 'exited', code: 1 });
+  p.frame(online);
+  assert.ok(p.doc.activeElement === outside);
+});
+
+test('Enter and Space on a button inside a card belong to that button, not to the card', () => {
+  const p = openPage();
+  p.frame(online, down);
+  const button = { closest: (sel) => (sel === '[data-cmd]' ? button : null), classList: { contains: () => false } };
+  for (const key of ['Enter', ' ', 'Tab']) {
+    let passed = true; // whether the app-wide "Enter = click on the nearest role=button" gets to see it
+    p.body.on.keydown({ key, target: button, stopPropagation() { passed = false; }, preventDefault() { assert.fail('the button needs its own click'); } });
+    assert.equal(passed, key === 'Tab', key);
+  }
+});
+
+test('values stop looking live when the readings stop without a word', () => {
+  const p = openPage();
+  p.frame(online);
+  p.frame(online);
+  p.state({ running: false, reason: 'stopped', code: 0 }); // told apart from our own stop only by the silence
+  assert.equal(p.timers.size, 1, 'every reading starts the wait again');
+  const [wait] = p.timers.values();
+  assert.ok(wait.ms > 11000 && wait.ms <= 30000, String(wait.ms));
+  wait.fn();
+  assert.equal(p.body.kids.length, 0, 'no old value is left');
+  assert.equal(p.message.hidden, false);
+  assert.equal(p.again.hidden, false);
+  assert.match(p.status.textContent, /connections stopped/i);
+  p.frame(online);
+  assert.equal(p.message.hidden, true, 'a late reading brings the servers back');
+  p.leave();
+  assert.equal(p.timers.size, 0, 'nothing waits after leaving');
 });
