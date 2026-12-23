@@ -112,6 +112,9 @@ test('Mode, then Color beside Devices, then Tune to the song and Saved profiles,
   const label = () => clean(textOf(app.el('aura-music-rainbow').closest('label')));
   assert.equal(label(), SWITCH);
 
+  for (const id of ['aura-music-zones', 'aura-music-external']) {
+    assert.ok(shown(app, app.el(id)), `#${id} is still offered`);
+  }
   assert.ok(colour.contains(app.el('aura-colour')), 'the custom colour is in Color');
   assert.equal(ranges(app, 'Color').length, 1, 'one brightness slider');
   assert.equal(ranges(app, TITLES[3]).length, 2, 'band and sensitivity sliders');
@@ -188,6 +191,11 @@ test('a swatch or the custom colour is what Apply sends and what the strip shows
   assert.deepEqual(chosen(), [], 'no swatch is marked for a custom colour');
   assert.ok(stripColours(app).includes('12ab34'));
   assert.equal((await apply(app)).colour, '12ab34');
+
+  await app.click(modeTile(app, 'rainbow-wave'));
+  await apply(app);
+  const shownColours = new Set(stripColours(app));
+  assert.ok(shownColours.size >= 3, `in Rainbow the strip is a rainbow, got ${[...shownColours].join(' ')}`);
 });
 
 /* ---------- tune to the song ---------- */
@@ -235,7 +243,7 @@ test('band and sensitivity chosen before start travel with it, and moving them c
   const app = await boot();
   const tune = () => clean(textOf(card(app, TITLES[3])));
   await slide(app, TITLES[3], 0, 'max');
-  await slide(app, TITLES[3], 1, 'max');
+  await slide(app, TITLES[3], 1, 'min');
   assert.equal(app.calls.music.length, 0, 'moving a slider does not start the music');
   const highText = tune();
   assert.match(highText, /Hz/, 'the chosen band is written');
@@ -247,17 +255,18 @@ test('band and sensitivity chosen before start travel with it, and moving them c
   const high = Object.assign({}, app.calls.music[0].options, ...changes(app).slice(before));
   assert.ok(high.low_hz < high.high_hz, `the start carries the band, got ${high.low_hz}-${high.high_hz}`);
   assert.ok(high.high_hz <= 11025, 'inside what is captured');
-  assert.ok(Z.normalizeSensitivity(high.sensitivity) > 1, `and the sensitivity, got ${high.sensitivity}`);
 
   await slide(app, TITLES[3], 0, 'min');
   const low = lastChange(app);
   assert.ok(low.low_hz >= 0 && low.low_hz < low.high_hz, `a band, got ${low.low_hz}-${low.high_hz}`);
   assert.ok(low.low_hz < high.low_hz, 'the slider moves the band');
   assert.notEqual(tune(), highText, 'and the text follows');
+  await slide(app, TITLES[3], 1, 'max');
+  const loud = Z.normalizeSensitivity(lastChange(app).sensitivity);
   await slide(app, TITLES[3], 1, 'min');
-  const quiet = lastChange(app);
-  assert.ok(Z.normalizeSensitivity(quiet.sensitivity) < Z.normalizeSensitivity(high.sensitivity),
-    `less sensitive, got ${quiet.sensitivity} after ${high.sensitivity}`);
+  const quiet = Z.normalizeSensitivity(lastChange(app).sensitivity);
+  assert.ok(quiet < loud, `the sensitivity slider moves it, got ${quiet} and ${loud}`);
+  assert.equal(Z.normalizeSensitivity(high.sensitivity), quiet, 'the start carried the value chosen before it');
 
   await app.click(app.el('aura-music-rainbow'));
   assert.equal(lastChange(app).rainbow, app.el('aura-music-rainbow').checked);
