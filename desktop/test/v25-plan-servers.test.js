@@ -6,6 +6,8 @@
 //    (English). With readings and no add in course, nothing else but the cards is visible in the page.
 //  - A card is .fleet-card[data-alias]; a click or Enter opens it, as today. Its state in words is
 //    .fleet-state. Each bar is a .fleet-bar whose child carries the width in percent. CPU before RAM.
+//    Every closed card has both rows and both bars; "—" and an empty bar mean no reading. Buttons
+//    (Retry, Silence) are in the opened card. Any server opens, also an offline one.
 //  - .fleet-grid is styled in styles/v25-servers.css.
 //  - The dialog is [role="dialog"][aria-modal="true"] (shown and hidden with `hidden` or .hidden, or
 //    added and removed; no showModal). Inputs named alias, target, port and identity, each labelled.
@@ -443,8 +445,9 @@ const stateOf = (app, alias) => {
   assert.ok(state, `${alias}: the state is written on the card`);
   return state.textContent.trim();
 };
+const tracks = (app, el) => el.querySelectorAll('.fleet-bar').filter(app.dom.visible);
 // Widths of the bars that show something.
-const widths = (app, el) => el.querySelectorAll('.fleet-bar').filter(app.dom.visible).map((bar) => {
+const widths = (app, el) => tracks(app, el).map((bar) => {
   const fill = bar.children[0];
   if (!fill) return 0;
   return parseFloat(fill.style.width || /width:\s*([\d.]+)%/.exec(fill.getAttribute('style') || '')?.[1] || '0');
@@ -511,17 +514,23 @@ test('a closed card shows the name, the state, CPU and RAM with their bars, and 
   assert.equal(bars.length, 2, 'one bar for CPU and one for RAM');
   assert.ok(Math.abs(bars[0] - 12.3) < 0.5 && Math.abs(bars[1] - 40) < 0.5, `bar widths ${bars}`);
   assert.doesNotMatch(text, /192\.0\.2\.10|Xeon|Disk|Temp|Load|312|49(\.0)?\s*°C/, 'the rest is in the detail');
-  assert.equal(nas.querySelectorAll('button').filter(app.dom.visible).length, 0, 'a healthy card has no buttons');
+  for (const alias of ['nas-home', 'web-01', 'lab-box']) {
+    const buttons = card(app, alias).querySelectorAll('button').filter(app.dom.visible);
+    assert.equal(buttons.length, 0, `${alias}: a closed card has no buttons`);
+  }
 });
 
 test('the state is in words: an alarm says so, a missing reading is a dash, an offline server has no made-up zero', async () => {
   const { app } = await connected();
   assert.match(stateOf(app, 'web-01'), /alert|alarm/i, 'an alarmed server does not just say "online"');
   assert.match(textOf(app, card(app, 'web-01')), /RAM\s*—/);
-  assert.equal(widths(app, card(app, 'web-01')).length, 1, 'no bar without a reading');
+  assert.equal(tracks(app, card(app, 'web-01')).length, 2, 'the card keeps both bars');
+  assert.equal(widths(app, card(app, 'web-01')).length, 1, 'the bar without a reading is empty');
   assert.match(stateOf(app, 'lab-box'), /unreachable|offline/i);
+  assert.match(textOf(app, card(app, 'lab-box')), /CPU\s*—[\s\S]*RAM\s*—/, 'an offline card keeps both rows');
   assert.doesNotMatch(textOf(app, card(app, 'lab-box')), /\d\s*%/);
-  assert.equal(widths(app, card(app, 'lab-box')).length, 0);
+  assert.equal(tracks(app, card(app, 'lab-box')).length, 2);
+  assert.equal(widths(app, card(app, 'lab-box')).length, 0, 'both empty');
 });
 
 test('the cards go three per row', () => {
@@ -543,7 +552,11 @@ test('opening a card gives everything else the server sent, and Silence', async 
   await app.click(card(app, 'web-01'), 'the alarmed card');
   assert.match(textOf(app, card(app, 'web-01')), /disk 93%/, 'the alarm says what is wrong');
   await app.click(app.find('srv', 'button[data-cmd="silence"][data-alias="web-01"]'), 'Silence');
-  assert.equal(f.log.commands.join(', '), 'silence web-01');
+  await app.click(card(app, 'lab-box'), 'the offline card');
+  assert.match(textOf(app, card(app, 'lab-box')), /192\.0\.2\.11/, 'an offline server opens too');
+  await app.click(app.find('srv', 'button[data-cmd="retry"][data-alias="lab-box"]'), 'Retry');
+  assert.ok(app.find('srv', 'button[data-cmd="silence"][data-alias="lab-box"]'), 'Silence is there too');
+  assert.equal(f.log.commands.join(', '), 'silence web-01, retry lab-box');
 });
 
 /* ---------- adding a server ---------- */
