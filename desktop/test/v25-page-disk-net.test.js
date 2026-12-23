@@ -317,8 +317,8 @@ test('v25-shell and v25-page-disk handle 1-disk and 3+-disk dynamic layouts end-
   const perfItems = groups.find((g) => g.id === 'performance').items;
   const d2Item = perfItems.find((i) => i.id === 'd2');
   assert.ok(d2Item);
-  assert.equal(d2Item.title, 'sda');
-  assert.equal(d2Item.subtitle, 'Crucial MX500');
+  assert.equal(d2Item.title, 'Crucial MX500');
+  assert.equal(d2Item.subtitle, '/archive');
   assert.equal(d2Item.value, '64 % · 38 °C');
 
   const { doc, FakeElement } = createFakeDom('shell-root');
@@ -328,7 +328,7 @@ test('v25-shell and v25-page-disk handle 1-disk and 3+-disk dynamic layouts end-
   const pageD2 = doc.getElementById('page-d2');
   assert.ok(pageD2 instanceof FakeElement);
   assert.equal(pageD2.hidden, false);
-  assert.equal(doc.getElementById('v25-route-live').textContent, 'sda');
+  assert.equal(doc.getElementById('v25-route-live').textContent, 'Crucial MX500');
 
   const disk2 = PageDisk.createDiskPage({ index: 2, container: pageD2, document: doc, snapshot: threeDiskSnap });
   assert.equal(pageD2.querySelector('[data-v25-disk="title"]').textContent, 'Disk 2');

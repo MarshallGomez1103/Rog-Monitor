@@ -59,7 +59,16 @@
     else ctx.arc(x, y, r, 0, Math.PI * 2);
   }
 
-  const api = { escapeHtml, lsGet, lsSet, tempClass, chartFlat, areaFill, lineGlow, dot };
+  /* A network rate, written the same way wherever one is shown. */
+  function fmtRate(mbps, noData) {
+    if (typeof mbps !== 'number' || !Number.isFinite(mbps) || mbps < 0) return noData;
+    if (mbps === 0) return '0 kb/s';
+    if (mbps < 1) return `${Math.round(mbps * 1000)} kb/s`;
+    if (mbps >= 1000) return `${(mbps / 1000).toFixed(2)} Gb/s`;
+    return `${mbps.toFixed(1)} Mb/s`;
+  }
+
+  const api = { escapeHtml, fmtRate, lsGet, lsSet, tempClass, chartFlat, areaFill, lineGlow, dot };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.RogUiUtils = api;
 })(typeof window !== 'undefined' ? window : null);

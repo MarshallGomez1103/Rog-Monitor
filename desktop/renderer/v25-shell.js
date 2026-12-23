@@ -20,7 +20,7 @@
   ];
 
   const V25_PAGES = [
-    { id: 'sum', group: 'overview', icon: 'sum', resource: null, optional: false, titleKey: 'v25.page.sum', title: { en: 'Summary', es: 'Resumen' }, sub: { en: 'Overview', es: 'Vista general' } },
+    { id: 'sum', group: 'overview', icon: 'sum', resource: 'cpu', optional: false, titleKey: 'v25.page.sum', title: { en: 'Summary', es: 'Resumen' }, sub: { en: 'Overview', es: 'Vista general' } },
     { id: 'cpu', group: 'performance', icon: 'cpu', resource: 'cpu', optional: false, titleKey: 'v25.page.cpu', title: { en: 'CPU', es: 'CPU' }, sub: { en: 'Processor', es: 'Procesador' } },
     { id: 'mem', group: 'performance', icon: 'mem', resource: 'mem', optional: false, titleKey: 'v25.page.mem', title: { en: 'Memory', es: 'Memoria' }, sub: { en: 'RAM & Swap', es: 'RAM y swap' } },
     { id: 'g0', group: 'performance', icon: 'gpu', resource: 'gpu', optional: false, titleKey: 'v25.page.g0', title: { en: 'GPU 0', es: 'GPU 0' }, sub: { en: 'Integrated', es: 'Integrada' } },
@@ -70,8 +70,9 @@
     ev: 'M3 2.5h10v11h-10zM5.5 5.5h5M5.5 8h5M5.5 10.5h3',
     srv: 'M2 2.5h12v4.5h-12zM2 9h12v4.5h-12zM4.5 4.7h.01M4.5 11.2h.01',
     map: 'M2 2.5h12v11h-12zM2 8h7M9 2.5v11M9 10.5h5',
-    theme: 'M8 8m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M8 2v12',
-    more: 'M8 3.5h.01M8 8h.01M8 12.5h.01',
+    gear: 'M6.5 1.5h3l.4 1.8 1.5.8 1.7-.7 1.5 2.6-1.4 1.2v1.6l1.4 1.2-1.5 2.6-1.7-.7-1.5.8-.4 1.8h-3l-.4-1.8-1.5-.8-1.7.7-1.5-2.6 1.4-1.2V7.2L1.6 6l1.5-2.6 1.7.7 1.5-.8zM8 6a2 2 0 1 0 .01 0',
+    palette: 'M8 1.5a6.5 6.5 0 0 0 0 13c1 0 1.5-.6 1.5-1.3 0-1.2-1-1.4-1-2.2s.6-1.3 1.5-1.3h1.5a3 3 0 0 0 3-3c0-2.9-2.9-5.2-6.5-5.2zM5 7h.01M7 4.5h.01M10.5 5h.01',
+    more: 'M8 3h.01M8 8h.01M8 13h.01',
     play: 'M5 3l8 5-8 5z',
     chev: 'M6 4l4 4-4 4',
   };
@@ -89,7 +90,7 @@
     const pathData = ICONS[name] || ICONS.info;
     const n = Number(size);
     const px = Number.isFinite(n) && n > 0 ? n : 16;
-    return `<svg width="${px}" height="${px}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${pathData}"></path></svg>`;
+    return `<svg width="${px}" height="${px}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${pathData}"></path></svg>`;
   }
 
   function currentLang(doc) {
@@ -229,13 +230,14 @@
     return Math.min(100, mbps * 10);
   }
 
+  function fmtSidebarRx(mbps) {
+    const U = (root && root.RogUiUtils) || require('./ui-utils.js');
+    const rate = U.fmtRate(mbps, '');
+    return rate && `↓ ${rate}`;
+  }
+
   function fmtSidebarNetRx(entry) {
-    if (!entry) return '';
-    const rx = entry.rx_kbs;
-    if (typeof rx !== 'number' || !Number.isFinite(rx)) return '';
-    const mbps = (rx * 8) / 1000;
-    if (mbps > 0 && mbps < 1) return `↓ ${Math.round(mbps * 1000)} kb/s`;
-    return `↓ ${mbps.toFixed(1)} Mb/s`;
+    return entry && typeof entry.rx_kbs === 'number' ? fmtSidebarRx((entry.rx_kbs * 8) / 1000) : '';
   }
 
   // The same bar value as Summary and the fan page. Looked up late: Node has no script tags.
@@ -268,6 +270,7 @@
     const memVal = sys.ram_percent ?? (snap.mem && snap.mem.percent);
 
     const out = {
+      sum: typeof cpuVal === 'number' ? cpuVal : null,
       cpu: typeof cpuVal === 'number' ? cpuVal : null,
       mem: typeof memVal === 'number' ? memVal : null,
       g0: g0 && typeof g0.util === 'number' ? g0.util : null,
@@ -435,10 +438,10 @@
     if (diskMatch) {
       const idx = Number(diskMatch[1]);
       const d = disks[idx];
-      const dev = d && (d.dev || d.block_dev);
+      const name = d && (d.model || d.label);
       return {
-        title: dev || defaultTitle,
-        subtitle: (d && (d.model || d.label || d.mount)) || defaultSub,
+        title: name || defaultTitle,
+        subtitle: (d && [d.label, d.mount].find((v) => v && v !== name)) || defaultSub,
         value: d ? joinDots([fmtPct(d.busy_pct ?? d.percent), fmtTemp(d.temp)]) : '',
       };
     }
@@ -471,8 +474,7 @@
     switch (page.id) {
       case 'sum': {
         const cpuName = snap.cpu && snap.cpu.model ? String(snap.cpu.model) : '';
-        const gpuName = gpus[0] && gpus[0].name ? String(gpus[0].name) : '';
-        return { title: defaultTitle, subtitle: joinDots([cpuName, gpuName]) || defaultSub, value: '' };
+        return { title: defaultTitle, subtitle: cpuName || defaultSub, value: '' };
       }
       case 'cpu': {
         const cpu = snap.cpu || {};
@@ -512,9 +514,7 @@
             value: fmtSidebarNetRx(entry),
           };
         }
-        const sys = snap.sys || {};
-        const rx = typeof sys.rx_mbps === 'number' ? `↓ ${sys.rx_mbps.toFixed(1)} Mb/s` : '';
-        return { title: defaultTitle, subtitle: defaultSub, value: rx };
+        return { title: defaultTitle, subtitle: defaultSub, value: fmtSidebarRx((snap.sys || {}).rx_mbps) };
       }
       case 'eth':
       case 'ts':
@@ -603,6 +603,8 @@
         value: meta.value,
         resource: p.resource,
         icon: p.icon,
+        // one line under the title: the reading, or the name where that says more
+        line: !meta.value || (meta.subtitle && (p.id === 'mem' || /^fan\d/.test(p.id))) ? 'subtitle' : 'value',
         active: p.id === activePage,
       });
     }
@@ -663,14 +665,16 @@
     return false;
   }
 
-  function themeDisplayLabel(theme, translateFn, doc) {
+  // the theme button's tooltip and accessible name
+  function themeLabel(theme, translateFn, doc) {
     const labels = {
       neon: { key: 'v25.theme.neon', en: 'Neon', es: 'Neón' },
       dark: { key: 'v25.theme.dark', en: 'Dark', es: 'Oscuro' },
       light: { key: 'v25.theme.light', en: 'Light', es: 'Claro' },
     };
     const entry = labels[theme] || labels.neon;
-    return tr(translateFn, entry.key, entry, doc);
+    const action = tr(translateFn, 'v25.nav.cycle_theme', { en: 'Change theme', es: 'Cambiar tema' }, doc);
+    return `${action}: ${tr(translateFn, entry.key, entry, doc)}`;
   }
 
   function renderSidebarItemsHtml(groups) {
@@ -680,14 +684,14 @@
       const items = g.items.map((item) => {
         const lead = item.resource
           ? `<span class="v25-thumb-slot" data-v25-thumb="${esc(item.id)}" data-v25-resource="${esc(item.resource)}" aria-hidden="true"></span>`
-          : `<span class="v25-si" aria-hidden="true">${iconSvg(item.icon, 18)}</span>`;
+          : `<span class="v25-si" aria-hidden="true">${iconSvg(item.icon, 16)}</span>`;
         const currentAttr = item.active ? ' aria-current="page"' : '';
         return `<a href="#page-${esc(item.id)}" class="v25-it${item.active ? ' on' : ''}" data-v25-page="${esc(item.id)}" tabindex="${item.active ? '0' : '-1'}"${currentAttr}>`
           + lead
           + '<span class="v25-it-meta">'
           + `<span class="v25-it-title">${esc(item.title)}</span>`
-          + `<span class="v25-lb v25-it-sub"${item.subtitle ? '' : ' hidden'}>${esc(item.subtitle)}</span>`
-          + `<span class="v25-lb v25-it-val"${item.value ? '' : ' hidden'}>${esc(item.value)}</span>`
+          + `<span class="v25-lb v25-it-sub"${item.line === 'subtitle' && item.subtitle ? '' : ' hidden'}>${esc(item.subtitle)}</span>`
+          + `<span class="v25-lb v25-it-val"${item.line === 'value' ? '' : ' hidden'}>${esc(item.value)}</span>`
           + '</span></a>';
       }).join('');
       return header + items;
@@ -715,12 +719,10 @@
     const tFn = opts.t;
     const doc = opts.document;
     const theme = opts.theme || 'neon';
-    const openLabel = tr(tFn, 'v25.nav.open_sidebar', { en: 'Open sidebar', es: 'Abrir panel' }, doc);
     const closeLabel = tr(tFn, 'v25.nav.close_sidebar', { en: 'Close sidebar', es: 'Cerrar panel' }, doc);
-    const cycleLabel = tr(tFn, 'v25.nav.cycle_theme', { en: 'Change theme', es: 'Cambiar tema' }, doc);
+    const themeName = themeLabel(theme, tFn, doc);
     const moreLabel = tr(tFn, 'v25.nav.more', { en: 'Menu', es: 'Menú' }, doc);
     const sectionsLabel = tr(tFn, 'v25.nav.sections', { en: 'Sections', es: 'Secciones' }, doc);
-    const devicesLabel = tr(tFn, 'v25.nav.devices', { en: 'Devices', es: 'Dispositivos' }, doc);
     const profLabel = tr(tFn, 'topbar.profiles', { en: 'Power profile', es: 'Perfil de energía' }, doc);
     const skipLabel = tr(tFn, 'v25.nav.skip', { en: 'Skip to content', es: 'Saltar al contenido' }, doc);
     const settingsLabel = tr(tFn, 'topbar.config', { en: 'Settings', es: 'Configuración' }, doc);
@@ -728,26 +730,21 @@
     return '<div class="v25-app" id="v25-app">'
       + `<a class="v25-skip-link" href="#v25-main">${esc(skipLabel)}</a>`
       + '<header id="v25-topbar" class="v25-topbar">'
-      + `<button id="v25-sidebar-open-btn" class="v25-hb" type="button" data-v25-sidebar-toggle="open" aria-label="${esc(openLabel)}" aria-expanded="true" aria-controls="v25-sidebar">${iconSvg('menu', 16)}</button>`
+      + `<button id="v25-sidebar-open-btn" class="v25-hb" type="button" data-v25-sidebar-toggle aria-label="${esc(closeLabel)}" aria-expanded="true" aria-controls="v25-sidebar">${iconSvg('menu', 16)}</button>`
       + '<span class="v25-brand">Rog-Monitor</span>'
       + `<div class="v25-topbar-center"><div class="v25-segs" role="group" aria-label="${esc(profLabel)}">`
       + `<button class="v25-seg" type="button" data-v25-profile="power-saver" aria-pressed="false">${esc(tr(tFn, 'profile.power_saver', { en: 'Silent', es: 'Silencioso' }, doc))}</button>`
       + `<button class="v25-seg on" type="button" data-v25-profile="balanced" aria-pressed="true">${esc(tr(tFn, 'profile.balanced', { en: 'Balanced', es: 'Balanceado' }, doc))}</button>`
       + `<button class="v25-seg" type="button" data-v25-profile="performance" aria-pressed="false">${esc(tr(tFn, 'profile.performance', { en: 'Performance', es: 'Rendimiento' }, doc))}</button>`
       + '</div></div>'
-      + `<button id="v25-settings-btn" class="v25-hb" type="button" aria-label="${esc(settingsLabel)}" data-i18n-attr="aria-label:topbar.config">`
-      + '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true">'
-      + '<path d="M6.54 3.22L6.74 1.52L9.26 1.52L9.46 3.22L10.35 3.59L11.69 2.53L13.47 4.31L12.41 5.65L12.78 6.54L14.48 6.74L14.48 9.26L12.78 9.46L12.41 10.35L13.47 11.69L11.69 13.47L10.35 12.41L9.46 12.78L9.26 14.48L6.74 14.48L6.54 12.78L5.65 12.41L4.31 13.47L2.53 11.69L3.59 10.35L3.22 9.46L1.52 9.26L1.52 6.74L3.22 6.54L3.59 5.65L2.53 4.31L4.31 2.53L5.65 3.59zM8 5.8a2.2 2.2 0 1 0 .01 0"></path></svg></button>'
-      + `<button id="v25-theme-btn" class="v25-hb" type="button" aria-label="${esc(cycleLabel)}">${iconSvg('theme', 16)}<span class="v25-theme-label">${esc(themeDisplayLabel(theme, tFn, doc))}</span></button>`
+      + `<button id="v25-settings-btn" class="v25-hb" type="button" aria-label="${esc(settingsLabel)}" data-i18n-attr="aria-label:topbar.config">${iconSvg('gear', 16)}</button>`
+      + `<button id="v25-theme-btn" class="v25-hb" type="button" aria-label="${esc(themeName)}" title="${esc(themeName)}">${iconSvg('palette', 16)}</button>`
       + '<div class="v25-more-wrap">'
       + `<button id="v25-more-btn" class="v25-hb" type="button" aria-label="${esc(moreLabel)}" aria-expanded="false" aria-haspopup="menu" aria-controls="v25-more-menu">${iconSvg('more', 16)}</button>`
       + `<div id="v25-more-menu" class="v25-menu" role="menu" hidden>${renderMenuItemsHtml(opts.menuItems, tFn, doc)}</div>`
       + '</div></header>'
       + '<div class="v25-body">'
       + `<nav id="v25-sidebar" class="v25-sidebar" aria-label="${esc(sectionsLabel)}">`
-      + `<div class="v25-sidebar-head"><span class="v25-sidebar-title">${esc(devicesLabel)}</span>`
-      + `<button id="v25-sidebar-close-btn" class="v25-hb" type="button" data-v25-sidebar-toggle="close" aria-label="${esc(closeLabel)}" aria-expanded="true" aria-controls="v25-sidebar">${iconSvg('menu', 16)}</button>`
-      + '</div>'
       + `<div id="v25-sidebar-list" class="v25-sidebar-scroll">${renderSidebarItemsHtml(groups)}</div>`
       + '</nav>'
       + '<main id="v25-main" class="v25-main" tabindex="-1">'
@@ -817,8 +814,7 @@
     const q = (id) => (doc && typeof doc.getElementById === 'function' ? doc.getElementById(id) : null);
     const sidebarEl = q('v25-sidebar');
     const sidebarListEl = q('v25-sidebar-list') || sidebarEl;
-    const openBtn = q('v25-sidebar-open-btn');
-    const closeBtn = q('v25-sidebar-close-btn');
+    const menuBtn = q('v25-sidebar-open-btn');
     const settingsBtn = q('v25-settings-btn');
     const themeBtn = q('v25-theme-btn');
     const moreBtn = q('v25-more-btn');
@@ -867,17 +863,13 @@
         toggleClass(sidebarEl, 'hidden', !sidebarOpen);
         setAttr(sidebarEl, 'aria-hidden', String(!sidebarOpen));
       }
-      for (const btn of [openBtn, closeBtn]) {
-        if (btn) setAttr(btn, 'aria-expanded', String(sidebarOpen));
+      if (menuBtn) {
+        setAttr(menuBtn, 'aria-expanded', String(sidebarOpen));
+        setAttr(menuBtn, 'aria-label', sidebarOpen
+          ? tr(translateFn, 'v25.nav.close_sidebar', { en: 'Close sidebar', es: 'Cerrar panel' }, doc)
+          : tr(translateFn, 'v25.nav.open_sidebar', { en: 'Open sidebar', es: 'Abrir panel' }, doc));
       }
-      if (openBtn) {
-        openBtn.hidden = sidebarOpen;
-        toggleClass(openBtn, 'hidden', sidebarOpen);
-      }
-      if (moveFocus) {
-        if (sidebarOpen && closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
-        else if (!sidebarOpen && openBtn && typeof openBtn.focus === 'function') openBtn.focus();
-      }
+      if (moveFocus && menuBtn && typeof menuBtn.focus === 'function') menuBtn.focus();
     }
 
     function toggleSidebar(forceOpen, moveFocus = false) {
@@ -1019,11 +1011,11 @@
         if (titleEl && titleEl.textContent !== item.title) titleEl.textContent = item.title;
         if (subEl) {
           if (subEl.textContent !== item.subtitle) subEl.textContent = item.subtitle;
-          subEl.hidden = !item.subtitle;
+          subEl.hidden = !(item.line === 'subtitle' && item.subtitle);
         }
         if (valEl) {
           if (valEl.textContent !== item.value) valEl.textContent = item.value;
-          valEl.hidden = !item.value;
+          valEl.hidden = item.line !== 'value';
         }
       }
       return false;
@@ -1045,9 +1037,9 @@
     function onThemeChanged(theme) {
       currentTheme = theme || 'neon';
       if (!themeBtn) return;
-      const labelEl = typeof themeBtn.querySelector === 'function' ? themeBtn.querySelector('.v25-theme-label') : null;
-      const text = themeDisplayLabel(currentTheme, translateFn, doc);
-      if (labelEl) labelEl.textContent = text;
+      const text = themeLabel(currentTheme, translateFn, doc);
+      setAttr(themeBtn, 'aria-label', text);
+      setAttr(themeBtn, 'title', text);
       setAttr(themeBtn, 'data-v25-theme', currentTheme);
     }
 
@@ -1089,8 +1081,7 @@
         }
       }
       onThemeChanged(currentTheme);
-      const devices = sidebarEl && sidebarEl.querySelector('.v25-sidebar-title');
-      if (devices) devices.textContent = tr(translateFn, 'v25.nav.devices', { en: 'Devices', es: 'Dispositivos' }, doc);
+      syncSidebarState(false);
       lastVisibleSignature = null; // draw the list again: its headings have no other update
       updateSnapshot(snapshot);
     }
@@ -1104,8 +1095,7 @@
       });
     };
 
-    listen(openBtn, 'click', () => toggleSidebar(true, true));
-    listen(closeBtn, 'click', () => toggleSidebar(false, true));
+    listen(menuBtn, 'click', () => toggleSidebar(undefined, true));
     listen(settingsBtn, 'click', () => {
       if (typeof opts.onMenuAction === 'function') opts.onMenuAction('settings');
     });

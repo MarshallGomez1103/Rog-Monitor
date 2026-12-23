@@ -412,7 +412,7 @@ test('buildSidebarModel() builds ordered groups, translates labels, marks active
   assert.equal(items.find((i) => i.id === 'cpu').value, '42 % · 68 °C');
   assert.equal(items.find((i) => i.id === 'mem').subtitle, '12.3 / 32 GiB');
   assert.equal(items.find((i) => i.id === 'mem').value, '39 %');
-  assert.equal(items.find((i) => i.id === 'd0').title, 'nvme0n1');
+  assert.equal(items.find((i) => i.id === 'd0').title, 'Disk 0');
   assert.equal(items.find((i) => i.id === 'energy').value, '29 W');
   assert.equal(items.find((i) => i.id === 'g1'), undefined);
 });
@@ -431,24 +431,21 @@ test('createShell() sidebar toggle persists localStorage, updates ARIA/hidden, a
 
   const sidebar = doc.getElementById('v25-sidebar');
   const openBtn = doc.getElementById('v25-sidebar-open-btn');
-  const closeBtn = doc.getElementById('v25-sidebar-close-btn');
 
   assert.equal(shell.sidebarOpen, true);
   assert.equal(sidebar.hidden, false);
   assert.equal(sidebar.getAttribute('aria-hidden'), 'false');
   assert.equal(openBtn.getAttribute('aria-expanded'), 'true');
-  assert.equal(closeBtn.getAttribute('aria-expanded'), 'true');
-  assert.equal(openBtn.hidden, true);
+  assert.equal(openBtn.hidden, false);
 
-  dispatch(closeBtn, 'click');
+  dispatch(openBtn, 'click');
   assert.equal(shell.sidebarOpen, false);
   assert.equal(storage.getItem('v25SidebarOpen'), 'false');
   assert.equal(sidebar.hidden, true);
   assert.equal(sidebar.getAttribute('aria-hidden'), 'true');
   assert.equal(openBtn.getAttribute('aria-expanded'), 'false');
-  assert.equal(closeBtn.getAttribute('aria-expanded'), 'false');
   assert.equal(openBtn.hidden, false);
-  assert.equal(doc.activeElement, openBtn);
+  assert.ok(doc.activeElement === openBtn);
 
   dispatch(openBtn, 'click');
   assert.equal(shell.sidebarOpen, true);
@@ -456,9 +453,8 @@ test('createShell() sidebar toggle persists localStorage, updates ARIA/hidden, a
   assert.equal(sidebar.hidden, false);
   assert.equal(sidebar.getAttribute('aria-hidden'), 'false');
   assert.equal(openBtn.getAttribute('aria-expanded'), 'true');
-  assert.equal(closeBtn.getAttribute('aria-expanded'), 'true');
-  assert.equal(openBtn.hidden, true);
-  assert.equal(doc.activeElement, closeBtn);
+  assert.equal(openBtn.hidden, false);
+  assert.ok(doc.activeElement === openBtn);
 
   // Respects persisted closed state on startup
   const closedEnv = createFakeDom({ storageInitial: { v25SidebarOpen: 'false' } });
@@ -670,7 +666,7 @@ test('createShell() preserves .v25-thumb-slot nodes on 1 Hz updates and rebuilds
   const g0SlotBefore = shell.getThumbSlot('g0');
   assert.ok(cpuSlotBefore);
   assert.ok(g0SlotBefore);
-  assert.equal(shell.getThumbSlot('sum'), null);
+  assert.ok(shell.getThumbSlot('sum'));
   assert.equal(shell.getThumbSlot('g1'), null);
 
   // 1 Hz tick with unchanged visible devices preserves slot nodes in place
@@ -842,8 +838,8 @@ test('extractDisks prioritizes disks order over disk_io (merging IO metrics by d
   const esDoc = { documentElement: { lang: 'es' } };
   const groups = S.buildSidebarModel(mixedSnap, 'd0', null, esDoc);
   const perf = groups.find((g) => g.id === 'performance').items;
-  assert.equal(perf.find((i) => i.id === 'd0').title, 'nvme1n1');
-  assert.equal(perf.find((i) => i.id === 'd1').title, 'nvme0n1');
+  assert.equal(perf.find((i) => i.id === 'd0').subtitle, '/mnt/games');
+  assert.equal(perf.find((i) => i.id === 'd1').subtitle, '/');
 
   const net = groups.find((g) => g.id === 'network').items;
   assert.equal(net.find((i) => i.id === 'vpn-wg1').subtitle, 'WireGuard');
@@ -879,11 +875,10 @@ test('visiblePages, thumbnails, and sidebar model adapt dynamically to 1-fan and
 test('refreshLabels() translates the sidebar headings too', () => {
   const { doc, win, container } = createFakeDom();
   let lang = 'en';
-  const words = { 'v25.nav.devices': { en: 'Devices', es: 'Dispositivos' }, 'v25.group.system': { en: 'System', es: 'Sistema' } };
+  const words = { 'v25.group.system': { en: 'System', es: 'Sistema' } };
   const shell = S.createShell({ document: doc, window: win, container, t: (key, fb) => (words[key] ? words[key][lang] : fb) });
   lang = 'es';
   shell.refreshLabels();
-  assert.equal(doc.querySelectorAll('.v25-sidebar-title')[0].textContent, 'Dispositivos');
   assert.ok(doc.getElementById('v25-sidebar').textContent.includes('Sistema'));
   shell.destroy();
 });
