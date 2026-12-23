@@ -25,11 +25,17 @@ class LogText(unittest.TestCase):
 
     def test_paths_arguments_secrets_and_names_leave_no_trace(self):
         for line, kept in (
+            ("run-media-secretuser-My\\x20Disk.mount: Deactivated successfully.", "…"),
+            ("Unmounting var-home-secretuser-Private.mount - Private.", "Unmounting …"),
             ("Started app - /home/secretuser/My Games/a b.bin movie of ana.mkv", "Started app - …"),
             ("Running game.bin --profile holiday", "Running game.bin …"),
             ("Opened Z:\\users\\secretuser\\save.dat", "Opened …"),
             ("Launch command line: game holiday.sav", "Launch …"),
             ("login api_key=abc123 done", "login …"),
+            ("Loading Documents/private/tax.pdf now", "Loading …"),
+            ("Playing Videos/holiday.mkv", "Playing …"),
+            ("open ./notes failed", "open …"),
+            ("argv[1]=holiday", "…"),
             ("wlan0: associate with 0a:1B:2c:3d:4E:5f", "wlan0: associate with …"),
             ("SecretUser on EXAMPLE-HOST, then example-host.lan", "user on host, then host"),
             ("session of sam: same sample", "session of user: same sample"),
@@ -39,7 +45,9 @@ class LogText(unittest.TestCase):
     def test_ordinary_system_lines_stay_whole(self):
         for line in ("game.bin[4242]: segfault at 0 ip 0000000000000000 error 4",
                      "NVRM: Xid (PCI:0000:01:00): 79, GPU has fallen off the bus.",
-                     "nvme0n1: I/O error, x86-64 status -5", "Process 4242 (game.bin) dumped core."):
+                     "nvme0n1: I/O error, x86-64 status -5", "Process 4242 (game.bin) dumped core.",
+                     "var-home.mount: Deactivated successfully.",
+                     "WARNING: CPU: 3 PID: 9 at kernel/sched/core.c:123 name+0x1/0x2", "#0 0x0 n/a (game.bin + 0x1)"):
             self.assertEqual(incidents._clean(line), line)
 
     def journal(self, *entries):
@@ -63,6 +71,14 @@ class LogText(unittest.TestCase):
         self.assertIn("before", lines[0])  # one trace does not push out what led to it
         self.assertEqual(len(lines), 1 + incidents.MESSAGE_LINES)
         self.assertIn("#0 frame", lines[2])  # the thread that crashed comes first
+
+    def test_a_long_list_of_libraries_does_not_push_out_the_stack_trace(self):
+        text = "\n".join(["Process 42 (game) of user 1000 dumped core.", "",
+                          *(f"Module lib{i}.so without build-id." for i in range(60)),
+                          "Stack trace of thread 42:", "#0 frame"])
+        _argv, lines = self.journal({"MESSAGE": text, "SYSLOG_IDENTIFIER": "systemd-coredump"})
+        self.assertEqual([line.split(": ", 1)[1] for line in lines],
+                         ["Process 42 (game) of user 1000 dumped core.", "Stack trace of thread 42:", "#0 frame"])
 
     def test_the_traces_of_other_crashes_do_not_push_out_what_led_to_this_one(self):
         def dump(pid):

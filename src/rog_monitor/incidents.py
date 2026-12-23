@@ -47,8 +47,11 @@ SAMPLE_KEYS = ("cpu_temp", "gpu_temp", "gpu_power", "ram_gib", "vram_gib")
 _CUT = re.compile(
     r"(?:(?<![\w.])~?/(?=[\w.~])"
     r"|[A-Za-z]:\\"
+    r"|(?<![\w.-])(?:(?:var-)?(?:home|mnt)|(?:run-)?media)-(?=\S*\.(?:auto)?mount\b)"  # a folder as a mount unit
+    r"|(?<![\w./-])(?:\.{1,2}/|[\w.-]+/(?!\S*\.[chS]:)(?=[\w.-]+(?:/|\.[A-Za-z])))"  # not kernel/x.c:
     r"|(?<![^\s\"'=\[(])--?[A-Za-z]"
-    r"|(?i:\b(?:command(?: ?line)?|cmdline|proctitle)\s*[=:]|(?:token|secret|passw|api[_-]?key)[\w-]*\s*[=:])"
+    r"|(?i:\b(?:command(?: ?line)?|cmdline|proctitle|args|argv(?:\[\d+\])?)\s*[=:]"
+    r"|(?:token|secret|passw|api[_-]?key)[\w-]*\s*[=:])"
     r").*")
 _MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b")
 
@@ -260,7 +263,9 @@ def _log_lines(item: dict):
         if not about or raw.get("_TRANSPORT") == "audit" or not start <= ts <= end + 1:
             continue
         head = f"{time.strftime('%H:%M:%S', time.localtime(ts))} {_scrub(source)}: "
-        parts = [p for p in message.splitlines() if p.strip()]
+        # systemd lists every library of the program before the trace: alone they can fill the bound
+        parts = [p for p in message.splitlines()
+                 if p.strip() and not (source == "systemd-coredump" and p.lstrip().startswith("Module "))]
         # the trace of this crash only: a program that dies again and again would fill the whole log
         other = source == "systemd-coredump" and not (own and message.startswith(own))
         lines += [head + _clean(part) for part in parts[:1 if other else MESSAGE_LINES]]
