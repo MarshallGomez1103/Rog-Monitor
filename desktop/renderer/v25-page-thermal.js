@@ -1,5 +1,6 @@
 /*
- * v25 Thermal page: throttling, guardian ceilings, temperatures and a 15 minute graph.
+ * v25 Thermal page: throttling, hottest reading and cores above 90 °C on top, then one bar per
+ * sensor and a 15 minute graph.
  * Read only. Temperatures come from the snapshot, ceilings from the thermal guardian.
  * Classic IIFE exposing window.RogV25PageThermal and CommonJS module.exports.
  */
@@ -8,27 +9,50 @@
 
   const HIST_CAPACITY = 900; // one sample per update: 15 minutes at the default 1 s interval
   const DASH = '—';
+  const RES = { gpu: 'gpu', disk: 'disk', wifi: 'net' }; // bar colour of a sensor, else temperature
 
   const TEXT = {
-    'v25.thermal.now': {
-      en: 'Right now', es: 'Ahora mismo', fr: 'En ce moment', it: 'In questo momento',
-      pt: 'Neste momento', zh: '当前', ja: '現在', ko: '현재',
-    },
     'v25.thermal.yes': {
       en: 'Yes', es: 'Sí', fr: 'Oui', it: 'Sì', pt: 'Sim', zh: '是', ja: 'はい', ko: '예',
     },
     'v25.thermal.no': {
       en: 'No', es: 'No', fr: 'Non', it: 'No', pt: 'Não', zh: '否', ja: 'いいえ', ko: '아니요',
     },
-    'v25.thermal.count': {
-      en: 'Times since startup',
-      es: 'Veces desde el arranque',
-      fr: 'Fois depuis le démarrage',
-      it: 'Volte dall’avvio',
-      pt: 'Vezes desde o arranque',
-      zh: '开机以来次数',
-      ja: '起動後の回数',
-      ko: '시작 이후 횟수',
+    'v25.thermal.since': {
+      en: 'events since startup', es: 'eventos desde que encendiste', fr: 'événements depuis le démarrage',
+      it: 'eventi dall’avvio', pt: 'eventos desde o arranque', zh: '次事件（开机以来）',
+      ja: '回（起動後）', ko: '회 (시작 이후)',
+    },
+    'v25.thermal.hottest': {
+      en: 'Hottest', es: 'Más caliente', fr: 'Le plus chaud', it: 'Più caldo',
+      pt: 'Mais quente', zh: '最高温度', ja: '最高温度', ko: '가장 뜨거운 곳',
+    },
+    'v25.thermal.above': {
+      en: 'Above 90 °C', es: 'Sobre 90 °C', fr: 'Au-dessus de 90 °C', it: 'Oltre 90 °C',
+      pt: 'Acima de 90 °C', zh: '超过 90 °C', ja: '90 °C 超', ko: '90 °C 초과',
+    },
+    'v25.thermal.core': {
+      en: '{n} core', es: '{n} núcleo', fr: '{n} cœur', it: '{n} core',
+      pt: '{n} núcleo', zh: '{n} 个核心', ja: '{n} コア', ko: '{n}개 코어',
+    },
+    'v25.thermal.cores': {
+      en: '{n} cores', es: '{n} núcleos', fr: '{n} cœurs', it: '{n} core',
+      pt: '{n} núcleos', zh: '{n} 个核心', ja: '{n} コア', ko: '{n}개 코어',
+    },
+    'v25.thermal.package': {
+      en: 'package', es: 'paquete', fr: 'boîtier', it: 'package',
+      pt: 'pacote', zh: '封装', ja: 'パッケージ', ko: '패키지',
+    },
+    'v25.thermal.hot_core': {
+      en: 'hottest core', es: 'núcleo más caliente', fr: 'cœur le plus chaud', it: 'core più caldo',
+      pt: 'núcleo mais quente', zh: '最热核心', ja: '最も高温のコア', ko: '가장 뜨거운 코어',
+    },
+    'v25.thermal.avg_core': {
+      en: 'core average', es: 'promedio de núcleos', fr: 'moyenne des cœurs', it: 'media dei core',
+      pt: 'média dos núcleos', zh: '核心平均', ja: 'コア平均', ko: '코어 평균',
+    },
+    'v25.thermal.gpu_core': {
+      en: 'core', es: 'núcleo', fr: 'cœur', it: 'core', pt: 'núcleo', zh: '核心', ja: 'コア', ko: '코어',
     },
     'v25.thermal.guardian': {
       en: 'Guardian ceiling',
@@ -40,15 +64,19 @@
       ja: 'ガーディアンの上限',
       ko: '가디언 상한',
     },
+    'v25.thermal.window': {
+      en: 'Last 15 minutes', es: 'Últimos 15 minutos', fr: '15 dernières minutes', it: 'Ultimi 15 minuti',
+      pt: 'Últimos 15 minutos', zh: '最近 15 分钟', ja: '直近 15 分', ko: '최근 15분',
+    },
     'v25.thermal.graph': {
-      en: 'Last 15 minutes: CPU (solid), GPU (dashed)',
-      es: 'Últimos 15 minutos: CPU (continua), GPU (discontinua)',
-      fr: '15 dernières minutes : CPU (trait plein), GPU (pointillés)',
-      it: 'Ultimi 15 minuti: CPU (continua), GPU (tratteggiata)',
-      pt: 'Últimos 15 minutos: CPU (contínua), GPU (tracejada)',
-      zh: '最近 15 分钟：CPU（实线）、GPU（虚线）',
-      ja: '直近 15 分：CPU（実線）、GPU（破線）',
-      ko: '최근 15분: CPU(실선), GPU(점선)',
+      en: 'CPU {cpu} (solid) · GPU {gpu} (dashed)',
+      es: 'CPU {cpu} (continua) · GPU {gpu} (discontinua)',
+      fr: 'CPU {cpu} (trait plein) · GPU {gpu} (pointillés)',
+      it: 'CPU {cpu} (continua) · GPU {gpu} (tratteggiata)',
+      pt: 'CPU {cpu} (contínua) · GPU {gpu} (tracejada)',
+      zh: 'CPU {cpu}（实线）· GPU {gpu}（虚线）',
+      ja: 'CPU {cpu}（実線）· GPU {gpu}（破線）',
+      ko: 'CPU {cpu}(실선) · GPU {gpu}(점선)',
     },
     'v25.thermal.board': {
       en: 'Motherboard', es: 'Placa base', fr: 'Carte mère', it: 'Scheda madre',
@@ -108,6 +136,10 @@
 
     return {
       cpuC: numOrNull(cpu.package) ?? numOrNull(cpu.max) ?? numOrNull(cpu.avg),
+      cpuPackageC: numOrNull(cpu.package),
+      cpuMaxC: numOrNull(cpu.max),
+      cpuAvgC: numOrNull(cpu.avg),
+      hot90: numOrNull(cpu.hot90), // cores at 90 °C or more
       gpuC: numOrNull(gpu.temp),
       disks: [...disks.values()],
       sensors,
@@ -139,8 +171,24 @@
       const n = (seen.get(name) || 0) + 1;
       seen.set(name, n);
       const repeated = names.indexOf(name) !== names.lastIndexOf(name);
-      return ['sensor', repeated ? `${name} ${n}` : name, s.tempC];
+      return ['sensor', repeated ? `${name} ${n}` : name, s.tempC, RES[s.kind] || 'tmp'];
     });
+  }
+
+  // [kind, name, °C, bar colour]; the core rows only exist next to the reading they refine
+  function temperatureRows(m, t) {
+    const cpu = (key) => `CPU · ${t(key)}`;
+    const rows = [['cpu', m.cpuPackageC === null ? 'CPU' : cpu('v25.thermal.package'), m.cpuC, 'tmp']];
+    if (m.cpuMaxC !== null && m.cpuPackageC !== null) {
+      rows.push(['cpu-max', cpu('v25.thermal.hot_core'), m.cpuMaxC, 'tmp']);
+    }
+    if (m.cpuAvgC !== null && (m.cpuPackageC !== null || m.cpuMaxC !== null)) {
+      rows.push(['cpu-avg', cpu('v25.thermal.avg_core'), m.cpuAvgC, 'tmp']);
+    }
+    rows.push(['gpu', `GPU · ${t('v25.thermal.gpu_core')}`, m.gpuC, 'gpu']);
+    for (const d of m.disks) rows.push(['disk', d.name, d.tempC, 'disk']);
+    if (m.sensors) rows.push(...sensorRows(m, t));
+    return rows;
   }
 
   function setText(el, text) {
@@ -166,26 +214,33 @@
     const cpuBuf = graphApi.createRingBuffer(HIST_CAPACITY);
     const gpuBuf = graphApi.createRingBuffer(HIST_CAPACITY);
 
-    const kvRow = (slot) => '<div class="v25-kv-row">'
-      + `<dt class="v25-kv-key" data-v25-thermal="lbl-${slot}"></dt>`
-      + `<dd class="v25-kv-val" data-v25-thermal="${slot}">${DASH}</dd>`
-      + '</div>';
-    const card = (slot, body) => '<section class="v25-card">'
-      + `<h2 class="v25-ch" data-v25-thermal="${slot}"></h2>${body}</section>`;
+    const stat = (slot, below) => '<section class="v25-card">'
+      + '<dl class="v25-pw-stat">'
+      + `<dt class="v25-lb" data-v25-thermal="lbl-${slot}"></dt>`
+      + `<dd class="v25-pw-big" data-v25-thermal="${slot}">${DASH}</dd>`
+      + `</dl><div class="v25-lb">${below}</div></section>`;
+    const span = (slot, text = '') => `<span data-v25-thermal="${slot}">${text}</span>`;
 
     // every text is written with textContent by render(), so the markup holds no strings
     container.innerHTML = '<header class="v25-page-head">'
       + '<h1 class="v25-page-title" data-v25-thermal="title"></h1>'
       + '</header>'
-      + '<div class="v25-split"><div class="v25-split-main">'
+      + '<div class="v25-pw-stack">'
       + '<div class="v25-lb" data-v25-thermal="notice" role="status" hidden></div>'
-      + '<div class="v25-split">'
-      + card('throttle-title', `<dl class="v25-kv-list">${kvRow('throttle')}${kvRow('throttle-count')}</dl>`)
-      + card('guard-title', `<dl class="v25-kv-list">${kvRow('guard-cpu')}${kvRow('guard-gpu')}</dl>`)
+      + '<div class="v25-pw-cards">'
+      + stat('throttle', `${span('throttle-count', DASH)} ${span('lbl-throttle-count')}`)
+      + stat('hottest', span('hottest-name'))
+      + stat('hot90', `${span('lbl-guard')} CPU ${span('guard-cpu', DASH)} · GPU ${span('guard-gpu', DASH)}`)
       + '</div>'
-      + card('list-title', '<dl class="v25-kv-list" data-v25-thermal="list"></dl>')
-      + '<section class="v25-card"><div data-v25-thermal="graph"></div></section>'
-      + '</div></div>';
+      + '<section class="v25-card">'
+      + '<h2 class="v25-ch" data-v25-thermal="list-title"></h2>'
+      + '<dl class="v25-pw-sensors" data-v25-thermal="list"></dl>'
+      + '</section>'
+      + '<section class="v25-card">'
+      + '<h2 class="v25-ch" data-v25-thermal="graph-title"></h2>'
+      + '<div data-v25-thermal="graph"></div>'
+      + '</section>'
+      + '</div>';
 
     const refs = {};
     for (const el of container.querySelectorAll('[data-v25-thermal]')) {
@@ -203,13 +258,19 @@
     });
 
     function newRow() {
-      const row = doc.createElement('div');
-      row.className = 'v25-kv-row';
-      const name = doc.createElement('dt');
-      name.className = 'v25-kv-key';
-      const value = doc.createElement('dd');
-      value.className = 'v25-kv-val';
-      row.append(name, ' ', value);
+      const make = (tag, cls) => {
+        const el = doc.createElement(tag);
+        el.className = cls;
+        return el;
+      };
+      const row = make('div', 'v25-pw-sensor');
+      const cell = make('dd', 'v25-pw-cell');
+      const track = make('span', 'v25-pw-track');
+      const fill = make('span', 'v25-pw-fill');
+      fill.setAttribute('data-v25-thermal-bar', '');
+      track.append(fill);
+      cell.append(track);
+      row.append(make('dt', 'v25-pw-cell'), ' ', cell, make('dd', 'v25-pw-temp'));
       return row;
     }
 
@@ -218,34 +279,42 @@
       const list = refs.list;
       while (list.children.length > rows.length) list.children[list.children.length - 1].remove();
       while (list.children.length < rows.length) list.appendChild(newRow());
-      rows.forEach(([kind, name, tempC], i) => {
+      rows.forEach(([kind, name, tempC, res], i) => {
         const row = list.children[i];
         row.setAttribute('data-v25-thermal-row', kind);
-        setText(row.children[0], name);
-        setText(row.children[1], fmtTemp(tempC));
+        row.setAttribute('data-res', res);
+        const [label, cell, temp] = row.children;
+        setText(label, name);
+        setText(temp, fmtTemp(tempC));
+        // out of 100 °C, the scale of the graph below
+        cell.children[0].children[0].style.width = `${tempC === null ? 0 : Math.max(0, Math.min(100, tempC))}%`;
       });
     }
 
     function render() {
       const m = extractThermalModel(lastSnapshot);
       setText(refs.title, t('v25.page.thermal'));
-      setText(refs['throttle-title'], t('cpu.spec_throttling'));
-      setText(refs['guard-title'], t('v25.thermal.guardian'));
+      setText(refs['lbl-throttle'], t('cpu.spec_throttling'));
+      setText(refs['lbl-hottest'], t('v25.thermal.hottest'));
+      setText(refs['lbl-hot90'], t('v25.thermal.above'));
+      setText(refs['lbl-throttle-count'], t('v25.thermal.since'));
+      setText(refs['lbl-guard'], `${t('v25.thermal.guardian')}:`);
       setText(refs['list-title'], t('v25.page.thermal_sub'));
-      setText(refs['lbl-throttle'], t('v25.thermal.now'));
-      setText(refs['lbl-throttle-count'], t('v25.thermal.count'));
-      setText(refs['lbl-guard-cpu'], 'CPU');
-      setText(refs['lbl-guard-gpu'], 'GPU');
+      setText(refs['graph-title'], t('v25.thermal.window'));
 
       setText(refs.throttle, m.throttling === null ? DASH : t(m.throttling ? 'v25.thermal.yes' : 'v25.thermal.no'));
       setText(refs['throttle-count'], m.throttleCount === null ? DASH : String(m.throttleCount));
+      setText(refs.hot90, m.hot90 === null ? DASH
+        : t(m.hot90 === 1 ? 'v25.thermal.core' : 'v25.thermal.cores').replace('{n}', String(m.hot90)));
       setText(refs['guard-cpu'], fmtTemp(ceilings.cpu));
       setText(refs['guard-gpu'], fmtTemp(ceilings.gpu));
 
-      const rows = [['cpu', 'CPU', m.cpuC], ['gpu', 'GPU', m.gpuC]];
-      for (const d of m.disks) rows.push(['disk', d.name, d.tempC]);
-      if (m.sensors) rows.push(...sensorRows(m, t));
-      else if (lastSnapshot) rows.push(['sensor', t('v25.thermal.other'), null]);
+      const rows = temperatureRows(m, t);
+      let hottest = null;
+      for (const row of rows) if (row[2] !== null && (!hottest || row[2] > hottest[2])) hottest = row;
+      setText(refs.hottest, fmtTemp(hottest ? hottest[2] : null));
+      setText(refs['hottest-name'], hottest ? hottest[1] : '');
+      if (!m.sensors && lastSnapshot) rows.push(['sensor', t('v25.thermal.other'), null, 'tmp']);
       renderList(rows);
 
       let notice = '';
@@ -254,7 +323,10 @@
       refs.notice.hidden = !notice;
       setText(refs.notice, notice);
 
-      graph.setLabels({ tl: t('v25.thermal.graph'), tr: '100 °C' });
+      graph.setLabels({
+        tl: t('v25.thermal.graph').replace('{cpu}', fmtTemp(m.cpuC)).replace('{gpu}', fmtTemp(m.gpuC)),
+        tr: '100 °C',
+      });
       graph.update(cpuBuf.slice(), gpuBuf.slice(), { max: 100 });
     }
 
