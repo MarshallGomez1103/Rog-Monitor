@@ -1,6 +1,7 @@
 /*
  * v25 "The computer was turned off by force": when, probably why, the last minutes and what to do.
- * Draws snapshot.last_shutdown (found by the backend) and makes no call of its own.
+ * Draws snapshot.last_shutdown (found by the backend) and makes no call of its own. The Events page
+ * uses it for "checking" and "cannot tell", and describeShutdown() for the entry in its list.
  * Classic IIFE exposing window.RogV25LastShutdown and CommonJS module.exports.
  */
 (function (root) {
@@ -202,6 +203,22 @@
     return rows;
   }
 
+  // The words for one forced power-off: the probable cause with its figures, and what to do.
+  // Needs the texts that createLastShutdownCard registers.
+  function describeShutdown(report, t) {
+    const cause = CAUSES.includes(report.cause) ? report.cause : 'unrecorded';
+    const what = t(`lastoff.cause.${cause}`);
+    const first = cause === 'unrecorded' ? what : t(report.probably ? 'lastoff.probably' : 'lastoff.cause_line', { what });
+    const sentences = [first];
+    if (cause === 'memory' && isNumber(report.ram_from) && isNumber(report.ram_to)) {
+      sentences.push(t('lastoff.figures', { a: report.ram_from, b: report.ram_to }));
+    }
+    if (report.program) sentences.push(t('lastoff.program', { name: report.program }));
+    const samples = Array.isArray(report.samples) ? report.samples : [];
+    const advice = cause === 'unrecorded' && samples.some(hasReading) ? 'unrecorded_normal' : cause;
+    return { short: first, cause: sentences.join(' '), advice: t(`lastoff.advice.${advice}`) };
+  }
+
   function createLastShutdownCard({ document: doc, window: win, container, t, storage }) {
     if (win && win.i18n && typeof win.i18n.register === 'function') win.i18n.register(TEXT);
     let report = null;
@@ -266,17 +283,8 @@
     }
 
     function card() {
-      const cause = CAUSES.includes(report.cause) ? report.cause : 'unrecorded';
-      const what = t(`lastoff.cause.${cause}`);
-      const sentences = [cause === 'unrecorded' ? what
-        : t(report.probably ? 'lastoff.probably' : 'lastoff.cause_line', { what })];
-      if (cause === 'memory' && isNumber(report.ram_from) && isNumber(report.ram_to)) {
-        sentences.push(t('lastoff.figures', { a: report.ram_from, b: report.ram_to }));
-      }
-      if (report.program) sentences.push(t('lastoff.program', { name: report.program }));
-
+      const said = describeShutdown(report, t);
       const samples = Array.isArray(report.samples) ? report.samples : [];
-      const advice = cause === 'unrecorded' && samples.some(hasReading) ? 'unrecorded_normal' : cause;
 
       const section = make('section', 'v25-card');
       const head = make('div', 'v25-ls-head');
@@ -294,8 +302,8 @@
       minutes.append(make('h3', 'v25-ls-sub', t('lastoff.minutes')), table(samples, report.at));
 
       section.append(head, make('p', 'v25-ls-dim', when),
-        part('cause', 'p', 'v25-ls-cause', sentences.join(' ')),
-        part('advice', 'p', 'v25-ls-advice', t(`lastoff.advice.${advice}`)),
+        part('cause', 'p', 'v25-ls-cause', said.cause),
+        part('advice', 'p', 'v25-ls-advice', said.advice),
         minutes);
       return section;
     }
@@ -347,7 +355,7 @@
     };
   }
 
-  const api = { createLastShutdownCard };
+  const api = { createLastShutdownCard, describeShutdown };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.RogV25LastShutdown = api;
 })(typeof window !== 'undefined' ? window : null);

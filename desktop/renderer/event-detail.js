@@ -1,29 +1,12 @@
-/* ROG Monitor — Panel de eventos: filtro por categoría + modal explicativo.
- * Autocontenido. Expuesto como window.RogEventDetail.
- * Registra claves event.filter.* y event.explain.* via window.i18n.register().
+/* ROG Monitor — Lista de eventos y modal explicativo. Expuesto como window.RogEventDetail.
+ * Los cierres de programas y las pestañas vienen de la página (window.RogV25PageEvents.view).
+ * Registra claves event.filter.sev.* y event.explain.* via window.i18n.register().
  * Cargado después de app.js e i18n.js. */
 (function () {
   'use strict';
 
   /* ------------------------------------------------------------------ i18n */
   window.i18n.register({
-    /* ---- filter chips ---- */
-    'event.filter.all':      { es: 'Todos',     en: 'All',      fr: 'Tous',      it: 'Tutti',    pt: 'Todos',    zh: '全部',    ja: 'すべて',   ko: '전체' },
-    'event.filter.thermal':  { es: 'Térmica',   en: 'Thermal',  fr: 'Thermique', it: 'Termico',  pt: 'Térmica',  zh: '热量',    ja: '熱',       ko: '열' },
-    'event.filter.throttle': { es: 'Throttle',  en: 'Throttle', fr: 'Throttle',  it: 'Throttle', pt: 'Throttle', zh: '降频',    ja: 'スロット', ko: '스로틀' },
-    'event.filter.power':    { es: 'Potencia',  en: 'Power',    fr: 'Puissance', it: 'Potenza',  pt: 'Potência', zh: '功耗',    ja: '電力',     ko: '전력' },
-    'event.filter.fan':      { es: 'Ventilador',en: 'Fan',      fr: 'Ventilateur',it: 'Ventola', pt: 'Ventoinha',zh: '风扇',    ja: 'ファン',   ko: '팬' },
-    'event.filter.battery':  { es: 'Batería',   en: 'Battery',  fr: 'Batterie',  it: 'Batteria', pt: 'Bateria',  zh: '电池',    ja: 'バッテリー',ko: '배터리' },
-    'event.filter.disk':     { es: 'Disco',     en: 'Disk',     fr: 'Disque',    it: 'Disco',    pt: 'Disco',    zh: '磁盘',    ja: 'ディスク', ko: '디스크' },
-
-    /* ---- filtros combinables: fuente y severidad (CP-6.04) ---- */
-    'event.filter.src.cpu':    { es: 'CPU',          en: 'CPU',      fr: 'CPU',          it: 'CPU',       pt: 'CPU',          zh: 'CPU',  ja: 'CPU',      ko: 'CPU' },
-    'event.filter.src.gpu':    { es: 'GPU',          en: 'GPU',      fr: 'GPU',          it: 'GPU',       pt: 'GPU',          zh: 'GPU',  ja: 'GPU',      ko: 'GPU' },
-    'event.filter.src.fan':    { es: 'Ventiladores', en: 'Fans',     fr: 'Ventilateurs', it: 'Ventole',   pt: 'Ventoinhas',   zh: '风扇', ja: 'ファン',   ko: '팬' },
-    'event.filter.src.disk':   { es: 'Disco',        en: 'Disk',     fr: 'Disque',       it: 'Disco',     pt: 'Disco',        zh: '磁盘', ja: 'ディスク', ko: '디스크' },
-    'event.filter.src.ram':    { es: 'RAM',          en: 'RAM',      fr: 'RAM',          it: 'RAM',       pt: 'RAM',          zh: '内存', ja: 'RAM',      ko: 'RAM' },
-    'event.filter.src.power':  { es: 'Potencia',     en: 'Power',    fr: 'Puissance',    it: 'Potenza',   pt: 'Potência',     zh: '功耗', ja: '電力',     ko: '전력' },
-    'event.filter.src.system': { es: 'Sistema',      en: 'System',   fr: 'Système',      it: 'Sistema',   pt: 'Sistema',      zh: '系统', ja: 'システム', ko: '시스템' },
     'event.filter.sev.info':   { es: 'Info',         en: 'Info',     fr: 'Info',         it: 'Info',      pt: 'Info',         zh: '信息', ja: '情報',     ko: '정보' },
     'event.filter.sev.warn':   { es: 'Aviso',        en: 'Warning',  fr: 'Alerte',       it: 'Avviso',    pt: 'Aviso',        zh: '警告', ja: '警告',     ko: '경고' },
     'event.filter.sev.crit':   { es: 'Crítico',      en: 'Critical', fr: 'Critique',     it: 'Critico',   pt: 'Crítico',      zh: '严重', ja: '重大',     ko: '치명' },
@@ -189,32 +172,13 @@
   const KNOWN_KEYS = ['thermal', 'throttle', 'power', 'fan', 'battery', 'disk'];
   const SOURCES = ['cpu', 'gpu', 'fan', 'disk', 'ram', 'power', 'system'];
   const SEVERITIES = ['info', 'warn', 'crit'];
-  const STORE_KEY = 'rog.eventFilters';
   /* Fuente de eventos sin ctx (productor viejo): se deduce de la categoría */
   const CAT_SOURCE = { thermal: 'cpu', throttle: 'cpu', fan: 'fan', power: 'power', battery: 'power', disk: 'disk' };
-  /* Filtros combinables: un Set vacío = sin filtrar por ese eje */
-  const _filters = { src: new Set(), sev: new Set() };
+  const THERMAL = ['thermal', 'throttle', 'fan'];
   const SEV_ICONS = { info: '●', warn: '▲', crit: '■' };
   let _lastEvents = null; // nothing is drawn, and no "no events", before the first reading
   let _boundModal = null;
   let _modalReturnFocus = null;
-
-  let _loaded = false;
-  function _loadFilters() {
-    if (_loaded) return;
-    _loaded = true;
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
-      (raw.src || []).filter((k) => SOURCES.includes(k)).forEach((k) => _filters.src.add(k));
-      (raw.sev || []).filter((k) => SEVERITIES.includes(k)).forEach((k) => _filters.sev.add(k));
-    } catch (_) { /* sin almacenamiento o JSON roto: arranca sin filtros */ }
-  }
-
-  function _saveFilters() {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ src: [..._filters.src], sev: [..._filters.sev] }));
-    } catch (_) { /* almacenamiento bloqueado: el filtro sólo dura la sesión */ }
-  }
 
   /* ------------------------------------------------------------------ helpers */
   function _t(key, vars) {
@@ -237,82 +201,46 @@
     return SOURCES.includes(s) ? s : (CAT_SOURCE[e[3]] || 'system');
   }
 
-  function _matches(e) {
-    return (!_filters.src.size || _filters.src.has(_sourceOf(e)))
-      && (!_filters.sev.size || _filters.sev.has(e[1]));
+  /* ------------------------------------------------------------------ entries */
+  /* The page's tab, closes and chosen close; without the page, the events alone. */
+  const _view = () => (window.RogV25PageEvents && window.RogV25PageEvents.view) || null;
+
+  /* which tab holds the entry; a close says its own */
+  const _kind = (e) => (e[4] && e[4].kind)
+    || (e[4] && e[4].key === 'forced_shutdown' ? 'shutdown' : THERMAL.includes(e[3]) ? 'thermal' : 'system');
+
+  /* seconds since 1970; an old producer only says the time of day, taken as the last time it was that */
+  function _epoch(e) {
+    if (e[4] && Number.isFinite(e[4].ts_epoch)) return e[4].ts_epoch;
+    const [h, m, s] = String(e[0]).split(':').map(Number);
+    const at = new Date();
+    at.setHours(h || 0, m || 0, s || 0, 0);
+    return (at.getTime() - (at.getTime() > Date.now() + 60000 ? 86400000 : 0)) / 1000;
   }
 
-  /* ------------------------------------------------------------------ filters */
-  function _syncChips() {
-    document.querySelectorAll('#event-filter-bar .v25-seg').forEach((b) => {
-      const chosen = _filters[b.dataset.axis];
-      const on = b.dataset.filterKey === 'all' ? !chosen.size : chosen.has(b.dataset.filterKey);
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
+  /* events (newest first, their order kept) with the closes placed by time */
+  function _merged() {
+    const view = _view();
+    const events = _lastEvents || [];
+    if (!view) return events;
+    const closes = view.rows();
+    /* the event about a forced power-off is written after the next start: it is the close itself */
+    const offs = closes.filter((c) => c[4].kind === 'shutdown');
+    const list = events.filter((e) => !(e[4] && e[4].key === 'forced_shutdown'
+      && offs.some((c) => c[4].ts_epoch <= _epoch(e) + 300)));
+    let at = 0;
+    for (const close of closes) {
+      while (at < list.length && _epoch(list[at]) > close[4].ts_epoch) at += 1;
+      list.splice(at, 0, close);
+      at += 1;
+    }
+    return list;
   }
 
-  function _labelled(el, key) {
-    el.dataset.i18nKey = key;
-    el.textContent = _t(key);
-    return el;
-  }
-
-  /* one segmented group per axis; its "All" clears that axis only */
-  function _buildGroup(axis, titleKey, keys) {
-    const group = document.createElement('div');
-    group.className = 'evp-group';
-    const title = _labelled(document.createElement('span'), titleKey);
-    title.id = `evp-${axis}-label`;
-    title.className = 'evp-label';
-    const segs = document.createElement('div');
-    segs.className = 'v25-segs';
-    segs.setAttribute('role', 'group');
-    segs.setAttribute('aria-labelledby', title.id);
-    ['all', ...keys].forEach((key) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'v25-seg';
-      btn.dataset.filterKey = key;
-      btn.dataset.axis = axis;
-      _labelled(btn, key === 'all' ? 'event.filter.all' : `event.filter.${axis}.${key}`);
-      btn.addEventListener('click', () => {
-        if (key === 'all') _filters[axis].clear();
-        else if (_filters[axis].has(key)) _filters[axis].delete(key);
-        else _filters[axis].add(key);
-        _saveFilters();
-        _syncChips();
-        if (_pager) _pager = _paged.reset(_pager);   /* another filter: back to the 10 most recent */
-        _renderList(_lastEvents);
-      });
-      segs.appendChild(btn);
-    });
-    group.appendChild(title);
-    group.appendChild(segs);
-    return group;
-  }
-
-  function _buildFilterBar() {
-    const existing = document.getElementById('event-filter-bar');
-    if (existing) return;
-    const eventsBlock = document.getElementById('events-block');
-    if (!eventsBlock) return;
-    const ul = document.getElementById('events');
-    if (!ul) return;
-
-    const bar = document.createElement('div');
-    bar.id = 'event-filter-bar';
-    bar.appendChild(_buildGroup('src', 'evpage.source', SOURCES));
-    bar.appendChild(_buildGroup('sev', 'evpage.severity', SEVERITIES));
-    eventsBlock.insertBefore(bar, ul);
-    _syncChips();
-  }
-
-  /* Re-translate filter labels on language change */
-  function _retranslateChips() {
-    document.querySelectorAll('#event-filter-bar [data-i18n-key]').forEach((el) => {
-      el.textContent = _t(el.dataset.i18nKey);
-    });
+  function _entries() {
+    const view = _view();
+    const all = _merged();
+    return !view || view.tab === 'all' ? all : all.filter((e) => _kind(e) === view.tab);
   }
 
   /* ------------------------------------------------------------------ list render */
@@ -327,7 +255,7 @@
       btn.addEventListener('click', () => {
         const first = _pager.limit;
         _pager = _paged.more(_pager);
-        _renderList(_lastEvents);
+        _draw();
         /* nothing left: the button is gone, so the focus moves on to the first new event */
         if (btn.hidden) document.getElementById('events').querySelectorAll('.event-item')[first]?.focus();
       });
@@ -335,27 +263,44 @@
     return btn;
   }
 
+  const _today = () => new Date().setHours(0, 0, 0, 0) / 1000;
+
+  /* hour and minute; an entry from another day says which, under it */
+  function _when(e) {
+    const time = _esc(String(e[0]).slice(0, 5));
+    const at = _epoch(e);
+    if (at >= _today()) return time;
+    const day = new Intl.DateTimeFormat((window.i18n.get && window.i18n.get()) || 'en', { day: 'numeric', month: 'short' });
+    return `${time} <span class="evp-day">${_esc(day.format(at * 1000))}</span>`;
+  }
+
   function _rowHtml(e) {
-    const [ts, level, msg, rawKey, ctx] = e;
+    const [, level, msg, rawKey, ctx] = e;
+    const view = _view();
+    const close = ctx && ctx.close;
+    const chosen = Boolean(close) && view.chosen === close;
     const key = _resolveKey(rawKey);
     const sev = SEVERITIES.includes(level) ? level : 'info';
     const source = _sourceOf(e);
     const type = ctx && ctx.type ? ctx.type : 'telemetry';
-    return `<li class="event-item evp-${sev}" role="button" tabindex="0" data-id="${_esc(_eventId(e))}" data-alert="${_esc((ctx && ctx.key) || '')}" data-key="${_esc(key)}" data-source="${_esc(source)}" data-type="${_esc(type)}" title="${_esc(_t(`event.explain.${key}.title`))}">` +
-      `<time>${_esc(ts)}</time> ` +
-      `<span class="evp-sev"><span aria-hidden="true">${SEV_ICONS[sev]}</span> ${_esc(_t(`event.filter.sev.${sev}`))}</span> ` +
-      `<span class="evp-msg">${_esc(msg)}</span> ` +
-      `<span class="evp-src">${_esc(_t(`event.filter.src.${source}`))}</span>` +
+    const severity = _esc(_t(`event.filter.sev.${sev}`));
+    return `<li class="event-item evp-${sev}${chosen ? ' evp-chosen' : ''}" role="button" tabindex="0" data-id="${_esc(_eventId(e))}" data-alert="${_esc((ctx && ctx.key) || '')}" data-key="${_esc(key)}" data-source="${_esc(source)}" data-type="${_esc(type)}"` +
+      (close ? ` data-close="${_esc(close)}"${chosen ? ' aria-current="true"' : ''}>` : ` title="${_esc(_t(`event.explain.${key}.title`))}">`) +
+      `<time>${_when(e)}</time> ` +
+      `<span class="evp-text"><span class="evp-sev" role="img" aria-label="${severity}" title="${severity}">${SEV_ICONS[sev]}</span> ` +
+      `<span class="evp-msg">${_esc(msg)}</span></span> ` +
+      `<span class="evp-src">${_esc(_t(`evpage.tab_${_kind(e)}`))}</span>` +
       `</li>`;
   }
 
-  const _eventId = ([ts, , msg]) => `${ts} ${msg}`;
+  /* a close keeps its own id: its words change with the language */
+  const _eventId = (e) => (e[4] && e[4].close) || `${e[0]} ${e[2]}`;
 
   /* the row that shows the same event after a redraw */
   function _sameRow(old) {
     const id = old.getAttribute('data-id');
     const alert = old.getAttribute('data-alert');
-    const events = _lastEvents.filter(_matches);
+    const events = _entries();
     let at = events.findIndex((e) => _eventId(e) === id);
     /* a repeated alert comes back with a new time and count: follow it by its alert key */
     if (at < 0 && alert) at = events.findIndex((e) => e[4] && e[4].key === alert);
@@ -363,23 +308,24 @@
     /* a new event pushed it behind "Show more": show the next ones too */
     if (_moreButton() && at >= _pager.limit) {
       _pager = _paged.more(_pager);
-      _renderList(_lastEvents);
+      _draw();
     }
     return document.getElementById('events').querySelectorAll('.event-item')[at] || null;
   }
 
-  function _renderList(events) {
-    if (!events) return;
-    _lastEvents = events;
+  function _draw() {
+    /* nothing is said about an empty list before the first reading */
+    const total = _merged().length;
+    if (!_lastEvents && !total) return;
     const ul = document.getElementById('events');
     if (!ul) return;
 
-    const filtered = _lastEvents.filter(_matches);
+    const filtered = _entries();
     const moreBtn = _moreButton();
     if (moreBtn) _paged.syncButton(moreBtn, _pager, filtered.length, _t);
 
     if (!filtered.length) {
-      ul.innerHTML = _lastEvents.length
+      ul.innerHTML = total
         ? `<li class="evp-none">${_esc(_t('evpage.no_match'))}</li>`
         : `<li class="evp-state"><strong>${_esc(_t('evpage.none_title'))}</strong><span>${_esc(_t('evpage.none_hint'))}</span></li>`;
       return;
@@ -392,11 +338,17 @@
     ul.innerHTML = shown.map(_rowHtml).join('');
 
     ul.querySelectorAll('.event-item').forEach((li) => {
-      li.addEventListener('click', () => _openModal(li.dataset.key, li));
+      /* a close is shown on the page; an event is explained in the dialog */
+      const act = () => {
+        const close = li.getAttribute('data-close');
+        if (close) _view().choose(close);
+        else _openModal(li.dataset.key, li);
+      };
+      li.addEventListener('click', act);
       li.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          _openModal(li.dataset.key, li);
+          act();
         }
       });
     });
@@ -460,31 +412,32 @@
 
   /* ------------------------------------------------------------------ public API */
   function init() {
-    _loadFilters();
-    _buildFilterBar();
-    /* Re-translate chips when language changes */
     if (window.i18n && typeof window.i18n.onChange === 'function') {
       window.i18n.onChange(() => {
-        _retranslateChips();
         /* If modal is open, refresh its content */
         const modal = document.getElementById('event-detail-modal');
         if (modal && !modal.classList.contains('hidden')) {
           const key = modal.querySelector('#event-detail-title').dataset.currentKey;
           if (key) _openModal(key);
         } else {
-          _renderList(_lastEvents);   /* no reading may come to redraw it */
+          _draw();   /* no reading may come to redraw it */
         }
       });
     }
   }
 
   function renderList(events) {
-    _loadFilters();
-    _buildFilterBar();
-    _renderList(events || []);
+    _lastEvents = events || [];
+    _draw();
   }
 
-  window.RogEventDetail = { init, renderList };
+  /* the page changed its closes, its choice or its tab; another tab starts at the 10 most recent */
+  function redraw(fromStart) {
+    if (fromStart && _pager) _pager = _paged.reset(_pager);
+    _draw();
+  }
+
+  window.RogEventDetail = { init, renderList, redraw };
 
   /* ------------------------------------------------------------------ self-test (Node / browser) */
   if (typeof process !== 'undefined' && process.argv && process.argv[1] && process.argv[1].includes('event-detail')) {

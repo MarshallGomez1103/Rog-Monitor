@@ -3,20 +3,22 @@
 //
 // Smallest interface these tests rely on:
 //  - #events-block and the #event-detail-modal dialog stay as they are in index.html; the block is
-//    shown inside #page-ev. #events is the list: one direct child per event, showing its time as
-//    received, newest first. A click on the row (or on a button inside it) and Enter open the detail;
-//    the row or that button takes the keyboard focus.
-//  - A row shows, as visible words, the message, its source and its severity, worded as the filter
-//    that selects it (a longer form such as "Warning" for "Warn" is fine).
-//  - Filters are .v25-seg buttons inside .v25-segs groups, source and severity in separate groups,
-//    pressed state in aria-pressed, several can be on at once, "All" clears them, the choice is kept.
+//    shown inside #page-ev. #events is the list: one direct child per event, showing its time (with
+//    or without seconds), newest first. A click on the row (or on a button inside it) and Enter open
+//    the detail; the row or that button takes the keyboard focus.
+//  - A row shows, as visible words, the message and its kind, worded as the tab that selects it
+//    ("Thermal", "System"). Its severity is told without colour: by words or a symbol, and named in
+//    text, aria-label or title.
+//  - Tabs are .v25-seg buttons in a .v25-segs group, one at a time, pressed state in aria-pressed,
+//    the choice is kept.
 //  - A detail shown in a dialog closes with Escape and gives the focus back.
 //  - The export button and "Show more" are .v25-btn.
 //  - Lost readings: app.js calls the page with update(null); the page then shows a line containing
 //    "not being updated" (translated) until readings come back.
 //  - Empty: "No events yet" plus a line saying what will appear. Before the first reading the page
 //    claims neither, and after 10 s without one it stops looking like loading (the page's own timer).
-//  - The throttling help is a short note: under 240 characters in English.
+//  - A throttling event explains throttling in its detail; a help note on the page, if there is
+//    one, is short: under 240 characters in English.
 //  - index.html and i18n.js need no change: the page registers any new text with i18n.register.
 //
 // Tests named "guard:" already hold and must keep holding.
@@ -339,7 +341,7 @@ const lines = (el) => {
 };
 const words = (el) => lines(el).join(' ').replace(/\s+/g, ' ');
 
-async function bootApp({ storage = new Map() } = {}) {
+async function bootApp({ storage = new Map(), rog = {} } = {}) {
   const exported = [];
   const env = createEnv({
     rogDefault: { ok: true },
@@ -350,6 +352,7 @@ async function bootApp({ storage = new Map() } = {}) {
       getFans: () => Promise.resolve({ available: false, fans: [] }),
       getAlerts: () => Promise.resolve({}),
       exportEvents: (content) => { exported.push(content); return Promise.resolve({ ok: true, path: 'events.txt' }); },
+      ...rog,
     },
   });
   const win = env.window;
@@ -416,7 +419,7 @@ async function bootApp({ storage = new Map() } = {}) {
   const list = () => dom.doc.getElementById('events');
   const buttons = () => (page()?.querySelectorAll('button') || []).filter(shown);
   const button = (label) => buttons().find((b) => label.test(words(b))) || null;
-  const rows = () => (list()?.children || []).filter((li) => shown(li) && /\d\d:\d\d:\d\d/.test(words(li)));
+  const rows = () => (list()?.children || []).filter((li) => shown(li) && /\d\d:\d\d/.test(words(li)));
   const seg = (label) => (page()?.querySelectorAll('.v25-segs .v25-seg') || []).find((b) => label.test(words(b))) || null;
   const app = {
     win,
@@ -429,7 +432,6 @@ async function bootApp({ storage = new Map() } = {}) {
     seg,
     text: () => words(page()),
     everything: () => words(dom.body),
-    times: () => rows().map((li) => /\d\d:\d\d:\d\d/.exec(words(li))[0]),
     async click(el) {
       assert.ok(el, 'the control to click is there');
       dom.fire(el, 'click');
@@ -488,66 +490,44 @@ const throttlingNote = (app) => (app.page()?.querySelectorAll('*') || [])
 
 /* ---------- tests ---------- */
 
-test('each event shows its time, what happened, its source and its severity in words', async () => {
+const messages = (app) => app.rows().map((li) => EVENTS.find((e) => words(li).includes(e[2]))?.[2]);
+
+test('each event shows its time, what happened, its kind, and its severity without colour', async () => {
   const app = await withEvents();
   assert.equal(app.rows().length, 4, 'the list is inside the page');
-  const label = (re) => {
-    const b = app.seg(re);
-    assert.ok(b, `a .v25-seg filter ${re} inside .v25-segs`);
-    return words(b).toLowerCase();
-  };
   const expected = [
-    ['10:00:04', 'Odd <b>name</b> & more', /^system$/i, /^info/i],
-    ['10:00:03', 'Package went past 95 degrees', /^cpu$/i, /^crit/i],
-    ['10:00:02', 'Chip went past 83 degrees', /^gpu$/i, /^warn/i],
-    ['10:00:01', 'Spinner reached a new speed', /^fans?$/i, /^info/i],
+    ['10:00', 'Odd <b>name</b> & more', /system/i],
+    ['10:00', 'Package went past 95 degrees', /thermal/i],
+    ['10:00', 'Chip went past 83 degrees', /thermal/i],
+    ['10:00', 'Spinner reached a new speed', /thermal/i],
   ];
-  expected.forEach(([time, message, source, severity], i) => {
+  expected.forEach(([time, message, kind], i) => {
     const row = words(app.rows()[i]);
     assert.ok(row.includes(time), `row ${i} shows ${time}`);
     assert.ok(row.includes(message), `row ${i} shows the message as written: ${row}`);
-    const rest = row.replace(message, ' ').toLowerCase();
-    assert.ok(rest.includes(label(source)), `row ${i} names its source ${source}: "${row}"`);
-    assert.ok(rest.includes(label(severity)), `row ${i} names its severity ${severity} in words: "${row}"`);
+    const rest = row.replace(message, ' ');
+    assert.match(rest, kind, `row ${i} names its kind: "${row}"`);
     assert.doesNotMatch(rest, RAW_KEY, `row ${i} shows no internal name`);
+  });
+
+  const twins = await withEvents(['info', 'warn', 'crit'].map((level, i) => event(i, level, 'Same words', 'thermal', 'cpu')));
+  const marks = twins.rows().map((li) => words(li).replace(/\d\d:\d\d(:\d\d)?/, ''));
+  assert.equal(new Set(marks).size, 3, `severity is visible without colour: ${marks.join(' | ')}`);
+  ['crit', 'warn', 'info'].forEach((name, i) => {
+    const li = twins.rows()[i];
+    const said = [words(li), ...[li, ...li.querySelectorAll('*')].flatMap((el) => [el.getAttribute('aria-label'), el.getAttribute('title')])];
+    assert.match(said.join(' '), new RegExp(name, 'i'), `row ${i} names its severity`);
   });
 });
 
-test('source and severity are chosen as segmented buttons; they combine and All clears them', async () => {
-  const app = await withEvents();
-  const group = (re) => app.seg(re)?.closest('.v25-segs') ?? null;
-  assert.ok(group(/^gpu$/i), 'the sources are a .v25-segs group');
-  assert.ok(group(/^crit/i), 'the severities are a .v25-segs group');
-  assert.notEqual(group(/^gpu$/i), group(/^crit/i), 'source and severity are separate groups');
-
-  await app.filter(/^gpu$/i);
-  assert.deepEqual(app.times(), ['10:00:02']);
-  assert.equal(app.seg(/^gpu$/i).getAttribute('aria-pressed'), 'true', 'the chosen filter is announced as pressed');
-  await app.filter(/^cpu$/i);
-  assert.deepEqual(app.times(), ['10:00:03', '10:00:02'], 'two sources at once');
-  await app.filter(/^crit/i);
-  assert.deepEqual(app.times(), ['10:00:03'], 'source and severity together');
-  await app.tick(EVENTS);
-  assert.deepEqual(app.times(), ['10:00:03'], 'a new reading keeps the choice');
-
-  for (const all of app.page().querySelectorAll('.v25-segs .v25-seg').filter((b) => /^all\b/i.test(words(b)))) await app.click(all);
-  assert.equal(app.rows().length, 4, 'All shows everything again');
-  assert.equal(app.seg(/^gpu$/i).getAttribute('aria-pressed'), 'false');
-
-  await app.filter(/^disks?$/i);
-  assert.equal(app.rows().length, 0);
-  assert.doesNotMatch(app.text(), /no events yet/i, 'events exist: a filter that hides them all must not deny it');
-});
-
-test('guard: the chosen filter is kept for the next start', async () => {
+test('guard: the chosen tab is kept for the next start', async () => {
   const storage = new Map();
   const first = await withEvents(EVENTS, { storage });
-  const gpu = first.page().querySelectorAll('button').find((b) => /^gpu$/i.test(words(b)));
-  await first.click(gpu);
-  assert.deepEqual(first.times(), ['10:00:02']);
+  await first.filter(/^system$/i);
+  assert.deepEqual(messages(first), ['Odd <b>name</b> & more']);
 
   const second = await withEvents(EVENTS, { storage });
-  assert.deepEqual(second.times(), ['10:00:02']);
+  assert.deepEqual(messages(second), ['Odd <b>name</b> & more']);
 });
 
 test('guard: a click and Enter open the detail of an event, and a dialog gives the focus back', async () => {
@@ -568,7 +548,7 @@ test('guard: a click and Enter open the detail of an event, and a dialog gives t
     if (dialog) {
       await fresh.press(fresh.dom.root.activeElement, 'Escape');
       assert.equal(shown(dialog), false, 'Escape closes the dialog');
-      assert.equal(fresh.dom.root.activeElement, target, 'the focus returns to the event');
+      assert.ok(fresh.dom.root.activeElement === target, 'the focus returns to the event');
     }
   }
 });
@@ -576,14 +556,14 @@ test('guard: a click and Enter open the detail of an event, and a dialog gives t
 test('guard: ten events at a time, and "Show 10 more" survives the live readings', async () => {
   const app = await withEvents(MANY);
   assert.equal(app.rows().length, 10);
-  assert.equal(app.times()[0], '10:00:24', 'newest first');
+  assert.match(words(app.rows()[0]), /Entry number 24\./, 'newest first');
   await app.click(app.button(/show 10 more/i));
   assert.equal(app.rows().length, 20);
   await app.tick(MANY);
   assert.equal(app.rows().length, 20);
   await app.click(app.button(/show 5 more/i));
   assert.equal(app.rows().length, 25);
-  assert.equal(app.button(/show \d+ more/i), null, 'nothing left to show');
+  assert.ok(!app.button(/show \d+ more/i), 'nothing left to show');
 });
 
 test('guard: Export writes every event, and nothing when there is none', async () => {
@@ -611,11 +591,13 @@ test('the page has the new look: one title, no dash before headings, sentence-ca
   }
 });
 
-test('the throttling help stays on the page as a short note', async () => {
-  const app = await withEvents();
+test('guard: throttling is explained in the detail of a throttling event, not in a long note', async () => {
+  const app = await withEvents([event(1, 'warn', 'Clock went down', 'throttle', 'cpu')]);
   const note = throttlingNote(app);
-  assert.ok(note, 'the page explains thermal throttling');
-  assert.ok(note.length < 240, `a short note, not a paragraph (${note.length} characters)`);
+  assert.ok(!note || note.length < 240, `a short note, not a paragraph (${note?.length} characters)`);
+  const row = app.rows()[0];
+  await app.click(row.querySelector('button') || row);
+  assert.match(words(app.dom.doc.getElementById('event-detail-modal')), /throttling/i);
 });
 
 test('before the first reading the page does not claim there are no events', async () => {
@@ -632,6 +614,9 @@ test('waiting for the first reading does not look like loading for ever', async 
   await app.wait(11000);
   assert.notEqual(app.text(), waiting, 'after 10 s the page says something else than while it waited');
   assert.doesNotMatch(app.text(), /\bno events\b/i);
+  assert.ok(app.button(/^try again$/i), 'and offers "Try again"');
+  await app.tick(EVENTS);
+  assert.ok(!app.button(/^try again$/i), 'until the readings arrive');
 });
 
 test('with no events it says "No events yet" and what will appear, until one arrives', async () => {
@@ -691,4 +676,78 @@ test('the empty state and the lost-readings notice are translated, with no raw k
     for (const line of english.lost) assert.ok(!lost.includes(line), `${lang}: "${line}" is left in English`);
     assert.doesNotMatch(lost, RAW_KEY, lang);
   }
+});
+
+/* ---------- closes that arrive while the page stays open ---------- */
+
+const closeOf = (id, program, ago, over) => ({
+  id, kind: 'app_crash', ts: Date.parse('2026-01-01T12:00:00Z') / 1000 - ago, program, reason: 'signal',
+  reason_text: 'SIGSEGV', confidence: 'certain', samples: [], saved: true, ...over,
+});
+async function withCloses(first) {
+  const seen = { list: first, reads: 0 };
+  const app = await withEvents(EVENTS, { rog: {
+    getIncidents: () => { seen.reads += 1; return seen.answer || Promise.resolve({ ok: true, incidents: seen.list, partial: [] }); },
+    getIncidentLog: () => Promise.resolve({ ok: true, lines: ['kernel: segfault'] }),
+  } });
+  const minute = async () => { for (let i = 0; i < 61; i += 1) await app.tick(EVENTS); };
+  const find = (name) => app.page().querySelectorAll(`[data-v25-ev="${name}"]`).find(shown);
+  return { app, seen, minute, find };
+}
+
+test('a close that happens while the page stays open is listed within a minute, without a "reading" notice', async () => {
+  const { app, seen, minute, find } = await withCloses([closeOf('old', 'mapeditor', 7000)]);
+  const before = seen.reads;
+  seen.list = [closeOf('new', 'Voidrunner.exe', 5), ...seen.list];
+  for (let i = 0; i < 30; i += 1) await app.tick(EVENTS);
+  assert.equal(seen.reads, before, 'not on every reading');
+  await minute();
+  assert.equal(seen.reads, before + 1, 'once a minute');
+  assert.ok(app.rows().some((li) => /Voidrunner/.test(words(li))), 'in the list');
+  assert.match(words(find('incident')), /Voidrunner/, 'the newest close has the card');
+  assert.match(words(find('saved')), /Voidrunner/, 'in the saved closes');
+
+  seen.answer = new Promise(() => {});
+  for (let i = 0; i < 61 && seen.reads === before + 1; i += 1) await app.tick(EVENTS);
+  assert.equal(seen.reads, before + 2, 'it looks again');
+  assert.ok(app.page().querySelector('.evp-closes').hidden, 'and says nothing until it answers');
+});
+
+test('an open log stays open, with its focus, when a newer close arrives or its own close changes', async () => {
+  const { app, seen, minute, find } = await withCloses([closeOf('old', 'mapeditor', 7000, { saved: false })]);
+  await app.click(find('incident').querySelector('[data-act="log"]'));
+  const log = find('log');
+  assert.ok(log);
+  const focus = app.dom.root.activeElement;
+  assert.ok(log.contains(focus));
+
+  seen.list = [closeOf('new', 'Voidrunner.exe', 5), closeOf('old', 'mapeditor', 7000)];
+  await minute();
+  assert.ok(app.rows().some((li) => /Voidrunner/.test(words(li))), 'the new close is listed');
+  assert.ok(find('log') === log, 'the log being read is not replaced');
+  assert.ok(app.dom.root.activeElement === focus, 'the focus stays');
+  assert.match(words(find('incident')), /mapeditor/);
+
+  await app.press(focus, 'Escape');
+  assert.ok(!find('log'));
+  assert.ok(app.dom.root.activeElement === find('incident').querySelector('[data-act="log"]'), 'the focus returns to "View log"');
+});
+
+test('closes without a first reading: after 10 s the list says it is not updated and offers "Try again"', async () => {
+  const app = await bootApp({ rog: {
+    getIncidents: () => Promise.resolve({ ok: true, incidents: [closeOf('old', 'mapeditor', 7000)], partial: [] }),
+  } });
+  await app.open();
+  assert.equal(app.rows().length, 1);
+  await app.wait(11000);
+  assert.match(app.text(), /not (being )?updated/i);
+  assert.ok(app.button(/^try again$/i));
+
+  await app.tick(EVENTS);
+  assert.equal(app.rows().length, 5);
+  assert.doesNotMatch(app.text(), /not (being )?updated/i);
+  assert.ok(!app.button(/^try again$/i));
+  await app.wait(4000);
+  await app.tick(EVENTS);
+  assert.ok(!app.button(/^try again$/i));
 });
