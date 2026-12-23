@@ -929,6 +929,99 @@ test('a band chosen by hand is still chosen after Apply', async () => {
   assert.equal(JSON.parse(app.win.localStorage.getItem('auraDraft')).music_band, 'custom');
 });
 
+/* ---------- the music mode ---------- */
+
+const MUSIC_TILE = { id: 'music', label: 'Music', icon: '*', kind: 'software', supported: true };
+const withMusic = () => bootApp({ aura: auraState({ mode_grid: [...auraState().mode_grid, MUSIC_TILE] }) });
+const pressedMode = (app) => app.el('aura-mode-grid').querySelectorAll('[aria-pressed="true"]').map((b) => b.dataset.mode);
+const musicSent = (app) => app.calls.music.map((c) => c.enabled);
+
+// The engine answers only when the test says so.
+function holdMusic(app) {
+  const waiting = [];
+  app.win.rog.setMusicMode = (p) => {
+    app.calls.music.push(plain(p));
+    return p.enabled ? new Promise((resolve) => { waiting.push(() => resolve({ ok: true, zones: 1 })); }) : Promise.resolve({ ok: true });
+  };
+  return async () => { waiting.shift()(); await settle(); };
+}
+
+test('passing through Off with the brightness slider keeps Music chosen, and Apply with Off ends it', async () => {
+  const app = await withMusic();
+  await app.click(modeTile(app, 'music'));
+  await app.choose('light-brightness', '0');
+  assert.deepEqual(pressedMode(app), ['off']);
+  await app.choose('light-brightness', '2');
+  assert.deepEqual(pressedMode(app), ['music']);
+  await app.click(app.el('aura-apply'));
+  assert.deepEqual(musicSent(app), [true, true], 'the music starts again with the new brightness');
+  assert.equal(app.calls.apply.length, 0);
+
+  await app.choose('light-brightness', '0');
+  await app.click(app.el('aura-apply'));
+  assert.deepEqual(musicSent(app), [true, true, false]);
+  assert.equal(app.calls.apply[0].brightness, 'off');
+  assert.deepEqual(pressedMode(app), ['off']);
+});
+
+test('another mode chosen while the music starts wins, also when it is applied at once', async () => {
+  const app = await withMusic();
+  const answer = holdMusic(app);
+  await app.click(modeTile(app, 'music'));
+  await app.click(modeTile(app, 'breathe'));
+  await app.click(app.el('aura-apply'));
+  assert.equal(app.calls.apply.length, 0, 'the end of the music would undo it');
+  await answer();
+  assert.deepEqual(musicSent(app), [true, false]);
+  assert.equal(app.calls.apply[0].effect, 'breathe');
+  assert.deepEqual(pressedMode(app), ['breathe']);
+});
+
+test('a profile loaded while the music starts wins', async () => {
+  const app = await withMusic();
+  const answer = holdMusic(app);
+  await app.click(modeTile(app, 'music'));
+  await app.click(app.el('aura-profile-list').querySelector('[data-act="load"]'));
+  await answer();
+  assert.deepEqual(musicSent(app), [true, false]);
+  assert.deepEqual(pressedMode(app), ['static']);
+  assert.equal(app.el('aura-colour').value, '#2040ff');
+});
+
+test('clicks on Music and Apply while the music starts send one start, and Music chosen last wins', async () => {
+  const app = await withMusic();
+  const answer = holdMusic(app);
+  await app.click(modeTile(app, 'music'));
+  await app.click(modeTile(app, 'music'));
+  await app.click(app.el('aura-apply'));
+  await app.click(modeTile(app, 'static'));
+  await app.click(modeTile(app, 'music'));
+  assert.deepEqual(musicSent(app), [true]);
+  await answer();
+  assert.deepEqual(musicSent(app), [true]);
+  assert.equal(app.calls.apply.length, 0);
+  assert.deepEqual(pressedMode(app), ['music']);
+});
+
+test('a band or a colour moved while the music starts is not lost', async () => {
+  const app = await withMusic();
+  const answer = holdMusic(app);
+  await app.click(modeTile(app, 'music'));
+  await app.choose('light-band', '7');
+  await answer();
+  await answer();
+  assert.deepEqual(musicSent(app), [true, true]);
+  assert.deepEqual([app.calls.music[1].options.low_hz, app.calls.music[1].options.high_hz], [380, 1013]);
+  assert.deepEqual(pressedMode(app), ['music']);
+  assert.equal(app.el('aura-apply').getAttribute('aria-disabled'), 'true', 'nothing left to apply');
+
+  await app.click(modeTile(app, 'static'));
+  await app.click(modeTile(app, 'music'));
+  await app.choose('aura-colour', '#00ff00');
+  await answer();
+  assert.equal(app.el('aura-apply').getAttribute('aria-disabled'), null, 'the new colour can be applied');
+});
+
 /* ---------- demo data for the visual run ---------- */
 
 test('the visual run has a keyboard, a profile and a device to show', async () => {

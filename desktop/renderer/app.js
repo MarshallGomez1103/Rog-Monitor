@@ -372,6 +372,8 @@ let auraFocused = false;
 let auraApplying = false;
 let auraReadSeq = 0;
 let auraMusicPicked = false; // the Music segment is the chosen mode
+let musicWanted = false; // the last choice was Music: another one made while it starts wins
+let musicStarting = null; // the start that is out
 let auraLitBrightness = 'high'; // what a mode lights the keyboard with after Off
 let benchmarkResult = null; // the last result that worked: it stays exportable after a failed run
 let benchBusy = false;
@@ -1269,7 +1271,7 @@ function showAuraApply() {
   const button = $('aura-apply');
   button.classList.toggle('hidden', !(auraState?.available && auraState.asus?.available));
   if (auraApplying) return;
-  if (musicModeActive && auraMusicPicked && !auraDirty) button.setAttribute('aria-disabled', 'true');
+  if (musicModeActive && auraChosenMode() === 'music' && !auraDirty) button.setAttribute('aria-disabled', 'true');
   else button.removeAttribute('aria-disabled');
 }
 
@@ -1598,6 +1600,11 @@ async function applyAuraState(state, successMessage) {
     return null;
   }
   setAuraApplying(true);
+  musicWanted = false;
+  if (musicStarting) {
+    await musicStarting; // it ends itself, and that puts back the lighting from before
+    setAuraApplying(true); // and it wrote its own status line
+  }
   let res = { ok: true };
   if (musicModeActive) {
     res = await auraReply(window.rog.setMusicMode({ enabled: false, state }));
@@ -3154,6 +3161,7 @@ $('aura-mode-grid').addEventListener('click', async (e) => {
   if (!btn) return;
   const modeId = btn.dataset.mode;
   const level = $('aura-brightness');
+  musicWanted = modeId === 'music';
   if (modeId !== 'off' && level.value === 'off') level.value = auraLitBrightness;
 
   if (modeId === 'music') {
@@ -3198,10 +3206,7 @@ $('aura-block').addEventListener('input', (e) => {
     const select = $('aura-brightness');
     const level = selectValues('aura-brightness')[index];
     if (!level || level === select.value) return;
-    if (level === 'off') {
-      auraLitBrightness = select.value;
-      auraMusicPicked = false;
-    }
+    if (level === 'off') auraLitBrightness = select.value;
     select.value = level;
     renderAuraEffectControls();
     syncAuraFields();
@@ -3283,7 +3288,8 @@ $('aura-setup').addEventListener('click', async () => {
 
 $('aura-apply').addEventListener('click', async () => {
   // the music is still the chosen mode: it starts again with the new colour
-  if (musicModeActive && auraMusicPicked) { if (auraDirty) await startMusicFromForm(); return; }
+  if (musicModeActive && auraChosenMode() === 'music') { if (auraDirty) await startMusicFromForm(); return; }
+  if (musicStarting && musicWanted && $('aura-brightness').value !== 'off') return; // it is on its way
   await applyAuraState(currentAuraFormState(), t('aura.applied_ok'));
 });
 
@@ -3337,6 +3343,7 @@ $('aura-profile-list').addEventListener('click', async (e) => {
     await applyAuraState(profile.state, t('aura.profile_applied', { name }));
   } else {
     // click on the row body: load into the form (no apply yet)
+    musicWanted = false;
     auraMusicPicked = false;
     setAuraForm(profile.state);
     markAuraDirty(true);
@@ -3361,20 +3368,30 @@ $('aura-startup').addEventListener('change', async (e) => {
   await refreshAuraState();
 });
 
-async function startMusicFromForm() {
+// Only one start is out at a time; the engine can take seconds to answer.
+function startMusicFromForm() {
+  musicWanted = true;
+  musicStarting ||= startMusic().finally(() => { musicStarting = null; });
+  return musicStarting;
+}
+
+async function startMusic() {
   lastExternalStatus = null;
-  const res = await auraReply(window.rog.setMusicMode({
-    enabled: true, state: currentAuraFormState(),
-    options: { ...currentMusicOptions(), external: $('aura-music-external').checked },
-  }));
+  const formOptions = () => ({ ...currentMusicOptions(), external: $('aura-music-external').checked });
+  const state = currentAuraFormState();
+  const options = formOptions();
+  const res = await auraReply(window.rog.setMusicMode({ enabled: true, state, options }));
   if (!res.ok) { toast(t('lights.music_start_failed'), 'err'); return false; }
   musicModeActive = true;
+  if (!musicWanted) { await stopMusic(); return false; }
+  // the engine did not hear an option that moved meanwhile
+  if (JSON.stringify(options) !== JSON.stringify(formOptions())) return startMusic();
   auraMusicPicked = true;
   lastMusicStatus = null;
   setMusicButton();
   renderAuraEffectControls();
   syncAuraFields();
-  markAuraDirty(false);
+  markAuraDirty(JSON.stringify(state) !== JSON.stringify(currentAuraFormState()));
   renderMusicBeat();
   renderMusicExternal();
   toast(res.zones >= 2 ? t('aura.music_on_zones', { n: res.zones }) : t('toast.music_on'));
