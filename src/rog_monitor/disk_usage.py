@@ -9,10 +9,11 @@ enters each disk mounted right under it. Permission errors are
 counted, not raised. A time budget, an entry budget and a cancel callback stop the walk early;
 the partial tree is still returned (``partial: true`` + ``stop_reason``).
 
-The result keeps the top N children per folder (the rest is grouped as one ``other`` node),
-the 50 largest files and a per-extension summary. Every node also carries ``mine``: the bytes
-that belong to the user running the scan (POSIX: owner uid; Windows: inside the user's profile),
-so the UI can tell the user's own files from system files. It never deletes or writes anything.
+The result keeps the top N children per folder. The rest is grouped as one ``other`` node, which
+lists them in ``items`` (up to 20 000 in the whole scan, the biggest ones); the 50 largest files
+and a per-extension summary are kept too. Every node also carries ``mine``: the bytes that belong
+to the user running the scan (POSIX: owner uid; Windows: inside the user's profile), so the UI can
+tell the user's own files from system files. It never deletes or writes anything.
 
 Windows: ``DirEntry.stat()`` reports ``st_dev = 0`` there, so folders are ``lstat``-ed to
 compare volumes, and reparse points (junctions, mount folders) are never entered.
@@ -56,6 +57,7 @@ DEFAULT_MAX_SECONDS = 120.0
 DEFAULT_MAX_ENTRIES = 5_000_000
 TOP_FILES = 50
 TOP_EXTENSIONS = 30
+OTHER_ITEMS_MAX = 20000  # entries listed inside all the "other" nodes of one scan
 MAX_SAMPLES = 20
 CHECK_EVERY = 256  # entries between clock / cancel checks
 PROGRESS_INTERVAL_S = 0.25
@@ -175,7 +177,8 @@ class DiskScanner:
                  progress: Callable[[dict], None] | None = None,
                  progress_interval: float = PROGRESS_INTERVAL_S,
                  virtual_roots=VIRTUAL_ROOTS, clock: Callable[[], float] = time.monotonic,
-                 owner: Callable[[str, os.stat_result], bool] | None = None):
+                 owner: Callable[[str, os.stat_result], bool] | None = None,
+                 max_listed: int = OTHER_ITEMS_MAX):
         self.root_arg = root
         self.top_n = max(1, int(top_n))
         self.max_depth = max(1, int(max_depth))
@@ -188,6 +191,9 @@ class DiskScanner:
         self.virtual_roots = tuple(virtual_roots)
         self.clock = clock
         self.is_mine = owner or default_owner()
+        self.max_listed = max(0, int(max_listed))
+        # min-heap (size, seq, node, other node): the biggest grouped entries of the whole scan
+        self._listed: list[tuple[int, int, dict, dict]] = []
         # counters
         self.entries = 0
         self.bytes = 0
@@ -263,7 +269,7 @@ class DiskScanner:
             frame.files_mine += size
         seq = self._next_seq()
         item = (size, seq, name, mine)
-        if len(frame.heap) < self.top_n:
+        if len(frame.heap) < self.top_n + self.max_listed:
             heapq.heappush(frame.heap, item)
         elif size > frame.heap[0][0]:
             out = heapq.heapreplace(frame.heap, item)
@@ -359,8 +365,13 @@ class DiskScanner:
         other_count = frame.other_count + sum(1 if n['kind'] == 'file' else n['files'] + n['dirs'] + 1
                                               for n in rest)
         if other_size > 0 or other_count > 0:
-            keep.append({'name': '', 'size': other_size, 'kind': 'other', 'count': other_count,
-                         'mine': other_mine})
+            other = {'name': '', 'size': other_size, 'kind': 'other', 'count': other_count,
+                     'mine': other_mine}
+            keep.append(other)
+            for n in rest:
+                heapq.heappush(self._listed, (n['size'], self._next_seq(), n, other))
+                if len(self._listed) > self.max_listed:
+                    heapq.heappop(self._listed)
         node['children'] = keep
         return node
 
@@ -419,6 +430,8 @@ class DiskScanner:
         if self.progress:
             self.progress(self._progress_payload(self.clock()))
         assert tree is not None
+        for _size, _seq, item, other in sorted(self._listed, key=lambda e: (-e[0], e[2]['name'])):
+            other.setdefault('items', []).append(item)
         prune_tree(tree, self.max_nodes)
         return self._result(tree, elapsed)
 
@@ -450,7 +463,8 @@ def prune_tree(tree: dict, max_nodes: int) -> int:
     """Keep at most ``max_nodes`` nodes, expanding the biggest folders first.
 
     A folder keeps all of its (already top-N) children or none of them (``collapsed: true``),
-    so every level the UI shows is consistent. Returns the number of nodes kept.
+    so every level the UI shows is consistent. The folders listed inside ``other`` are expanded the
+    same way (the list itself is bounded by the scanner). Returns the number of nodes kept.
     """
     count = 1
     heap: list[tuple[int, int, dict]] = [(-tree['size'], 0, tree)]
@@ -466,9 +480,10 @@ def prune_tree(tree: dict, max_nodes: int) -> int:
             continue
         count += len(kids)
         for kid in kids:
-            if kid.get('kind') == 'dir' and kid.get('children'):
-                seq += 1
-                heapq.heappush(heap, (-kid['size'], seq, kid))
+            for sub in kid.get('items', ()) if kid.get('kind') == 'other' else (kid,):
+                if sub.get('kind') == 'dir' and sub.get('children'):
+                    seq += 1
+                    heapq.heappush(heap, (-sub['size'], seq, sub))
     return count
 
 
