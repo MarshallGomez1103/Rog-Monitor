@@ -70,3 +70,18 @@ test('the focus stays on the button of a saved profile when the list is drawn ag
   assert.ok(button() !== before, 'the list was drawn again'); // never print a whole page when it fails
   assert.ok(app.page.ownerDocument.activeElement === button(), 'the keyboard stays on the same button');
 });
+
+test('lighting applied in the past is not called ready while nothing can be applied', async () => {
+  const last = auraState().profiles[0].state;
+  const cases = {
+    'no Aura': noAsus({ current: last }),
+    'to be turned on': auraState({ current: last, setup: SETUP }),
+  };
+  for (const [name, aura] of Object.entries(cases)) {
+    const app = await bootApp({ aura });
+    assert.doesNotMatch(pageText(app), /applied and ready/i, name);
+    assert.doesNotMatch(app.el('aura-note').textContent, /brightness: \S+ Aura/i, `${name}: two sentences do not run together`);
+  }
+  const app = await bootApp({ aura: auraState({ current: last }) });
+  assert.match(pageText(app), /applied and ready/i, 'it is said when it is true');
+});

@@ -1125,6 +1125,11 @@ function setAuraStatus(key, kind = '') {
   el.className = `note ${kind}`.trim();
 }
 
+// The last lighting applied is on the keyboard only while Aura can be used.
+function auraReady() {
+  return !!(auraState?.current && auraState.available && auraState.asus?.available && !auraState.setup?.needsSetup);
+}
+
 function markAuraDirty(dirty) {
   auraDirty = dirty;
   if (musicModeActive) {
@@ -1132,7 +1137,7 @@ function markAuraDirty(dirty) {
     return;
   }
   if (dirty) setAuraStatus('aura.status_dirty', 'status-dirty');
-  else if (auraState?.current) setAuraStatus('aura.status_ready', 'status-ok');
+  else if (auraReady()) setAuraStatus('aura.status_ready', 'status-ok');
   else setAuraStatus('');
 }
 
@@ -1279,10 +1284,10 @@ function auraLevelText(level) {
 function renderAuraNote(aura, asus) {
   const parts = [];
   if (!asus) parts.push(t('lights.no_aura'), aura.asus?.hint ? t('lights.install_aura') : '');
+  else if (aura.setup?.needsSetup) parts.push(t('lights.setup_needed'));
   else if (aura.asus.current_brightness) {
     parts.push(t('lights.brightness_now', { b: auraLevelText(aura.asus.current_brightness) }));
   }
-  if (asus && aura.setup?.needsSetup) parts.push(t('lights.setup_needed'));
   const note = $('aura-note');
   note.removeAttribute('data-i18n');
   note.textContent = parts.filter(Boolean).join(' ');
@@ -1359,7 +1364,7 @@ function renderAura(aura, resetForm = false) {
   renderMusicExternal();
   syncAuraFields();
   if (!musicModeActive && !auraDirty && !auraApplying) {
-    setAuraStatus(aura.current ? 'aura.status_ready' : '', aura.current ? 'status-ok' : '');
+    markAuraDirty(false);
   }
   renderAuraAccess(false);
 }
