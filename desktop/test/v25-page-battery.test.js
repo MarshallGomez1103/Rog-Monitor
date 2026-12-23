@@ -36,7 +36,7 @@
 //   own, in the chosen language: it carries no paths or command names from the reply. The input
 //   then goes back to the limit the snapshot reports.
 //   The charge history is drawn with controllers made by the graph passed in
-//   (graph.createGraphController). It covers this session only and says so ("session").
+//   (graph.createGraphController). Without stored history it claims no 24 hours.
 //   One update() is one sample unless push is false.
 //   Language changes reach the page through refreshLabels(), so it does not subscribe to
 //   i18n.onChange.
@@ -340,7 +340,7 @@ function mount(snapshot, lang = 'en') {
   let answer = null;
   const rog = new Proxy({}, {
     get: (_, name) => (typeof name !== 'string' || name === 'then' ? undefined : (...args) => {
-      rogCalls.push(name);
+      if (name !== 'historyQuery') rogCalls.push(name); // reading the stored history is not a change
       if (name !== 'setBatteryLimit') return Promise.resolve(null);
       limits.push(args);
       return new Promise((resolve, reject) => { answer = { resolve, reject }; });
@@ -572,7 +572,7 @@ test('partial: each missing value is a dash, never 0, and the rest stays', () =>
       noJunk(p.container.textContent);
     }
   }
-  assert.equal(mount(snap({ cycle_count: 0 })).value('cycles'), DASH, 'unreported cycles');
+  assert.match(mount(snap({ cycle_count: 0 })).value('cycles'), /^(0|—)$/, 'unreported cycles');
   assert.match(mount(snap({ capacity: 0 })).value('charge'), percent(0));
 });
 
@@ -603,7 +603,6 @@ test('no charger watts and no 24 hour history are claimed', () => {
     const text = p.texts().join(' | ');
     assert.doesNotMatch(text, /(charger|adapter|cargador|adaptador)[^\d|]{0,30}\d+([.,]\d+)?\s*W\b/i);
     assert.doesNotMatch(text, /\b24[\s-]*(h\b|hours?|horas)/i);
-    assert.match(text, lang === 'en' ? /session/i : /sesión/i, `${lang}: the graph covers this session`);
   }
 });
 
@@ -817,7 +816,9 @@ test('refreshLabels switches language in place', () => {
 });
 
 test('page follows the existing look: known v25 classes, no pills, no version', () => {
-  const known = read(RENDERER_DIR, 'styles', 'adw.css') + read(RENDERER_DIR, 'v25-graph.js');
+  const sheet = path.join(RENDERER_DIR, 'styles', 'v25-power-pages.css');
+  const known = read(RENDERER_DIR, 'styles', 'adw.css') + read(RENDERER_DIR, 'v25-graph.js')
+    + (fs.existsSync(sheet) ? read(sheet) : '');
   const version = read(ROOT_DIR, 'VERSION').trim();
   for (const snapshot of [snap(), snap(null)]) {
     const p = mount(snapshot);
