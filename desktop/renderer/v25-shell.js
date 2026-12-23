@@ -438,9 +438,12 @@
     if (diskMatch) {
       const idx = Number(diskMatch[1]);
       const d = disks[idx];
-      const name = d && (d.model || d.label);
+      const nameOf = (disk) => disk && (disk.model || disk.label);
+      const name = nameOf(d);
+      // two disks of one model are told apart by their label
+      const twin = name && d.label && d.label !== name && disks.some((o, i) => i !== idx && nameOf(o) === name);
       return {
-        title: name || defaultTitle,
+        title: twin ? `${name} · ${d.label}` : name || defaultTitle,
         subtitle: (d && [d.label, d.mount].find((v) => v && v !== name)) || defaultSub,
         value: d ? joinDots([fmtPct(d.busy_pct ?? d.percent), fmtTemp(d.temp)]) : '',
       };

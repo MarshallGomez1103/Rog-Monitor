@@ -806,6 +806,13 @@ test('visiblePages(), extractThumbValues(), and buildSidebarModel() dynamically 
 });
 
 
+test('two disks of the same model are told apart in the sidebar by their label', () => {
+  const disk = (label) => ({ dev: label, model: 'WD_BLACK SN850X 2000GB', label, percent: 40 });
+  const groups = S.buildSidebarModel({ sys: { disks: [disk('home'), disk('Games')] } }, 'd0');
+  const titles = groups.find((g) => g.id === 'performance').items.filter((i) => /^d\d$/.test(i.id)).map((i) => i.title);
+  assert.deepEqual(titles, ['WD_BLACK SN850X 2000GB · home', 'WD_BLACK SN850X 2000GB · Games']);
+});
+
 test('extractDisks prioritizes disks order over disk_io (merging IO metrics by dev) and formats extra VPN subtitles', () => {
   const mixedSnap = {
     sys: {

@@ -15,6 +15,9 @@ Flatpak, Plasma widget, Tauri shell); see `docs/roadmap.md`.
   `powermetrics`; `ioreg` and `ps` are run by absolute path with no shell.
 
 ### Added
+- **Disk usage**: every disk is scanned in turn and shown side by side, with the largest folders of all of them. Files and folders can be selected and moved to the trash after one question; what is removed outside the app leaves the page by itself.
+- **Lighting**: mode, colour, devices and saved profiles on one page, with live frequency bars. The band, sensitivity, rainbow and zones change while the music plays.
+- Sidebar: each row has a name and one reading, disks are named by their model, network speeds read as on the Network page, and the theme button shows a palette. Long disk names are no longer cut.
 - **Events** lists alerts, programs that closed suddenly and forced power-offs together, under five tabs. The chosen close shows the five minutes before it (temperatures, graphics power, RAM and VRAM), its log and a `.zip` export without your user name, computer name, folders or command arguments. "Collect last 5 min" keeps the current minutes.
 - **Thermal**, **Battery** and **Power** start with their main figures in large numbers. Thermal draws one bar per sensor; Battery keeps its charge and watts per minute, so its graphs cover the last 24 hours; Power lists the processes with the highest estimated demand.
 - **Servers**: three cards per row with CPU and RAM bars and the state in words, and "Add server" from the desktop app. Checking the fingerprint of a new server stays in the terminal.

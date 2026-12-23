@@ -1412,3 +1412,19 @@ html[data-theme="neon"] .v25-credits-page h1 {
 input.v25-fan-in { font-family: inherit; }
 /* the left padding balances the room Chromium keeps for the arrows, so the number sits on the axis */
 .v25-fan-curve-table input.v25-fan-in { padding: 6px 6px 6px 21px; text-align: center; }
+
+
+/* Top bar and sidebar rows at the sizes of the design (1 px of the image = 1 CSS px at 1120 wide). */
+.v25-topbar { gap: 10px; padding: 0 12px; }
+.v25-topbar .v25-hb { min-width: 30px; width: 30px; height: 30px; padding: 0; }
+.v25-brand { font-size: 14px; font-weight: 700; padding: 0; }
+.v25-sidebar { width: 232px; }
+.v25-sidebar-scroll { padding: 10px 8px 12px; gap: 0; }
+.v25-sg { padding: 12px 8px 6px; font-weight: 600; line-height: 16px; }
+.v25-it { gap: 9px; padding: 5px 8px; font-size: 12px; line-height: 16px; flex: none; }
+.v25-it .v25-lb { line-height: 16px; }
+.v25-si { width: 16px; height: 30px; background: none; }
+.v25-thumb-slot { width: 54px; height: 30px; }
+.v25-thumb-slot .v25-thumb { width: 54px !important; height: 30px !important; border-radius: 3px; }
+.v25-thumb-slot .v25-thumb { filter: none !important; }
+.v25-it-title { white-space: normal; overflow-wrap: anywhere; }
