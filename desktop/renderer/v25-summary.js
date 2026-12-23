@@ -500,7 +500,20 @@
           },
           provenance: {
             fields: [
+              { id: 'sys_vendor', group: 'machine', value: 'Example Computers', kind: 'text', source: '/sys/class/dmi/id/sys_vendor', confidence: 'hardware' },
+              { id: 'product_name', group: 'machine', value: 'Example Strix 16', kind: 'text', source: '/sys/class/dmi/id/product_name', confidence: 'hardware' },
+              { id: 'bios_version', group: 'machine', value: 'EX16.320', kind: 'text', source: '/sys/class/dmi/id/bios_version', confidence: 'hardware' },
+              { id: 'bios_date', group: 'machine', value: '2026-08-12', kind: 'text', source: '/sys/class/dmi/id/bios_date', confidence: 'hardware', note: 'bios_changes' },
+              { id: 'serial', group: 'machine', value: null, kind: 'text', source: '/sys/class/dmi/id/product_serial', confidence: 'not_exposed', note: 'needs_root' },
+              { id: 'first_power_on', group: 'age', value: null, kind: 'date', source: '', confidence: 'not_exposed', note: 'use_hints' },
+              { id: 'os_install_estimate', group: 'age', value: 1715342400, kind: 'date', source: 'stat -c %W /etc/machine-id', confidence: 'kernel', note: 'earliest' },
+              { id: 'uptime', group: 'age', value: 93780, kind: 'seconds', source: '/proc/uptime', confidence: 'kernel' },
+              { id: 'cpu_hours', group: 'usage', value: null, kind: 'hours', source: '', confidence: 'not_exposed', note: 'no_interface' },
+              { id: 'disk_hours', group: 'usage', device: 'nvme0n1', value: 2140, kind: 'hours', source: 'smartctl -j -a /dev/nvme0n1', confidence: 'hardware', note: 'smart_cache', age_s: 518400, stale: true },
               { id: 'system_boot_hours', group: 'usage', value: 1312, kind: 'hours', source: 'journalctl --list-boots', confidence: 'kernel', note: 'journal_retained_includes_sleep' },
+              { id: 'battery_cycles', group: 'battery', value: 212, kind: 'count', source: '/sys/class/power_supply/BAT0/cycle_count', confidence: 'hardware' },
+              { id: 'battery_health', group: 'battery', value: 85.8, kind: 'percent', source: 'energy_full / energy_full_design', confidence: 'hardware' },
+              { id: 'battery_manufacture_date', group: 'battery', value: null, kind: 'text', source: '', confidence: 'not_exposed' },
             ],
           },
           gpus: [igpu, dgpu],
@@ -1047,7 +1060,10 @@
       if (refs['cpu-power']) refs['cpu-power'].textContent = fmtFixed(model.cpu.power, 1, ' W', noData);
       if (refs['cpu-clock']) refs['cpu-clock'].textContent = fmtFixed(model.cpu.clockGhz, 2, ' GHz', noData);
 
-      if (refs['gpu-model']) refs['gpu-model'].textContent = model.gpu.name || noData;
+      if (refs['gpu-model']) {
+        refs['gpu-model'].textContent = (model.gpu.name || noData).replace(/ Laptop GPU$/, '');
+        refs['gpu-model'].title = model.gpu.name || '';
+      }
       if (refs['gpu-temp']) refs['gpu-temp'].textContent = isNum(model.gpu.temp) ? String(Math.round(model.gpu.temp)) : noData;
       if (refs['gpu-unit']) refs['gpu-unit'].textContent = isNum(model.gpu.temp) ? '°C' : '';
       if (refs['gpu-hotspot']) {
