@@ -434,8 +434,7 @@
 
   function renderPageSkeleton(idx, tFn, doc, shellApi) {
     const statCells = STAT_KEYS.map(([id, key]) => (
-      // the temperature carries the hotspot too, so it takes the whole row
-      `<div class="v25-stat-cell"${id === 'temp' ? ' style="grid-column: 1 / -1"' : ''}>`
+      '<div class="v25-stat-cell">'
       + `<span class="v25-lb" data-v25-gpu-lbl="${key}" data-v25-gpu="lbl-${id}">${esc(tr(tFn, key, null, doc))}</span>`
       + `<span class="v25-stat-val" data-v25-gpu="stat-${id}">—</span>`
       + '</div>'
@@ -605,7 +604,11 @@
       }
       if (refs['stat-vram_clock']) refs['stat-vram_clock'].textContent = fmtClock(model.vramClockMhz) || noData;
       if (refs['stat-temp']) {
-        if (isNum(model.temp) && isNum(model.hotspot)) {
+        const hot = isNum(model.temp) && isNum(model.hotspot);
+        // with a hotspot the text is long: it takes the whole row instead of two lines
+        const cell = refs['stat-temp'].parentNode;
+        if (cell && cell.style) cell.style.gridColumn = hot ? '1 / -1' : '';
+        if (hot) {
           refs['stat-temp'].textContent = tr(translateFn, 'gpu.hotspot_fmt', {
             core: Math.round(model.temp),
             hot: Math.round(model.hotspot),
@@ -659,7 +662,7 @@
       }
 
       if (refs['spec-boot_hours']) {
-        // one line: the hours show, the source stays in the text behind the (i) tooltip
+        // one line: only the hours show; the (i) button says where they come from
         const [hours, source] = (isNum(sp.bootHours)
           ? tr(translateFn, 'gpu.boot_hours_val', { h: group3(sp.bootHours) }, doc)
           : noData).split(' · ');

@@ -377,7 +377,7 @@
         const gone = showSources ? [] : items.filter((item) => item.missing).map((item) => item.label);
         const closing = refs[`missing-${group}`];
         let line = gone.length ? t('info.not_available', { list: gone.join(t('info.sep')) }) : '';
-        if (!lastSnapshot) line = t('info.reading');
+        if (!lastSnapshot) line = DASH;
         write(closing, line);
         closing.hidden = !line;
       }

@@ -427,7 +427,7 @@
       if (refs['spec-hw_reserved']) refs['spec-hw_reserved'].textContent = isNum(sp.hwReservedMb) ? `${group3(sp.hwReservedMb)} MiB` : noData;
       if (refs['spec-shared']) refs['spec-shared'].textContent = fmtMemSize(sp.sharedGb) || noData;
       if (refs['spec-boot_hours']) {
-        // one line: the hours show, the source stays in the text behind the (i) tooltip
+        // one line: only the hours show; the (i) button says where they come from
         const [hours, source] = (isNum(sp.bootHours)
           ? tr(translateFn, 'mem.boot_hours_val', { h: group3(sp.bootHours) }, doc)
           : noData).split(' · ');
