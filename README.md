@@ -637,6 +637,11 @@ TUI theme (`rog`, `ice` or `matrix`); `appearance.theme` is the desktop palette
 `history` controls the persistent long-term history (one row per minute in
 `~/.local/share/rog-monitor/history.sqlite`, kept `retention_days` days, 1-365); see it
 with **Long-term** in the app's History block or `l` in the TUI.
+While it is on, the app also keeps, in the same folder and only for you, what the Events
+page needs: the readings of the last 10 minutes (`blackbox.jsonl`), the last unexpected
+shutdown (`last-shutdown.json`) and up to 90 small files with the minutes before each close
+(`incidents/`). None of it leaves the computer unless you export it. Turning the history
+off stops these readings; to delete what was kept, close the app and delete those files.
 `close_action` is what the window's close button does: `quit`, `minimize`, `tray` or
 `ask`. With `tray` on a Linux desktop that shows no tray icons, the window is minimized
 instead (also in the Flatpak without the opt-in host bridge, which cannot check). The
