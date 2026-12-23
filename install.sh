@@ -57,7 +57,8 @@ case "${ans:-S}" in
         printf '\nSaltada. Puedes instalarla luego con:\n  sudo bash %s/scripts/install-system.sh\n' "$REPO"
         ;;
     *)
-        sudo bash "$REPO/scripts/install-system.sh"
+        sudo bash "$REPO/scripts/install-system.sh" \
+            || printf '\nLa integración de sistema no se completó; la app sí está instalada. Repítela con:\n  sudo bash %s/scripts/install-system.sh\n' "$REPO" >&2
         ;;
 esac
 

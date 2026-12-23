@@ -34,7 +34,7 @@ install_packages() {
 }
 
 install_node() { # leaves npm in PATH; no administrator rights
-    if have npm && have node && node -e 'process.exit(+process.versions.node.split(".")[0] < 22)' 2>/dev/null; then return 0; fi
+    if have npm && have node && node -e 'process.exit(process.versions.node.split(".")[0] < 22 ? 1 : 0)' 2>/dev/null; then return 0; fi
     if [ ! -x "$BASE/node/bin/npm" ]; then
         case "$(uname -m)" in
             x86_64) arch=x64 ;;
@@ -53,6 +53,16 @@ install_node() { # leaves npm in PATH; no administrator rights
     PATH="$BASE/node/bin:$PATH"; export PATH
 }
 
+# an update that did not finish gets its previous version back before the temporary folder goes
+cleanup() {
+    trap '' INT TERM HUP
+    if [ -z "$INSTALLED" ] && [ -d "$TMP/old" ]; then
+        if [ -e "$BASE/app" ]; then mv "$BASE/app" "$TMP/failed" || { say "Your previous version is in $TMP/old" >&2; return; }; fi
+        mv "$TMP/old" "$BASE/app" || { say "Your previous version is in $TMP/old" >&2; return; }
+    fi
+    rm -rf -- "${TMP:?}"
+}
+
 main() {
     [ "$(uname -s)" = Linux ] || die "this line is for Linux. See the README for Windows and macOS."
     [ "$(id -u)" -ne 0 ] || die "run it as your normal user, without sudo. It asks for the password only when it needs it."
@@ -63,8 +73,9 @@ main() {
     BASE="${XDG_DATA_HOME:-$HOME/.local/share}/rog-monitor"
     mkdir -p "$BASE"
     TMP="$(mktemp -d "$BASE/.install.XXXXXX")"
-    trap 'rm -rf -- "${TMP:?}"' EXIT
-    trap 'exit 130' INT TERM
+    INSTALLED=""
+    trap cleanup EXIT
+    trap 'exit 130' INT TERM HUP
 
     say "Downloading ROG Monitor..."
     fetch "${ROG_SOURCE_URL:-$REPO_URL}" "$TMP/app.tar.gz" || die "the download failed. Check the internet connection and run this line again."
@@ -77,12 +88,10 @@ main() {
     mv "$TMP/new" "$BASE/app"
     install_node || say "Node.js could not be downloaded: only the terminal app is installed. Run this line again to add the desktop app."
     if ! bash "$BASE/app/install.sh"; then
-        if [ -d "$TMP/old" ]; then
-            mv "$BASE/app" "$TMP/failed" && mv "$TMP/old" "$BASE/app"
-            die "the new version failed, see the message above. Your previous version is still there."
-        fi
+        [ ! -d "$TMP/old" ] || die "the new version failed, see the message above. Your previous version is kept."
         die "see the message above, then run this line again."
     fi
+    INSTALLED=1
 }
 
 main "$@"

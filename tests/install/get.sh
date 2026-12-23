@@ -22,7 +22,7 @@ for image in "$@"; do
         for turn in install update; do
             su someone -c "cd && cat /src/get.sh | ROG_SOURCE_URL=file:///src/src.tar.gz sh" > /tmp/log 2>&1 || { tail -25 /tmp/log; echo "FAILED: $turn"; exit 1; }
             su someone -c "\$HOME/.local/bin/monitor --json" | grep -q "\"cpu\"" || { echo "FAILED: monitor does not run after $turn"; exit 1; }
-            test -f /home/someone/.local/share/rog-monitor/app/desktop/node_modules/electron/package.json || { tail -25 /tmp/log; echo "FAILED: no desktop app after $turn"; exit 1; }
+            test -x /home/someone/.local/share/rog-monitor/app/desktop/node_modules/electron/dist/electron || { tail -25 /tmp/log; echo "FAILED: no desktop app after $turn"; exit 1; }
             test -z "$(ls -d /home/someone/.local/share/rog-monitor/.install.* 2>/dev/null)" || { echo "FAILED: leftovers after $turn"; exit 1; }
             echo "ok: $turn"
         done' || failed=1

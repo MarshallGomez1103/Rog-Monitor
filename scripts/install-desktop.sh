@@ -21,6 +21,8 @@ if ! command -v npm >/dev/null; then
 fi
 
 (cd "$REPO/desktop" && npm install --no-audit --no-fund)
+# Electron no longer downloads its program in npm install; without it the menu entry needs node in PATH.
+node "$REPO/desktop/node_modules/electron/install.js"
 chmod +x "$REPO/desktop/start.sh"
 
 # Tauri shell (default when built; lighter than Electron). Never fails the install:
