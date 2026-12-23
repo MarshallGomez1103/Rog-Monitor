@@ -1282,7 +1282,7 @@ function renderAuraNote(aura, asus) {
   else if (aura.asus.current_brightness) {
     parts.push(t('lights.brightness_now', { b: auraLevelText(aura.asus.current_brightness) }));
   }
-  if (aura.setup?.needsSetup) parts.push(t('lights.setup_needed'));
+  if (asus && aura.setup?.needsSetup) parts.push(t('lights.setup_needed'));
   const note = $('aura-note');
   note.removeAttribute('data-i18n');
   note.textContent = parts.filter(Boolean).join(' ');
@@ -1344,7 +1344,8 @@ function renderAura(aura, resetForm = false) {
   }
 
   renderAuraNote(aura, asus);
-  $('aura-setup').classList.toggle('hidden', !aura.setup?.needsSetup);
+  // the service is also missing where there is no Aura: nothing to turn on there
+  $('aura-setup').classList.toggle('hidden', !(asus && aura.setup?.needsSetup));
   openrgb.textContent = aura.openrgb?.available
     ? (aura.openrgb.sdk_reachable ? t('aura.openrgb_ready') : t('aura.openrgb_no_sdk'))
     : (aura.openrgb?.hint ? t('aura.openrgb_missing') : '');
@@ -1397,6 +1398,9 @@ function renderAuraProfileList(profiles, selected, startupProfile) {
   const empty = $('aura-profile-empty');
   empty.classList.toggle('hidden', profiles.length > 0);
   const off = auraState?.asus?.available ? '' : ' disabled';
+  // the rows are drawn again after an apply; the keyboard stays on the button it was on
+  const held = list.contains?.(document.activeElement) ? document.activeElement : null;
+  const heldName = held?.closest('.profile-item')?.dataset.name;
   list.innerHTML = profiles.map((p) => {
     const colour = '#' + normalizeHex(p.state?.colour);
     const isStartup = p.name === startupProfile;
@@ -1411,6 +1415,10 @@ function renderAuraProfileList(profiles, selected, startupProfile) {
         <button type="button" class="v25-btn dang pdelete" data-act="delete" title="${escapeHtml(t('aura.profile_delete_tip'))}" aria-label="${escapeHtml(t('aura.profile_delete_tip'))}">&#10005;</button>
       </li>`;
   }).join('');
+  if (held) {
+    [...list.querySelectorAll('.profile-item')].find((li) => li.dataset.name === heldName)
+      ?.querySelector(`[data-act="${held.dataset.act}"]`)?.focus();
+  }
 }
 
 /* Global compartido (disks.js también lo usa en runtime): escapa todo valor
@@ -3095,7 +3103,11 @@ $('aura-setup').addEventListener('click', async () => {
     return;
   }
   toast(t('lights.setup_done'));
+  markAuraDirty(auraDirty); // the "turning on" line ends here, also with a choice not applied yet
   await refreshAuraState(true);
+  const setup = $('aura-setup');
+  // the button that had the focus is gone; what comes next is Apply
+  if (document.activeElement === setup && setup.classList.contains('hidden')) $('aura-apply').focus();
 });
 
 $('aura-apply').addEventListener('click', async () => {
