@@ -1022,6 +1022,11 @@ test('a band or a colour moved while the music starts is not lost', async () => 
   assert.equal(app.el('aura-apply').getAttribute('aria-disabled'), null, 'the new colour can be applied');
 });
 
+test('the card with the live bars says how to see them', async () => {
+  const app = await withMusic();
+  assert.match(clean(textOf(cardOf(app, 'light-band'))), /Choose Music and play a song/);
+});
+
 /* ---------- demo data for the visual run ---------- */
 
 test('the visual run has a keyboard, a profile and a device to show', async () => {

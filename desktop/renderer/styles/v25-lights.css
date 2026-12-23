@@ -185,8 +185,9 @@
   box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--line);
   cursor: pointer;
 }
-/* white would vanish into the light theme's card with the faint ring */
-#page-light .light-swatch[data-colour="#ffffff"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--dim); }
+/* white would vanish into the light theme's card; its edge is inside, the ring outside means chosen */
+#page-light:where(html[data-theme="light"] *) .light-swatch[data-colour="#ffffff"] { box-shadow: inset 0 0 0 1px var(--dim), 0 0 0 2px var(--card), 0 0 0 3px var(--line); }
+#page-light .light-swatches:not(:has([aria-pressed="true"])) .light-custom,
 #page-light .light-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--fg); }
 #page-light .light-swatches input.light-custom { flex: none; min-width: 34px; max-width: 34px; width: 34px; height: 34px; min-height: 34px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: transparent; }
 #page-light .light-custom::-webkit-color-swatch-wrapper { padding: 0; }
