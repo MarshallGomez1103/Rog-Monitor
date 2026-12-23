@@ -79,7 +79,22 @@
 }
 #page-light input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--acc); }
 #page-light input:disabled { opacity: .45; }
-#page-light .light-slider { width: 100%; height: 20px; margin: 0; accent-color: var(--acc); cursor: pointer; }
+/* --fill (0 to 1) is set with the value; the fill ends under the middle of the thumb */
+#page-light .light-slider { appearance: none; width: 100%; height: 20px; margin: 0; background: transparent; cursor: pointer; }
+#page-light .light-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--acc) calc(9px + (100% - 18px) * var(--fill, .5)), var(--btn) 0);
+}
+#page-light .light-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--dim);
+}
 
 /* ---- mode segments ---- */
 #page-light .aura-mode-grid { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; }

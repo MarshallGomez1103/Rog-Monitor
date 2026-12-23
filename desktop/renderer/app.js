@@ -1125,6 +1125,7 @@ function setSlider(id, index, max, text) {
   if (!slider) return;
   slider.setAttribute('max', String(max));
   slider.value = String(Math.max(0, index));
+  slider.style.setProperty('--fill', String(max > 0 ? Math.max(0, index) / max : 0));
   slider.setAttribute('aria-valuetext', text);
 }
 
