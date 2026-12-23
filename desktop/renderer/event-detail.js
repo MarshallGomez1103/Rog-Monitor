@@ -341,7 +341,7 @@
     const sev = SEVERITIES.includes(level) ? level : 'info';
     const source = _sourceOf(e);
     const type = ctx && ctx.type ? ctx.type : 'telemetry';
-    return `<li class="event-item evp-${sev}" role="button" tabindex="0" data-id="${_esc(`${ts} ${msg}`)}" data-alert="${_esc((ctx && ctx.key) || '')}" data-key="${_esc(key)}" data-source="${_esc(source)}" data-type="${_esc(type)}" title="${_esc(_t(`event.explain.${key}.title`))}">` +
+    return `<li class="event-item evp-${sev}" role="button" tabindex="0" data-id="${_esc(_eventId(e))}" data-alert="${_esc((ctx && ctx.key) || '')}" data-key="${_esc(key)}" data-source="${_esc(source)}" data-type="${_esc(type)}" title="${_esc(_t(`event.explain.${key}.title`))}">` +
       `<time>${_esc(ts)}</time> ` +
       `<span class="evp-sev"><span aria-hidden="true">${SEV_ICONS[sev]}</span> ${_esc(_t(`event.filter.sev.${sev}`))}</span> ` +
       `<span class="evp-msg">${_esc(msg)}</span> ` +
@@ -349,14 +349,23 @@
       `</li>`;
   }
 
+  const _eventId = ([ts, , msg]) => `${ts} ${msg}`;
+
   /* the row that shows the same event after a redraw */
   function _sameRow(old) {
-    const rows = [...document.querySelectorAll('#events .event-item')];
     const id = old.getAttribute('data-id');
     const alert = old.getAttribute('data-alert');
+    const events = _lastEvents.filter(_matches);
+    let at = events.findIndex((e) => _eventId(e) === id);
     /* a repeated alert comes back with a new time and count: follow it by its alert key */
-    return (id && rows.find((li) => li.getAttribute('data-id') === id))
-      || (alert && rows.find((li) => li.getAttribute('data-alert') === alert)) || null;
+    if (at < 0 && alert) at = events.findIndex((e) => e[4] && e[4].key === alert);
+    if (at < 0) return null;
+    /* a new event pushed it behind "Show more": show the next ones too */
+    if (_moreButton() && at >= _pager.limit) {
+      _pager = _paged.more(_pager);
+      _renderList(_lastEvents);
+    }
+    return document.getElementById('events').querySelectorAll('.event-item')[at] || null;
   }
 
   function _renderList(events) {

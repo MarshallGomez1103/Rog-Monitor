@@ -16,7 +16,7 @@ function fixture(staticShell = true, paged = false) {
   const translations = {};
   let lang = 'es';
   const doc = { activeElement: null, getElementById: (id) => ids.get(id) || null,
-    querySelectorAll: (s) => (s === '#events .event-item' ? ids.get('events').children : []), querySelector: () => null };
+    querySelectorAll: () => [], querySelector: () => null };
   function element() {
     const listeners = {};
     const attrs = {};
@@ -128,6 +128,27 @@ test('closing the detail returns the focus to the same event when the list was r
     assert.equal(f.doc.activeElement.getAttribute('data-alert'), 'ram', name);
     assert.equal(f.doc.activeElement.isConnected, true, name);
   }
+});
+
+test('a new event does not push the row in use behind "Show more"', () => {
+  const events = Array.from({ length: 12 }, (_, i) => [`09:00:${40 - i}`, 'info', `Event ${i}`, 'system']);
+  const added = ['10:00:00', 'info', 'New', 'system'];
+  for (const dialog of [true, false]) {
+    const f = fixture(true, true);
+    f.render(events);
+    const row = f.ul.children[9];
+    row.focus();
+    if (dialog) row.dispatch('click');
+    f.render([added, ...events]);
+    if (dialog) f.win.dispatch('keydown', { key: 'Escape' });
+    assert.equal(f.doc.activeElement.getAttribute('data-id'), '09:00:31 Event 9');
+    assert.equal(f.doc.activeElement.isConnected, true);
+  }
+  const f = fixture(true, true);
+  f.render(events);
+  f.open(); f.render(events.slice(1)); f.win.dispatch('keydown', { key: 'Escape' });
+  assert.ok(f.doc.activeElement === f.ul, 'the event is gone: the list takes the focus');
+  assert.equal(f.ul.children.length, 10, 'and it does not grow');
 });
 
 test('filas accesibles: Enter y Espacio abren; otra tecla no abre', () => {
