@@ -80,6 +80,8 @@
     getDrivers: 'get-drivers', historyQuery: 'history-query', historyExport: 'history-export',
     diskUsagePickFolder: 'disk-usage-pick-folder', diskUsageCancel: 'disk-usage-cancel',
     fleetStart: 'fleet-start', fleetStop: 'fleet-stop',
+    getIncidents: 'incidents-list', getIncidentLog: 'incidents-log', collectIncident: 'incidents-collect',
+    previewIncidentExport: 'incidents-preview', exportIncident: 'incidents-export',
   };
   for (const [name, channel] of Object.entries(plain)) api[name] = (...args) => call(channel, ...args);
 

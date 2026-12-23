@@ -50,6 +50,12 @@ contextBridge.exposeInMainWorld('rog', {
   // --- historial persistente SQLite (rog_monitor.history_store) ---
   historyQuery: (range) => ipcRenderer.invoke('history-query', range),
   historyExport: (range) => ipcRenderer.invoke('history-export', range),
+  // --- closes for the Events page (rog_monitor.incidents) ---
+  getIncidents: () => ipcRenderer.invoke('incidents-list'),
+  getIncidentLog: (id) => ipcRenderer.invoke('incidents-log', id),
+  collectIncident: () => ipcRenderer.invoke('incidents-collect'),
+  previewIncidentExport: (id) => ipcRenderer.invoke('incidents-preview', id),
+  exportIncident: (id) => ipcRenderer.invoke('incidents-export', id),
   saveSettings: (payload) => ipcRenderer.invoke('save-settings', payload),
   getAuraState: () => ipcRenderer.invoke('get-aura-state'),
   enableAuraService: () => ipcRenderer.invoke('enable-aura-service'),

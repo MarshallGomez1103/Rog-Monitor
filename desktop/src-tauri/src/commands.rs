@@ -839,6 +839,25 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 Err(e) => err(e),
             }
         }
+        // ---- closes for the Events page (rog_monitor.incidents, same contract as main.js) ----
+        "incidents-list" => run_json_module(ctx, "rog_monitor.incidents", &sv(&["list"]), 40000).await,
+        "incidents-collect" => run_json_module(ctx, "rog_monitor.incidents", &sv(&["collect"]), 40000).await,
+        "incidents-log" => run_json_module(ctx, "rog_monitor.incidents", &sv(&["log", "--id", &s(&a0)]), 40000).await,
+        "incidents-preview" => run_json_module(ctx, "rog_monitor.incidents", &sv(&["preview", "--id", &s(&a0)]), 40000).await,
+        "incidents-export" => {
+            let default = ctx.documents_dir().join(format!("rog-monitor-incident-{}.zip", stamp_date()));
+            let Some(path) = app::save_dialog(&app, "ROG Monitor", default, ("Zip", &["zip"])).await else {
+                return json!({"ok": false, "code": "cancelled"});
+            };
+            let out = path.to_string_lossy().into_owned();
+            let res = run_json_module(ctx, "rog_monitor.incidents", &sv(&["export", "--id", &s(&a0), "--out", &out]), 40000).await;
+            // A run that failed carries its command line in the error: no folder goes back to the page.
+            if res["ok"] == true {
+                json!({"ok": true, "path_name": res["path_name"]})
+            } else {
+                json!({"ok": false, "code": res["code"].as_str().unwrap_or("failed")})
+            }
+        }
         "app-info" => json!({"appVersion": ctx.version, "coreVersion": ctx.version, "repo": ctx.repo.to_string_lossy(), "shell": "tauri"}),
         // ---- autostart and maintenance ----
         "get-autostart" => match std::fs::read_to_string(ctx.autostart_desktop()) {

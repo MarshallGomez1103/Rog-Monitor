@@ -955,6 +955,24 @@ ipcMain.handle('history-export', async (_e, range) => {
   return runJsonModule('rog_monitor.history_store', ['export', '--range', r, '--out', filePath], 60000);
 });
 
+/* ---------- closes for the Events page (rog_monitor.incidents): the page only sends an id ---------- */
+const incidents = (...args) => runJsonModule('rog_monitor.incidents', args, 40000);
+ipcMain.handle('incidents-list', () => incidents('list'));
+ipcMain.handle('incidents-collect', () => incidents('collect'));
+ipcMain.handle('incidents-log', (_e, id) => incidents('log', '--id', String(id)));
+ipcMain.handle('incidents-preview', (_e, id) => incidents('preview', '--id', String(id)));
+ipcMain.handle('incidents-export', async (_e, id) => {
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    defaultPath: path.join(app.getPath('documents'),
+      `rog-monitor-incident-${new Date().toISOString().slice(0, 10)}.zip`),
+    filters: [{ name: 'Zip', extensions: ['zip'] }],
+  });
+  if (canceled || !filePath) return { ok: false, code: 'cancelled' };
+  const res = await incidents('export', '--id', String(id), '--out', filePath);
+  // A run that failed carries its command line in the error: no folder goes back to the page.
+  return res.ok ? { ok: true, path_name: res.path_name } : { ok: false, code: res.code || 'failed' };
+});
+
 /* ---------- Aura / RGB ---------- */
 
 async function auraSetupStatus() {
