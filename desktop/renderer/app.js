@@ -1264,6 +1264,7 @@ function showAuraRead(failed) {
   note.setAttribute('data-i18n', key);
   note.textContent = t(key);
   note.classList.remove('hidden');
+  setAuraStatus('');
   $('aura-apply').disabled = true;
   $('aura-music').disabled = true;
   renderAuraAccess(failed);
