@@ -300,16 +300,6 @@ PRELOAD_STUB_JS = """
       } }), 60);
       return Promise.resolve({ ok: true, id: 1, path });
     },
-    // demo replies: power pages
-    // 24 h of battery history with fixed times; only the captured Battery page gets it
-    historyQuery: () => {
-      if (!window.location.search.includes('page=bat')) return Promise.resolve({ ok: false });
-      const t = Array.from({ length: 288 }, (_, i) => 1760000000 + i * 300);
-      const wave = (base, amp) => t.map((_, i) =>
-        Math.round((base + amp * Math.sin(i / 11) + (amp / 2) * Math.sin(i / 3)) * 10) / 10);
-      return Promise.resolve({
-        ok: true, bucket_s: 300, t, battery: { pct: wave(78, 1.2), watts: wave(11, 2.4) } });
-    },
     // demo replies: dialogs
     getSettings: () => Promise.resolve({
       ok: true, ui_prefs_migrated: true, notifications: true, close_action: 'quit',
@@ -377,8 +367,11 @@ PRELOAD_STUB_JS = """
         stats[metric] = { min: Math.min(...values), avg: sum / values.length,
           max: Math.max(...values) };
       });
+      // 24 h with fixed times
+      const t = Array.from({ length: 96 }, (_, i) => 1760000000 + i * 900);
+      const battery = { pct: wave(76, 1.2, 9), watts: wave(8, 2.4, 9) };
       return Promise.resolve({ ok: true, bucket_s: 900, rows: 1440, enabled: true,
-        retention_days: 30, series, stats });
+        retention_days: 30, t, series, stats, battery });
     },
     setOverlay: () => Promise.resolve({ ok: true }),
     zoom: noop,
