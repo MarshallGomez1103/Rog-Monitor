@@ -1,1 +1,148 @@
 /* Events page */
+
+#page-ev #events-block {
+  flex: none;
+}
+
+#page-ev .evp-stale {
+  margin: 0;
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#page-ev .evp-stale:empty {
+  display: none;
+}
+
+/* ---------- filters ---------- */
+
+#page-ev #event-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+
+#page-ev .evp-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#page-ev .evp-label {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+#page-ev .v25-segs {
+  flex-wrap: wrap;
+}
+
+/* nothing to filter before there are events */
+#page-ev #events-block:has(.evp-state) #event-filter-bar {
+  display: none;
+}
+
+/* ---------- list (the older sheets style #events, hence the id in every rule) ---------- */
+
+#page-ev #events {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  list-style: none;
+  font-size: 13px;
+}
+
+#page-ev #events li {
+  display: grid;
+  grid-template-columns: 62px 96px minmax(0, 1fr) 92px;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+#page-ev #events li:hover {
+  background: var(--hov);
+}
+
+#page-ev #events li:last-child {
+  border-bottom: 0;
+}
+
+#page-ev #events li time {
+  margin: 0;
+  color: var(--dim);
+  font-family: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+#page-ev .evp-sev {
+  color: var(--dim);
+}
+
+#page-ev .evp-warn .evp-sev {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+#page-ev .evp-crit .evp-sev {
+  color: var(--bad);
+  font-weight: 800;
+}
+
+#page-ev .evp-msg {
+  overflow-wrap: anywhere;
+}
+
+#page-ev .evp-src {
+  color: var(--dim);
+  text-align: right;
+}
+
+/* one line of text instead of events: loading, none yet, nothing matches */
+#page-ev #events li.evp-state,
+#page-ev #events li.evp-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  text-align: center;
+  cursor: default;
+}
+
+#page-ev .evp-state strong {
+  color: var(--fg);
+  font-size: 15px;
+}
+
+#page-ev #events-more {
+  align-self: flex-start;
+  margin: 0;
+}
+
+#page-ev .evp-retry {
+  align-self: center;
+}
+
+#page-ev #events-help {
+  margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
