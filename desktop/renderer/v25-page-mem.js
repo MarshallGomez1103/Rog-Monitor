@@ -427,9 +427,17 @@
       if (refs['spec-hw_reserved']) refs['spec-hw_reserved'].textContent = isNum(sp.hwReservedMb) ? `${group3(sp.hwReservedMb)} MiB` : noData;
       if (refs['spec-shared']) refs['spec-shared'].textContent = fmtMemSize(sp.sharedGb) || noData;
       if (refs['spec-boot_hours']) {
-        refs['spec-boot_hours'].textContent = isNum(sp.bootHours)
+        // one line: the hours show, the source stays in the text behind the (i) tooltip
+        const [hours, source] = (isNum(sp.bootHours)
           ? tr(translateFn, 'mem.boot_hours_val', { h: group3(sp.bootHours) }, doc)
-          : noData;
+          : noData).split(' · ');
+        refs['spec-boot_hours'].textContent = hours;
+        if (source) {
+          const hidden = doc.createElement('span');
+          hidden.hidden = true;
+          hidden.textContent = ` · ${source}`;
+          refs['spec-boot_hours'].appendChild(hidden);
+        }
       }
       if (refs['spec-spd_date']) refs['spec-spd_date'].textContent = sp.spdDate || noData;
     }

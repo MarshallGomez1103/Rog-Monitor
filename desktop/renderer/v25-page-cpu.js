@@ -30,6 +30,18 @@
     'cpu.core_label': { en: 'C{n}', es: 'C{n}' },
     'cpu.core_p': { en: 'P', es: 'P' },
     'cpu.core_e': { en: 'E', es: 'E' },
+    'cpu.temp_package_hint': {
+      en: 'Throttling sensor', es: 'Sensor de frenado térmico', fr: 'Capteur de bridage', it: 'Sensore del throttling',
+      pt: 'Sensor de redução', zh: '降频传感器', ja: '制限の基準', ko: '스로틀링 센서',
+    },
+    'cpu.temp_max_hint': {
+      en: 'Hottest core now', es: 'Núcleo más caliente', fr: 'Cœur le plus chaud', it: 'Core più caldo',
+      pt: 'Núcleo mais quente', zh: '最热核心', ja: '最も熱いコア', ko: '가장 뜨거운 코어',
+    },
+    'cpu.temp_avg_hint': {
+      en: 'Average of cores', es: 'Media de los núcleos', fr: 'Moyenne des cœurs', it: 'Media dei core',
+      pt: 'Média dos núcleos', zh: '核心平均值', ja: 'コアの平均', ko: '코어 평균',
+    },
     'cpu.temp_card_title': { en: 'Temperatures', es: 'Temperaturas' },
     'cpu.temp_package': { en: 'Package', es: 'Paquete' },
     'cpu.temp_package_desc': { en: 'The sensor the CPU uses to throttle frequency.', es: 'El sensor que usa el procesador para bajar la frecuencia.' },
@@ -396,9 +408,9 @@
     }).join('');
 
     const tempCells = [
-      ['package', 'cpu.temp_package', 'cpu.temp_package_desc'],
-      ['max', 'cpu.temp_max', 'cpu.temp_max_desc'],
-      ['avg', 'cpu.temp_avg', 'cpu.temp_avg_desc'],
+      ['package', 'cpu.temp_package', 'cpu.temp_package_hint'],
+      ['max', 'cpu.temp_max', 'cpu.temp_max_hint'],
+      ['avg', 'cpu.temp_avg', 'cpu.temp_avg_hint'],
     ].map(([id, lblKey, descKey]) => (
       '<div class="v25-temp-cell">'
       + `<span class="v25-lb" data-v25-cpu-lbl="${lblKey}">${esc(tr(tFn, lblKey, null, doc))}</span>`
@@ -654,9 +666,17 @@
           : noData;
       }
       if (refs['spec-boot_hours']) {
-        refs['spec-boot_hours'].textContent = isNum(sp.bootHours)
+        // one line: the hours show, the source stays in the text behind the (i) tooltip
+        const [hours, source] = (isNum(sp.bootHours)
           ? tr(translateFn, 'cpu.boot_hours_val', { h: group3(sp.bootHours) }, doc)
-          : noData;
+          : noData).split(' · ');
+        refs['spec-boot_hours'].textContent = hours;
+        if (source) {
+          const hidden = doc.createElement('span');
+          hidden.hidden = true;
+          hidden.textContent = ` · ${source}`;
+          refs['spec-boot_hours'].appendChild(hidden);
+        }
       }
     }
 

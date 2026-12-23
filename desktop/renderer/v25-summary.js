@@ -1060,7 +1060,10 @@
       if (refs['cpu-power']) refs['cpu-power'].textContent = fmtFixed(model.cpu.power, 1, ' W', noData);
       if (refs['cpu-clock']) refs['cpu-clock'].textContent = fmtFixed(model.cpu.clockGhz, 2, ' GHz', noData);
 
-      if (refs['gpu-model']) refs['gpu-model'].textContent = model.gpu.name || noData;
+      if (refs['gpu-model']) {
+        refs['gpu-model'].textContent = (model.gpu.name || noData).replace(/ Laptop GPU$/, '');
+        refs['gpu-model'].title = model.gpu.name || '';
+      }
       if (refs['gpu-temp']) refs['gpu-temp'].textContent = isNum(model.gpu.temp) ? String(Math.round(model.gpu.temp)) : noData;
       if (refs['gpu-unit']) refs['gpu-unit'].textContent = isNum(model.gpu.temp) ? '°C' : '';
       if (refs['gpu-hotspot']) {

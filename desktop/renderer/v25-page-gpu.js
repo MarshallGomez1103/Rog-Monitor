@@ -434,7 +434,8 @@
 
   function renderPageSkeleton(idx, tFn, doc, shellApi) {
     const statCells = STAT_KEYS.map(([id, key]) => (
-      '<div class="v25-stat-cell">'
+      // the temperature carries the hotspot too, so it takes the whole row
+      `<div class="v25-stat-cell"${id === 'temp' ? ' style="grid-column: 1 / -1"' : ''}>`
       + `<span class="v25-lb" data-v25-gpu-lbl="${key}" data-v25-gpu="lbl-${id}">${esc(tr(tFn, key, null, doc))}</span>`
       + `<span class="v25-stat-val" data-v25-gpu="stat-${id}">—</span>`
       + '</div>'
@@ -658,9 +659,17 @@
       }
 
       if (refs['spec-boot_hours']) {
-        refs['spec-boot_hours'].textContent = isNum(sp.bootHours)
+        // one line: the hours show, the source stays in the text behind the (i) tooltip
+        const [hours, source] = (isNum(sp.bootHours)
           ? tr(translateFn, 'gpu.boot_hours_val', { h: group3(sp.bootHours) }, doc)
-          : noData;
+          : noData).split(' · ');
+        refs['spec-boot_hours'].textContent = hours;
+        if (source) {
+          const hidden = doc.createElement('span');
+          hidden.hidden = true;
+          hidden.textContent = ` · ${source}`;
+          refs['spec-boot_hours'].appendChild(hidden);
+        }
       }
       if (refs['spec-gpu_hours']) {
         if (isNum(sp.gpuHours)) {
