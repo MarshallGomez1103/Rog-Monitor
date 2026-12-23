@@ -5,7 +5,8 @@
 // The smallest interface these tests rely on:
 //  - The page is #page-bench of the shell. What is on it has no .modal or role="dialog" around it.
 //  - The controls keep their ids: #bench-warmup, #bench-reps, #bench-status, #bench-output,
-//    #bench-export, #bench-history. For the actions that exist twice today, either id may survive,
+//    #bench-export, #bench-history. #bench-warmup and #bench-reps stay form fields read through
+//    .value. For the actions that exist twice today, either id may survive,
 //    but only one of each is visible: #bench-cpu / #bench-run-cpu-quick, #bench-gpu /
 //    #bench-run-gpu-quick, #bench-clear-all-btn / #bench-clear-all-modal-btn.
 //  - "Visible" means no hidden attribute, .hidden class or inline display:none on the element or
@@ -437,6 +438,10 @@ async function bootApp({ history, replies = {} } = {}) {
     console: { ...console, error() {}, warn() {}, log() {} },
   });
   const advance = installClock(win);
+  win.HTMLElement = doc.constructor;
+  win.Element = doc.constructor;
+  win.Node = doc.constructor;
+  doc.defaultView = win;
 
   env.load(...SCRIPTS);
   doc.readyState = 'complete';
@@ -546,7 +551,8 @@ test('the test controls and the history are on the page, not in a dialog', async
 
 test('there is one button for each action', async () => {
   const app = await bootApp({ history: [record('cpu', 'a'), record('gpu', 'b')] });
-  const names = app.buttons(app.page()).map((b) => app.textOf(b).trim());
+  // a history entry may itself be a button that names its kind
+  const names = app.buttons(app.page()).filter((b) => !b.closest('#bench-history')).map((b) => app.textOf(b).trim());
   assert.equal(names.filter((n) => /\bCPU\b/.test(n)).length, 1, `one CPU test button in: ${names.join(' | ')}`);
   assert.equal(names.filter((n) => /\bGPU\b/.test(n)).length, 1, `one GPU test button in: ${names.join(' | ')}`);
   assert.ok(names.filter((n) => /export/i.test(n)).length <= 1, 'at most one export button');
@@ -565,7 +571,7 @@ test('before a test the user reads: charger, 45 s, hot and loud; Cancel runs not
     const read = `${app.text()} ${app.question()}`;
     assert.match(read, /plug|charger|mains|power adapter/i, `${kind}: connect the charger`);
     assert.match(read, /45\s*(s\b|sec)/i, `${kind}: how long it takes`);
-    assert.match(read, /\bhot\b|\bheat|temperature|warm/i, `${kind}: it gets hot`);
+    assert.match(read, /\bhot\b|\bheat|temperature/i, `${kind}: it gets hot`);
     assert.match(read, /loud|noisy|noise/i, `${kind}: it gets loud`);
     assert.equal(app.made(`${kind}Benchmark`).length, 0, 'nothing runs before the answer');
     await app.answer(false);
