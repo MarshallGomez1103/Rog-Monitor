@@ -225,3 +225,6 @@
 #power-modal #power-title-row h3 { margin: 0; }
 #roadmap-modal .modal-card { max-height: calc(100vh - 48px); }
 #roadmap-modal .modal-card > .modal-close { margin-top: 12px; }
+
+/* Older dialogs that came along: table heads and kickers at 12px, no capitals. */
+.modal th, .modal .fan-cap-kicker { font-size: 12px; text-transform: none; letter-spacing: normal; }
