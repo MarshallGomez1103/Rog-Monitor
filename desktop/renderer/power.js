@@ -810,7 +810,7 @@
     window.i18n.register({
       'power.confirm.continueBtn': { es: 'Continuar y aplicar', en: 'Continue and apply', fr: 'Continuer et appliquer', it: 'Continua e applica', pt: 'Continuar e aplicar', zh: '继续并应用', ja: '続行して適用', ko: '계속하여 적용' },
       'power.confirm.pkexec': { es: 'Se pedirá tu contraseña de administrador para cambiar los límites. La app no la guarda.', en: 'Your administrator password will be asked to change the limits. The app does not store it.', fr: 'Votre mot de passe administrateur sera demandé pour modifier les limites. L’application ne le conserve pas.', it: 'Verrà chiesta la password di amministratore per cambiare i limiti. L’app non la memorizza.', pt: 'Será pedida a sua senha de administrador para alterar os limites. O app não a guarda.', zh: '更改限制时需要管理员密码。应用不会保存密码。', ja: '制限を変更するには管理者パスワードが必要です。アプリは保存しません。', ko: '한도를 변경하려면 관리자 비밀번호가 필요합니다. 앱은 저장하지 않습니다.' },
-      'power.apply_failed': { es: 'Los límites no se aplicaron y siguen como estaban. Vuelve a intentarlo.', en: 'The limits were not applied and stay as they were. Try again.', fr: 'Les limites n’ont pas été appliquées et restent inchangées. Réessayez.', it: 'I limiti non sono stati applicati e restano come prima. Riprova.', pt: 'Os limites não foram aplicados e continuam como estavam. Tente novamente.', zh: '限制未应用，保持原样。请重试。', ja: '制限は適用されず、元のままです。もう一度お試しください。', ko: '한도가 적용되지 않았고 이전 그대로입니다. 다시 시도하세요.' },
+      'power.apply_failed': { es: 'No se aplicaron todos los cambios. Revisa los valores actuales y vuelve a intentarlo.', en: 'Not every change was applied. Check the current values and try again.', fr: 'Toutes les modifications n’ont pas été appliquées. Vérifiez les valeurs actuelles et réessayez.', it: 'Non tutte le modifiche sono state applicate. Controlla i valori attuali e riprova.', pt: 'Nem todas as alterações foram aplicadas. Verifique os valores atuais e tente novamente.', zh: '有更改未能应用。请检查当前值后重试。', ja: '適用されなかった変更があります。現在の値を確認して、もう一度お試しください。', ko: '적용되지 않은 변경 사항이 있습니다. 현재 값을 확인한 후 다시 시도하세요.' },
       'power.reset_failed': { es: 'No se restauraron los valores de fábrica. Vuelve a intentarlo.', en: 'The factory values were not restored. Try again.', fr: 'Les valeurs d’usine n’ont pas été rétablies. Réessayez.', it: 'I valori di fabbrica non sono stati ripristinati. Riprova.', pt: 'Os valores de fábrica não foram restaurados. Tente novamente.', zh: '未恢复出厂值。请重试。', ja: '出荷時の値に戻せませんでした。もう一度お試しください。', ko: '출고 값을 복원하지 못했습니다. 다시 시도하세요.' },
       'power.guardian.failed': { es: 'El guardián no cambió. Vuelve a intentarlo.', en: 'The guardian was not changed. Try again.', fr: 'Le gardien n’a pas été modifié. Réessayez.', it: 'Il guardiano non è cambiato. Riprova.', pt: 'O guardião não foi alterado. Tente novamente.', zh: '守护状态未改变。请重试。', ja: 'ガーディアンは変更されていません。もう一度お試しください。', ko: '가디언이 변경되지 않았습니다. 다시 시도하세요.' },
       'power.unread_limits': { es: 'No se pudieron leer los límites de potencia.', en: 'The power limits could not be read.', fr: 'Impossible de lire les limites de puissance.', it: 'Impossibile leggere i limiti di potenza.', pt: 'Não foi possível ler os limites de potência.', zh: '无法读取功耗限制。', ja: '電力制限を読み込めませんでした。', ko: '전력 제한을 읽을 수 없습니다.' },
@@ -1779,31 +1779,19 @@
     try {
       result = await window.rog.setPowerControl(pendingChanges);
     } catch (err) {
-      console.warn('[power] apply:', err);
-      powerToast(t('power.apply_failed'), 'err');
-      if (applyBtn) { applyBtn.disabled = false; applyBtn.textContent = tf('power.apply', 'APLICAR'); }
-      return;
+      result = { ok: false, err };
     }
 
     if (applyBtn) applyBtn.textContent = tf('power.apply', 'APLICAR');
 
+    // Even a failure may have changed part of the hardware: read it again, unless the dialog was closed meanwhile.
+    if (!$('power-modal').classList.contains('hidden')) await openPowerModal();
+
     if (!result || result.ok === false) {
       console.warn('[power] apply:', result && result.err);
       powerToast(t('power.apply_failed'), 'err');
-      if (applyBtn) applyBtn.disabled = false;
       return;
     }
-
-    // actualizar estado local con los valores frescos del hardware
-    if (result.controls) {
-      powerState.controls = result.controls;
-    }
-
-    pendingChanges = {};
-    if (applyBtn) applyBtn.disabled = true;
-
-    // refrescar los paneles con los nuevos valores del hardware
-    await openPowerModal();
     powerToast(t('power.applied_ok'), 'ok');
   }
 

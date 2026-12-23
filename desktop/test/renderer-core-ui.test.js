@@ -613,6 +613,74 @@ test('power.js opens modal, edits sliders/offsets, toggles advanced docs, guardi
   assert.equal(env.el('power-modal').classList.contains('hidden'), true);
 });
 
+test('power.js reads the limits again after an apply, and a late answer neither breaks nor reopens the dialog', async () => {
+  const held = [];
+  const hold = () => new Promise((resolve) => { held.push(resolve); });
+  let reads = 0;
+  let pl1 = 80;
+  let onRead = null;
+  const state = () => { const s = makePowerState(); s.controls.pl1.value = pl1; return s; };
+  const env = makeRichEnv({
+    rogDefault: { ok: true },
+    rog: {
+      getPowerControl: () => { reads += 1; return onRead ? onRead() : Promise.resolve(state()); },
+      setPowerControl: hold,
+    },
+  });
+  env.window.t = (k) => k;
+  env.window.rogConfirm = async () => true;
+  const toasts = [];
+  env.window.toast = (m, k) => toasts.push([m, k]);
+  env.load('ui-utils.js', 'capability-reasons.js', 'power.js');
+  env.document.dispatchEvent({ type: 'DOMContentLoaded' });
+  const modal = env.el('power-modal');
+  const cpu = () => env.el('power-cpu-panel').children[0].children.find((c) => c.dataset?.key === 'pl1');
+  async function openAndApply() {
+    env.el('power-btn').click();
+    await flush(12);
+    const slider = cpu().children[3].children[0].children[0];
+    slider.value = '70';
+    slider.dispatchEvent({ type: 'input' });
+    env.el('power-apply').click();
+    await flush(8);
+    assert.equal(held.length, 1);
+    return held.pop();
+  }
+
+  // Part of the changes reached the hardware: the dialog shows what is there now
+  let answer = await openAndApply();
+  pl1 = 75;
+  answer({ ok: false, err: 'GPU clocks: dismissed' });
+  await flush(12);
+  assert.equal(Number(cpu().children[3].children[0].children[0].value), 75);
+  assert.equal(env.el('power-apply').textContent, 'APLICAR');
+  assert.deepEqual(toasts.pop(), ['power.apply_failed', 'err']);
+
+  // Closed while the password was asked for: it stays closed
+  pl1 = 80;
+  answer = await openAndApply();
+  env.el('power-cancel').click();
+  const before = reads;
+  answer({ ok: false, err: 'dismissed' });
+  await flush(12);
+  assert.equal(modal.classList.contains('hidden'), true);
+  assert.equal(reads, before);
+  assert.deepEqual(toasts.pop(), ['power.apply_failed', 'err']);
+
+  // Closed and opened again: the answer arrives while the limits are still being read
+  answer = await openAndApply();
+  env.el('power-cancel').click();
+  const reading = [];
+  onRead = () => new Promise((resolve) => { reading.push(resolve); });
+  env.el('power-btn').click();
+  answer({ ...state(), ok: true });
+  await flush(8);
+  reading.forEach((resolve) => resolve(state()));
+  await flush(12);
+  assert.deepEqual(toasts.pop(), ['power.applied_ok', 'ok']);
+  assert.equal(modal.classList.contains('hidden'), false);
+});
+
 /* ==================== app.js ==================== */
 test('app.js loads cleanly, handles stats stream, stale tick, dialogs, backend down and events', async () => {
   const env = makeRichEnv({
