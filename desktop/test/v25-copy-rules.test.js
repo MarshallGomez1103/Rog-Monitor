@@ -302,12 +302,12 @@ test('renderCreditsHtml() renders all 4 cards with safe external links and escap
     assert.ok(htmlEn.includes(`href="${ref.url}"`), `missing link ${ref.url}`);
     assert.ok(htmlEn.includes(ref.name), `missing credit name ${ref.name}`);
   }
-  assert.ok(htmlEn.includes('the code is ours'));
+  assert.ok(htmlEn.includes('only a visual inspiration'));
 
   i18n.set('es');
   const htmlEs = Credits.renderCreditsHtml(t);
   assert.ok(htmlEs.includes('Créditos'));
-  assert.ok(htmlEs.includes('el código es nuestro'));
+  assert.ok(htmlEs.includes('solo una inspiración visual'));
 
   const maliciousT = (key) => (
     key === 'credits.title'
@@ -350,12 +350,12 @@ test('mountCredits() renders into container and refresh() updates text on langua
   assert.ok(handle && typeof handle.refresh === 'function');
   assert.equal(pageCred.querySelector('h1').textContent, 'Credits');
   assert.equal(pageCred.querySelectorAll('article.v25-card').length, 4);
-  assert.ok(pageCred.textContent.includes('the code is ours'));
+  assert.ok(pageCred.textContent.includes('only a visual inspiration'));
 
   i18n.set('es');
   handle.refresh();
   assert.equal(pageCred.querySelector('h1').textContent, 'Créditos');
-  assert.ok(pageCred.textContent.includes('el código es nuestro'));
+  assert.ok(pageCred.textContent.includes('solo una inspiración visual'));
   const links = pageCred.querySelectorAll('a');
   assert.equal(links.length, 4);
   for (const link of links) {
