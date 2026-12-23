@@ -483,12 +483,14 @@
         els.dot.style.top = round1((1 - Math.max(0, Math.min(1, (samples[i] - min) / (max - min)))) * 100) + '%';
       }
       const text = (v) => (format ? format(v) : v.toFixed(Math.abs(v) >= 1000 ? 0 : 1));
-      const values = [samples[i], second ? second[i] : undefined].filter(ok).map(text).join(' / ');
+      const pair = second ? [samples[i], second[i]] : [samples[i]];
+      // the place says which series it is, so a missing one keeps its place
+      const values = pair.some(ok) ? pair.map((v) => (ok(v) ? text(v) : '—')).join(' / ') : '';
       const noData = root && typeof root.t === 'function' ? root.t('chart.no_sample') : 'no data';
       // one sample per second, so the distance to the end is the age
       els.tip.textContent = (values ? values + (unit && !format ? ' ' + unit : '') : noData) + ' · ' + agoText(n - 1 - i);
       const width = box.getBoundingClientRect().width;
-      els.tip.style.left = Math.max(0, Math.min(width - els.tip.offsetWidth, at * width - els.tip.offsetWidth / 2)) + 'px';
+      els.tip.style.left = Math.min(width - els.tip.offsetWidth, Math.max(0, at * width - els.tip.offsetWidth / 2)) + 'px';
     }
 
     if (typeof box.addEventListener === 'function') {

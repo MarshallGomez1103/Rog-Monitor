@@ -116,3 +116,12 @@ test('zoomRange steps by 5, keeps at least 10 units and never invents a range', 
   assert.deepEqual(G.zoomRange([12.8, 3], 0), { min: 0, max: 15 });
   assert.equal(G.zoomRange([NaN, null]), null);
 });
+
+test('with two lines, a missing one keeps its place', () => {
+  const c = chart({ unit: 'W', secondaryResource: 'gpu' });
+  c.ctrl.update([NaN, NaN, 8], [1, 28, NaN]);
+  c.at(100);
+  assert.equal(textOf(all(c.root, 'v25-graph-tip')[0]), '— / 28.0 W · 1 s ago');
+  c.at(200);
+  assert.equal(textOf(all(c.root, 'v25-graph-tip')[0]), '8.0 / — W · now');
+});

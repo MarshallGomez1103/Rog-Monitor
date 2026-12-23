@@ -13,8 +13,8 @@
       displayUrl: 'missioncenter.io',
       descKey: 'credits.mission_desc',
       fallbackDesc: {
-        en: 'Per-component pages, flat-fill graphs, and the thumbnail sidebar list.',
-        es: 'La página por componente, las gráficas de color plano y la lista lateral con miniaturas.',
+        en: 'Per-component pages, filled graphs, and the thumbnail sidebar list.',
+        es: 'La página por componente, las gráficas con relleno y la lista lateral con miniaturas.',
       },
     }),
     Object.freeze({
