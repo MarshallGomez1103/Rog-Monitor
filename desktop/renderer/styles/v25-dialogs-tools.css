@@ -90,7 +90,8 @@
 #power-modal .power-control.power-offset { border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
 #power-modal .power-thermal-status { padding: 0; border: 0; background: transparent; font-size: 12px; letter-spacing: normal; text-transform: none; color: var(--dim); }
 #power-modal .power-guardian-note, #power-modal .power-guardian-cost { font-size: 12px; border: 0; border-radius: 8px; background: var(--btn); }
-#power-modal .power-danger-head { font-size: 13px; letter-spacing: normal; text-transform: none; }
+#power-modal .power-danger-head { font-size: 13px; letter-spacing: normal; text-transform: none; color: color-mix(in srgb, var(--danger) 75%, var(--fg)); }
+#power-modal .power-guardian-gamingcap .power-numbox { width: 80px; }
 #power-modal .power-danger-move { font-size: 13px; }
 #power-modal .power-thermal-toggle { display: flex; width: 100%; }
 #power-modal #power-advanced-btn { font-size: 13px; letter-spacing: normal; text-transform: none; }
