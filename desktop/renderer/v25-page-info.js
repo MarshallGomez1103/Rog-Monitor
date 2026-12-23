@@ -233,7 +233,7 @@
       + (source ? `<div hidden><button type="button" class="v25-btn" data-v25-info-retry="${source}">${t('info.retry')}</button></div>` : '')
       + `<dl class="v25-kv-list" data-v25-info="list-${name}"></dl>`
       + extra
-      + (name in GROUP_NEVER ? `<div class="v25-lb" data-v25-info="missing-${name}"></div>` : '')
+      + (name in GROUP_NEVER ? `<div class="v25-lb v25-kv-gone" data-v25-info="missing-${name}"></div>` : '')
       + '</section>';
     const column = (cards) => `<div class="v25-split-main" style="flex-basis:340px">${cards}</div>`;
 
@@ -371,6 +371,8 @@
         }
         write(refs[`head-${group}`], t(`prov.group.${group}`));
         refs[`card-${group}`].hidden = !items.length;
+        // a long value is cut to keep one line; with the sources on it can be read whole
+        refs[`list-${group}`].className = showSources ? 'v25-kv-list v25-kv-full' : 'v25-kv-list';
         syncRows(group, items);
 
         // one closing line names what has no value; with the sources on, each has its row
@@ -379,6 +381,7 @@
         let line = gone.length ? t('info.not_available', { list: gone.join(t('info.sep')) }) : '';
         if (!lastSnapshot) line = DASH;
         write(closing, line);
+        closing.title = line;
         closing.hidden = !line;
       }
 

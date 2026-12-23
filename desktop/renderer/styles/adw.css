@@ -1119,6 +1119,14 @@ html[data-theme="neon"] .v25-credits-page h1 {
   text-overflow: ellipsis;
 }
 
+/* one line too: "Show sources" gives every missing fact its own row */
+.v25-kv-gone {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .v25-kv-more {
   grid-column: 1 / -1;
   margin: 0;
@@ -1127,6 +1135,7 @@ html[data-theme="neon"] .v25-credits-page h1 {
 
 .v25-kv-full .v25-kv-line .v25-kv-key,
 .v25-kv-full .v25-kv-line .v25-kv-val {
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 
