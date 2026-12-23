@@ -39,12 +39,15 @@
 #overlay-modal .ov-unread { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: var(--btn); font-size: 14px; }
 #overlay-modal .check-row { font-size: 14px; color: var(--fg); }
 #overlay-modal .check-row input[type="checkbox"] { width: 16px; min-height: 16px; height: 16px; flex: none; }
-/* The monitor names are long: its column is the wider one. Short labels stay on one line. */
-#overlay-modal .ov-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+/* The monitor names are long, so each list has its own row. Short labels stay on one line. */
+#overlay-modal .ov-grid label:has(select) { grid-column: 1 / -1; }
 #overlay-modal .ov-grid label { font-size: 13px; }
 #overlay-modal #overlay-offset-reset { flex: none; white-space: nowrap; }
-#overlay-modal .ov-mchecks { gap: 4px 12px; }
-#overlay-modal .ov-mrow .check-row { font-size: 13px; white-space: nowrap; }
+/* The four processor readings fit on one line: narrower gaps. */
+#overlay-modal .ov-mrow { column-gap: 8px; }
+#overlay-modal .ov-mchecks { gap: 4px 10px; }
+#overlay-modal .ov-mrow .check-row { gap: 5px; font-size: 13px; white-space: nowrap; }
+#overlay-modal .ov-mrow .ov-moves .ov-move { width: 30px; }
 #overlay-modal .ov-grid select, #overlay-modal .ov-grid input { min-height: 34px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); color: var(--fg); font: inherit; }
 #overlay-modal .ov-grid select option { background: var(--card); color: var(--fg); }
 #overlay-modal .ov-place-title { font-size: 13px; }

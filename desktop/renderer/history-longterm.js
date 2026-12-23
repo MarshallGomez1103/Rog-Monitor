@@ -294,7 +294,9 @@
 
   function open(trigger) {
     build();
-    if (modal.classList.contains('hidden')) returnFocus = trigger || document.activeElement;
+    // From the menu the trigger is a button nobody can see: the focus goes back to where it was.
+    const usable = trigger && (!trigger.getClientRects || trigger.getClientRects().length > 0);
+    if (modal.classList.contains('hidden')) returnFocus = usable ? trigger : document.activeElement;
     modal.classList.remove('hidden');
     texts();
     $m('#lt-close').focus({ preventScroll: true }); // the dialog opens at its top
