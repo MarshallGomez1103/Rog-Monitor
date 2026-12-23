@@ -263,11 +263,15 @@ class LastShutdown:
             state = _dict(state)
             sysd, battery = _dict(state.get("sys")), _dict(state.get("battery"))
             on_ac = battery.get("on_ac")
+            gpu = _dict(_dict(state.get("gpu")).get("active"))  # empty while the card sleeps: never woken
+            ram_gib, vram = _num(sysd.get("ram_used_gb")), _num(gpu.get("vram_used"))
             line = {
                 "ts": round(now, 3), "boot": self._boot,
                 "ram": _num(sysd.get("ram_percent")), "swap": _num(sysd.get("swap_percent")),
                 "cpu_temp": _num(_dict(state.get("cpu")).get("package")),
-                "gpu_temp": _num(_dict(_dict(state.get("gpu")).get("active")).get("temp")),
+                "gpu_temp": _num(gpu.get("temp")), "gpu_power": _num(gpu.get("power")),
+                "ram_gib": None if ram_gib is None else round(ram_gib, 2),
+                "vram_gib": None if vram is None else round(vram / 1024, 2),
                 "battery": _num(battery.get("capacity")),
                 "on_ac": on_ac if isinstance(on_ac, bool) else None,
                 "top": _names(state.get("procs_mem")),
