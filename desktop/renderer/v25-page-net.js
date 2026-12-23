@@ -310,13 +310,7 @@
     };
   }
 
-  function fmtRate(mbps, noData) {
-    if (!isNum(mbps) || mbps < 0) return noData;
-    if (mbps === 0) return '0 kb/s';
-    if (mbps < 1) return `${Math.round(mbps * 1000)} kb/s`;
-    if (mbps >= 1000) return `${(mbps / 1000).toFixed(2)} Gb/s`;
-    return `${mbps.toFixed(1)} Mb/s`;
-  }
+  const fmtRate = ((root && root.RogUiUtils) || require('./ui-utils.js')).fmtRate;
 
   function fmtScaleMax(mbps) {
     if (mbps < 1) return `${Math.round(mbps * 1000)} kb/s`;
