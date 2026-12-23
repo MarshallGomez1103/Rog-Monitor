@@ -237,7 +237,7 @@ class IntelIgpuReader:
                 node = next(n for n in os.listdir(self._dev / "drm") if n.startswith("renderD"))
             except (OSError, StopIteration):
                 return None
-            self._eu = gpu_apis.eu_total(self._root / "dev/dri" / node)
+            self._eu = gpu_apis.eu_total(self._root / "dev/dri" / node) or 0  # asked once
         return self._eu
 
     def _facts(self) -> dict:
