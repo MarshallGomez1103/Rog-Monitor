@@ -25,13 +25,13 @@
     'event.filter.src.power':  { es: 'Potencia',     en: 'Power',    fr: 'Puissance',    it: 'Potenza',   pt: 'Potência',     zh: '功耗', ja: '電力',     ko: '전력' },
     'event.filter.src.system': { es: 'Sistema',      en: 'System',   fr: 'Système',      it: 'Sistema',   pt: 'Sistema',      zh: '系统', ja: 'システム', ko: '시스템' },
     'event.filter.sev.info':   { es: 'Info',         en: 'Info',     fr: 'Info',         it: 'Info',      pt: 'Info',         zh: '信息', ja: '情報',     ko: '정보' },
-    'event.filter.sev.warn':   { es: 'Aviso',        en: 'Warn',     fr: 'Alerte',       it: 'Avviso',    pt: 'Aviso',        zh: '警告', ja: '警告',     ko: '경고' },
+    'event.filter.sev.warn':   { es: 'Aviso',        en: 'Warning',  fr: 'Alerte',       it: 'Avviso',    pt: 'Aviso',        zh: '警告', ja: '警告',     ko: '경고' },
     'event.filter.sev.crit':   { es: 'Crítico',      en: 'Critical', fr: 'Critique',     it: 'Critico',   pt: 'Crítico',      zh: '严重', ja: '重大',     ko: '치명' },
 
     /* ---- modal explain titles ---- */
     'event.explain.thermal.title':  {
       es: 'Temperatura crítica de CPU/GPU',
-      en: 'Critical CPU/GPU Temperature',
+      en: 'Critical CPU/GPU temperature',
       fr: 'Température critique CPU/GPU',
       it: 'Temperatura critica CPU/GPU',
       pt: 'Temperatura crítica CPU/GPU',
@@ -40,8 +40,8 @@
       ko: 'CPU/GPU 과열 경고',
     },
     'event.explain.throttle.title': {
-      es: 'Thermal Throttling',
-      en: 'Thermal Throttling',
+      es: 'Thermal throttling',
+      en: 'Thermal throttling',
       fr: 'Throttling thermique',
       it: 'Throttling termico',
       pt: 'Throttling térmico',
@@ -51,7 +51,7 @@
     },
     'event.explain.power.title': {
       es: 'Consumo de CPU elevado',
-      en: 'High CPU Power Draw',
+      en: 'High CPU power draw',
       fr: 'Consommation CPU élevée',
       it: 'Consumo CPU elevato',
       pt: 'Consumo de CPU elevado',
@@ -61,7 +61,7 @@
     },
     'event.explain.fan.title': {
       es: 'Ventilador detenido bajo carga',
-      en: 'Fan Stopped Under Load',
+      en: 'Fan stopped under load',
       fr: 'Ventilateur arrêté sous charge',
       it: 'Ventola ferma sotto carico',
       pt: 'Ventoinha parada sob carga',
@@ -71,7 +71,7 @@
     },
     'event.explain.battery.title': {
       es: 'Estado de batería',
-      en: 'Battery Status',
+      en: 'Battery status',
       fr: 'État de la batterie',
       it: 'Stato della batteria',
       pt: 'Estado da bateria',
@@ -81,7 +81,7 @@
     },
     'event.explain.disk.title': {
       es: 'Alerta de disco',
-      en: 'Disk Alert',
+      en: 'Disk alert',
       fr: 'Alerte disque',
       it: 'Avviso disco',
       pt: 'Alerta de disco',
@@ -91,7 +91,7 @@
     },
     'event.explain.info.title': {
       es: 'Evento del sistema',
-      en: 'System Event',
+      en: 'System event',
       fr: 'Événement système',
       it: 'Evento di sistema',
       pt: 'Evento do sistema',
@@ -103,7 +103,7 @@
     /* ---- modal explain bodies ---- */
     'event.explain.thermal.body': {
       es: '<b>¿Qué es?</b> La CPU o GPU superó el umbral de temperatura configurado en Alertas.<br><br><b>¿Cómo funciona?</b> Los sensores de temperatura integrados en el chip informan la temperatura del paquete térmico cada pocos segundos. Cuando este valor supera el umbral configurado (por defecto 90 °C CPU / 85 °C GPU), ROG Monitor registra el evento y lo muestra aquí.<br><br><b>¿Qué hacer?</b> Comprueba que los ventiladores giran correctamente. Sube el tope de RPM en el panel de Ventiladores. Limpia el polvo del portátil si llevas tiempo sin hacerlo. Considera bajar el perfil de energía a Balanced.',
-      en: '<b>What is it?</b> The CPU or GPU exceeded the temperature threshold configured in Alerts.<br><br><b>How does it work?</b> Thermal sensors built into the chip report the package temperature every few seconds. When this value exceeds the configured threshold (default 90 °C CPU / 85 °C GPU), ROG Monitor logs the event and shows it here.<br><br><b>What to do?</b> Check that the fans are spinning correctly. Raise the RPM cap in the Fans panel. Clean the laptop\'s dust if it has been a while. Consider switching to the Balanced power profile.',
+      en: '<b>What is it?</b> The CPU or GPU exceeded the temperature threshold configured in Alerts.<br><br><b>How does it work?</b> Thermal sensors built into the chip report the package temperature every few seconds. When this value exceeds the configured threshold (default 90 °C CPU / 85 °C GPU), ROG Monitor logs the event and shows it here.<br><br><b>What to do?</b> Check that the fans are spinning correctly. Raise the RPM limit in the Fans panel. Clean the laptop\'s dust if it has been a while. Consider switching to the Balanced power profile.',
       fr: '<b>Qu\'est-ce que c\'est ?</b> Le CPU ou le GPU a dépassé le seuil de température configuré dans Alertes.<br><br><b>Comment ça fonctionne ?</b> Les capteurs thermiques intégrés au puce rapportent la température du package toutes les quelques secondes. Lorsque cette valeur dépasse le seuil configuré (par défaut 90 °C CPU / 85 °C GPU), ROG Monitor enregistre l\'événement et l\'affiche ici.<br><br><b>Que faire ?</b> Vérifiez que les ventilateurs tournent correctement. Augmentez la limite de tours/min dans le panneau Ventilateurs. Nettoyez la poussière si cela fait longtemps. Envisagez de passer au profil Balanced.',
       it: '<b>Cos\'è?</b> La CPU o la GPU ha superato la soglia di temperatura configurata in Avvisi.<br><br><b>Come funziona?</b> I sensori termici integrati nel chip riportano la temperatura del package ogni pochi secondi. Quando questo valore supera la soglia configurata (default 90 °C CPU / 85 °C GPU), ROG Monitor registra l\'evento e lo mostra qui.<br><br><b>Cosa fare?</b> Verifica che le ventole girino correttamente. Aumenta il limite RPM nel pannello Ventole. Pulisci la polvere dal laptop se è passato del tempo. Considera di abbassare il profilo di alimentazione a Balanced.',
       pt: '<b>O que é?</b> A CPU ou GPU ultrapassou o limiar de temperatura configurado em Alertas.<br><br><b>Como funciona?</b> Os sensores térmicos integrados no chip reportam a temperatura do pacote a cada poucos segundos. Quando este valor ultrapassa o limiar configurado (padrão 90 °C CPU / 85 °C GPU), o ROG Monitor regista o evento e mostra-o aqui.<br><br><b>O que fazer?</b> Verifica que as ventoinhas giram corretamente. Aumenta o tope de RPM no painel de Ventoinhas. Limpa o pó do portátil se já passou algum tempo. Considera mudar para o perfil Balanced.',
@@ -194,7 +194,8 @@
   const CAT_SOURCE = { thermal: 'cpu', throttle: 'cpu', fan: 'fan', power: 'power', battery: 'power', disk: 'disk' };
   /* Filtros combinables: un Set vacío = sin filtrar por ese eje */
   const _filters = { src: new Set(), sev: new Set() };
-  let _lastEvents = [];
+  const SEV_ICONS = { info: '●', warn: '▲', crit: '■' };
+  let _lastEvents = null; // nothing is drawn, and no "no events", before the first reading
   let _boundModal = null;
   let _modalReturnFocus = null;
 
@@ -241,16 +242,54 @@
       && (!_filters.sev.size || _filters.sev.has(e[1]));
   }
 
-  /* ------------------------------------------------------------------ filter chips */
+  /* ------------------------------------------------------------------ filters */
   function _syncChips() {
-    document.querySelectorAll('.event-chip[data-axis]').forEach((b) => {
-      const on = _filters[b.dataset.axis].has(b.dataset.filterKey);
-      b.classList.toggle('active', on);
+    document.querySelectorAll('#event-filter-bar .v25-seg').forEach((b) => {
+      const chosen = _filters[b.dataset.axis];
+      const on = b.dataset.filterKey === 'all' ? !chosen.size : chosen.has(b.dataset.filterKey);
+      b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    const none = !_filters.src.size && !_filters.sev.size;
-    const all = document.querySelector('.event-chip[data-filter-key="all"]');
-    if (all) { all.classList.toggle('active', none); all.setAttribute('aria-pressed', none ? 'true' : 'false'); }
+  }
+
+  function _labelled(el, key) {
+    el.dataset.i18nKey = key;
+    el.textContent = _t(key);
+    return el;
+  }
+
+  /* one segmented group per axis; its "All" clears that axis only */
+  function _buildGroup(axis, titleKey, keys) {
+    const group = document.createElement('div');
+    group.className = 'evp-group';
+    const title = _labelled(document.createElement('span'), titleKey);
+    title.id = `evp-${axis}-label`;
+    title.className = 'evp-label';
+    const segs = document.createElement('div');
+    segs.className = 'v25-segs';
+    segs.setAttribute('role', 'group');
+    segs.setAttribute('aria-labelledby', title.id);
+    ['all', ...keys].forEach((key) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'v25-seg';
+      btn.dataset.filterKey = key;
+      btn.dataset.axis = axis;
+      _labelled(btn, key === 'all' ? 'event.filter.all' : `event.filter.${axis}.${key}`);
+      btn.addEventListener('click', () => {
+        if (key === 'all') _filters[axis].clear();
+        else if (_filters[axis].has(key)) _filters[axis].delete(key);
+        else _filters[axis].add(key);
+        _saveFilters();
+        _syncChips();
+        if (_pager) _pager = _paged.reset(_pager);   /* another filter: back to the 10 most recent */
+        _renderList(_lastEvents);
+      });
+      segs.appendChild(btn);
+    });
+    group.appendChild(title);
+    group.appendChild(segs);
+    return group;
   }
 
   function _buildFilterBar() {
@@ -263,43 +302,16 @@
 
     const bar = document.createElement('div');
     bar.id = 'event-filter-bar';
-    bar.className = 'event-filter-bar';
-
-    const mk = (axis, key, label) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'event-chip ghost';
-      btn.dataset.filterKey = key;
-      if (axis) btn.dataset.axis = axis;
-      btn.dataset.i18nKey = label;
-      btn.textContent = _t(label);
-      btn.addEventListener('click', () => {
-        if (!axis) { _filters.src.clear(); _filters.sev.clear(); }   /* "Todos" = limpiar */
-        else if (_filters[axis].has(key)) _filters[axis].delete(key);
-        else _filters[axis].add(key);
-        _saveFilters();
-        _syncChips();
-        if (_pager) _pager = _paged.reset(_pager);   /* another filter: back to the 10 most recent */
-        _renderList(_lastEvents);
-      });
-      bar.appendChild(btn);
-    };
-    mk(null, 'all', 'event.filter.all');
-    SOURCES.forEach((k) => mk('src', k, `event.filter.src.${k}`));
-    const sep = document.createElement('span');
-    sep.className = 'event-chip-sep';
-    sep.setAttribute('aria-hidden', 'true');
-    bar.appendChild(sep);
-    SEVERITIES.forEach((k) => mk('sev', k, `event.filter.sev.${k}`));
-
+    bar.appendChild(_buildGroup('src', 'evpage.source', SOURCES));
+    bar.appendChild(_buildGroup('sev', 'evpage.severity', SEVERITIES));
     eventsBlock.insertBefore(bar, ul);
     _syncChips();
   }
 
-  /* Re-translate chip labels on language change */
+  /* Re-translate filter labels on language change */
   function _retranslateChips() {
-    document.querySelectorAll('.event-chip[data-i18n-key]').forEach((btn) => {
-      btn.textContent = _t(btn.dataset.i18nKey);
+    document.querySelectorAll('#event-filter-bar [data-i18n-key]').forEach((el) => {
+      el.textContent = _t(el.dataset.i18nKey);
     });
   }
 
@@ -312,13 +324,35 @@
     const btn = _paged ? document.getElementById('events-more') : null;
     if (btn && !btn.dataset.wired) {
       btn.dataset.wired = '1';
-      btn.addEventListener('click', () => { _pager = _paged.more(_pager); _renderList(_lastEvents); });
+      btn.addEventListener('click', () => {
+        const first = _pager.limit;
+        _pager = _paged.more(_pager);
+        _renderList(_lastEvents);
+        /* nothing left: the button is gone, so the focus moves on to the first new event */
+        if (btn.hidden) document.getElementById('events').querySelectorAll('.event-item')[first]?.focus();
+      });
     }
     return btn;
   }
 
+  function _rowHtml(e) {
+    const [ts, level, msg, rawKey, ctx] = e;
+    const key = _resolveKey(rawKey);
+    const sev = SEVERITIES.includes(level) ? level : 'info';
+    const source = _sourceOf(e);
+    const type = ctx && ctx.type ? ctx.type : 'telemetry';
+    const id = (ctx && ctx.key) || `${ts} ${msg}`;
+    return `<li class="event-item evp-${sev}" role="button" tabindex="0" data-id="${_esc(id)}" data-key="${_esc(key)}" data-source="${_esc(source)}" data-type="${_esc(type)}" title="${_esc(_t(`event.explain.${key}.title`))}">` +
+      `<time>${_esc(ts)}</time> ` +
+      `<span class="evp-sev"><span aria-hidden="true">${SEV_ICONS[sev]}</span> ${_esc(_t(`event.filter.sev.${sev}`))}</span> ` +
+      `<span class="evp-msg">${_esc(msg)}</span> ` +
+      `<span class="evp-src">${_esc(_t(`event.filter.src.${source}`))}</span>` +
+      `</li>`;
+  }
+
   function _renderList(events) {
-    _lastEvents = events || [];
+    if (!events) return;
+    _lastEvents = events;
     const ul = document.getElementById('events');
     if (!ul) return;
 
@@ -327,20 +361,17 @@
     if (moreBtn) _paged.syncButton(moreBtn, _pager, filtered.length, _t);
 
     if (!filtered.length) {
-      ul.innerHTML = `<li class="dim">${_esc(_t('events.none'))}</li>`;
+      ul.innerHTML = _lastEvents.length
+        ? `<li class="evp-none">${_esc(_t('evpage.no_match'))}</li>`
+        : `<li class="evp-state"><strong>${_esc(_t('evpage.none_title'))}</strong><span>${_esc(_t('evpage.none_hint'))}</span></li>`;
       return;
     }
 
+    /* a new event redraws the list: the keyboard stays on the event it was on */
+    const focused = document.activeElement;
+    const keep = focused && focused.getAttribute ? focused.getAttribute('data-id') : null;
     const shown = moreBtn ? _paged.visible(_pager, filtered) : filtered;
-    ul.innerHTML = shown.map((e) => {
-      const [ts, level, msg, rawKey, ctx] = e;
-      const key = _resolveKey(rawKey);
-      const type = ctx && ctx.type ? ctx.type : 'telemetry';
-      return `<li class="${_esc(level)} event-item" role="button" tabindex="0" data-key="${_esc(key)}" data-source="${_esc(_sourceOf(e))}" data-type="${_esc(type)}" style="cursor:pointer" title="${_esc(_t(`event.explain.${key}.title`))}">` +
-        `<time>${_esc(ts)}</time>${_esc(msg)}` +
-        `<span class="event-key-badge">${_esc(_t(`event.filter.${key}`))}</span>` +
-        `</li>`;
-    }).join('');
+    ul.innerHTML = shown.map(_rowHtml).join('');
 
     ul.querySelectorAll('.event-item').forEach((li) => {
       li.addEventListener('click', () => _openModal(li.dataset.key, li));
@@ -350,6 +381,7 @@
           _openModal(li.dataset.key, li);
         }
       });
+      if (keep && li.getAttribute('data-id') === keep) li.focus({ preventScroll: true });
     });
   }
 
@@ -419,6 +451,8 @@
         if (modal && !modal.classList.contains('hidden')) {
           const key = modal.querySelector('#event-detail-title').dataset.currentKey;
           if (key) _openModal(key);
+        } else {
+          _renderList(_lastEvents);   /* no reading may come to redraw it */
         }
       });
     }
@@ -427,7 +461,7 @@
   function renderList(events) {
     _loadFilters();
     _buildFilterBar();
-    _renderList(events);
+    _renderList(events || []);
   }
 
   window.RogEventDetail = { init, renderList };
