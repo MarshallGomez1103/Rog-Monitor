@@ -150,7 +150,7 @@ PRELOAD_STUB_JS = """
           c) => n + c.mine, 0),
       });
       const tree = dir(path, [
-        dir('Games', [file('world.pak', 58), file('textures.pak', 31), file('voices.pak', 9)]),
+        dir('Gaming', [file('world.pak', 58), file('textures.pak', 31), file('voices.pak', 9)]),
         dir('Videos', [file('trip.mkv', 22), file('match.mp4', 14), file('clip.webm', 3)]),
         dir('VirtualMachines', [file('test.qcow2', 40)]),
         dir('Downloads', [file('system.iso', 6), file('photos.zip', 4), file('setup.appimage', 1)]),
@@ -162,11 +162,11 @@ PRELOAD_STUB_JS = """
         root: path, total_bytes: tree.size, mine_bytes: tree.mine, files: 48213, dirs: 3911,
           elapsed_s: 8.4,
         partial: false, errors: { permission: 3 }, skipped: {}, tree,
-        top_files: [top('Games/world.pak', 58), top('VirtualMachines/test.qcow2', 40),
-          top('Games/textures.pak', 31),
+        top_files: [top('Gaming/world.pak', 58), top('VirtualMachines/test.qcow2', 40),
+          top('Gaming/textures.pak', 31),
           top('Videos/trip.mkv', 22), top('Videos/match.mp4', 14), top('shared/backup.tar', 12,
             false),
-          top('Games/voices.pak', 9), top('Downloads/system.iso', 6)],
+          top('Gaming/voices.pak', 9), top('Downloads/system.iso', 6)],
         extensions: [{ ext: 'pak', bytes: 98 * G, count: 3 }, { ext: 'qcow2', bytes: 40 * G,
           count: 1 },
           { ext: 'mkv', bytes: 22 * G, count: 1 }, { ext: 'mp4', bytes: 14 * G, count: 1 },

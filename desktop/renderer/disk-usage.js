@@ -394,6 +394,7 @@
 
   /* ------------------------------------------------------------ UI */
   const START_MS = 10000;
+  const HEAD_PX = 20; // a folder's name strip holds one 15 px line
   let panel = null; let doc = null; let active = false; let initialized = false;
   let attempt = 0; let deadline = null; // a new start or leaving makes older answers stale
   let state = { phase: 'idle', result: null, view: [], scanId: null, progress: null, message: '', path: '',
@@ -660,7 +661,7 @@
       map.appendChild(el('p', { class: 'du-empty' }, current.truncated || current.collapsed ? text('not_detailed') : text('empty')));
       return;
     }
-    const blocks = layoutTreemap(current, { x: 0, y: 0, w: width + 1, h: height + 1 });
+    const blocks = layoutTreemap(current, { x: 0, y: 0, w: width + 1, h: height + 1 }, { header: HEAD_PX });
     const total = current.size || 1;
     for (const b of blocks) {
       const node = b.node;
@@ -695,7 +696,7 @@
       blk.style.width = b.w + 'px'; blk.style.height = b.h + 'px';
       if (b.header || (b.w > 56 && b.h > 30)) {
         const lab = el('span', { class: 'du-lab' }, blockLabel(node));
-        if (!b.header && b.h > 30) lab.appendChild(el('small', null, fmtBytes(node.size)));
+        if (!b.header && b.h > 34) lab.appendChild(el('small', null, fmtBytes(node.size)));
         else if (b.header && b.w > 120) lab.appendChild(el('small', null, ' ' + fmtBytes(node.size)));
         blk.appendChild(lab);
       }
@@ -728,7 +729,7 @@
     const total = tree.size || 1;
     const whole = { path: '', name: text('view_types'), size: tree.size, pct: 100, count: null };
     if (!tree.children.length) map.appendChild(el('p', { class: 'du-empty' }, text('empty')));
-    for (const b of layoutTreemap(tree, { x: 0, y: 0, w: width + 1, h: height + 1 }, { maxDepth: 2 })) {
+    for (const b of layoutTreemap(tree, { x: 0, y: 0, w: width + 1, h: height + 1 }, { maxDepth: 2, header: HEAD_PX })) {
       const node = b.node;
       const group = b.depth === 1 ? node : nodeAt(tree, b.path.slice(0, 1));
       const name = node.kind === 'other' ? text('ext_other', { n: node.count || 0 })
@@ -749,7 +750,7 @@
       blk.style.width = b.w + 'px'; blk.style.height = b.h + 'px';
       if (b.header || (b.w > 56 && b.h > 30)) {
         const lab = el('span', { class: 'du-lab' }, name);
-        if (!b.header && b.h > 30) lab.appendChild(el('small', null, fmtBytes(node.size)));
+        if (!b.header && b.h > 34) lab.appendChild(el('small', null, fmtBytes(node.size)));
         else if (b.header && b.w > 120) lab.appendChild(el('small', null, ' ' + fmtBytes(node.size)));
         blk.appendChild(lab);
       }
@@ -942,11 +943,11 @@
   }
 
   const NO_RETRY = ['cancelled', 'unavailable', 'virtual_fs', 'not_directory', 'invalid_path', 'not_absolute'];
-  function fail(reason) {
+  function fail(reason, focus = true) {
     state = { ...state, phase: state.result ? 'done' : 'idle', retry: Boolean(state.path) && !NO_RETRY.includes(reason),
       message: reason === 'silent' ? text('err_silent') : errorText(reason) };
     render();
-    const f = active && (state.retry ? $('#du-again') : $('#du-pick'));
+    const f = focus && active && (state.retry ? $('#du-again') : $('#du-pick'));
     if (f) f.focus();
   }
 
@@ -1012,7 +1013,7 @@
       state = { ...state, phase: 'done', result: d.result, view: [], message: '', selected: null, busy: false, retry: false };
       pages = { files: 10, ext: 10, types: 10 };
     } else {
-      fail(d.reason);
+      fail(d.reason, hadFocus);
       return;
     }
     render();

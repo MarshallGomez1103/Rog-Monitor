@@ -59,6 +59,8 @@ html[data-theme="neon"] #page-map .du-view.on { background: var(--acc); color: v
   position: fixed; z-index: 40; background: var(--card); color: var(--fg); border: 0; border-radius: 12px; padding: 20px;
   box-shadow: 0 0 0 1px var(--hair), 0 0 0 100vmax rgba(0, 0, 0, .55);
 }
+/* while the question is open nothing behind it takes a click */
+#page-map .du-confirm::before { content: ''; position: absolute; inset: -100vmax; z-index: -1; }
 #page-map .du-confirm h4 { font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: 0; }
 #page-map .du-confirm-path { font-family: var(--mono); font-size: 12px; color: var(--dim); }
 #page-map .du-confirm .sub { font-size: 13px; color: var(--dim); }

@@ -196,9 +196,12 @@
     paint();
     view.body.querySelectorAll('[data-cmd][aria-disabled]').forEach((b) => b.removeAttribute('aria-disabled'));
   }
+  /** True when the process ended on its own, not as the answer to our own stop. One backend
+   *  reports that answer late, as "stopped" with exit code 0 or none. */
+  const endedByItself = (state) => Boolean(state) && state.running === false
+    && !(state.reason === 'stopped' && !state.code);
   function onState(state) {
-    // the echo of our own stop carries no exit code
-    if (active && state && state.running === false && !(state.reason === 'stopped' && state.code === undefined)) fail('stopped');
+    if (active && endedByItself(state)) fail('stopped');
   }
   function connect() {
     const mine = ++attempt;
@@ -291,7 +294,7 @@
   function open() { root.document.querySelector('#v25-sidebar [data-v25-page="srv"]')?.click(); }
 
   if (root && typeof root.i18n?.register === 'function') root.i18n.register(TEXT);
-  const api = { viewModel, render, level, open, enter, leave, TEXT, STATES };
+  const api = { viewModel, render, level, endedByItself, open, enter, leave, TEXT, STATES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.RogFleet = api;
 })(typeof window !== 'undefined' ? window : null);

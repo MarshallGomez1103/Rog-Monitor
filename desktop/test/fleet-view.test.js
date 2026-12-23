@@ -55,6 +55,16 @@ test('changed key and refused key say what to do; unknown states fall back to er
   assert.equal(m.cards[2].state, 'error');
 });
 
+test('the late answer to our own stop is not an error; an end by itself is', () => {
+  for (const echo of [{ reason: 'stopped' }, { reason: 'stopped', code: 0 }, { reason: 'stopped', code: null }]) {
+    assert.equal(view.endedByItself({ running: false, ...echo }), false);
+  }
+  for (const end of [{ reason: 'exited', code: 1 }, { reason: 'spawn_failed' }, { reason: 'stopped', code: 2 }]) {
+    assert.equal(view.endedByItself({ running: false, ...end }), true);
+  }
+  assert.equal(view.endedByItself({ running: true }), false);
+});
+
 test('basic mode is named and an empty fleet shows how to add one', () => {
   const html = view.render({ servers: [{ ...online, mode: 'basic', alarms: [] }] }, null);
   assert.match(html, /basic mode \(no Python\)/);
