@@ -1674,7 +1674,7 @@ function renderBenchmarkHistory() {
   items.forEach((item) => {
     if (!Array.isArray(item.samples) || item.samples.length < 2) return;
     const key = item.kind === 'gpu' ? 'gpu_temp' : 'cpu_temp';
-    const color = cssVar('--accent');
+    const color = cssVar(item.kind === 'gpu' ? '--gpu' : '--cpu'); // the colour that part has everywhere
     // sparkline del detalle (al expandir/fallback)
     const canvas = document.getElementById(`spark-${item.id}`);
     if (canvas) _drawSparkline(canvas, item.samples, key, color);
