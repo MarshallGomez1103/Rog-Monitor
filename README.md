@@ -182,8 +182,8 @@ server is best with Python 3.10+ (Ubuntu 22.04 and newer have it); without it a 
 mode still shows CPU, RAM, load, disks and the top processes from `/proc`, copying nothing. Each server has its own
 alarms (CPU, RAM, disk, temperature, load, down for N minutes), for example
 `monitor --fleet-alarm "AWS db" disk 80`; `m` silences one for 1 h, 8 h or until
-tomorrow. In the desktop app, the small **Servers** button in the top bar shows the same cards with their disks and
-top processes; the connections run only while that view is open. Details: [spec](docs/fleet/spec.md),
+tomorrow. In the desktop app, the **Servers** page shows the same cards with their disks and
+top processes; the connections run only while that page is open. Details: [spec](docs/fleet/spec.md),
 [threat model](docs/fleet/security.md).
 
 ## Security at a glance
@@ -251,8 +251,7 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
 - **One page per part of the laptop**: processor, memory, each graphics card, disk and
   network, each fan, thermal, battery, power, processes, startup and services, and
   system information, next to a one-screen Summary.
-- Numbered blocks: CPU, GPU, Fans, Lighting, History, Benchmarks, System, Events,
-  and Processes.
+- **Tools as pages**: events, lighting, benchmarks, servers and disk usage.
 - **Power Center**: CPU/GPU power limit control with firmware clamps (ASUS
   hardware; see below).
 - **12 palettes** x light/dark mode: Magma (default), Nebula, Ocean, Glacier, Reactor,

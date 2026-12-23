@@ -18,9 +18,9 @@
     const value = Object.hasOwn(translations, code) ? translations[code] : translations.en;
     return value.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(vars, name) ? String(vars[name]) : match);
   }
-  function notice(result, name) {
-    if (result?.reason_code === 'cancelled') return null;
-    if (result?.ok) return {key:'proc.kill_sent', vars:{name}, kind:'ok'};
+  function notice(result) {
+    // a closed process leaves the list by itself: only a failure needs words
+    if (result?.ok || result?.reason_code === 'cancelled') return null;
     const suffix = {
       not_owner:'not_owner', permission_denied:'not_owner', process_changed:'changed',
       invalid_pid:'unavailable', process_unavailable:'unavailable', owner_unavailable:'unavailable',
@@ -33,7 +33,7 @@
     let result;
     try { result = await root.rog.killProcess(pid); }
     catch (_) { result = {ok:false, reason_code:'action_unavailable'}; }
-    const message = notice(result, name);
+    const message = notice(result);
     if (message) root.toast(root.t(message.key, message.vars), message.kind);
     return result;
   }

@@ -164,7 +164,6 @@ const MODALS = [
   { name: 'commands',    modal: '#commands-modal',  open: '#commands-btn',  close: '#commands-close' },
   { name: 'config',      modal: '#config-modal',    open: '#config-btn',    close: '#config-close' },
   { name: 'alerts',      modal: '#alerts-modal',    open: '#alerts-btn',    close: '#alerts-close' },  // sin GUARDAR Y APLICAR
-  { name: 'benchmarks',  modal: '#benchmark-modal', open: '#benchmark-btn', close: '#benchmark-close' }, // sin lanzar benchmark
   { name: 'sysinfo',     modal: '#sysinfo-modal',   open: '#sysinfo-btn',   close: '#sysinfo-close' },  // "My system", read-only
   { name: 'drivers',     modal: '#drivers-modal',   open: '#drivers-btn',   close: '#drivers-close' },   // read-only: never installs
   { name: 'overlay',     modal: '#overlay-modal',   open: '#overlay-settings', close: '#overlay-close' }, // without turning on the overlay or game mode
@@ -270,7 +269,7 @@ try {
 
   // 5) filtros de eventos: alternar un chip
   await hideWizard();
-  const chipSel = '.event-chip[data-axis="sev"][data-filter-key="warn"]';
+  const chipSel = '#event-filter-bar .v25-seg[data-axis="sev"][data-filter-key="warn"]';
   const had = await ev(`!!document.querySelector(${Q(chipSel)})`);
   if (check('chips de filtro de eventos existen', had)) {
     const p0 = await ev(`document.querySelector(${Q(chipSel)}).getAttribute('aria-pressed')`);

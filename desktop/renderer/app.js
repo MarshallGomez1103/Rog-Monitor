@@ -192,11 +192,10 @@ if (window.rog?.onCloseRequest) {
 if (window.i18n && window.i18n.register) {
   window.i18n.register({
     /* ---- confirms nativos ---- */
-    'confirm.bench_clear_all': { es: '¿Borrar TODOS los benchmarks anteriores? Esta acción no se puede deshacer.', en: 'Delete ALL previous benchmarks? This cannot be undone.', fr: 'Supprimer TOUS les benchmarks précédents ? Action irréversible.', it: 'Eliminare TUTTI i benchmark precedenti? Operazione irreversibile.', pt: 'Apagar TODOS os benchmarks anteriores? Esta ação não pode ser desfeita.', zh: '删除所有以前的基准测试？此操作无法撤销。', ja: '以前のベンチマークをすべて削除しますか？この操作は元に戻せません。', ko: '이전 벤치마크를 모두 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.' },
+    'confirm.bench_clear_all': { es: '¿Borrar todos los benchmarks anteriores? Esta acción no se puede deshacer.', en: 'Delete all previous benchmarks? This cannot be undone.', fr: 'Supprimer tous les benchmarks précédents ? Action irréversible.', it: 'Eliminare TUTTI i benchmark precedenti? Operazione irreversibile.', pt: 'Apagar TODOS os benchmarks anteriores? Esta ação não pode ser desfeita.', zh: '删除所有以前的基准测试？此操作无法撤销。', ja: '以前のベンチマークをすべて削除しますか？この操作は元に戻せません。', ko: '이전 벤치마크를 모두 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.' },
     'confirm.uninstall_purge': { es: '¿Desinstalar ROG Monitor Y BORRAR tus configuraciones? No se puede deshacer.', en: 'Uninstall ROG Monitor AND DELETE your settings? This cannot be undone.', fr: 'Désinstaller ROG Monitor ET SUPPRIMER vos réglages ? Irréversible.', it: 'Disinstallare ROG Monitor ED ELIMINARE le tue impostazioni? Irreversibile.', pt: 'Desinstalar o ROG Monitor E APAGAR as tuas configurações? Não pode ser desfeito.', zh: '卸载 ROG Monitor 并删除您的配置？此操作无法撤销。', ja: 'ROG Monitor をアンインストールし、設定も削除しますか？元に戻せません。', ko: 'ROG Monitor를 제거하고 설정도 삭제하시겠습니까? 되돌릴 수 없습니다.' },
     'confirm.uninstall_keep': { es: '¿Desinstalar ROG Monitor? (se conservan tus configuraciones)', en: 'Uninstall ROG Monitor? (your settings are kept)', fr: 'Désinstaller ROG Monitor ? (vos réglages sont conservés)', it: 'Disinstallare ROG Monitor? (le impostazioni vengono mantenute)', pt: 'Desinstalar o ROG Monitor? (as tuas configurações são mantidas)', zh: '卸载 ROG Monitor？（保留您的配置）', ja: 'ROG Monitor をアンインストールしますか？（設定は保持されます）', ko: 'ROG Monitor를 제거하시겠습니까? (설정은 유지됩니다)' },
     'confirm.uninstall_pw_note': { es: '\n\nSe pedirá tu contraseña para quitar las integraciones de sistema.', en: '\n\nYour password will be requested to remove system integrations.', fr: '\n\nVotre mot de passe sera demandé pour retirer les intégrations système.', it: '\n\nVerrà richiesta la password per rimuovere le integrazioni di sistema.', pt: '\n\nA tua senha será pedida para remover as integrações do sistema.', zh: '\n\n移除系统集成时将要求输入密码。', ja: '\n\nシステム統合を削除するためにパスワードが要求されます。', ko: '\n\n시스템 통합을 제거하기 위해 비밀번호를 요청합니다.' },
-    'confirm.aura_setup': { es: 'Esto configurará y arrancará asusd para Aura sin apagar rog-profile-sync.\n\nPedirá tu contraseña de administrador. ¿Continuar?', en: 'This will set up and start asusd for Aura without turning off rog-profile-sync.\n\nIt will ask for your admin password. Continue?', fr: 'Ceci configurera et démarrera asusd pour Aura sans désactiver rog-profile-sync.\n\nVotre mot de passe administrateur sera demandé. Continuer ?', it: 'Questo configurerà e avvierà asusd per Aura senza disattivare rog-profile-sync.\n\nVerrà richiesta la password di amministratore. Continuare?', pt: 'Isto vai configurar e iniciar o asusd para o Aura sem desligar o rog-profile-sync.\n\nPedirá a tua senha de administrador. Continuar?', zh: '这将配置并启动用于 Aura 的 asusd，不会关闭 rog-profile-sync。\n\n将要求输入管理员密码。是否继续？', ja: 'rog-profile-sync をオフにせず、Aura 用に asusd を設定・起動します。\n\n管理者パスワードが要求されます。続行しますか？', ko: 'rog-profile-sync를 끄지 않고 Aura용 asusd를 설정하고 시작합니다.\n\n관리자 비밀번호를 요청합니다. 계속하시겠습니까?' },
     'confirm.delete_profile': { es: '¿Borrar el perfil "{name}"? Esta acción no se puede deshacer.', en: 'Delete profile "{name}"? This cannot be undone.', fr: 'Supprimer le profil « {name} » ? Action irréversible.', it: 'Eliminare il profilo "{name}"? Operazione irreversibile.', pt: 'Apagar o perfil "{name}"? Esta ação não pode ser desfeita.', zh: '删除配置“{name}”？此操作无法撤销。', ja: 'プロファイル「{name}」を削除しますか？この操作は元に戻せません。', ko: '프로파일 "{name}"을(를) 삭제하시겠습니까? 되돌릴 수 없습니다.' },
     'confirm.fan_calibrate': { es: 'Calibrar ventiladores (medir máximos reales):\n\nLos ventiladores pasarán por 7 velocidades (1-3 min: espera a que\nestabilicen en cada una, va a sonar fuerte) midiendo sus RPM reales.\nCon esa tabla el tope de RPM cae exacto. Al terminar se restaura solo.\nPedirá tu contraseña.\n\n¿Continuar?', en: 'Calibrate fans (measure real maxima):\n\nThe fans will run through 7 speeds (1-3 min: wait for them to\nsettle at each one, it will get loud) measuring their real RPM.\nWith that table the RPM cap lands exact. It restores itself when done.\nIt will ask for your password.\n\nContinue?', fr: 'Calibrer les ventilateurs (mesurer les maxima réels) :\n\nLes ventilateurs passeront par 7 vitesses (1-3 min : attendez qu\'ils\nse stabilisent à chacune, ce sera bruyant) en mesurant leurs RPM réels.\nAvec cette table, la limite RPM est exacte. Tout se restaure à la fin.\nVotre mot de passe sera demandé.\n\nContinuer ?', it: 'Calibrare le ventole (misurare i massimi reali):\n\nLe ventole passeranno per 7 velocità (1-3 min: attendi che\nsi stabilizzino su ciascuna, sarà rumoroso) misurando gli RPM reali.\nCon quella tabella il limite RPM è esatto. Al termine si ripristina da solo.\nVerrà richiesta la password.\n\nContinuare?', pt: 'Calibrar ventoinhas (medir máximos reais):\n\nAs ventoinhas passarão por 7 velocidades (1-3 min: espera que\nestabilizem em cada uma, vai ficar barulhento) medindo as RPM reais.\nCom essa tabela o cap de RPM fica exato. No fim restaura-se sozinho.\nPedirá a tua senha.\n\nContinuar?', zh: '校准风扇（测量真实最大值）：\n\n风扇将经过 7 个速度（1-3 分钟：请等待每个速度\n稳定，声音会很大）测量其真实 RPM。\n有了该表格，RPM 上限将非常精确。完成后会自动恢复。\n将要求输入密码。\n\n是否继续？', ja: 'ファンを校正（実際の最大値を測定）：\n\nファンが 7 段階の速度を通過し（1〜3 分：各段階で安定するまで\n待ってください、大きな音がします）、実際の RPM を測定します。\nその表で RPM 上限が正確になります。終了時に自動で元に戻ります。\nパスワードが要求されます。\n\n続行しますか？', ko: '팬 보정 (실제 최대값 측정):\n\n팬이 7가지 속도를 거치며 (1-3분: 각 속도에서 안정될 때까지\n기다리세요, 소리가 커집니다) 실제 RPM을 측정합니다.\n그 표로 RPM 상한이 정확해집니다. 완료되면 자동으로 복원됩니다.\n비밀번호를 요청합니다.\n\n계속하시겠습니까?' },
     'confirm.fan_risk': { es: 'ADVERTENCIA: dejaste los ventiladores por debajo del 60% en los puntos más calientes en: {labels}.\n\nEsto puede sobrecalentar y dañar tu equipo bajo carga.\n\n¿Entiendes el riesgo y quieres continuar?', en: 'WARNING: you left the fans below 60% at the hottest points in: {labels}.\n\nThis can overheat and damage your machine under load.\n\nDo you understand the risk and want to continue?', fr: 'AVERTISSEMENT : vous avez laissé les ventilateurs sous 60 % aux points les plus chauds dans : {labels}.\n\nCela peut surchauffer et endommager votre machine sous charge.\n\nComprenez-vous le risque et voulez-vous continuer ?', it: 'ATTENZIONE: hai lasciato le ventole sotto il 60% nei punti più caldi in: {labels}.\n\nQuesto può surriscaldare e danneggiare il tuo computer sotto carico.\n\nCapisci il rischio e vuoi continuare?', pt: 'AVISO: deixaste as ventoinhas abaixo de 60% nos pontos mais quentes em: {labels}.\n\nIsto pode sobreaquecer e danificar o teu equipamento sob carga.\n\nCompreendes o risco e queres continuar?', zh: '警告：您在以下配置的最热点将风扇设置低于 60%：{labels}。\n\n这可能在高负载下导致过热并损坏您的设备。\n\n您是否了解风险并希望继续？', ja: '警告：最も高温になる箇所でファンを 60% 未満にしました：{labels}。\n\n高負荷時に過熱し、機器を損傷する可能性があります。\n\nリスクを理解した上で続行しますか？', ko: '경고: 가장 뜨거운 지점에서 팬을 60% 미만으로 설정했습니다: {labels}.\n\n부하 시 과열되어 장비가 손상될 수 있습니다.\n\n위험을 이해하고 계속하시겠습니까?' },
@@ -215,13 +214,6 @@ if (window.i18n && window.i18n.register) {
     'aura.status_music': { es: 'Modo música activo: la iluminación está siendo controlada por el audio.', en: 'Music mode on: the lighting is being driven by the audio.', fr: 'Mode musique activé : l\'éclairage est piloté par l\'audio.', it: 'Modalità musica attiva: l\'illuminazione è guidata dall\'audio.', pt: 'Modo música ativo: a iluminação está a ser controlada pelo áudio.', zh: '音乐模式开启：灯光由音频控制。', ja: 'ミュージックモード：照明が音声によって制御されています。', ko: '음악 모드 켜짐: 조명이 오디오에 의해 제어됩니다.' },
     'aura.status_dirty': { es: 'Tienes cambios sin aplicar.', en: 'You have unapplied changes.', fr: 'Vous avez des modifications non appliquées.', it: 'Hai modifiche non applicate.', pt: 'Tens alterações por aplicar.', zh: '您有未应用的更改。', ja: '未適用の変更があります。', ko: '적용되지 않은 변경 사항이 있습니다.' },
     'aura.status_ready': { es: 'Iluminación aplicada y lista.', en: 'Lighting applied and ready.', fr: 'Éclairage appliqué et prêt.', it: 'Illuminazione applicata e pronta.', pt: 'Iluminação aplicada e pronta.', zh: '灯光已应用并就绪。', ja: '照明が適用され、準備完了です。', ko: '조명이 적용되어 준비되었습니다.' },
-    'aura.status_need_setup': { es: 'Primero activa asusd con el botón ACTIVAR AURA.', en: 'First enable asusd with the ENABLE AURA button.', fr: 'Activez d\'abord asusd avec le bouton ACTIVER AURA.', it: 'Prima attiva asusd con il pulsante ATTIVA AURA.', pt: 'Primeiro ativa o asusd com o botão ATIVAR AURA.', zh: '请先用“启用 AURA”按钮启用 asusd。', ja: '先に「AURA を有効化」ボタンで asusd を有効にしてください。', ko: '먼저 "AURA 활성화" 버튼으로 asusd를 활성화하세요.' },
-    'aura.status_apply_failed': { es: 'Aura falló al aplicar.', en: 'Aura failed to apply.', fr: 'Échec de l\'application d\'Aura.', it: 'Applicazione di Aura fallita.', pt: 'O Aura falhou ao aplicar.', zh: 'Aura 应用失败。', ja: 'Aura の適用に失敗しました。', ko: 'Aura 적용에 실패했습니다.' },
-    'aura.status_enabling': { es: 'Activando asusd para Aura…', en: 'Enabling asusd for Aura…', fr: 'Activation d\'asusd pour Aura…', it: 'Attivazione di asusd per Aura…', pt: 'A ativar o asusd para o Aura…', zh: '正在为 Aura 启用 asusd…', ja: 'Aura 用に asusd を有効化中…', ko: 'Aura용 asusd 활성화 중…' },
-    'aura.status_enable_failed': { es: 'No se pudo activar Aura: {err}', en: 'Could not enable Aura: {err}', fr: 'Impossible d\'activer Aura : {err}', it: 'Impossibile attivare Aura: {err}', pt: 'Não foi possível ativar o Aura: {err}', zh: '无法启用 Aura：{err}', ja: 'Aura を有効化できませんでした：{err}', ko: 'Aura를 활성화할 수 없습니다: {err}' },
-    'aura.note_ready': { es: 'Aura lista en {path}. Brillo actual: {b}.', en: 'Aura ready at {path}. Current brightness: {b}.', fr: 'Aura prêt à {path}. Luminosité actuelle : {b}.', it: 'Aura pronta in {path}. Luminosità attuale: {b}.', pt: 'Aura pronta em {path}. Brilho atual: {b}.', zh: 'Aura 已就绪：{path}。当前亮度：{b}。', ja: 'Aura 準備完了：{path}。現在の明るさ：{b}。', ko: 'Aura 준비 완료: {path}. 현재 밝기: {b}.' },
-    'aura.brightness_unknown': { es: 'desconocido', en: 'unknown', fr: 'inconnu', it: 'sconosciuto', pt: 'desconhecido', zh: '未知', ja: '不明', ko: '알 수 없음' },
-    'aura.asusctl_unavailable': { es: 'asusctl no disponible', en: 'asusctl not available', fr: 'asusctl non disponible', it: 'asusctl non disponibile', pt: 'asusctl não disponível', zh: 'asusctl 不可用', ja: 'asusctl は利用できません', ko: 'asusctl를 사용할 수 없습니다' },
     'aura.effect_fallback': { es: 'efecto', en: 'effect', fr: 'effet', it: 'effetto', pt: 'efeito', zh: '效果', ja: 'エフェクト', ko: '효과' },
     'aura.applied_ok': { es: 'Aura aplicada ✓', en: 'Aura applied ✓', fr: 'Aura appliqué ✓', it: 'Aura applicata ✓', pt: 'Aura aplicada ✓', zh: 'Aura 已应用 ✓', ja: 'Aura を適用しました ✓', ko: 'Aura가 적용되었습니다 ✓' },
     'aura.no_modes': { es: 'sin modos detectados', en: 'no modes detected', fr: 'aucun mode détecté', it: 'nessuna modalità rilevata', pt: 'sem modos detectados', zh: '未检测到模式', ja: 'モードが検出されません', ko: '감지된 모드 없음' },
@@ -232,7 +224,6 @@ if (window.i18n && window.i18n.register) {
     'aura.openrgb_missing': { es: 'OpenRGB no está instalado. Con Flatpak: flatpak install flathub org.openrgb.OpenRGB', en: 'OpenRGB is not installed. With Flatpak: flatpak install flathub org.openrgb.OpenRGB', fr: 'OpenRGB n’est pas installé. Avec Flatpak : flatpak install flathub org.openrgb.OpenRGB', it: 'OpenRGB non è installato. Con Flatpak: flatpak install flathub org.openrgb.OpenRGB', pt: 'O OpenRGB não está instalado. Com Flatpak: flatpak install flathub org.openrgb.OpenRGB', zh: '未安装 OpenRGB。使用 Flatpak：flatpak install flathub org.openrgb.OpenRGB', ja: 'OpenRGB がインストールされていません。Flatpak の場合：flatpak install flathub org.openrgb.OpenRGB', ko: 'OpenRGB가 설치되어 있지 않습니다. Flatpak: flatpak install flathub org.openrgb.OpenRGB' },
     'aura.openrgb_ready': { es: 'OpenRGB detectado con SDK local activo.', en: 'OpenRGB detected with the local SDK active.', fr: 'OpenRGB détecté avec le SDK local actif.', it: 'OpenRGB rilevato con SDK locale attivo.', pt: 'OpenRGB detectado com o SDK local ativo.', zh: '检测到 OpenRGB，本地 SDK 已启用。', ja: 'OpenRGB を検出し、ローカル SDK が有効です。', ko: 'OpenRGB가 감지되었고 로컬 SDK가 활성화되었습니다.' },
     'aura.openrgb_no_sdk': { es: 'OpenRGB detectado, pero su SDK local no responde aún.', en: 'OpenRGB detected, but its local SDK is not responding yet.', fr: 'OpenRGB détecté, mais son SDK local ne répond pas encore.', it: 'OpenRGB rilevato, ma il suo SDK locale non risponde ancora.', pt: 'OpenRGB detectado, mas o SDK local ainda não responde.', zh: '检测到 OpenRGB，但其本地 SDK 尚未响应。', ja: 'OpenRGB を検出しましたが、ローカル SDK はまだ応答していません。', ko: 'OpenRGB가 감지되었지만 로컬 SDK가 아직 응답하지 않습니다.' },
-    'aura.music_stop_failed': { es: 'No se pudo apagar música: {err}', en: 'Could not turn Music Mode off: {err}', fr: 'Impossible de désactiver le mode musique : {err}', it: 'Impossibile disattivare la modalità musica: {err}', pt: 'Não foi possível desligar o modo música: {err}', zh: '无法关闭音乐模式：{err}', ja: 'ミュージックモードをオフにできませんでした: {err}', ko: '뮤직 모드를 끌 수 없습니다: {err}' },
     'aura.profile_startup_tip': { es: 'Se aplica al abrir la app', en: 'Applied when the app opens', fr: 'Appliqué à l\'ouverture de l\'app', it: 'Applicato all\'apertura dell\'app', pt: 'Aplicado ao abrir a app', zh: '打开应用时应用', ja: 'アプリ起動時に適用', ko: '앱을 열 때 적용' },
     'aura.profile_apply_tip': { es: 'Cargar y aplicar ya', en: 'Load and apply now', fr: 'Charger et appliquer', it: 'Carica e applica ora', pt: 'Carregar e aplicar já', zh: '立即加载并应用', ja: '読み込んで今すぐ適用', ko: '불러와서 바로 적용' },
     'aura.profile_delete_tip': { es: 'Borrar este perfil', en: 'Delete this profile', fr: 'Supprimer ce profil', it: 'Elimina questo profilo', pt: 'Apagar este perfil', zh: '删除此配置', ja: 'このプロファイルを削除', ko: '이 프로필 삭제' },
@@ -250,15 +241,10 @@ if (window.i18n && window.i18n.register) {
     'gpu.request_failed': { es: 'No se pudo: {err}', en: 'Could not do it: {err}', fr: 'Échec : {err}', it: 'Non riuscito: {err}', pt: 'Não foi possível: {err}', zh: '无法完成：{err}', ja: '実行できませんでした：{err}', ko: '실패: {err}' },
     'report.opening': { es: 'Abriendo GitHub… registro completo guardado en: {path}', en: 'Opening GitHub… full log saved to: {path}', fr: 'Ouverture de GitHub… journal complet enregistré dans : {path}', it: 'Apertura di GitHub… log completo salvato in: {path}', pt: 'A abrir o GitHub… registo completo guardado em: {path}', zh: '正在打开 GitHub… 完整日志已保存到：{path}', ja: 'GitHub を開いています… 完全なログの保存先：{path}', ko: 'GitHub 여는 중… 전체 로그 저장 위치: {path}' },
     'report.failed': { es: 'No se pudo abrir: {err}', en: 'Could not open: {err}', fr: 'Impossible d\'ouvrir : {err}', it: 'Impossibile aprire: {err}', pt: 'Não foi possível abrir: {err}', zh: '无法打开：{err}', ja: '開けませんでした：{err}', ko: '열 수 없음: {err}' },
-    'aura.profile_save_failed': { es: 'No se guardó: {err}', en: 'Could not save: {err}', fr: 'Impossible d\'enregistrer : {err}', it: 'Impossibile salvare: {err}', pt: 'Não foi possível guardar: {err}', zh: '无法保存：{err}', ja: '保存できませんでした: {err}', ko: '저장할 수 없습니다: {err}' },
     'aura.profile_saved': { es: 'Perfil "{name}" guardado ✓', en: 'Profile "{name}" saved ✓', fr: 'Profil « {name} » enregistré ✓', it: 'Profilo "{name}" salvato ✓', pt: 'Perfil "{name}" guardado ✓', zh: '配置“{name}”已保存 ✓', ja: 'プロファイル「{name}」を保存しました ✓', ko: '프로파일 "{name}" 저장됨 ✓' },
-    'aura.profile_delete_failed': { es: 'No se borró: {err}', en: 'Could not delete: {err}', fr: 'Impossible de supprimer : {err}', it: 'Impossibile eliminare: {err}', pt: 'Não foi possível apagar: {err}', zh: '无法删除：{err}', ja: '削除できませんでした: {err}', ko: '삭제할 수 없습니다: {err}' },
     'aura.profile_deleted': { es: 'Perfil "{name}" borrado', en: 'Profile "{name}" deleted', fr: 'Profil « {name} » supprimé', it: 'Profilo "{name}" eliminato', pt: 'Perfil "{name}" apagado', zh: '配置“{name}”已删除', ja: 'プロファイル「{name}」を削除しました', ko: '프로파일 "{name}" 삭제됨' },
-    'aura.profile_loading': { es: 'Perfil "{name}" cargado. Aplicando…', en: 'Profile "{name}" loaded. Applying…', fr: 'Profil « {name} » chargé. Application…', it: 'Profilo "{name}" caricato. Applicazione…', pt: 'Perfil "{name}" carregado. A aplicar…', zh: '配置“{name}”已加载。正在应用…', ja: 'プロファイル「{name}」を読み込みました。適用中…', ko: '프로파일 "{name}" 불러옴. 적용 중…' },
     'aura.profile_applied': { es: 'Perfil "{name}" aplicado ✓', en: 'Profile "{name}" applied ✓', fr: 'Profil « {name} » appliqué ✓', it: 'Profilo "{name}" applicato ✓', pt: 'Perfil "{name}" aplicado ✓', zh: '配置“{name}”已应用 ✓', ja: 'プロファイル「{name}」を適用しました ✓', ko: '프로파일 "{name}" 적용됨 ✓' },
-    'aura.profile_loaded_dirty': { es: 'Perfil "{name}" cargado. Falta aplicar.', en: 'Profile "{name}" loaded. Apply is still needed.', fr: 'Profil « {name} » chargé. Il reste à appliquer.', it: 'Profilo "{name}" caricato. Serve ancora applicare.', pt: 'Perfil "{name}" carregado. Ainda falta aplicar.', zh: '配置“{name}”已加载。仍需应用。', ja: 'プロファイル「{name}」を読み込みました。まだ適用が必要です。', ko: '프로파일 "{name}" 불러옴. 아직 적용해야 합니다.' },
     'aura.profile_loaded_form': { es: 'Perfil "{name}" cargado en el formulario', en: 'Profile "{name}" loaded into the form', fr: 'Profil « {name} » chargé dans le formulaire', it: 'Profilo "{name}" caricato nel modulo', pt: 'Perfil "{name}" carregado no formulário', zh: '配置“{name}”已加载到表单', ja: 'プロファイル「{name}」をフォームに読み込みました', ko: '프로파일 "{name}" 양식에 불러옴' },
-    'aura.startup_failed': { es: 'No se pudo: {err}', en: 'Could not save startup profile: {err}', fr: 'Impossible d\'enregistrer le profil de démarrage : {err}', it: 'Impossibile salvare il profilo di avvio: {err}', pt: 'Não foi possível guardar o perfil de arranque: {err}', zh: '无法保存启动配置：{err}', ja: '起動プロファイルを保存できませんでした: {err}', ko: '시작 프로파일을 저장할 수 없습니다: {err}' },
     'aura.startup_enabled': { es: 'Perfil {name} marcado para inicio', en: 'Profile {name} marked for startup', fr: 'Profil {name} marqué pour le démarrage', it: 'Profilo {name} segnato per l\'avvio', pt: 'Perfil {name} marcado para arranque', zh: '配置 {name} 已标记为启动时应用', ja: 'プロファイル {name} を起動時用に設定しました', ko: '프로파일 {name} 시작 시 적용으로 표시됨' },
     'aura.startup_disabled': { es: 'Inicio automático de Aura desactivado', en: 'Aura startup disabled', fr: 'Démarrage Aura désactivé', it: 'Avvio Aura disattivato', pt: 'Arranque automático do Aura desativado', zh: 'Aura 启动应用已禁用', ja: 'Aura の起動時適用を無効化しました', ko: 'Aura 시작 적용 꺼짐' },
 
@@ -281,7 +267,7 @@ if (window.i18n && window.i18n.register) {
     'bench.card.cap': { es: 'Tope: {caps}', en: 'Cap: {caps}', fr: 'Limite : {caps}', it: 'Limite: {caps}', pt: 'Limite: {caps}', zh: '上限：{caps}', ja: '上限：{caps}', ko: '상한: {caps}' },
     'bench.summary_cap': { es: 'Tope RPM: {caps} → {result}', en: 'RPM cap: {caps} → {result}', fr: 'Limite RPM : {caps} → {result}', it: 'Limite RPM: {caps} → {result}', pt: 'Cap RPM: {caps} → {result}', zh: 'RPM 上限：{caps} → {result}', ja: 'RPM 上限：{caps} → {result}', ko: 'RPM 상한: {caps} → {result}' },
     'bench.cap_respected': { es: 'respetado ✓', en: 'respected ✓', fr: 'respecté ✓', it: 'rispettato ✓', pt: 'respeitado ✓', zh: '已遵守 ✓', ja: '遵守 ✓', ko: '준수됨 ✓' },
-    'bench.cap_exceeded': { es: 'EXCEDIDO ✗', en: 'EXCEEDED ✗', fr: 'DÉPASSÉ ✗', it: 'SUPERATO ✗', pt: 'EXCEDIDO ✗', zh: '已超出 ✗', ja: '超過 ✗', ko: '초과됨 ✗' },
+    'bench.cap_exceeded': { es: 'excedido ✗', en: 'exceeded ✗', fr: 'dépassé ✗', it: 'superato ✗', pt: 'excedido ✗', zh: '已超出 ✗', ja: '超過 ✗', ko: '초과됨 ✗' },
     'bench.inline_empty': { es: 'Sin benchmarks en esta sesión.', en: 'No benchmarks in this session.', fr: 'Aucun benchmark dans cette session.', it: 'Nessun benchmark in questa sessione.', pt: 'Sem benchmarks nesta sessão.', zh: '本次会话没有基准测试。', ja: 'このセッションにベンチマークはありません。', ko: '이 세션에 벤치마크가 없습니다.' },
     'bench.inline_cpu': { es: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', en: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', fr: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', it: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', pt: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', zh: 'CPU {temp}°C · {watts} W · 降频 {events} — {when}', ja: 'CPU {temp}°C · {watts} W · スロットル {events} — {when}', ko: 'CPU {temp}°C · {watts} W · 스로틀 {events} — {when}' },
     'bench.inline_gpu': { es: 'GPU {temp}°C · {watts} W — {when}', en: 'GPU {temp}°C · {watts} W — {when}', fr: 'GPU {temp}°C · {watts} W — {when}', it: 'GPU {temp}°C · {watts} W — {when}', pt: 'GPU {temp}°C · {watts} W — {when}', zh: 'GPU {temp}°C · {watts} W — {when}', ja: 'GPU {temp}°C · {watts} W — {when}', ko: 'GPU {temp}°C · {watts} W — {when}' },
@@ -356,7 +342,6 @@ if (window.i18n && window.i18n.register) {
     'theme.light.desc': { es: 'Superficie clara nítida', en: 'Crisp light surface', fr: 'Surface claire nette', it: 'Superficie chiara nitida', pt: 'Superfície clara nítida', zh: '清晰浅色', ja: 'クリアライト', ko: '선명한 라이트' },
 
     /* ---- kill process (toasts) ---- */
-    'proc.kill_sent': { es: 'Señal de cierre enviada a {name}', en: 'Close signal sent to {name}', fr: 'Signal de fermeture envoyé à {name}', it: 'Segnale di chiusura inviato a {name}', pt: 'Sinal de fecho enviado para {name}', zh: '已向 {name} 发送关闭信号', ja: '{name} に終了シグナルを送信しました', ko: '{name}에 종료 신호를 보냈습니다' },
     'proc.kill_failed': { es: 'No se pudo: {err}', en: 'Could not: {err}', fr: 'Impossible : {err}', it: 'Impossibile: {err}', pt: 'Não foi possível: {err}', zh: '无法执行：{err}', ja: '実行できませんでした：{err}', ko: '실행할 수 없습니다: {err}' },
 
     /* ---- export events (toasts) ---- */
@@ -409,8 +394,11 @@ let lastAuraSig = '';
 let musicModeActive = false;
 let auraDirty = false;
 let auraFocused = false;
-let benchmarkResult = null;
+let auraApplying = false;
+let auraReadSeq = 0;
+let benchmarkResult = null; // the last result that worked: it stays exportable after a failed run
 let benchBusy = false;
+let benchRun = { state: 'idle', kind: '', started: 0, total: 0, gpuTools: false };
 
 // v10: historial completo por corrida (V2). Migra el viejo formato simple.
 function _loadBenchmarkHistory() {
@@ -1021,6 +1009,8 @@ function renderModeGrid(selectedValue) {
     host.innerHTML = `<span class="dim">${escapeHtml(t('aura.no_modes'))}</span>`;
     return;
   }
+  // the tiles are rebuilt on every choice; the keyboard stays on the one it was on
+  const focused = host.contains?.(document.activeElement) ? document.activeElement.dataset.mode : null;
   host.innerHTML = tiles.map((tile) => {
     const isActive = tile.id === selectedValue && tile.supported;
     let stateClass;
@@ -1034,15 +1024,25 @@ function renderModeGrid(selectedValue) {
       stateClass = 'mode-idle';
     }
     const reason = window.RogCapabilityReasons.reasonText(tile);
-    const title = escapeHtml(reason || tile.label);
+    const label = modeLabel(tile.id, tile.label);
+    const title = escapeHtml(reason || label);
+    const shortKey = tile.kind === 'future' ? 'lights.later'
+      : (tile.kind === 'software' ? 'lights.unavailable' : 'lights.not_on_keyboard');
     const ariaDisabled = (!tile.supported) ? ' aria-disabled="true"' : '';
     // a11y: the active mode also via aria-pressed (not only the .mode-active colour).
     return `<button type="button" class="mode-tile ${stateClass}" data-mode="${escapeHtml(tile.id)}" data-kind="${escapeHtml(tile.kind)}" title="${title}" aria-pressed="${isActive}"${ariaDisabled}>
-      <span class="mode-icon">${escapeHtml(tile.icon)}</span>
-      <span class="mode-label">${escapeHtml(tile.label)}</span>
-      ${reason && !tile.supported ? `<span class="mode-reason">${escapeHtml(reason)}</span>` : ''}
+      <span class="mode-icon" aria-hidden="true">${escapeHtml(tile.icon)}</span>
+      <span class="mode-label">${escapeHtml(label)}</span>
+      ${tile.supported ? '' : `<span class="mode-reason">${escapeHtml(t(shortKey))}</span>`}
     </button>`;
   }).join('');
+  if (focused) host.querySelector(`[data-mode="${focused}"]`)?.focus();
+}
+
+function modeLabel(id, fallback) {
+  const key = `lights.mode.${id}`;
+  const text = t(key);
+  return text === key ? fallback : text;
 }
 
 function renderAuraEffectControls(selectedValue) {
@@ -1136,26 +1136,41 @@ function renderMusicOptions() {
     : `${t('aura.zones_unsupported')} ${t(view.reasonKey)}`;
 }
 
-function setAuraStatus(message, kind = '') {
+// The line under the keyboard controls. It keeps its key, so a change of language repaints it.
+function setAuraStatus(key, kind = '') {
   const el = $('aura-status');
-  if (!message) {
+  if (!key) {
+    el.removeAttribute('data-i18n');
     el.textContent = '';
     el.className = 'note hidden';
     return;
   }
-  el.textContent = message;
+  el.setAttribute('data-i18n', key);
+  el.textContent = t(key);
   el.className = `note ${kind}`.trim();
 }
 
-function markAuraDirty(dirty, reason = '') {
+// The last lighting applied is on the keyboard only while Aura can be used.
+function auraReady() {
+  return !!(auraState?.current && auraState.available && auraState.asus?.available && !auraState.setup?.needsSetup);
+}
+
+function markAuraDirty(dirty) {
   auraDirty = dirty;
   if (musicModeActive) {
-    setAuraStatus(t('aura.status_music'), 'status-live');
+    setAuraStatus('aura.status_music', 'status-live');
     return;
   }
-  if (dirty) setAuraStatus(reason || t('aura.status_dirty'), 'status-dirty');
-  else if (auraState?.current) setAuraStatus(t('aura.status_ready'), 'status-ok');
+  if (dirty) setAuraStatus('aura.status_dirty', 'status-dirty');
+  else if (auraReady()) setAuraStatus('aura.status_ready', 'status-ok');
   else setAuraStatus('');
+}
+
+// The music button says what a click does now.
+function setMusicButton() {
+  const key = musicModeActive ? 'lights.music_stop' : 'lights.music_start';
+  $('aura-music').setAttribute('data-i18n', key);
+  $('aura-music').textContent = t(key);
 }
 
 function setAuraForm(state) {
@@ -1198,6 +1213,7 @@ function syncAuraFields() {
 
 function auraSignature(aura) {
   return JSON.stringify({
+    lang: window.i18n?.get?.(),
     available: aura?.available,
     asus: aura?.asus?.available,
     fx: (aura?.asus?.effects || []).map((f) => f.id),
@@ -1221,6 +1237,7 @@ function auraSignature(aura) {
 const PERIPH_STATUS = ['openrgb_active', 'openrgb_likely', 'careful', 'lamparray', 'detected'];
 function renderPeripherals(peripherals) {
   const host = $('peripherals');
+  $('light-no-devices')?.classList.toggle('hidden', !!peripherals?.length);
   if (!peripherals?.length) { host.classList.add('hidden'); host.innerHTML = ''; return; }
   host.classList.remove('hidden');
   const rows = peripherals.map((p) => {
@@ -1230,45 +1247,92 @@ function renderPeripherals(peripherals) {
     const note = t(`periph.${status}`, { name: p.openrgb_name || '', family: p.family || '' });
     return `
     <div class="periph${p.supported ? '' : ' pending'}${status === 'careful' ? ' careful' : ''}">
-      <span class="periph-dot"></span>
       <span class="periph-name">${escapeHtml(p.name)}</span>
       <span class="periph-link">${escapeHtml(kind)} · ${escapeHtml(link)} · ${escapeHtml(p.vid_pid)}</span>
       <span class="periph-note">${escapeHtml(note)}</span>
     </div>`;
   }).join('');
   const hasKeyboard = peripherals.some((p) => p.kind !== 'mouse');
-  host.innerHTML = `<span class="aura-subhead">${escapeHtml(t('periph.head'))}</span>${rows}`
+  host.innerHTML = rows
     + (hasKeyboard ? `<p class="note periph-hint">${escapeHtml(t('periph.firmware_hint'))}</p>` : '');
 }
 
+// Which parts of the page are worth showing: only the message until there is lighting to show.
+function renderAuraAccess(failed) {
+  const show = (id, on) => $(id)?.classList.toggle('hidden', !on);
+  const asus = !!(auraState?.available && auraState.asus?.available);
+  const audio = !!auraState?.music?.available;
+  show('light-kb', asus);
+  show('aura-apply', asus);
+  show('light-music', !!auraState);
+  show('light-music-body', asus && audio);
+  const why = $('light-music-why');
+  if (why) {
+    const key = asus ? 'lights.no_audio' : 'lights.music_needs_aura';
+    why.setAttribute('data-i18n', key);
+    why.textContent = t(key);
+    show('light-music-why', !(asus && audio));
+  }
+  show('light-profiles', !!auraState && (asus || !!auraState.profiles?.length));
+  show('light-save-row', asus);
+  show('light-devices', !!auraState);
+  const retry = $('aura-retry');
+  if (!retry) return;
+  const focused = document.activeElement === retry;
+  // a retry in progress keeps the focused button, so the keyboard is not dropped
+  const keep = !auraState && (failed || focused);
+  retry.classList.toggle('hidden', !keep);
+  if (keep && !failed) retry.setAttribute('aria-disabled', 'true');
+  else retry.removeAttribute('aria-disabled');
+  if (focused && !keep) (asus ? $('aura-mode-grid').querySelector('[data-mode]') : $('aura-block'))?.focus();
+}
+
+// Nothing to show yet: still reading, or the read failed.
+function showAuraRead(failed) {
+  const key = failed ? 'lights.read_failed' : 'lights.reading';
+  const note = $('aura-note');
+  note.setAttribute('data-i18n', key);
+  note.textContent = t(key);
+  note.classList.remove('hidden');
+  setAuraStatus('');
+  $('aura-apply').disabled = true;
+  $('aura-music').disabled = true;
+  renderAuraAccess(failed);
+}
+
+function auraLevelText(level) {
+  const key = `lights.level_${level}`;
+  const text = t(key);
+  return text === key ? level : text;
+}
+
+function renderAuraNote(aura, asus) {
+  const parts = [];
+  if (!asus) parts.push(t('lights.no_aura'), aura.asus?.hint ? t('lights.install_aura') : '');
+  else if (aura.setup?.needsSetup) parts.push(t('lights.setup_needed'));
+  else if (aura.asus.current_brightness) {
+    parts.push(t('lights.brightness_now', { b: auraLevelText(aura.asus.current_brightness) }));
+  }
+  const note = $('aura-note');
+  note.removeAttribute('data-i18n');
+  note.textContent = parts.filter(Boolean).join(' ');
+  note.classList.toggle('hidden', !note.textContent);
+}
+
 function renderAura(aura, resetForm = false) {
+  // the telemetry snapshot has no setup block: the one of the last read stays
+  if (!aura.setup && auraState?.setup) aura = { ...aura, setup: auraState.setup };
   // Solo reconstruir el DOM cuando cambió algo real: el stream manda un
   // snapshot por segundo y rehacer los chips destruía el botón a mitad de
   // clic (por eso "elegía Rainbow y quedaba Static").
-  if (SV.auraView(aura) === 'reader') {
-    $('aura-note').textContent = t('aura.reader_error');
-    $('aura-apply').disabled = true;
-    $('aura-music').disabled = true;
-    lastAuraSig = null;
-    return;
-  }
   const sig = auraSignature(aura);
   auraState = aura;
   if (!resetForm && sig === lastAuraSig) return;
   lastAuraSig = sig;
   const effectSel = $('aura-effect');
   const profileSel = $('aura-profile-select');
-  const note = $('aura-note');
   const openrgb = $('openrgb-note');
-
-  if (!aura?.available) {
-    note.textContent = t('aura.no_rgb');
-    $('aura-apply').disabled = true;
-    $('aura-music').disabled = true;
-    fillSelect(effectSel, [], '', t('aura.no_effects'));
-    renderMusicOptions();
-    return;
-  }
+  const asus = !!(aura.available && aura.asus?.available);
 
   fillSelect(
     effectSel,
@@ -1280,7 +1344,8 @@ function renderAura(aura, resetForm = false) {
   renderAuraEffectControls(auraSelectedEffect);
   fillSelect(
     $('aura-brightness'),
-    (aura.asus?.brightness_levels || ['off', 'low', 'med', 'high']).map((level) => ({ value: level, label: level })),
+    (aura.asus?.brightness_levels || ['off', 'low', 'med', 'high'])
+      .map((level) => ({ value: level, label: auraLevelText(level) })),
     $('aura-brightness').value || aura.current?.brightness || 'high',
   );
 
@@ -1299,7 +1364,8 @@ function renderAura(aura, resetForm = false) {
   renderAuraProfileList(profiles, selected, aura.startup_profile);
   $('aura-startup').checked = !!(aura.apply_on_startup && selected && selected === aura.startup_profile);
 
-  if ((!auraBootstrapped || resetForm) && !auraFocused && !auraDirty) {
+  // the first fill happens even with the focus inside: it was on Try again, the form was hidden
+  if ((!auraBootstrapped || (resetForm && !auraFocused)) && !auraDirty) {
     const draft = loadAuraDraft();
     setAuraForm(draft || aura.current || profiles.find((p) => p.name === selected)?.state || {
       effect: 'static', colour: 'ff5500', colour2: '000000', brightness: 'high', speed: 'med', direction: 'right',
@@ -1307,35 +1373,44 @@ function renderAura(aura, resetForm = false) {
     auraBootstrapped = true;
   }
 
-  note.textContent = aura.asus?.available
-    ? t('aura.note_ready', { path: aura.config_path, b: aura.asus.current_brightness || t('aura.brightness_unknown') })
-    : (aura.asus?.hint ? t('aura.asusctl_install') : t('aura.asusctl_unavailable'));
-  const setupBtn = $('aura-setup');
-  if (aura.setup?.needsSetup) {
-    setupBtn.classList.remove('hidden');
-    note.textContent = `${note.textContent} ${aura.setup.statusHint}`;
-  } else {
-    setupBtn.classList.add('hidden');
-  }
+  renderAuraNote(aura, asus);
+  // the service is also missing where there is no Aura: nothing to turn on there
+  $('aura-setup').classList.toggle('hidden', !(asus && aura.setup?.needsSetup));
   openrgb.textContent = aura.openrgb?.available
     ? (aura.openrgb.sdk_reachable ? t('aura.openrgb_ready') : t('aura.openrgb_no_sdk'))
     : (aura.openrgb?.hint ? t('aura.openrgb_missing') : '');
   openrgb.classList.toggle('hidden', !openrgb.textContent);
   renderPeripherals(aura.peripherals);
 
-  $('aura-apply').disabled = !aura.asus?.available;
-  $('aura-music').disabled = !(aura.music?.available && aura.asus?.available);
+  $('aura-apply').disabled = !asus;
+  $('aura-music').disabled = !(asus && aura.music?.available);
   renderMusicOptions();
+  renderMusicBeat();
+  renderMusicExternal();
   syncAuraFields();
-  if (!musicModeActive && !auraDirty) {
-    setAuraStatus(aura.current ? t('aura.status_ready') : '', aura.current ? 'status-ok' : '');
+  if (!musicModeActive && !auraDirty && !auraApplying) {
+    markAuraDirty(false);
   }
+  renderAuraAccess(false);
+}
+
+// A call the bridge refuses, or answers with nothing, is a failed one. The raw error is never shown.
+async function auraReply(call) {
+  try { return (await call) || { ok: false }; } catch (_) { return { ok: false }; }
 }
 
 async function refreshAuraState(resetForm = false) {
-  const res = await window.rog.getAuraState();
-  if (!res.ok) { toast(`Aura: ${res.err}`); return; }
-  renderAura(res.aura, resetForm);
+  const seq = ++auraReadSeq;
+  const hadState = !!auraState;
+  if (!hadState) showAuraRead(false);
+  // a read that never answers must stop looking like loading
+  const limit = window.setTimeout(() => { if (!auraState && seq === auraReadSeq) showAuraRead(true); }, 10000);
+  const res = await auraReply(window.rog.getAuraState());
+  window.clearTimeout(limit);
+  if (seq !== auraReadSeq) return;
+  if (res.ok && res.aura) renderAura(res.aura, resetForm);
+  else if (!auraState) showAuraRead(true);
+  else if (hadState) toast(t('lights.reread_failed'), 'warn');
 }
 
 function selectedAuraProfile() {
@@ -1344,13 +1419,18 @@ function selectedAuraProfile() {
 }
 
 function effectLabel(id) {
-  return auraState?.asus?.effects?.find((fx) => fx.id === id)?.label || id || t('aura.effect_fallback');
+  const known = auraState?.asus?.effects?.find((fx) => fx.id === id)?.label;
+  return modeLabel(id, known || id || t('aura.effect_fallback'));
 }
 
 function renderAuraProfileList(profiles, selected, startupProfile) {
   const list = $('aura-profile-list');
   const empty = $('aura-profile-empty');
   empty.classList.toggle('hidden', profiles.length > 0);
+  const off = auraState?.asus?.available ? '' : ' disabled';
+  // the rows are drawn again after an apply; the keyboard stays on the button it was on
+  const held = list.contains?.(document.activeElement) ? document.activeElement : null;
+  const heldName = held?.closest('.profile-item')?.dataset.name;
   list.innerHTML = profiles.map((p) => {
     const colour = '#' + normalizeHex(p.state?.colour);
     const isStartup = p.name === startupProfile;
@@ -1358,13 +1438,17 @@ function renderAuraProfileList(profiles, selected, startupProfile) {
     return `
       <li class="profile-item${active ? ' active' : ''}" data-name="${escapeHtml(p.name)}">
         <span class="pswatch" style="background:${colour}"></span>
-        <span class="pname" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
-        ${isStartup ? `<span class="pstar" title="${escapeHtml(t('aura.profile_startup_tip'))}">★</span>` : ''}
+        <button type="button" class="v25-btn pname" data-act="load" title="${escapeHtml(t('lights.load_tip'))}">${escapeHtml(p.name)}</button>
+        ${isStartup ? `<span class="pstar" role="img" aria-label="${escapeHtml(t('aura.profile_startup_tip'))}" title="${escapeHtml(t('aura.profile_startup_tip'))}">★</span>` : ''}
         <span class="ptag">${escapeHtml(effectLabel(p.state?.effect))}</span>
-        <button class="pbtn papply" data-act="apply" title="${escapeHtml(t('aura.profile_apply_tip'))}">${escapeHtml(t('aura.apply'))}</button>
-        <button class="pbtn pdelete" data-act="delete" title="${escapeHtml(t('aura.profile_delete_tip'))}" aria-label="${escapeHtml(t('aura.profile_delete_tip'))}">&#10005;</button>
+        <button type="button" class="v25-btn papply" data-act="apply" title="${escapeHtml(t('aura.profile_apply_tip'))}"${off}>${escapeHtml(t('lights.apply'))}</button>
+        <button type="button" class="v25-btn dang pdelete" data-act="delete" title="${escapeHtml(t('aura.profile_delete_tip'))}" aria-label="${escapeHtml(t('aura.profile_delete_tip'))}">&#10005;</button>
       </li>`;
   }).join('');
+  if (held) {
+    [...list.querySelectorAll('.profile-item')].find((li) => li.dataset.name === heldName)
+      ?.querySelector(`[data-act="${held.dataset.act}"]`)?.focus();
+  }
 }
 
 /* Global compartido (disks.js también lo usa en runtime): escapa todo valor
@@ -1373,27 +1457,44 @@ function escapeHtml(s) {
   return window.RogUiUtils.escapeHtml(s);
 }
 
+// Apply stays focusable while one is out; a second one is not sent.
+function setAuraApplying(on) {
+  auraApplying = on;
+  const button = $('aura-apply');
+  if (on) {
+    button.setAttribute('aria-disabled', 'true');
+    button.setAttribute('aria-busy', 'true');
+    setAuraStatus('lights.applying', 'status-live');
+  } else {
+    button.removeAttribute('aria-disabled');
+    button.removeAttribute('aria-busy');
+  }
+}
+
 async function applyAuraState(state, successMessage) {
   if (successMessage === undefined) successMessage = t('aura.applied_ok');
+  if (auraApplying) return null;
   if (auraState?.setup?.needsSetup) {
-    setAuraStatus(t('aura.status_need_setup'), 'status-dirty');
-    toast(t('toast.aura_not_ready'));
+    setAuraStatus('lights.setup_needed', 'status-dirty');
+    toast(t('lights.setup_needed'), 'warn');
     return null;
   }
+  setAuraApplying(true);
+  let res = { ok: true };
   if (musicModeActive) {
-    const off = await window.rog.setMusicMode({ enabled: false, state });
-    if (!off.ok) {
-      toast(t('aura.music_stop_failed', { err: off.err }));
-      return null;
+    res = await auraReply(window.rog.setMusicMode({ enabled: false, state }));
+    if (res.ok) {
+      musicModeActive = false;
+      setMusicButton();
+      renderMusicOptions();
     }
-    musicModeActive = false;
-    $('aura-music').textContent = t('aura.music');
-    renderMusicOptions();
   }
-  const res = await window.rog.applyAura(state);
+  if (res.ok) res = await auraReply(window.rog.applyAura(state));
+  setAuraApplying(false);
   if (!res.ok) {
-    setAuraStatus(res.err || t('aura.status_apply_failed'), 'status-dirty');
-    toast(`Aura: ${res.err}`);
+    auraDirty = true; // what is on screen is not on the keyboard
+    setAuraStatus('lights.apply_failed', 'status-dirty');
+    toast(t('lights.apply_failed'), 'err');
     return null;
   }
   // reflect EXACTLY what was applied; never let a stale snapshot undo it
@@ -1407,10 +1508,10 @@ async function applyAuraState(state, successMessage) {
 
 function benchmarkSummaryText(result) {
   if (!result) return t('bench.summary_none');
-  if (!result.ok) return result.err || t('bench.failed');
+  if (!result.ok) return t('bench.failed');
   const s = result.summary || {};
   const fanText = Object.entries(s.fan_rpm_max || {})
-    .map(([k, v]) => `${k}: ${v} RPM`).join(' · ') || t('bench.no_fan_data');
+    .map(([k, v]) => `${k.replace('_fan', '').toUpperCase()} ${v} RPM`).join(' · ') || t('bench.no_fan_data');
   const lines = [
     `${result.kind.toUpperCase()} · ${result.kind === 'gpu' ? t('bench.tool_gpu') : t('bench.tool_cpu')} · ${result.seconds}s`,
     t('bench.summary_cpu_max', { temp: fmt(s.cpu_temp_max, 1), pkg: fmt(s.cpu_package_max, 1), watts: fmt(s.cpu_watts_max, 1) }),
@@ -1437,7 +1538,7 @@ function benchmarkSummaryText(result) {
       `${k.replace('_fan', '').toUpperCase()} ${c.max ?? '--'}/${c.cap}`).join(' · ');
     lines.push(t('bench.summary_cap', { caps: capText, result: s.cap_respected ? t('bench.cap_respected') : t('bench.cap_exceeded') }));
   }
-  return lines.join('\n');
+  return lines.join('\n').replace(/--/g, '—'); // a missing reading is a dash, as on every page
 }
 
 
@@ -1529,14 +1630,14 @@ function _benchStatLine(item, s, isCpu, label) {
   if (tMax != null) {
     parts.push(`<b class="bench-stat-main ${_tempLvl(tMax)}">${fmt(tMax, 1)}°C</b><span class="bench-stat-unit">${escapeHtml(t('bench.card.max'))}</span>`);
   }
-  if (isCpu && s.cpu_package_max != null) parts.push(val(fmt(s.cpu_package_max, 1), '°C pkg'));
+  if (isCpu && s.cpu_package_max != null) parts.push(val(fmt(s.cpu_package_max, 1), `°C ${escapeHtml(t('benchpage.package'))}`));
   if (!isCpu && s.gpu_util_max != null) parts.push(val(fmt(s.gpu_util_max, 0), t('bench.card.util')));
   const w = isCpu ? s.cpu_watts_max : s.gpu_watts_max;
   if (w != null) parts.push(val(fmt(w, 1), 'W'));
   const thr = s.throttle_events;
   if (thr != null) {
     const cls = thr > 10 ? 'lvl-hot' : thr > 0 ? 'lvl-warn' : 'lvl-ok';
-    parts.push(val(thr, 'throttle', cls));
+    parts.push(val(thr, escapeHtml(t('benchpage.throttle')), cls));
   }
   if (item.seconds != null) parts.push(val(item.seconds, 's'));
   if (!parts.length) parts.push(`<span>${escapeHtml(item._legacyText || label)}</span>`);
@@ -1560,13 +1661,13 @@ function _benchCardHtml(item) {
   if (item.summary) {
     const cells = [
       { l: dialogText('bench.detail.stat_cpu_temp_max', 'CPU max'), v: s.cpu_temp_max != null ? `${fmt(s.cpu_temp_max, 1)} °C` : '--', accent: s.cpu_temp_max >= 90 },
-      { l: dialogText('bench.detail.stat_cpu_package', 'CPU package'), v: s.cpu_package_max != null ? `${fmt(s.cpu_package_max, 1)} °C` : '--' },
-      { l: dialogText('bench.detail.stat_cpu_watts_max', 'CPU W max'), v: s.cpu_watts_max != null ? `${fmt(s.cpu_watts_max, 1)} W` : '--' },
+      { l: dialogText('bench.detail.stat_cpu_package', 'CPU package'), v: s.cpu_package_max != null ? `${fmt(s.cpu_package_max, 1)} °C` : '—' },
+      { l: dialogText('bench.detail.stat_cpu_watts_max', 'CPU W max'), v: s.cpu_watts_max != null ? `${fmt(s.cpu_watts_max, 1)} W` : '—' },
       { l: dialogText('bench.detail.stat_gpu_temp_max', 'GPU max'), v: s.gpu_temp_max != null ? `${fmt(s.gpu_temp_max, 1)} °C` : '--', accent: s.gpu_temp_max >= 85 },
-      { l: dialogText('bench.detail.stat_gpu_watts_max', 'GPU W max'), v: s.gpu_watts_max != null ? `${fmt(s.gpu_watts_max, 1)} W` : '--' },
-      { l: dialogText('bench.detail.stat_gpu_util_max', 'GPU usage max'), v: s.gpu_util_max != null ? `${fmt(s.gpu_util_max, 0)} %` : '--' },
+      { l: dialogText('bench.detail.stat_gpu_watts_max', 'GPU W max'), v: s.gpu_watts_max != null ? `${fmt(s.gpu_watts_max, 1)} W` : '—' },
+      { l: dialogText('bench.detail.stat_gpu_util_max', 'GPU usage max'), v: s.gpu_util_max != null ? `${fmt(s.gpu_util_max, 0)} %` : '—' },
       { l: dialogText('bench.detail.stat_throttle', 'Throttle'), v: `${s.throttle_events ?? 0} ev · ${s.throttle_ms ?? 0} ms`, accent: (s.throttle_events ?? 0) > 10 },
-      { l: dialogText('bench.detail.stat_duration', 'Duration'), v: item.seconds != null ? `${item.seconds} s` : '--' },
+      { l: dialogText('bench.detail.stat_duration', 'Duration'), v: item.seconds != null ? `${item.seconds} s` : '—' },
     ];
     detailGrid = `<div class="bench-detail-grid">${cells.map((c) =>
       `<div class="bench-detail-cell">
@@ -1585,7 +1686,7 @@ function _benchCardHtml(item) {
     // cap verdict
     if (s.fan_cap) {
       const capText = Object.entries(s.fan_cap).map(([k, c]) =>
-        `${k.replace('_fan', '').toUpperCase()} ${c.max ?? '--'}/${c.cap}`).join(' · ');
+        `${k.replace('_fan', '').toUpperCase()} ${c.max ?? '—'}/${c.cap}`).join(' · ');
       detailGrid += `<div class="bench-detail-fans">${escapeHtml(t('bench.card.cap', { caps: capText }))}</div>`;
     }
   } else if (item._legacyText) {
@@ -1617,8 +1718,8 @@ function _benchCardHtml(item) {
     <div class="bench-card-header">
       <span class="bench-card-kind kind-${escapeHtml((item.kind || 'cpu'))}">${escapeHtml(kind)}</span>
       <span class="bench-card-when">${escapeHtml(item.when || '')}</span>
-      <button type="button" class="bench-card-expand" aria-label="${escapeHtml(t('bench.expand_aria', who))}">${escapeHtml(t('bench.expand'))}</button>
-      <button type="button" class="bench-card-delete" data-bid-del="${escapeHtml(item.id || '')}" title="${escapeHtml(t('bench.delete_one'))}" aria-label="${escapeHtml(t('bench.delete_aria', who))}">&#10005;</button>
+      <button type="button" class="bench-card-expand v25-btn" aria-label="${escapeHtml(t('benchpage.open_aria', who))}">${escapeHtml(t('benchpage.details'))}</button>
+      <button type="button" class="bench-card-delete v25-btn dang" data-bid-del="${escapeHtml(item.id || '')}" title="${escapeHtml(t('bench.delete_one'))}" aria-label="${escapeHtml(t('bench.delete_aria', who))}">&#10005;</button>
     </div>
     <div class="bench-card-statline">${statLine}</div>
     <div class="bench-card-body">
@@ -1683,7 +1784,7 @@ function _drawMiniSparkline(canvas, samples, key, color) {
 function renderBenchmarkHistory() {
   const host = $('bench-history');
   if (!benchmarkHistory.length) {
-    host.innerHTML = `<li class="bench-empty">${escapeHtml(t('bench.history_none'))}</li>`;
+    host.innerHTML = `<li class="bench-empty">${escapeHtml(t('benchpage.empty'))}</li>`;
     $('bench-inline-status').textContent = t('bench.inline_empty');
     updateBenchClearAllVisibility();
     return;
@@ -1698,7 +1799,7 @@ function renderBenchmarkHistory() {
   items.forEach((item) => {
     if (!Array.isArray(item.samples) || item.samples.length < 2) return;
     const key = item.kind === 'gpu' ? 'gpu_temp' : 'cpu_temp';
-    const color = cssVar('--accent');
+    const color = cssVar(item.kind === 'gpu' ? '--gpu' : '--cpu'); // the colour that part has everywhere
     // sparkline del detalle (al expandir/fallback)
     const canvas = document.getElementById(`spark-${item.id}`);
     if (canvas) _drawSparkline(canvas, item.samples, key, color);
@@ -1808,50 +1909,34 @@ function deleteBenchmarkItem(id, byKeyboard) {
 
 async function clearAllBenchmarkHistory() {
   if (!benchmarkHistory.length) return;
-  if (!(await confirmT('confirm.bench_clear_all'))) return;
+  const opener = document.activeElement;
+  if (!(await confirmT('confirm.bench_clear_all'))) { opener?.focus?.(); return; }
   benchmarkHistory = [];
   _saveBenchmarkHistory();
   renderBenchmarkHistory();
+  $('bench-cpu')?.focus?.(); // the button that opened the question is gone with the history
   toast(t('toast.bench_hist_cleared'));
 }
 
-/* Inyecta el botón "Borrar todos" en el bloque inline si todavía no existe */
+/* Creates the "Clear history" button once; it sits in the heading of the history. */
 function _ensureBenchClearAllButton() {
-  const actions = document.querySelector('#bench-block .bench-actions');
+  const actions = $('bench-history-head') || document.querySelector('#bench-block .bench-actions');
   if (actions && !document.getElementById('bench-clear-all-btn')) {
     const btn = document.createElement('button');
-    btn.className = 'ghost';
+    btn.type = 'button';
+    btn.className = 'v25-btn dang';
     btn.id = 'bench-clear-all-btn';
-    btn.setAttribute('data-i18n', 'bench.clear_all_long');
-    btn.setAttribute('data-i18n-attr', 'title:tip.bench_clear_all');
-    btn.textContent = t('bench.clear_all_long');
-    btn.title = t('tip.bench_clear_all');
+    btn.setAttribute('data-i18n', 'benchpage.clear_all');
+    btn.textContent = t('benchpage.clear_all');
     btn.addEventListener('click', clearAllBenchmarkHistory);
     actions.appendChild(btn);
-    if (window.i18n && window.i18n.apply) window.i18n.apply(btn);
-  }
-  const modalActions = document.querySelector('#benchmark-modal .mode-row');
-  if (modalActions && !document.getElementById('bench-clear-all-modal-btn')) {
-    const btn = document.createElement('button');
-    btn.className = 'ghost';
-    btn.id = 'bench-clear-all-modal-btn';
-    btn.setAttribute('data-i18n', 'bench.clear_all');
-    btn.setAttribute('data-i18n-attr', 'title:tip.bench_clear_all');
-    btn.textContent = t('bench.clear_all');
-    btn.title = t('tip.bench_clear_all');
-    btn.addEventListener('click', clearAllBenchmarkHistory);
-    modalActions.appendChild(btn);
-    if (window.i18n && window.i18n.apply) window.i18n.apply(btn);
   }
 }
 
 function updateBenchClearAllVisibility() {
   _ensureBenchClearAllButton();
-  const inlineBtn = document.getElementById('bench-clear-all-btn');
-  const modalBtn = document.getElementById('bench-clear-all-modal-btn');
-  const has = benchmarkHistory.length > 0;
-  if (inlineBtn) inlineBtn.classList.toggle('hidden', !has);
-  if (modalBtn) modalBtn.classList.toggle('hidden', !has);
+  const btn = document.getElementById('bench-clear-all-btn');
+  if (btn) btn.classList.toggle('hidden', !benchmarkHistory.length);
 }
 
 /* ---------- main update ---------- */
@@ -2204,8 +2289,10 @@ function update(stats) {
 
   /* fans */
   renderFans(stats.fans || []);
-  // aura null = el lector falló (no es «falta asusctl»): solo se muestra si aún no hay estado previo
-  if ((stats.aura || !auraState) && !musicModeActive && !auraDirty && !auraFocused) renderAura(stats.aura);
+  // aura null = el lector falló (no es «falta asusctl»): no cambia nada de lo que hay en pantalla
+  if (stats.aura && (!auraState || (!musicModeActive && !auraDirty && !auraFocused && !auraApplying))) {
+    renderAura(stats.aura);
+  }
 
   /* charts — con la ventana oculta/minimizada no se pinta (visibilitychange repinta al volver) */
   const visible = !document.hidden;
@@ -2585,7 +2672,7 @@ window.rog.onMusicStopped(() => {
   lastExternalStatus = null;
   renderMusicBeat();
   renderMusicExternal();
-  $('aura-music').textContent = t('aura.music');
+  setMusicButton();
   renderMusicOptions();
   markAuraDirty(false);
   refreshAuraState();
@@ -2716,13 +2803,7 @@ if (window.i18n) {
     try { if (typeof auraState !== 'undefined' && auraState) renderAura(auraState); } catch (_) {}
     try { renderMusicOptions(); } catch (_) {} // zones note: renderAura may not repaint
     try { if (typeof renderBenchmarkHistory === 'function') renderBenchmarkHistory(); } catch (_) {}
-    try {
-      // Modal de benchmark abierto: re-pinta resumen y estado del último resultado.
-      const bm = $('benchmark-modal');
-      if (bm && !bm.classList.contains('hidden') && typeof benchmarkResult !== 'undefined' && benchmarkResult) {
-        $('bench-output').textContent = benchmarkSummaryText(benchmarkResult);
-      }
-    } catch (_) {}
+    try { renderBenchRun(); } catch (_) {}
     try { if (typeof lastStats !== 'undefined' && lastStats) update(lastStats); } catch (_) {}
     try { if (typeof refreshFanLanguage === 'function') refreshFanLanguage(); } catch (_) {}
     if (window.rog?.saveSettings && !settingsLangHydrating) {
@@ -3053,7 +3134,12 @@ $('aura-mode-grid').addEventListener('click', (e) => {
   renderAuraEffectControls(modeId);
   syncAuraFields();
   saveAuraDraft(currentAuraFormState());
-  markAuraDirty(true, 'Efecto cambiado. Falta aplicar.');
+  markAuraDirty(true);
+});
+// Try again is made by the Lighting page, after these handlers are bound
+$('aura-block').addEventListener('click', (e) => {
+  const retry = e.target.closest('#aura-retry');
+  if (retry && retry.getAttribute('aria-disabled') !== 'true') refreshAuraState(true);
 });
 $('aura-block').addEventListener('focusin', () => { auraFocused = true; });
 $('aura-block').addEventListener('focusout', () => {
@@ -3065,30 +3151,30 @@ $('aura-effect').addEventListener('change', () => {
   auraSelectedEffect = $('aura-effect').value;
   renderAuraEffectControls(auraSelectedEffect);
   saveAuraDraft(currentAuraFormState());
-  markAuraDirty(true, 'Efecto cambiado. Falta aplicar.');
+  markAuraDirty(true);
 });
 // Nota: el listener de #aura-extra-effect fue eliminado en v10 (A2).
 // La cuadrícula #aura-mode-grid es el único selector de efectos.
 $('aura-colour').addEventListener('input', () => {
   saveAuraDraft(currentAuraFormState());
   renderMusicOptions();
-  markAuraDirty(true, 'Color cambiado. Falta aplicar.');
+  markAuraDirty(true);
 });
 $('aura-colour2').addEventListener('input', () => {
   saveAuraDraft(currentAuraFormState());
-  markAuraDirty(true, 'Color secundario cambiado. Falta aplicar.');
+  markAuraDirty(true);
 });
 $('aura-speed').addEventListener('change', () => {
   saveAuraDraft(currentAuraFormState());
-  markAuraDirty(true, 'Velocidad cambiada. Falta aplicar.');
+  markAuraDirty(true);
 });
 $('aura-direction').addEventListener('change', () => {
   saveAuraDraft(currentAuraFormState());
-  markAuraDirty(true, 'Dirección cambiada. Falta aplicar.');
+  markAuraDirty(true);
 });
 $('aura-brightness').addEventListener('change', () => {
   saveAuraDraft(currentAuraFormState());
-  markAuraDirty(true, 'Brillo cambiado. Falta aplicar.');
+  markAuraDirty(true);
 });
 $('aura-profile-select').addEventListener('change', () => {
   auraProfileSelection = $('aura-profile-select').value;
@@ -3097,16 +3183,20 @@ $('aura-profile-select').addEventListener('change', () => {
 });
 
 $('aura-setup').addEventListener('click', async () => {
-  if (!(await confirmT('confirm.aura_setup'))) return;
-  setAuraStatus(t('aura.status_enabling'), 'status-live');
-  const res = await window.rog.enableAuraService();
+  if (!(await confirmT('lights.confirm_setup'))) return;
+  setAuraStatus('lights.enabling', 'status-live');
+  const res = await auraReply(window.rog.enableAuraService());
   if (!res.ok) {
-    setAuraStatus(t('aura.status_enable_failed', { err: res.err }), 'status-dirty');
-    toast(`Aura: ${res.err}`);
+    setAuraStatus('lights.enable_failed', 'status-dirty');
+    toast(t('lights.enable_failed'), 'err');
     return;
   }
-  toast(t('toast.asusd_on'));
+  toast(t('lights.setup_done'));
+  markAuraDirty(auraDirty); // the "turning on" line ends here, also with a choice not applied yet
   await refreshAuraState(true);
+  const setup = $('aura-setup');
+  // the button that had the focus is gone; what comes next is Apply
+  if (document.activeElement === setup && setup.classList.contains('hidden')) $('aura-apply').focus();
 });
 
 $('aura-apply').addEventListener('click', async () => {
@@ -3116,8 +3206,8 @@ $('aura-apply').addEventListener('click', async () => {
 $('aura-save-profile').addEventListener('click', async () => {
   const name = $('aura-profile-name').value.trim() || auraProfileSelection;
   if (!name) { toast(t('toast.write_profile_name')); return; }
-  const res = await window.rog.saveAuraProfile({ name, state: currentAuraFormState() });
-  if (!res.ok) { toast(t('aura.profile_save_failed', { err: res.err })); return; }
+  const res = await auraReply(window.rog.saveAuraProfile({ name, state: currentAuraFormState() }));
+  if (!res.ok) { toast(t('lights.save_failed'), 'err'); return; }
   auraProfileSelection = name;
   $('aura-profile-name').value = name;
   toast(t('aura.profile_saved', { name }));
@@ -3143,11 +3233,12 @@ $('aura-profile-list').addEventListener('click', async (e) => {
 
   if (action === 'delete') {
     if (!(await confirmT('confirm.delete_profile', { name }))) return;
-    const res = await window.rog.deleteAuraProfile(name);
-    if (!res.ok) { toast(t('aura.profile_delete_failed', { err: res.err })); return; }
+    const res = await auraReply(window.rog.deleteAuraProfile(name));
+    if (!res.ok) { toast(t('lights.delete_failed'), 'err'); return; }
     if (auraProfileSelection === name) auraProfileSelection = '';
     toast(t('aura.profile_deleted', { name }));
     await refreshAuraState(true);
+    $('aura-profile-name').focus(); // the row that had the focus is gone
     return;
   }
 
@@ -3155,13 +3246,14 @@ $('aura-profile-list').addEventListener('click', async (e) => {
   if (!profile) { toast(t('toast.profile_gone')); return; }
 
   if (action === 'apply') {
+    if (auraApplying) return;
     setAuraForm(profile.state);
-    markAuraDirty(true, t('aura.profile_loading', { name }));
+    markAuraDirty(true);
     await applyAuraState(profile.state, t('aura.profile_applied', { name }));
   } else {
     // click on the row body: load into the form (no apply yet)
     setAuraForm(profile.state);
-    markAuraDirty(true, t('aura.profile_loaded_dirty', { name }));
+    markAuraDirty(true);
     toast(t('aura.profile_loaded_form', { name }));
   }
 });
@@ -3173,10 +3265,10 @@ $('aura-startup').addEventListener('change', async (e) => {
     toast(t('toast.save_select_first'));
     return;
   }
-  const res = await window.rog.setAuraStartup({ name, enabled: e.target.checked });
+  const res = await auraReply(window.rog.setAuraStartup({ name, enabled: e.target.checked }));
   if (!res.ok) {
     e.target.checked = !e.target.checked;
-    toast(t('aura.startup_failed', { err: res.err }));
+    toast(t('lights.startup_failed'), 'err');
     return;
   }
   toast(res.apply_on_startup ? t('aura.startup_enabled', { name }) : t('aura.startup_disabled'));
@@ -3185,14 +3277,14 @@ $('aura-startup').addEventListener('change', async (e) => {
 
 async function startMusicFromForm() {
   lastExternalStatus = null;
-  const res = await window.rog.setMusicMode({
+  const res = await auraReply(window.rog.setMusicMode({
     enabled: true, state: currentAuraFormState(),
     options: { ...currentMusicOptions(), external: $('aura-music-external').checked },
-  });
-  if (!res.ok) { toast(t('aura.music_start_failed', { err: res.err })); return false; }
+  }));
+  if (!res.ok) { toast(t('lights.music_start_failed'), 'err'); return false; }
   musicModeActive = true;
   lastMusicStatus = null;
-  $('aura-music').textContent = t('aura.music_stop');
+  setMusicButton();
   markAuraDirty(false);
   renderMusicOptions();
   renderMusicBeat();
@@ -3203,14 +3295,14 @@ async function startMusicFromForm() {
 
 $('aura-music').addEventListener('click', async () => {
   if (musicModeActive) {
-    const res = await window.rog.setMusicMode({ enabled: false, state: currentAuraFormState() });
-    if (!res.ok) { toast(t('aura.music_stop_failed', { err: res.err })); return; }
+    const res = await auraReply(window.rog.setMusicMode({ enabled: false, state: currentAuraFormState() }));
+    if (!res.ok) { toast(t('lights.music_stop_failed'), 'err'); return; }
     musicModeActive = false;
     lastMusicStatus = null;
     lastExternalStatus = null;
     renderMusicBeat();
     renderMusicExternal();
-    $('aura-music').textContent = t('aura.music');
+    setMusicButton();
     markAuraDirty(false);
     renderMusicOptions();
     toast(t('toast.music_off'));
@@ -3990,59 +4082,69 @@ function makeDraggable(modalId) {
   observer.observe(modal, { attributes: true, attributeFilter: ['class'] });
 }
 
-['benchmark-modal', 'fan-modal', 'alerts-modal', 'overlay-modal'].forEach(makeDraggable);
+['fan-modal', 'alerts-modal', 'overlay-modal'].forEach(makeDraggable);
 
 /* ---------- thermal benchmarks ---------- */
 
-function openBenchmarkModal() {
-  $('benchmark-modal').classList.remove('hidden');
-}
-
-function closeBenchmarkModal() {
-  $('benchmark-modal').classList.add('hidden');
+/* Paints the running or last test on the Benchmarks page. */
+function renderBenchRun() {
+  const { state, kind, started, total, gpuTools } = benchRun;
+  const running = state === 'running';
+  for (const id of ['bench-cpu', 'bench-gpu']) $(id)?.setAttribute('aria-disabled', String(running));
+  for (const id of ['bench-warmup', 'bench-reps']) if ($(id)) $(id).disabled = running;
+  const status = $('bench-status');
+  if (status) {
+    const key = { running: 'benchpage.running', done: 'bench.done_kind', failed: gpuTools ? 'benchpage.failed_gpu' : 'benchpage.failed' }[state];
+    const text = key ? t(key, { kind: kind.toUpperCase() }) : '';
+    if (status.textContent !== text) status.textContent = text; // announced only when it changes
+    status.classList.toggle('hidden', !key);
+  }
+  $('bench-progress')?.classList.toggle('hidden', !running);
+  if (running) {
+    const elapsed = Math.round((Date.now() - started) / 1000);
+    const percent = Math.min(99, Math.round((elapsed / total) * 100));
+    $('bench-bar')?.setAttribute('aria-valuenow', String(percent));
+    if ($('bench-bar-fill')) $('bench-bar-fill').style.width = `${percent}%`;
+    if ($('bench-elapsed')) $('bench-elapsed').textContent = t(elapsed <= total ? 'benchpage.elapsed' : 'benchpage.finishing', { elapsed, total });
+  }
+  $('bench-result')?.classList.toggle('hidden', !benchmarkResult);
+  if (benchmarkResult && $('bench-output')) $('bench-output').textContent = benchmarkSummaryText(benchmarkResult);
 }
 
 async function runBenchmark(kind) {
   if (benchBusy) return;
-  if (!(await confirmT(kind === 'cpu' ? 'confirm.bench_cpu' : 'confirm.bench_gpu'))) return;
+  const opener = document.activeElement;
+  const yes = await confirmT(kind === 'cpu' ? 'confirm.bench_cpu' : 'confirm.bench_gpu');
+  opener?.focus?.(); // the confirmation leaves the focus on the body
+  if (!yes || benchBusy) return;
   benchBusy = true;
-  $('bench-status').textContent = t('bench.running', { kind: kind.toUpperCase() });
-  $('bench-output').textContent = t('bench.sampling');
   // calentamiento y repeticiones (opcionales; por defecto 5 s y 1: igual de rápido que antes)
   const opts = {
     warmup: Math.max(0, Math.min(60, parseInt($('bench-warmup')?.value, 10) || 0)),
     reps: Math.max(1, Math.min(5, parseInt($('bench-reps')?.value, 10) || 1)),
   };
-  const res = kind === 'cpu'
-    ? await window.rog.cpuBenchmark(45, opts)
-    : await window.rog.gpuBenchmark(45, opts);
+  // Nothing arrives until the test ends, so the progress is an estimate: warm-up and test per repetition,
+  // 10 s of cool-down between them and about 30 s of CPU sub-tests. The buttons wait for the reply.
+  const total = opts.reps * (opts.warmup + 45) + 10 * (opts.reps - 1) + (kind === 'cpu' ? 30 : 0);
+  benchRun = { state: 'running', kind, started: Date.now(), total, gpuTools: false };
+  renderBenchRun();
+  const clock = setInterval(renderBenchRun, 1000);
+  let res = null;
+  try {
+    res = kind === 'cpu'
+      ? await window.rog.cpuBenchmark(45, opts)
+      : await window.rog.gpuBenchmark(45, opts);
+  } catch (_) { /* shown as a failed test */ }
+  clearInterval(clock);
   benchBusy = false;
-  benchmarkResult = res;
-  $('bench-status').textContent = res.ok
-    ? t('bench.done_kind', { kind: kind.toUpperCase() })
-    : t('bench.unavailable_kind', { kind: kind.toUpperCase() });
-  $('bench-output').textContent = benchmarkSummaryText(res);
-  if (res.ok) {
-    pushBenchmarkHistory(res);
-    toast(t('bench.done_toast', { kind: kind.toUpperCase() }));
-  } else {
-    toast(res.err || t('bench.failed_toast', { kind: kind.toUpperCase() }));
-  }
+  const ok = Boolean(res && res.ok);
+  benchRun = { ...benchRun, state: ok ? 'done' : 'failed', gpuTools: !ok && kind === 'gpu' && Boolean(res) };
+  if (ok) benchmarkResult = res;
+  renderBenchRun();
+  if (ok) pushBenchmarkHistory(res);
+  toast(t(ok ? 'bench.done_toast' : 'bench.failed_toast', { kind: kind.toUpperCase() }), ok ? 'ok' : 'err');
 }
 
-$('benchmark-btn').addEventListener('click', openBenchmarkModal);
-$('bench-run-cpu-quick').addEventListener('click', () => {
-  openBenchmarkModal();
-  runBenchmark('cpu');
-});
-$('bench-run-gpu-quick').addEventListener('click', () => {
-  openBenchmarkModal();
-  runBenchmark('gpu');
-});
-$('benchmark-close').addEventListener('click', closeBenchmarkModal);
-$('benchmark-modal').addEventListener('click', (e) => {
-  if (e.target === $('benchmark-modal')) closeBenchmarkModal();
-});
 $('bench-cpu').addEventListener('click', () => runBenchmark('cpu'));
 $('bench-gpu').addEventListener('click', () => runBenchmark('gpu'));
 $('bench-export').addEventListener('click', async () => {
@@ -4051,7 +4153,7 @@ $('bench-export').addEventListener('click', async () => {
   if (window.RogBenchDetail?.exportItem) { await window.RogBenchDetail.exportItem(benchmarkResult); return; }
   const text = JSON.stringify(benchmarkResult, null, 2);
   const res = await window.rog.exportBenchmark({ kind: benchmarkResult.kind, text });
-  toast(res.ok ? t('bench.exported', { path: res.path }) : t('bench.export_failed', { err: res.err }));
+  toast(res?.ok ? t('bench.exported', { path: res.path }) : t('bench.export_failed', { err: t('benchpage.export_hint') }));
 });
 
 /* ---------- size / zoom persistence ---------- */
@@ -4259,6 +4361,7 @@ $('export-events').addEventListener('click', async (e) => {
   const text = t('bench.detail.header', { date: today }) + '\n\n'
     + events.map((e) => { const [ts, level, msg, key, ctx] = e; return `${ts}  [${level.toUpperCase()}]  [${key || 'info'}]${ctx && ctx.source ? `  [${ctx.source}/${ctx.type}]` : ''}  ${msg}`; }).join('\n') + '\n';
   const res = await window.rog.exportEvents(text);
+  if (res.err === 'cancelado') return;
   toast(res.ok ? t('events.exported', { path: res.path }) : t('events.export_failed', { err: res.err }));
 });
 

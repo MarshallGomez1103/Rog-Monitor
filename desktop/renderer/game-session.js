@@ -502,6 +502,38 @@
     });
   }
 
+  // Labels in sentence case and the states of the saved list, in the 8 languages.
+  if (window.i18n && typeof window.i18n.register === 'function') {
+    const row = (es, en, fr, it, pt, zh, ja, ko) => ({ es, en, fr, it, pt, zh, ja, ko });
+    window.i18n.register({
+      'gamesession.topbar_btn': row('Sesión de juego', 'Game session', 'Session de jeu', 'Sessione di gioco', 'Sessão de jogo', '游戏会话', 'ゲームセッション', '게임 세션'),
+      'gamesession.modal_title': row('Sesión de juego', 'Game session', 'Session de jeu', 'Sessione di gioco', 'Sessão de jogo', '游戏会话', 'ゲームセッション', '게임 세션'),
+      'gamesession.start_btn': row('Iniciar sesión', 'Start session', 'Démarrer la session', 'Avvia sessione', 'Iniciar sessão', '开始会话', 'セッション開始', '세션 시작'),
+      'gamesession.stop_btn': row('Terminar sesión', 'End session', 'Terminer la session', 'Termina sessione', 'Terminar sessão', '结束会话', 'セッション終了', '세션 종료'),
+      'gamesession.compare_btn': row('Comparar', 'Compare', 'Comparer', 'Confronta', 'Comparar', '比较', '比較', '비교'),
+      'gamesession.pending_wiring': row(
+        'Esta versión de la aplicación no puede grabar sesiones de juego. Actualízala y vuelve a intentarlo.',
+        'Game sessions are not wired up in this version of the app. Update the app and try again.',
+        'Cette version de l’application ne peut pas enregistrer de sessions de jeu. Mettez-la à jour et réessayez.',
+        'Questa versione dell’app non può registrare sessioni di gioco. Aggiornala e riprova.',
+        'Esta versão da aplicação não consegue gravar sessões de jogo. Atualize-a e tente novamente.',
+        '此版本的应用无法录制游戏会话。请更新应用后重试。',
+        'このバージョンのアプリではゲームセッションを記録できません。アプリを更新してからもう一度お試しください。',
+        '이 버전의 앱은 게임 세션을 기록할 수 없습니다. 앱을 업데이트한 뒤 다시 시도하세요.'),
+      'gamesession.list_loading': row('Leyendo las sesiones guardadas…', 'Reading saved sessions…', 'Lecture des sessions enregistrées…', 'Lettura delle sessioni salvate…', 'A ler as sessões guardadas…', '正在读取已保存的会话…', '保存したセッションを読み込み中…', '저장된 세션을 읽는 중…'),
+      'gamesession.list_error': row(
+        'No se pudieron leer las sesiones guardadas. Vuelve a intentarlo en unos segundos.',
+        'The saved sessions could not be read. Try again in a few seconds.',
+        'Impossible de lire les sessions enregistrées. Réessayez dans quelques secondes.',
+        'Impossibile leggere le sessioni salvate. Riprova tra qualche secondo.',
+        'Não foi possível ler as sessões guardadas. Tente novamente daqui a alguns segundos.',
+        '无法读取已保存的会话。请几秒后重试。',
+        '保存したセッションを読み込めませんでした。数秒後にもう一度お試しください。',
+        '저장된 세션을 읽지 못했습니다. 잠시 후 다시 시도하세요.'),
+      'gamesession.retry': row('Reintentar', 'Try again', 'Réessayer', 'Riprova', 'Tentar novamente', '重试', '再試行', '다시 시도'),
+    });
+  }
+
   /* ---- estado del módulo ---- */
   let active = null;          // { id, baseline, startedAt } | null
   let pollTimer = null;
@@ -553,6 +585,11 @@
     document.body.appendChild(div);
     div.querySelector('#gs-close').addEventListener('click', closeModal);
     div.addEventListener('click', (e) => { if (e.target === div) closeModal(); });
+    window.addEventListener('keydown', (e) => {
+      // the large chart sits on top and takes Escape first
+      const zoom = $('gs-zoom-modal');
+      if (e.key === 'Escape' && !div.classList.contains('hidden') && !(zoom && !zoom.classList.contains('hidden'))) closeModal();
+    });
     modalEl = div;
     if (window.i18n && window.i18n.apply) window.i18n.apply(div);
     return div;
@@ -631,16 +668,29 @@
     refreshList();
   }
 
+  let listRead = 0; // only the latest read counts
   async function refreshList() {
     const api = bridge();
     const list = $('gs-list');
     if (!api || !list) return;
-    try {
-      const res = await api.gameSessionList();
-      sessionsCache = (res && res.sessions) || [];
-    } catch (_) {
-      sessionsCache = [];
+    const read = ++listRead;
+    list.innerHTML = `<p class="gs-empty">${t('gamesession.list_loading')}</p>`;
+    let timer;
+    const res = await Promise.race([
+      Promise.resolve().then(() => api.gameSessionList()),
+      new Promise((resolve) => { timer = setTimeout(resolve, 10000); }), // no answer is a failed read
+    ]).catch(() => null);
+    clearTimeout(timer);
+    if (read !== listRead) return;
+    if (!res || res.ok === false) {
+      list.innerHTML = `<p class="gs-empty" role="status">${t('gamesession.list_error')}</p>
+        <button type="button" class="ghost" id="gs-list-retry">${t('gamesession.retry')}</button>`;
+      list.querySelector('#gs-list-retry')?.addEventListener('click', refreshList);
+      const stale = $('gs-body') && $('gs-body').querySelector('.gs-onboarding-hint');
+      if (stale) stale.style.display = 'none';
+      return;
     }
+    sessionsCache = res.sessions || [];
     // Actualizar el hint de onboarding si existe en el DOM
     const hint = $('gs-body') && $('gs-body').querySelector('.gs-onboarding-hint');
     if (hint) {
@@ -1201,7 +1251,7 @@
 
     const dim = cv('--dim', '#8a8a8a');
     const grid = cv('--chart-grid', cv('--hair', '#333'));
-    ctx.font = '10px var(--mono, ui-monospace, monospace)';
+    ctx.font = '12px system-ui, sans-serif';
 
     // dominio X (viewport o rango completo)
     const allT = times.filter((t) => t != null);
@@ -1224,7 +1274,7 @@
     if (!vis.length) series.forEach((se) => se.values.forEach((v) => { if (v != null) vis.push(v); }));
 
     const big = opts.big;
-    const padL = big ? 52 : 34, padR = big ? 14 : 8, padT = big ? 14 : 8, padB = big ? 26 : 18;
+    const padL = big ? 56 : 48, padR = big ? 14 : 8, padT = big ? 14 : 8, padB = big ? 26 : 18;
     const plotW = cssW - padL - padR;
     const plotH = cssH - padT - padB;
 
@@ -1245,7 +1295,7 @@
     // grilla Y + etiquetas
     ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
     ctx.lineWidth = 1; ctx.strokeStyle = grid;
-    const rows = big ? 5 : 4;
+    const rows = big ? 5 : Math.max(2, Math.min(4, Math.floor(plotH / 16))); // the 12 px labels need 16 px each
     for (let i = 0; i <= rows; i++) {
       const v = yMin + (ySpan * i) / rows;
       const y = toY(v);
@@ -1439,7 +1489,7 @@
     try {
       const baseRes = await api.gameSessionBaseline();
       const baselineId = baseRes && baseRes.session_id;
-      if (!baselineId) { flashError({ err: t('gamesession.no_sessions') }); return; }
+      if (!baselineId) { flashError({ err: t('gamesession.no_sessions') }, true); return; }
       await runCompare(baselineId, sessionId);
     } catch (_) {
       flashError(null);
@@ -1488,7 +1538,7 @@
     body.querySelector('#gs-compare-run').addEventListener('click', async () => {
       const a = body.querySelector('#gs-pick-a').value;
       const b = body.querySelector('#gs-pick-b').value;
-      if (a === b) { flashError({ err: t('gamesession.pick_two') }); return; }
+      if (a === b) { flashError({ err: t('gamesession.pick_two') }, true); return; }
       await runCompare(a, b);
     });
     body.querySelector('#gs-back').addEventListener('click', () => { view = 'start'; render(); });
@@ -1703,10 +1753,11 @@
     return String(s).replace(/"/g, '\\"');
   }
 
-  function flashError(res) {
+  // own: the message was written here; anything else from the backend is not shown in the toast
+  function flashError(res, own) {
     const msg = (res && res.err) ? res.err : t('gamesession.error_generic');
     if (typeof window.flash === 'function') window.flash(msg);
-    else console.warn('[game-session]', msg);
+    else if (typeof window.toast === 'function') window.toast(own ? msg : t('gamesession.error_generic'), 'err');
   }
 
   /* ================================================================

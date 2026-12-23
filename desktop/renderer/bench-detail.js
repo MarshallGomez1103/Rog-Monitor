@@ -42,11 +42,11 @@
                                        zh: '测试期间无热降频。',
                                        ja: 'テスト中にサーマルスロットリングはありませんでした。',
                                        ko: '테스트 중 열 스로틀링 없음.' },
-      'bench.detail.ev_cap_exceeded':{ es: 'El tope de RPM de ventiladores fue EXCEDIDO durante la prueba.',
-                                       en: 'The fan RPM cap was EXCEEDED during the test.',
-                                       fr: 'La limite de RPM des ventilateurs a été DÉPASSÉE pendant le test.',
-                                       it: 'Il limite RPM dei ventilatori è stato SUPERATO durante il test.',
-                                       pt: 'O topo de RPM de ventoinhas foi EXCEDIDO durante o teste.',
+      'bench.detail.ev_cap_exceeded':{ es: 'El tope de RPM de ventiladores fue excedido durante la prueba.',
+                                       en: 'The fan RPM cap was exceeded during the test.',
+                                       fr: 'La limite de RPM des ventilateurs a été dépassée pendant le test.',
+                                       it: 'Il limite RPM dei ventilatori è stato superato durante il test.',
+                                       pt: 'O topo de RPM de ventoinhas foi excedido durante o teste.',
                                        zh: '测试期间风扇转速上限被超出。',
                                        ja: 'テスト中にファンのRPM上限が超過されました。',
                                        ko: '테스트 중 팬 RPM 상한이 초과되었습니다.' },
@@ -227,7 +227,7 @@
       'bench.v.r.temp_unknown': { es: 'Sin temperatura legible en este run: no se puede afirmar MARGEN.', en: 'No readable temperature in this run: HEADROOM cannot be claimed.', fr: 'Aucune température lisible dans ce test : impossible d\'affirmer MARGE.', it: 'Nessuna temperatura leggibile in questo test: non si può affermare MARGINE.', pt: 'Sem temperatura legível neste teste: não é possível afirmar MARGEM.', zh: '本次运行无可读温度：无法判定“有余量”。', ja: 'この実行では温度が読めないため、「余裕あり」とは言えません。', ko: '이번 실행에서 온도를 읽을 수 없어 \'여유\'라고 할 수 없습니다.' },
       'bench.v.r.sustain_unknown': { es: 'Pocas muestras para comparar el primer y el último tercio (mínimo {min} por repetición): no se puede afirmar MARGEN.', en: 'Too few samples to compare the first and last third (minimum {min} per repetition): HEADROOM cannot be claimed.', fr: 'Trop peu d\'échantillons pour comparer le premier et le dernier tiers (minimum {min} par répétition) : impossible d\'affirmer MARGE.', it: 'Troppi pochi campioni per confrontare il primo e l\'ultimo terzo (minimo {min} per ripetizione): non si può affermare MARGINE.', pt: 'Poucas amostras para comparar o primeiro e o último terço (mínimo {min} por repetição): não é possível afirmar MARGEM.', zh: '样本太少，无法比较首末三分之一（每次重复至少 {min} 个）：无法判定“有余量”。', ja: '最初と最後の 3 分の 1 を比べるにはサンプルが足りません（反復ごとに最低 {min}）：「余裕あり」とは言えません。', ko: '처음과 마지막 3분의 1을 비교하기에 샘플이 부족합니다(반복당 최소 {min}개): \'여유\'라고 할 수 없습니다.' },
       'bench.v.r.insufficient_data': { es: 'Sin temperatura ni rendimiento medibles en este run.', en: 'No measurable temperature or throughput in this run.', fr: 'Ni température ni débit mesurables dans ce test.', it: 'Nessuna temperatura né throughput misurabili in questo test.', pt: 'Sem temperatura nem desempenho mensuráveis neste teste.', zh: '本次运行没有可测量的温度或吞吐量。', ja: 'この実行では温度もスループットも測定できませんでした。', ko: '이번 실행에는 측정 가능한 온도나 처리량이 없습니다.' },
-      'bench.v.thresholds_note': { es: 'Umbrales con nombre en docs/BENCHMARKS.md (Veredicto).', en: 'Named thresholds in docs/BENCHMARKS.md (Verdict).', fr: 'Seuils nommés dans docs/BENCHMARKS.md (Verdict).', it: 'Soglie con nome in docs/BENCHMARKS.md (Verdetto).', pt: 'Limiares nomeados em docs/BENCHMARKS.md (Veredito).', zh: '具名阈值见 docs/BENCHMARKS.md（结论）。', ja: '名前付きしきい値は docs/BENCHMARKS.md（判定）。', ko: '이름 있는 임계값은 docs/BENCHMARKS.md (판정).' },
+      'bench.v.thresholds_note': { es: 'El veredicto usa límites fijos, iguales en todas las pruebas.', en: 'The verdict uses fixed limits, the same for every test.', fr: 'Le verdict utilise des limites fixes, les mêmes pour chaque test.', it: 'Il verdetto usa limiti fissi, uguali per ogni test.', pt: 'O veredito usa limites fixos, iguais em todos os testes.', zh: '结论使用固定限值，每次测试都相同。', ja: '判定には、すべてのテストで同じ固定のしきい値を使います。', ko: '판정에는 모든 테스트에 동일한 고정 기준을 사용합니다.' },
       'bench.split.title': { es: 'CPU por tipo de operación', en: 'CPU by operation type', fr: 'CPU par type d\'opération', it: 'CPU per tipo di operazione', pt: 'CPU por tipo de operação', zh: '按运算类型的 CPU', ja: '演算タイプ別 CPU', ko: '연산 유형별 CPU' },
       'bench.split.col_group': { es: 'Núcleos', en: 'Cores', fr: 'Cœurs', it: 'Core', pt: 'Núcleos', zh: '核心', ja: 'コア', ko: '코어' },
       'bench.split.col_threads': { es: 'Hilos', en: 'Threads', fr: 'Threads', it: 'Thread', pt: 'Threads', zh: '线程', ja: 'スレッド', ko: '스레드' },
@@ -304,7 +304,7 @@
         <p class="sub" id="benchd-sub"></p>
         <div class="benchd-body" id="benchd-body"></div>
         <div class="benchd-foot">
-          <button class="ghost" id="benchd-export" data-i18n="common.export">EXPORTAR</button>
+          <button class="ghost" id="benchd-export" data-i18n="benchpage.export">Exportar</button>
           <button class="ghost modal-close" id="benchd-close" data-i18n="bench.detail.close">Cerrar</button>
         </div>
       </div>
@@ -361,12 +361,12 @@
 
     const dim = _cv('--dim', '#8a8a8a');
     const hair = _cv('--hair', '#333');
-    ctx.font = '10px system-ui, sans-serif';
+    ctx.font = '12px system-ui, sans-serif';
 
     if (!allVals.length) {
       ctx.fillStyle = dim;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('Sin datos para graficar', w / 2, padT + gh / 2);
+      ctx.fillText('—', w / 2, padT + gh / 2);
       return;
     }
 
@@ -520,7 +520,7 @@
       { title: _t('bench.detail.chart_cpu_temp'), unit: '°C',
         series: [
           { key: 'cpu_temp', color: accent, label: _t('bench.detail.series_cpu_avg') },
-          { key: 'cpu_package', color: accent2, label: _t('bench.detail.series_cpu_pkg') },
+          { key: 'cpu_package', color: green, label: _t('bench.detail.series_cpu_pkg') },
         ] },
       { title: _t('bench.detail.chart_cpu_power'), unit: ' W',
         series: [{ key: 'cpu_watts', color: green, label: _t('bench.detail.series_rapl') }] },
@@ -809,9 +809,10 @@
 
   async function exportItem(item) {
     if (!item || !window.rog || !window.rog.exportBenchmark) return;
-    const res = await window.rog.exportBenchmark(buildExport(item));
-    if (typeof toast !== 'function') return;
-    toast(!res.ok ? _t('bench.export_failed', { err: res.err })
+    let res = null;
+    try { res = await window.rog.exportBenchmark(buildExport(item)); } catch (_) { /* reported below */ }
+    if (typeof toast !== 'function' || /cancel/i.test(res?.err || '')) return; // the save dialog was closed
+    toast(!res?.ok ? _t('bench.export_failed', { err: _t('benchpage.export_hint') })
       : res.csvPath ? _t('bench.detail.exported_csv', { path: res.path, csv: res.csvPath })
       : _t('bench.exported', { path: res.path }));
   }
@@ -870,7 +871,7 @@
       ${splitBlock(item)}
       ${statsTable(item, isGpu)}
       ${conditionsBlock(item)}
-    `;
+    `.replace(/--/g, '—'); // a missing reading is a dash, as on every page
 
     modal.classList.remove('hidden');
     // dibujar tras el layout para que el canvas tenga tamaño real, y cablear
