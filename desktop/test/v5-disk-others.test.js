@@ -145,7 +145,11 @@ function page(disks) {
   const q = (s) => document.body.querySelector(s);
   const qa = (s) => document.body.querySelectorAll(s);
   const click = async (el, what = 'the control') => { assert.ok(el, `${what} is on the page`); await el.dispatch('click'); };
-  const answer = async (result) => done({ id: log.starts.length, ok: true, result });
+  // the next disk of a chain starts on its own: its start must have answered before it can end
+  const answer = async (result) => {
+    await new Promise((resolve) => setImmediate(resolve));
+    done({ id: log.starts.length, ok: true, result });
+  };
   return {
     log, window, document, q, qa, click, answer,
     async pick(result) { picked = result.root; await click(q('#du-pick'), 'choose folder'); await answer(result); },
@@ -172,12 +176,12 @@ test('"Other" is selected with one click and opens into a list with name, type a
   const root = folder(FILES);
   const p = page();
   await p.pick(scanOf(root, 3));
-  const other = p.block('Other (6 items)');
+  const other = p.block('Other (5 items)');
   assert.ok(other, 'the block that groups mods, its two files, the notes and the clip');
   assert.notEqual(other.getAttribute('aria-disabled'), 'true');
   await p.click(other);
   assert.equal(other.getAttribute('aria-pressed'), 'true');
-  assert.match(p.bar(), /Other \(6 items\)/);
+  assert.match(p.bar(), /Other \(5 items\)/);
   assert.ok(p.button('Open'), 'it can be opened from the bar');
   assert.equal(p.q('.du-trash'), null, 'the group itself is never moved to the trash');
 
@@ -189,7 +193,7 @@ test('"Other" is selected with one click and opens into a list with name, type a
   assert.ok(p.document.activeElement === p.q('.du-item'), 'the keyboard goes to the first row');
 
   await p.key('Backspace');
-  assert.ok(p.block('Other (6 items)'), 'back on the map');
+  assert.ok(p.block('Other (5 items)'), 'back on the map');
   assert.equal(p.q('.du-item'), null);
 });
 
@@ -214,7 +218,7 @@ test('a listed item has the same actions: show in folder, open and trash', posix
   assert.deepEqual(p.log.trash, [`${root}/notes.pdf`]);
   assert.equal(p.row('notes.pdf'), null);
   await p.key('Backspace');
-  assert.ok(p.block('Other (5 items)'), 'the group got smaller');
+  assert.ok(p.block('Other (4 items)'), 'the group got smaller');
 });
 
 test('small maps list the slivers too, and what the scan did not list is counted', posix, async () => {
