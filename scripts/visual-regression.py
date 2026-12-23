@@ -44,6 +44,24 @@ ZERO_SCROLL_PAGES = ("sum", "cred")
 PRELOAD_STUB_JS = """
 (() => {
   try { localStorage.setItem('wizardDone', '1'); } catch (_) {}
+  // demo history of the Benchmarks page, with fixed dates so the captures do not change
+  const benchSamples = (peak) => Array.from({ length: 46 }, (_, t) => {
+    const rise = 1 - Math.exp(-t / 9);
+    return { t, rep: 1, warmup: false, cpu_temp: 55 + (peak - 55) * rise,
+      cpu_package: 58 + (peak - 56) * rise, cpu_watts: 20 + 45 * rise,
+      gpu_temp: 48 + (peak - 62) * rise, gpu_watts: 15 + 70 * rise, gpu_util: 99 };
+  });
+  const benchRun = (kind, peak, when) => ({
+    ok: true, kind, seconds: 45, when, id: `demo-${kind}-${peak}`,
+    started_at: '2026-01-10T18:00:00+00:00', samples: benchSamples(peak),
+    summary: { cpu_temp_max: peak, cpu_package_max: peak + 2, cpu_watts_max: 64.8,
+      gpu_temp_max: peak - 14, gpu_watts_max: 85, gpu_util_max: 99,
+      throttle_events: 0, throttle_ms: 0,
+      fan_rpm_max: { cpu_fan: 5200, gpu_fan: 4900 } } });
+  try {
+    localStorage.setItem('benchmarkHistoryV2', JSON.stringify([
+      benchRun('cpu', 89.4, '1/10/2026, 18:00:00'), benchRun('gpu', 86.1, '1/8/2026, 21:30:00')]));
+  } catch (_) {}
   window.__v25Errors = [];
   window.addEventListener('error', (ev) => {
     const msg = ev && (ev.message || (ev.error && ev.error.message) || 'uncaught error');
@@ -178,6 +196,16 @@ PRELOAD_STUB_JS = """
       } });
     },
     // demo replies: bench
+    cpuBenchmark: () => Promise.resolve(benchRun('cpu', 90.2, '')),
+    gpuBenchmark: () => Promise.resolve(benchRun('gpu', 84.7, '')),
+    gameSessionList: () => Promise.resolve({ ok: true, sessions: [
+      { id: 'demo-s1', baseline: true, started_at: '2026-01-09T20:00:00+00:00',
+        game: { name: 'Demo game' } },
+      { id: 'demo-s2', baseline: false, started_at: '2026-01-10T20:00:00+00:00',
+        game: { name: 'Demo game' } },
+    ] }),
+    gameSessionStart: () => Promise.resolve({ ok: true, session_id: 'demo-s3', baseline: false }),
+    gameSessionSample: () => Promise.resolve({ ok: true, count: 1 }),
     // demo replies: servers
     // demo replies: disk usage
     // demo replies: dialogs

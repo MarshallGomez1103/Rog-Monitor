@@ -166,7 +166,7 @@ if (window.rog?.onCloseRequest) {
 if (window.i18n && window.i18n.register) {
   window.i18n.register({
     /* ---- confirms nativos ---- */
-    'confirm.bench_clear_all': { es: '¿Borrar TODOS los benchmarks anteriores? Esta acción no se puede deshacer.', en: 'Delete ALL previous benchmarks? This cannot be undone.', fr: 'Supprimer TOUS les benchmarks précédents ? Action irréversible.', it: 'Eliminare TUTTI i benchmark precedenti? Operazione irreversibile.', pt: 'Apagar TODOS os benchmarks anteriores? Esta ação não pode ser desfeita.', zh: '删除所有以前的基准测试？此操作无法撤销。', ja: '以前のベンチマークをすべて削除しますか？この操作は元に戻せません。', ko: '이전 벤치마크를 모두 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.' },
+    'confirm.bench_clear_all': { es: '¿Borrar todos los benchmarks anteriores? Esta acción no se puede deshacer.', en: 'Delete all previous benchmarks? This cannot be undone.', fr: 'Supprimer tous les benchmarks précédents ? Action irréversible.', it: 'Eliminare TUTTI i benchmark precedenti? Operazione irreversibile.', pt: 'Apagar TODOS os benchmarks anteriores? Esta ação não pode ser desfeita.', zh: '删除所有以前的基准测试？此操作无法撤销。', ja: '以前のベンチマークをすべて削除しますか？この操作は元に戻せません。', ko: '이전 벤치마크를 모두 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.' },
     'confirm.uninstall_purge': { es: '¿Desinstalar ROG Monitor Y BORRAR tus configuraciones? No se puede deshacer.', en: 'Uninstall ROG Monitor AND DELETE your settings? This cannot be undone.', fr: 'Désinstaller ROG Monitor ET SUPPRIMER vos réglages ? Irréversible.', it: 'Disinstallare ROG Monitor ED ELIMINARE le tue impostazioni? Irreversibile.', pt: 'Desinstalar o ROG Monitor E APAGAR as tuas configurações? Não pode ser desfeito.', zh: '卸载 ROG Monitor 并删除您的配置？此操作无法撤销。', ja: 'ROG Monitor をアンインストールし、設定も削除しますか？元に戻せません。', ko: 'ROG Monitor를 제거하고 설정도 삭제하시겠습니까? 되돌릴 수 없습니다.' },
     'confirm.uninstall_keep': { es: '¿Desinstalar ROG Monitor? (se conservan tus configuraciones)', en: 'Uninstall ROG Monitor? (your settings are kept)', fr: 'Désinstaller ROG Monitor ? (vos réglages sont conservés)', it: 'Disinstallare ROG Monitor? (le impostazioni vengono mantenute)', pt: 'Desinstalar o ROG Monitor? (as tuas configurações são mantidas)', zh: '卸载 ROG Monitor？（保留您的配置）', ja: 'ROG Monitor をアンインストールしますか？（設定は保持されます）', ko: 'ROG Monitor를 제거하시겠습니까? (설정은 유지됩니다)' },
     'confirm.uninstall_pw_note': { es: '\n\nSe pedirá tu contraseña para quitar las integraciones de sistema.', en: '\n\nYour password will be requested to remove system integrations.', fr: '\n\nVotre mot de passe sera demandé pour retirer les intégrations système.', it: '\n\nVerrà richiesta la password per rimuovere le integrazioni di sistema.', pt: '\n\nA tua senha será pedida para remover as integrações do sistema.', zh: '\n\n移除系统集成时将要求输入密码。', ja: '\n\nシステム統合を削除するためにパスワードが要求されます。', ko: '\n\n시스템 통합을 제거하기 위해 비밀번호를 요청합니다.' },
@@ -242,7 +242,7 @@ if (window.i18n && window.i18n.register) {
     'bench.card.cap': { es: 'Tope: {caps}', en: 'Cap: {caps}', fr: 'Limite : {caps}', it: 'Limite: {caps}', pt: 'Limite: {caps}', zh: '上限：{caps}', ja: '上限：{caps}', ko: '상한: {caps}' },
     'bench.summary_cap': { es: 'Tope RPM: {caps} → {result}', en: 'RPM cap: {caps} → {result}', fr: 'Limite RPM : {caps} → {result}', it: 'Limite RPM: {caps} → {result}', pt: 'Cap RPM: {caps} → {result}', zh: 'RPM 上限：{caps} → {result}', ja: 'RPM 上限：{caps} → {result}', ko: 'RPM 상한: {caps} → {result}' },
     'bench.cap_respected': { es: 'respetado ✓', en: 'respected ✓', fr: 'respecté ✓', it: 'rispettato ✓', pt: 'respeitado ✓', zh: '已遵守 ✓', ja: '遵守 ✓', ko: '준수됨 ✓' },
-    'bench.cap_exceeded': { es: 'EXCEDIDO ✗', en: 'EXCEEDED ✗', fr: 'DÉPASSÉ ✗', it: 'SUPERATO ✗', pt: 'EXCEDIDO ✗', zh: '已超出 ✗', ja: '超過 ✗', ko: '초과됨 ✗' },
+    'bench.cap_exceeded': { es: 'excedido ✗', en: 'exceeded ✗', fr: 'dépassé ✗', it: 'superato ✗', pt: 'excedido ✗', zh: '已超出 ✗', ja: '超過 ✗', ko: '초과됨 ✗' },
     'bench.inline_empty': { es: 'Sin benchmarks en esta sesión.', en: 'No benchmarks in this session.', fr: 'Aucun benchmark dans cette session.', it: 'Nessun benchmark in questa sessione.', pt: 'Sem benchmarks nesta sessão.', zh: '本次会话没有基准测试。', ja: 'このセッションにベンチマークはありません。', ko: '이 세션에 벤치마크가 없습니다.' },
     'bench.inline_cpu': { es: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', en: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', fr: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', it: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', pt: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', zh: 'CPU {temp}°C · {watts} W · 降频 {events} — {when}', ja: 'CPU {temp}°C · {watts} W · スロットル {events} — {when}', ko: 'CPU {temp}°C · {watts} W · 스로틀 {events} — {when}' },
     'bench.inline_gpu': { es: 'GPU {temp}°C · {watts} W — {when}', en: 'GPU {temp}°C · {watts} W — {when}', fr: 'GPU {temp}°C · {watts} W — {when}', it: 'GPU {temp}°C · {watts} W — {when}', pt: 'GPU {temp}°C · {watts} W — {when}', zh: 'GPU {temp}°C · {watts} W — {when}', ja: 'GPU {temp}°C · {watts} W — {when}', ko: 'GPU {temp}°C · {watts} W — {when}' },
@@ -372,8 +372,9 @@ let auraDirty = false;
 let auraFocused = false;
 let auraApplying = false;
 let auraReadSeq = 0;
-let benchmarkResult = null;
+let benchmarkResult = null; // the last result that worked: it stays exportable after a failed run
 let benchBusy = false;
+let benchRun = { state: 'idle', kind: '', started: 0, total: 0, gpuTools: false };
 
 // v10: historial completo por corrida (V2). Migra el viejo formato simple.
 function _loadBenchmarkHistory() {
@@ -1483,10 +1484,10 @@ async function applyAuraState(state, successMessage) {
 
 function benchmarkSummaryText(result) {
   if (!result) return t('bench.summary_none');
-  if (!result.ok) return result.err || t('bench.failed');
+  if (!result.ok) return t('bench.failed');
   const s = result.summary || {};
   const fanText = Object.entries(s.fan_rpm_max || {})
-    .map(([k, v]) => `${k}: ${v} RPM`).join(' · ') || t('bench.no_fan_data');
+    .map(([k, v]) => `${k.replace('_fan', '').toUpperCase()} ${v} RPM`).join(' · ') || t('bench.no_fan_data');
   const lines = [
     `${result.kind.toUpperCase()} · ${result.kind === 'gpu' ? t('bench.tool_gpu') : t('bench.tool_cpu')} · ${result.seconds}s`,
     t('bench.summary_cpu_max', { temp: fmt(s.cpu_temp_max, 1), pkg: fmt(s.cpu_package_max, 1), watts: fmt(s.cpu_watts_max, 1) }),
@@ -1513,7 +1514,7 @@ function benchmarkSummaryText(result) {
       `${k.replace('_fan', '').toUpperCase()} ${c.max ?? '--'}/${c.cap}`).join(' · ');
     lines.push(t('bench.summary_cap', { caps: capText, result: s.cap_respected ? t('bench.cap_respected') : t('bench.cap_exceeded') }));
   }
-  return lines.join('\n');
+  return lines.join('\n').replace(/--/g, '—'); // a missing reading is a dash, as on every page
 }
 
 
@@ -1605,14 +1606,14 @@ function _benchStatLine(item, s, isCpu, label) {
   if (tMax != null) {
     parts.push(`<b class="bench-stat-main ${_tempLvl(tMax)}">${fmt(tMax, 1)}°C</b><span class="bench-stat-unit">${escapeHtml(t('bench.card.max'))}</span>`);
   }
-  if (isCpu && s.cpu_package_max != null) parts.push(val(fmt(s.cpu_package_max, 1), '°C pkg'));
+  if (isCpu && s.cpu_package_max != null) parts.push(val(fmt(s.cpu_package_max, 1), `°C ${escapeHtml(t('benchpage.package'))}`));
   if (!isCpu && s.gpu_util_max != null) parts.push(val(fmt(s.gpu_util_max, 0), t('bench.card.util')));
   const w = isCpu ? s.cpu_watts_max : s.gpu_watts_max;
   if (w != null) parts.push(val(fmt(w, 1), 'W'));
   const thr = s.throttle_events;
   if (thr != null) {
     const cls = thr > 10 ? 'lvl-hot' : thr > 0 ? 'lvl-warn' : 'lvl-ok';
-    parts.push(val(thr, 'throttle', cls));
+    parts.push(val(thr, escapeHtml(t('benchpage.throttle')), cls));
   }
   if (item.seconds != null) parts.push(val(item.seconds, 's'));
   if (!parts.length) parts.push(`<span>${escapeHtml(item._legacyText || label)}</span>`);
@@ -1636,13 +1637,13 @@ function _benchCardHtml(item) {
   if (item.summary) {
     const cells = [
       { l: dialogText('bench.detail.stat_cpu_temp_max', 'CPU max'), v: s.cpu_temp_max != null ? `${fmt(s.cpu_temp_max, 1)} °C` : '--', accent: s.cpu_temp_max >= 90 },
-      { l: dialogText('bench.detail.stat_cpu_package', 'CPU package'), v: s.cpu_package_max != null ? `${fmt(s.cpu_package_max, 1)} °C` : '--' },
-      { l: dialogText('bench.detail.stat_cpu_watts_max', 'CPU W max'), v: s.cpu_watts_max != null ? `${fmt(s.cpu_watts_max, 1)} W` : '--' },
+      { l: dialogText('bench.detail.stat_cpu_package', 'CPU package'), v: s.cpu_package_max != null ? `${fmt(s.cpu_package_max, 1)} °C` : '—' },
+      { l: dialogText('bench.detail.stat_cpu_watts_max', 'CPU W max'), v: s.cpu_watts_max != null ? `${fmt(s.cpu_watts_max, 1)} W` : '—' },
       { l: dialogText('bench.detail.stat_gpu_temp_max', 'GPU max'), v: s.gpu_temp_max != null ? `${fmt(s.gpu_temp_max, 1)} °C` : '--', accent: s.gpu_temp_max >= 85 },
-      { l: dialogText('bench.detail.stat_gpu_watts_max', 'GPU W max'), v: s.gpu_watts_max != null ? `${fmt(s.gpu_watts_max, 1)} W` : '--' },
-      { l: dialogText('bench.detail.stat_gpu_util_max', 'GPU usage max'), v: s.gpu_util_max != null ? `${fmt(s.gpu_util_max, 0)} %` : '--' },
+      { l: dialogText('bench.detail.stat_gpu_watts_max', 'GPU W max'), v: s.gpu_watts_max != null ? `${fmt(s.gpu_watts_max, 1)} W` : '—' },
+      { l: dialogText('bench.detail.stat_gpu_util_max', 'GPU usage max'), v: s.gpu_util_max != null ? `${fmt(s.gpu_util_max, 0)} %` : '—' },
       { l: dialogText('bench.detail.stat_throttle', 'Throttle'), v: `${s.throttle_events ?? 0} ev · ${s.throttle_ms ?? 0} ms`, accent: (s.throttle_events ?? 0) > 10 },
-      { l: dialogText('bench.detail.stat_duration', 'Duration'), v: item.seconds != null ? `${item.seconds} s` : '--' },
+      { l: dialogText('bench.detail.stat_duration', 'Duration'), v: item.seconds != null ? `${item.seconds} s` : '—' },
     ];
     detailGrid = `<div class="bench-detail-grid">${cells.map((c) =>
       `<div class="bench-detail-cell">
@@ -1661,7 +1662,7 @@ function _benchCardHtml(item) {
     // cap verdict
     if (s.fan_cap) {
       const capText = Object.entries(s.fan_cap).map(([k, c]) =>
-        `${k.replace('_fan', '').toUpperCase()} ${c.max ?? '--'}/${c.cap}`).join(' · ');
+        `${k.replace('_fan', '').toUpperCase()} ${c.max ?? '—'}/${c.cap}`).join(' · ');
       detailGrid += `<div class="bench-detail-fans">${escapeHtml(t('bench.card.cap', { caps: capText }))}</div>`;
     }
   } else if (item._legacyText) {
@@ -1693,8 +1694,8 @@ function _benchCardHtml(item) {
     <div class="bench-card-header">
       <span class="bench-card-kind kind-${escapeHtml((item.kind || 'cpu'))}">${escapeHtml(kind)}</span>
       <span class="bench-card-when">${escapeHtml(item.when || '')}</span>
-      <button type="button" class="bench-card-expand" aria-label="${escapeHtml(t('bench.expand_aria', who))}">${escapeHtml(t('bench.expand'))}</button>
-      <button type="button" class="bench-card-delete" data-bid-del="${escapeHtml(item.id || '')}" title="${escapeHtml(t('bench.delete_one'))}" aria-label="${escapeHtml(t('bench.delete_aria', who))}">&#10005;</button>
+      <button type="button" class="bench-card-expand v25-btn" aria-label="${escapeHtml(t('benchpage.open_aria', who))}">${escapeHtml(t('benchpage.details'))}</button>
+      <button type="button" class="bench-card-delete v25-btn dang" data-bid-del="${escapeHtml(item.id || '')}" title="${escapeHtml(t('bench.delete_one'))}" aria-label="${escapeHtml(t('bench.delete_aria', who))}">&#10005;</button>
     </div>
     <div class="bench-card-statline">${statLine}</div>
     <div class="bench-card-body">
@@ -1759,7 +1760,7 @@ function _drawMiniSparkline(canvas, samples, key, color) {
 function renderBenchmarkHistory() {
   const host = $('bench-history');
   if (!benchmarkHistory.length) {
-    host.innerHTML = `<li class="bench-empty">${escapeHtml(t('bench.history_none'))}</li>`;
+    host.innerHTML = `<li class="bench-empty">${escapeHtml(t('benchpage.empty'))}</li>`;
     $('bench-inline-status').textContent = t('bench.inline_empty');
     updateBenchClearAllVisibility();
     return;
@@ -1774,7 +1775,7 @@ function renderBenchmarkHistory() {
   items.forEach((item) => {
     if (!Array.isArray(item.samples) || item.samples.length < 2) return;
     const key = item.kind === 'gpu' ? 'gpu_temp' : 'cpu_temp';
-    const color = cssVar('--accent');
+    const color = cssVar(item.kind === 'gpu' ? '--gpu' : '--cpu'); // the colour that part has everywhere
     // sparkline del detalle (al expandir/fallback)
     const canvas = document.getElementById(`spark-${item.id}`);
     if (canvas) _drawSparkline(canvas, item.samples, key, color);
@@ -1884,50 +1885,34 @@ function deleteBenchmarkItem(id, byKeyboard) {
 
 async function clearAllBenchmarkHistory() {
   if (!benchmarkHistory.length) return;
-  if (!(await confirmT('confirm.bench_clear_all'))) return;
+  const opener = document.activeElement;
+  if (!(await confirmT('confirm.bench_clear_all'))) { opener?.focus?.(); return; }
   benchmarkHistory = [];
   _saveBenchmarkHistory();
   renderBenchmarkHistory();
+  $('bench-cpu')?.focus?.(); // the button that opened the question is gone with the history
   toast(t('toast.bench_hist_cleared'));
 }
 
-/* Inyecta el botón "Borrar todos" en el bloque inline si todavía no existe */
+/* Creates the "Clear history" button once; it sits in the heading of the history. */
 function _ensureBenchClearAllButton() {
-  const actions = document.querySelector('#bench-block .bench-actions');
+  const actions = $('bench-history-head') || document.querySelector('#bench-block .bench-actions');
   if (actions && !document.getElementById('bench-clear-all-btn')) {
     const btn = document.createElement('button');
-    btn.className = 'ghost';
+    btn.type = 'button';
+    btn.className = 'v25-btn dang';
     btn.id = 'bench-clear-all-btn';
-    btn.setAttribute('data-i18n', 'bench.clear_all_long');
-    btn.setAttribute('data-i18n-attr', 'title:tip.bench_clear_all');
-    btn.textContent = t('bench.clear_all_long');
-    btn.title = t('tip.bench_clear_all');
+    btn.setAttribute('data-i18n', 'benchpage.clear_all');
+    btn.textContent = t('benchpage.clear_all');
     btn.addEventListener('click', clearAllBenchmarkHistory);
     actions.appendChild(btn);
-    if (window.i18n && window.i18n.apply) window.i18n.apply(btn);
-  }
-  const modalActions = document.querySelector('#benchmark-modal .mode-row');
-  if (modalActions && !document.getElementById('bench-clear-all-modal-btn')) {
-    const btn = document.createElement('button');
-    btn.className = 'ghost';
-    btn.id = 'bench-clear-all-modal-btn';
-    btn.setAttribute('data-i18n', 'bench.clear_all');
-    btn.setAttribute('data-i18n-attr', 'title:tip.bench_clear_all');
-    btn.textContent = t('bench.clear_all');
-    btn.title = t('tip.bench_clear_all');
-    btn.addEventListener('click', clearAllBenchmarkHistory);
-    modalActions.appendChild(btn);
-    if (window.i18n && window.i18n.apply) window.i18n.apply(btn);
   }
 }
 
 function updateBenchClearAllVisibility() {
   _ensureBenchClearAllButton();
-  const inlineBtn = document.getElementById('bench-clear-all-btn');
-  const modalBtn = document.getElementById('bench-clear-all-modal-btn');
-  const has = benchmarkHistory.length > 0;
-  if (inlineBtn) inlineBtn.classList.toggle('hidden', !has);
-  if (modalBtn) modalBtn.classList.toggle('hidden', !has);
+  const btn = document.getElementById('bench-clear-all-btn');
+  if (btn) btn.classList.toggle('hidden', !benchmarkHistory.length);
 }
 
 /* ---------- main update ---------- */
@@ -2750,13 +2735,7 @@ if (window.i18n) {
     try { if (typeof auraState !== 'undefined' && auraState) renderAura(auraState); } catch (_) {}
     try { renderMusicOptions(); } catch (_) {} // zones note: renderAura may not repaint
     try { if (typeof renderBenchmarkHistory === 'function') renderBenchmarkHistory(); } catch (_) {}
-    try {
-      // Modal de benchmark abierto: re-pinta resumen y estado del último resultado.
-      const bm = $('benchmark-modal');
-      if (bm && !bm.classList.contains('hidden') && typeof benchmarkResult !== 'undefined' && benchmarkResult) {
-        $('bench-output').textContent = benchmarkSummaryText(benchmarkResult);
-      }
-    } catch (_) {}
+    try { renderBenchRun(); } catch (_) {}
     try { if (typeof lastStats !== 'undefined' && lastStats) update(lastStats); } catch (_) {}
     try { if (typeof refreshFanLanguage === 'function') refreshFanLanguage(); } catch (_) {}
     if (window.rog?.saveSettings && !settingsLangHydrating) {
@@ -3998,59 +3977,69 @@ function makeDraggable(modalId) {
   observer.observe(modal, { attributes: true, attributeFilter: ['class'] });
 }
 
-['benchmark-modal', 'fan-modal', 'alerts-modal', 'overlay-modal'].forEach(makeDraggable);
+['fan-modal', 'alerts-modal', 'overlay-modal'].forEach(makeDraggable);
 
 /* ---------- thermal benchmarks ---------- */
 
-function openBenchmarkModal() {
-  $('benchmark-modal').classList.remove('hidden');
-}
-
-function closeBenchmarkModal() {
-  $('benchmark-modal').classList.add('hidden');
+/* Paints the running or last test on the Benchmarks page. */
+function renderBenchRun() {
+  const { state, kind, started, total, gpuTools } = benchRun;
+  const running = state === 'running';
+  for (const id of ['bench-cpu', 'bench-gpu']) $(id)?.setAttribute('aria-disabled', String(running));
+  for (const id of ['bench-warmup', 'bench-reps']) if ($(id)) $(id).disabled = running;
+  const status = $('bench-status');
+  if (status) {
+    const key = { running: 'benchpage.running', done: 'bench.done_kind', failed: gpuTools ? 'benchpage.failed_gpu' : 'benchpage.failed' }[state];
+    const text = key ? t(key, { kind: kind.toUpperCase() }) : '';
+    if (status.textContent !== text) status.textContent = text; // announced only when it changes
+    status.classList.toggle('hidden', !key);
+  }
+  $('bench-progress')?.classList.toggle('hidden', !running);
+  if (running) {
+    const elapsed = Math.round((Date.now() - started) / 1000);
+    const percent = Math.min(99, Math.round((elapsed / total) * 100));
+    $('bench-bar')?.setAttribute('aria-valuenow', String(percent));
+    if ($('bench-bar-fill')) $('bench-bar-fill').style.width = `${percent}%`;
+    if ($('bench-elapsed')) $('bench-elapsed').textContent = t(elapsed <= total ? 'benchpage.elapsed' : 'benchpage.finishing', { elapsed, total });
+  }
+  $('bench-result')?.classList.toggle('hidden', !benchmarkResult);
+  if (benchmarkResult && $('bench-output')) $('bench-output').textContent = benchmarkSummaryText(benchmarkResult);
 }
 
 async function runBenchmark(kind) {
   if (benchBusy) return;
-  if (!(await confirmT(kind === 'cpu' ? 'confirm.bench_cpu' : 'confirm.bench_gpu'))) return;
+  const opener = document.activeElement;
+  const yes = await confirmT(kind === 'cpu' ? 'confirm.bench_cpu' : 'confirm.bench_gpu');
+  opener?.focus?.(); // the confirmation leaves the focus on the body
+  if (!yes || benchBusy) return;
   benchBusy = true;
-  $('bench-status').textContent = t('bench.running', { kind: kind.toUpperCase() });
-  $('bench-output').textContent = t('bench.sampling');
   // calentamiento y repeticiones (opcionales; por defecto 5 s y 1: igual de rápido que antes)
   const opts = {
     warmup: Math.max(0, Math.min(60, parseInt($('bench-warmup')?.value, 10) || 0)),
     reps: Math.max(1, Math.min(5, parseInt($('bench-reps')?.value, 10) || 1)),
   };
-  const res = kind === 'cpu'
-    ? await window.rog.cpuBenchmark(45, opts)
-    : await window.rog.gpuBenchmark(45, opts);
+  // Nothing arrives until the test ends, so the progress is an estimate: warm-up and test per repetition,
+  // 10 s of cool-down between them and about 30 s of CPU sub-tests. The buttons wait for the reply.
+  const total = opts.reps * (opts.warmup + 45) + 10 * (opts.reps - 1) + (kind === 'cpu' ? 30 : 0);
+  benchRun = { state: 'running', kind, started: Date.now(), total, gpuTools: false };
+  renderBenchRun();
+  const clock = setInterval(renderBenchRun, 1000);
+  let res = null;
+  try {
+    res = kind === 'cpu'
+      ? await window.rog.cpuBenchmark(45, opts)
+      : await window.rog.gpuBenchmark(45, opts);
+  } catch (_) { /* shown as a failed test */ }
+  clearInterval(clock);
   benchBusy = false;
-  benchmarkResult = res;
-  $('bench-status').textContent = res.ok
-    ? t('bench.done_kind', { kind: kind.toUpperCase() })
-    : t('bench.unavailable_kind', { kind: kind.toUpperCase() });
-  $('bench-output').textContent = benchmarkSummaryText(res);
-  if (res.ok) {
-    pushBenchmarkHistory(res);
-    toast(t('bench.done_toast', { kind: kind.toUpperCase() }));
-  } else {
-    toast(res.err || t('bench.failed_toast', { kind: kind.toUpperCase() }));
-  }
+  const ok = Boolean(res && res.ok);
+  benchRun = { ...benchRun, state: ok ? 'done' : 'failed', gpuTools: !ok && kind === 'gpu' && Boolean(res) };
+  if (ok) benchmarkResult = res;
+  renderBenchRun();
+  if (ok) pushBenchmarkHistory(res);
+  toast(t(ok ? 'bench.done_toast' : 'bench.failed_toast', { kind: kind.toUpperCase() }), ok ? 'ok' : 'err');
 }
 
-$('benchmark-btn').addEventListener('click', openBenchmarkModal);
-$('bench-run-cpu-quick').addEventListener('click', () => {
-  openBenchmarkModal();
-  runBenchmark('cpu');
-});
-$('bench-run-gpu-quick').addEventListener('click', () => {
-  openBenchmarkModal();
-  runBenchmark('gpu');
-});
-$('benchmark-close').addEventListener('click', closeBenchmarkModal);
-$('benchmark-modal').addEventListener('click', (e) => {
-  if (e.target === $('benchmark-modal')) closeBenchmarkModal();
-});
 $('bench-cpu').addEventListener('click', () => runBenchmark('cpu'));
 $('bench-gpu').addEventListener('click', () => runBenchmark('gpu'));
 $('bench-export').addEventListener('click', async () => {
@@ -4059,7 +4048,7 @@ $('bench-export').addEventListener('click', async () => {
   if (window.RogBenchDetail?.exportItem) { await window.RogBenchDetail.exportItem(benchmarkResult); return; }
   const text = JSON.stringify(benchmarkResult, null, 2);
   const res = await window.rog.exportBenchmark({ kind: benchmarkResult.kind, text });
-  toast(res.ok ? t('bench.exported', { path: res.path }) : t('bench.export_failed', { err: res.err }));
+  toast(res?.ok ? t('bench.exported', { path: res.path }) : t('bench.export_failed', { err: t('benchpage.export_hint') }));
 });
 
 /* ---------- size / zoom persistence ---------- */

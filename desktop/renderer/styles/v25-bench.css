@@ -1,1 +1,218 @@
 /* Benchmarks page */
+
+#page-bench .bp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+#page-bench .bp-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+#page-bench .v25-card { flex: none; }
+#page-bench .bp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; }
+#page-bench .bp-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--dim); }
+#page-bench .bp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#page-bench .bp-start { align-self: flex-start; }
+/* on the dark card the button grey leaves the red text under 4.5:1 */
+#page-bench .v25-btn.dang { background: transparent; }
+#page-bench .v25-btn.dang:hover { background: var(--hov); }
+
+#page-bench .bp-opts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 0; }
+#page-bench .bp-opts label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--dim);
+}
+#page-bench .bp-opts input,
+#page-bench .bp-opts select {
+  width: 120px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
+
+#page-bench .bp-status { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.5; }
+#page-bench .bp-progress { display: flex; flex-direction: column; gap: 8px; }
+#page-bench .bp-progress .v25-bar-fill { width: 0; color: var(--acc); }
+#page-bench .bp-elapsed { margin: 0; font-size: 13px; }
+#page-bench .bp-output {
+  margin: 0;
+  padding: 0;
+  max-height: none;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* History */
+#page-bench .bench-history { max-height: none; margin: 0; padding: 0; overflow: visible; gap: 8px; }
+#page-bench .bench-empty { padding: 0; font-size: 13px; line-height: 1.5; color: var(--dim); }
+#page-bench .bench-card {
+  background: var(--view);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: none;
+  transform: none;
+}
+#page-bench .bench-card:hover,
+#page-bench .bench-card:focus-within { border-color: var(--acc); }
+#page-bench .bench-card-header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 4px 12px; }
+#page-bench .bench-card-kind {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+#page-bench .bench-card-when { font-size: 12px; letter-spacing: 0; color: var(--dim); opacity: 1; }
+#page-bench .bench-card-header *,
+#page-bench .bench-card-statline,
+#page-bench .bench-card-statline * { text-transform: none; text-shadow: none; letter-spacing: 0; }
+#page-bench .bench-card-expand {
+  margin-left: auto;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--fg);
+  font-size: 13px;
+  opacity: 1;
+}
+#page-bench .bench-card-delete { justify-content: center; width: 34px; padding: 0; border: 0; border-radius: 8px; opacity: 1; }
+#page-bench .bench-card-statline { padding: 0 12px 8px; font-size: 13px; }
+#page-bench .bench-card-statline b { font-family: inherit; text-shadow: none; }
+#page-bench .bench-card-statline .bench-stat-main { font-size: 20px; }
+#page-bench .bench-card-statline .bench-stat-val { font-size: 13px; color: var(--fg); }
+#page-bench .bench-card-statline .bench-stat-unit { margin-left: 3px; font-size: 12px; color: var(--dim); opacity: 1; }
+#page-bench .bench-card-statline .bench-stat-dot { margin: 0 6px; opacity: 1; }
+#page-bench .bench-card-statline .lvl-ok { color: var(--ok); }
+#page-bench .bench-card-statline .lvl-warn,
+#page-bench .bench-card-statline .lvl-hot { color: var(--warn); }
+#page-bench .bench-card-statline .lvl-crit { color: var(--bad); }
+#page-bench .bench-card-body { padding: 0 12px 12px; }
+#page-bench .bench-mini-spark { border: 1px solid var(--line); border-radius: 6px; background: none; }
+#page-bench .bench-mini-empty { font-size: 12px; font-style: normal; }
+
+/* Result and game session dialogs: the shared dialog look is not set here, only their own content. */
+#bench-detail-modal .ghost,
+#game-session-modal .ghost,
+#gs-zoom-modal .ghost,
+#game-session-modal .gs-start-btn,
+#game-session-modal .gs-stop-btn,
+#game-session-modal .gs-compare-run-btn {
+  clip-path: none;
+  border-radius: 8px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 13px;
+  box-shadow: none;
+}
+#game-session-modal .gs-start-btn,
+#game-session-modal .gs-stop-btn,
+#game-session-modal .gs-compare-run-btn { border: 0; background: var(--acc); color: var(--accfg); }
+#game-session-modal .gs-stop-btn { background: var(--btn); color: var(--bad); }
+
+#game-session-modal .gs-row-sub,
+#game-session-modal .gs-row-actions .small,
+#game-session-modal .gs-chart-hint,
+#game-session-modal .gs-summary-meta,
+#game-session-modal .gs-metric-stats,
+#game-session-modal .gs-stat-avg b,
+#game-session-modal .gs-cost-hint,
+#game-session-modal .gs-cost-nodata,
+#game-session-modal .gs-cost-unit,
+#game-session-modal .gs-note-status,
+#game-session-modal .gs-cmp-nochart,
+#game-session-modal .gs-cmp-phrase,
+#game-session-modal .gs-compare-table,
+#game-session-modal .gs-cmp-head small,
+#gs-zoom-modal .gs-zoom-hint,
+#gs-zoom-modal .gs-legend { font-size: 12px; }
+
+#game-session-modal .gs-badge,
+#game-session-modal .gs-subhead,
+#game-session-modal .gs-metric-card h5,
+#game-session-modal .gs-stat-label,
+#game-session-modal .gs-live-item span,
+#game-session-modal .gs-recommend h5,
+#game-session-modal .gs-cost h5,
+#game-session-modal .gs-note h5,
+#game-session-modal .gs-cost-cell span,
+#game-session-modal .gs-picker-label,
+#game-session-modal .gs-cmp-head,
+#game-session-modal .gs-cmp-mini-label {
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* the badge text is stored with a word in capitals */
+#game-session-modal .gs-badge { border: 0; padding: 0; color: var(--dim); text-transform: lowercase; }
+#game-session-modal .gs-badge::first-letter { text-transform: uppercase; }
+
+#game-session-modal .gs-recording-badge,
+#game-session-modal .gs-live-item b,
+#game-session-modal .gs-cost-cell b,
+#game-session-modal .gs-cost-money,
+#game-session-modal .gs-cost-input,
+#gs-zoom-modal .gs-tip,
+#game-session-modal .gs-tip { font-family: inherit; }
+#game-session-modal .gs-tip,
+#gs-zoom-modal .gs-tip { font-size: 12px; }
+#game-session-modal .gs-cost-cell.gs-cost-total b { color: var(--fg); text-shadow: none; }
+#game-session-modal .gs-verdict { color: var(--fg); }
+/* the two sessions side by side, the table of differences under them at full width */
+@media (min-width: 821px) { #game-session-modal .gs-cmp-panels { grid-template-columns: 1fr 1fr; } }
+#game-session-modal .gs-cmp-panel-table { grid-column: 1 / -1; }
+#game-session-modal .gs-dim { opacity: 1; }
+/* the pulse faded the text under 4.5:1 */
+#game-session-modal .gs-recording-badge { animation: none; color: var(--bad); font-weight: 700; }
+/* red text needs the plain card behind it to stay over 4.5:1 */
+#game-session-modal .gs-row-actions .danger { background: transparent; border-color: var(--bad); color: var(--bad); }
+#game-session-modal .gs-row-actions .danger:hover { background: var(--hov); }
+
+#bench-detail-modal .benchd-chart-title,
+#bench-detail-modal .benchd-legend,
+#bench-detail-modal .benchd-h4,
+#bench-detail-modal .benchd-ev,
+#bench-detail-modal .benchd-nochart,
+#bench-detail-modal .benchd-table,
+#bench-detail-modal .benchd-table thead th,
+#bench-detail-modal .benchd-note,
+#bench-detail-modal .bench-detail-cell label,
+#bench-detail-modal .bench-detail-fans,
+#bench-detail-modal .bench-detail-tool {
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#bench-detail-modal .benchd-tip,
+#bench-detail-modal .bench-detail-cell b { font-family: inherit; }
+#bench-detail-modal .benchd-table td:nth-child(5),
+#bench-detail-modal .benchd-table th:nth-child(5) { text-shadow: none; }
+/* the verdict word is stored in capitals */
+#bench-detail-modal .benchd-verdict-v {
+  display: inline-block;
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+#bench-detail-modal .benchd-verdict-v::first-letter { text-transform: uppercase; }
+#bench-detail-modal .benchd-verdict-k,
+#bench-detail-modal .benchd-verdict-x,
+#bench-detail-modal .benchd-verdict-r,
+#bench-detail-modal .benchd-score * { font-size: 12px; letter-spacing: 0; text-transform: none; }
