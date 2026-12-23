@@ -109,6 +109,34 @@ PRELOAD_STUB_JS = """
       kernel: { release: '6.12.0' },
     }),
     // demo replies: events
+    // the list is drawn from live readings, so only the captured Events page gets one
+    onStats: (cb) => {
+      const q = window.location.search;
+      if (!q.includes('page=ev') || !q.includes('fixture=v25-demo')) return noop;
+      const at = (time, level, msg, cat, source) =>
+        [time, level, msg, cat, { source, type: 'alert' }];
+      const events = [
+        at('09:02:11', 'info', 'Profile changed to Balanced', 'power', 'system'),
+        at('09:05:40', 'warn', 'RAM at 91 %', 'memory', 'ram'),
+        at('09:11:02', 'warn', 'Disk /mnt/games at 96 %', 'disk', 'disk'),
+        at('09:18:27', 'info', 'Plugged in', 'battery', 'power'),
+        at('09:26:53', 'warn', 'Abnormal CPU power: 96 W', 'power', 'power'),
+        at('09:31:08', 'crit', 'GPU hot: 86°C', 'thermal', 'gpu'),
+        at('09:40:15', 'info', 'Profile changed to Performance', 'power', 'system'),
+        at('09:44:36', 'warn', 'Thermal throttling: the CPU lowered its frequency to protect '
+          + 'itself (7 times, 240 ms, package 98°C). If it happens often under load, check '
+          + 'cooling. ×3', 'throttle', 'cpu'),
+        at('09:47:02', 'crit', 'Fan gpu stopped while CPU at 88°C', 'fan', 'fan'),
+        at('09:52:19', 'crit', 'CPU hot: 95°C', 'thermal', 'cpu'),
+        at('09:58:44', 'info', 'Profile changed to Balanced', 'power', 'system'),
+        at('10:03:30', 'warn', 'Swap at 82 %', 'memory', 'ram'),
+      ];
+      window.addEventListener('load', () => {
+        const fixture = window.RogV25Summary.buildDemoFixture();
+        cb({ ...fixture.snapshots[fixture.snapshots.length - 1], events });
+      });
+      return noop;
+    },
     // demo replies: lights
     // demo replies: bench
     // demo replies: servers
