@@ -254,7 +254,9 @@ const settle = async () => {
 const HTML = fs.readFileSync(path.join(RENDERER, 'index.html'), 'utf8');
 const ALL_SCRIPTS = [...HTML.matchAll(/<script\s+src="([^"]+)"/g)].map((m) => m[1]);
 // tauri-bridge.js builds window.rog for one shell; the test brings its own.
-const BOOT_SCRIPTS = ALL_SCRIPTS.slice(0, ALL_SCRIPTS.indexOf('app.js') + 1).filter((s) => s !== 'tauri-bridge.js');
+const BOOT_SCRIPTS = ALL_SCRIPTS.slice(0, ALL_SCRIPTS.indexOf('app.js') + 1).filter((s) => s !== 'tauri-bridge.js')
+  // these pages take over markup of index.html that this small page does not have
+  .filter((s) => !/^v25-page-(events|lights|bench)\.js$/.test(s));
 
 async function bootApp(rog) {
   const env = createEnv({

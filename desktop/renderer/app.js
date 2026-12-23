@@ -317,7 +317,6 @@ if (window.i18n && window.i18n.register) {
     'theme.light.desc': { es: 'Superficie clara nítida', en: 'Crisp light surface', fr: 'Surface claire nette', it: 'Superficie chiara nitida', pt: 'Superfície clara nítida', zh: '清晰浅色', ja: 'クリアライト', ko: '선명한 라이트' },
 
     /* ---- kill process (toasts) ---- */
-    'proc.kill_sent': { es: 'Señal de cierre enviada a {name}', en: 'Close signal sent to {name}', fr: 'Signal de fermeture envoyé à {name}', it: 'Segnale di chiusura inviato a {name}', pt: 'Sinal de fecho enviado para {name}', zh: '已向 {name} 发送关闭信号', ja: '{name} に終了シグナルを送信しました', ko: '{name}에 종료 신호를 보냈습니다' },
     'proc.kill_failed': { es: 'No se pudo: {err}', en: 'Could not: {err}', fr: 'Impossible : {err}', it: 'Impossibile: {err}', pt: 'Não foi possível: {err}', zh: '无法执行：{err}', ja: '実行できませんでした：{err}', ko: '실행할 수 없습니다: {err}' },
 
     /* ---- export events (toasts) ---- */
