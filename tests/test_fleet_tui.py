@@ -373,6 +373,18 @@ class Cli(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 fleet_cli.parse_target(bad)
 
+    def test_a_file_with_an_error_is_never_written_over(self):
+        good = '{"alias": "Casa", "host": "10.0.0.5", "user": "u"}'
+        for text in (f'{{"servers": [{good},]}}', f'{{"servers": [{good}, {{"alias": "x"}}]}}', "[]", ""):
+            for change in ({"fleet_add": ["new", "u@h3"]}, {"fleet_remove": "Casa"},
+                           {"fleet_alarm": ["Casa", "cpu", "80"]}):
+                with self.subTest(text=text, change=change):
+                    self.path.write_text(text, encoding="utf-8")
+                    rc, _, err = self.run_cli(**change)
+                    self.assertEqual(rc, 2)
+                    self.assertIn(str(self.path), err)
+                    self.assertEqual(self.path.read_text(encoding="utf-8"), text)
+
     def test_add_list_remove(self):
         self.assertEqual(self.run_cli(fleet_add=["Casa", "ubuntu@10.0.0.5"])[0], 0)
         self.assertEqual(self.run_cli(fleet_add=["AWS", "admin@ec2.example.com:2222"],

@@ -205,6 +205,18 @@ def load(path=FLEET_FILE):
     return out
 
 
+def loses_entries(path=FLEET_FILE):
+    """True when `path` holds something `load` leaves out: writing it back would erase it."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
+    entries = data.get("servers", []) if isinstance(data, dict) else None
+    return not isinstance(entries, list) or len(load(path)) != len(entries)
+
+
 def save(servers, path=FLEET_FILE):
     aliases = [s.alias.casefold() for s in servers]
     if len(aliases) != len(set(aliases)):

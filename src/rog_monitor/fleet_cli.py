@@ -18,6 +18,11 @@ def parse_target(text):
 
 
 def main(args, out=sys.stdout, err=sys.stderr, path=fleet.FLEET_FILE, known_hosts=fleet.KNOWN_HOSTS):
+    writes = args.fleet_add or args.fleet_remove or getattr(args, "fleet_alarm", None)
+    if writes and fleet.loses_entries(path):
+        print(f"rog-monitor: {path} has an error and was not changed; fix it first, "
+              "or the servers it names would be lost", file=err)
+        return 2
     servers = fleet.load(path)
     if args.fleet_add:
         alias, target = args.fleet_add
