@@ -269,14 +269,14 @@ try {
 
   // 5) filtros de eventos: alternar un chip
   await hideWizard();
-  const chipSel = '#event-filter-bar .v25-seg[data-axis="sev"][data-filter-key="warn"]';
-  const had = await ev(`!!document.querySelector(${Q(chipSel)})`);
+  const chipSel = '#page-ev .evp-tabs [data-tab="thermal"]';
+  const had = await waitFor(() => ev(`!!document.querySelector(${Q(chipSel)})`), 4000, 80);
   if (check('chips de filtro de eventos existen', had)) {
     const p0 = await ev(`document.querySelector(${Q(chipSel)}).getAttribute('aria-pressed')`);
     await click(chipSel);
     const p1 = await waitFor(async () => (await ev(`document.querySelector(${Q(chipSel)}).getAttribute('aria-pressed')`)) !== p0 && 'x', 2000, 60);
     check('chip alterna aria-pressed', !!p1);
-    await click(chipSel); // restaurar (también limpia localStorage del perfil temporal)
+    await click('#page-ev .evp-tabs [data-tab="all"]'); // restaurar (también limpia localStorage del perfil temporal)
     const p2 = await waitFor(async () => (await ev(`document.querySelector(${Q(chipSel)}).getAttribute('aria-pressed')`)) === p0, 2000, 60);
     check('chip restaurado', !!p2);
   }
