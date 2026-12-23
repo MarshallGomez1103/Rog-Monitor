@@ -112,6 +112,25 @@ PRELOAD_STUB_JS = """
     // demo replies: lights
     // demo replies: bench
     // demo replies: servers
+    onFleetUpdate: (cb) => { handlers.fleetFrame = cb; return () => { handlers.fleetFrame = null; }; },
+    onFleetState: () => noop,
+    fleetStart: () => {
+      setTimeout(() => handlers.fleetFrame && handlers.fleetFrame({ schema: 1, servers: [
+        { alias: 'nas-home', host: '192.0.2.10', state: 'online', mode: 'full',
+          card: { cpu: 12.3, ram: 40, disk: 61, temp: 49, load: 0.52, uptime_h: 312.4, model: 'Xeon E-2224' },
+          disks: [{ mount: '/srv/data', percent: 61, used_gb: 2440, total_gb: 4000, temp: 36 }],
+          procs: [{ pid: 812, name: 'nginx', cpu: 2.5, mem_mb: 100 }, { pid: 977, name: 'postgres', cpu: 1.1, mem_mb: 420 }],
+          alarms: [], limits: { cpu: 95, ram: 90, disk: 90, temp: 85 } },
+        { alias: 'web-01', host: '192.0.2.24', state: 'online', mode: 'basic',
+          card: { cpu: 71.8, ram: 83, disk: 93, temp: null, load: 3.4, uptime_h: 41.2 },
+          alarms: ['disk 93%'], limits: { cpu: 95, ram: 90, disk: 90 } },
+        { alias: 'lab-box', host: '192.0.2.11', state: 'unreachable' },
+        { alias: 'pi-garage', host: '192.0.2.40', state: 'host_key_unknown' },
+      ] }), 30);
+      return Promise.resolve({ ok: true });
+    },
+    fleetStop: () => Promise.resolve({ ok: true }),
+    fleetCommand: () => Promise.resolve({ ok: true }),
     // demo replies: disk usage
     // demo replies: dialogs
     listDisplays: () =>

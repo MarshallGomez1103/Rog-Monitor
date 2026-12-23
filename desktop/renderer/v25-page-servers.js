@@ -7,7 +7,7 @@
 
   function createServersPage({ container, t }) {
     const page = root.RogV25Adopt.adoptPage({ container, t, titleKey: 'v25.page.srv', blocks: [] });
-    return { ...page, enter() { root.RogFleet.open(); }, leave() { root.RogFleet.close(); } };
+    return { ...page, enter() { root.RogFleet.enter(container); }, leave() { root.RogFleet.leave(); } };
   }
 
   const api = { createServersPage };

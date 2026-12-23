@@ -1,1 +1,46 @@
-/* Servers page */
+/* Servers page (fleet-view.js). Overrides the sheet of the old dialog; page tokens only. */
+#page-srv #fleet-sub { margin: -8px 0 14px; }
+#page-srv .v25-card { flex: none; }
+#page-srv #fleet-body { margin-bottom: 12px; }
+#page-srv .fleet-message { align-items: flex-start; margin-bottom: 12px; }
+#page-srv #fleet-status { margin: 0; font-size: 13px; color: inherit; }
+#page-srv .fleet-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+#page-srv .fleet-card { border: 0; border-radius: 12px; padding: 16px; gap: 10px; }
+#page-srv .fleet-card:hover { box-shadow: 0 0 0 1px var(--dim); }
+#page-srv .fleet-card:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+#page-srv .fleet-card.has-alarm { box-shadow: 0 0 0 1px var(--bad); }
+#page-srv .fleet-card header { flex-wrap: wrap; }
+#page-srv .fleet-card header .v25-ch { font-family: inherit; font-size: 15px; color: inherit; overflow-wrap: anywhere; }
+#page-srv .fleet-state { font-family: inherit; font-size: 13px; font-weight: 600; color: var(--dim); }
+#page-srv .state-online .fleet-state { color: var(--fg); }
+#page-srv .state-unreachable .fleet-state,
+#page-srv .state-error .fleet-state,
+#page-srv .state-no_python .fleet-state { color: var(--warn); }
+#page-srv .state-auth_failed .fleet-state,
+#page-srv .state-host_key_changed .fleet-state { color: var(--bad); font-weight: 700; }
+#page-srv .state-host_key_unknown .fleet-state { color: var(--acc); }
+#page-srv .fleet-host,
+#page-srv .fleet-meta { font-size: 12px; color: var(--dim); }
+#page-srv .fleet-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
+#page-srv .fleet-metrics dt { font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--dim); }
+#page-srv .fleet-metrics dd { font-family: inherit; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: inherit; }
+#page-srv .fleet-metrics .lvl-hot dd { color: var(--warn); }
+#page-srv .fleet-metrics .lvl-crit dd { color: var(--bad); }
+#page-srv .fleet-bar { height: 4px; background: var(--btn); }
+#page-srv .fleet-bar span { background: var(--acc); }
+#page-srv .fleet-bar .lvl-hot { background: var(--warn); }
+#page-srv .fleet-bar .lvl-crit { background: var(--bad); }
+#page-srv .fleet-hint { font-size: 13px; color: inherit; background: var(--hov); border: 0; border-radius: 8px; padding: 10px 12px; }
+#page-srv .fleet-hint code { white-space: nowrap; }
+#page-srv .fleet-alarm { font-size: 13px; color: var(--bad); }
+#page-srv .fleet-actions { flex-wrap: wrap; gap: 8px; margin-top: 0; }
+#page-srv .fleet-actions .v25-btn { font-size: 13px; padding: 0 14px; }
+#page-srv .fleet-card h3 { margin: 6px 0 0; font-size: 13px; font-weight: 700; color: inherit; text-transform: none; letter-spacing: 0; }
+#page-srv .fleet-table { font-family: inherit; font-size: 13px; font-variant-numeric: tabular-nums; }
+#page-srv .fleet-table td { padding: 5px 6px; border-bottom: 1px solid color-mix(in srgb, var(--dim) 16%, transparent); color: inherit; }
+#page-srv .fleet-table td:first-child { padding-left: 0; overflow-wrap: anywhere; }
+#page-srv .fleet-table .lvl-hot { color: var(--warn); }
+#page-srv .fleet-table .lvl-crit { color: var(--bad); }
+#page-srv .fleet-empty { margin: 0; font-size: 13px; color: inherit; }
+#page-srv .fleet-cmd { margin: 0; background: var(--btn); border: 0; border-radius: 8px; padding: 12px 14px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+#page-srv .fleet-note { margin: 0; font-size: 12px; color: var(--dim); }
