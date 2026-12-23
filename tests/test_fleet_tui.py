@@ -375,7 +375,8 @@ class Cli(unittest.TestCase):
 
     def test_a_file_with_an_error_is_never_written_over(self):
         good = '{"alias": "Casa", "host": "10.0.0.5", "user": "u"}'
-        for text in (f'{{"servers": [{good},]}}', f'{{"servers": [{good}, {{"alias": "x"}}]}}', "[]", ""):
+        for text in (f'{{"servers": [{good},]}}', f'{{"servers": [{good}, {{"alias": "x"}}]}}',
+                     f'{{"Servers": [{good}]}}', "[]", ""):
             for change in ({"fleet_add": ["new", "u@h3"]}, {"fleet_remove": "Casa"},
                            {"fleet_alarm": ["Casa", "cpu", "80"]}):
                 with self.subTest(text=text, change=change):

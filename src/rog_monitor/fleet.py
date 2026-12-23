@@ -213,7 +213,7 @@ def loses_entries(path=FLEET_FILE):
         return False
     except (OSError, ValueError):
         return True
-    entries = data.get("servers", []) if isinstance(data, dict) else None
+    entries = data.get("servers") if isinstance(data, dict) else None
     return not isinstance(entries, list) or len(load(path)) != len(entries)
 
 
