@@ -8,6 +8,7 @@
 
   // one sample per second: the graph holds the last 15 minutes
   const HIST_CAPACITY = 900;
+  const HISTORY_REFRESH_MS = 300000;
   const LIMIT_MIN = 20;
   const LIMIT_MAX = 100;
   const DASH = '—';
@@ -283,6 +284,7 @@
     let reading = false;
     let onScreen = false;
     let asked = 0;
+    let askedAt = 0;
 
     const figure = ([slot]) => '<div class="v25-pw-stat">'
       + `<dt class="v25-lb" data-v25-battery="lbl-${slot}"></dt>`
@@ -453,6 +455,7 @@
     async function askHistory() {
       if (!rog || typeof rog.historyQuery !== 'function') return;
       const token = ++asked;
+      askedAt = Date.now();
       reading = true;
       let reply = null;
       try {
@@ -469,10 +472,11 @@
       if (hadFocus && !historyFailed) refs.graph.focus();
     }
 
-    // the history is read when the page comes on screen, never per tick
+    // the history is read when the page comes on screen and every 5 minutes (one stored point) while
+    // it stays there, never per tick
     function watchScreen() {
       const visible = !container.hidden;
-      if (visible && !onScreen) askHistory();
+      if (visible && (!onScreen || Date.now() - askedAt >= HISTORY_REFRESH_MS)) askHistory();
       onScreen = visible;
     }
 
