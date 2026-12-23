@@ -422,10 +422,11 @@ class AuraDraft(SettingsBase):
         self.assertEqual(res["aura_draft"], {})
 
     def test_music_options_kept_and_clamped(self):
-        raw = {"music_zones": True, "music_rainbow": False, "music_sensitivity": 900}
+        raw = {"music_zones": True, "music_rainbow": False, "music_external": False,
+               "music_sensitivity": 900}
         res = settings.update_settings({"aura_draft": raw})
         self.assertEqual(res["aura_draft"], {"music_zones": True, "music_rainbow": False,
-                                             "music_sensitivity": 200})
+                                             "music_external": False, "music_sensitivity": 200})
         res = settings.update_settings({"aura_draft": {"music_sensitivity": 12.4}})
         self.assertEqual(res["aura_draft"], {"music_sensitivity": 50})
 
