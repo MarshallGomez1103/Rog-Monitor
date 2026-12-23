@@ -248,6 +248,9 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
 
 ### Desktop app (Electron + Python)
 
+- **One page per part of the laptop**: processor, memory, each graphics card, disk and
+  network, each fan, thermal, battery, power, processes, startup and services, and
+  system information, next to a one-screen Summary.
 - Numbered blocks: CPU, GPU, Fans, Lighting, History, Benchmarks, System, Events,
   and Processes.
 - **Power Center**: CPU/GPU power limit control with firmware clamps (ASUS
