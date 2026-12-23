@@ -369,6 +369,9 @@ test('sidebar lists the integrated and the dedicated GPU, each with its own numb
     g0: ['Intel UHD', '8 %'], g1: ['RTX 4060', '3 % · 58 °C'], thermal: '58 °C', energy: '24 W', t0: 8, t1: 3,
   });
 
+  // A list of cards that starts with the integrated one must not hide the active card's power.
+  assert.equal(read({ gpus: [{ ...igpu, power: 4 }, nvidia], igpu, active: { ...nvidia, power: 60 } }).energy, '80 W');
+
   // Asleep: the page stays listed and never borrows the integrated numbers.
   const asleep = read({ igpu, active: null, info: { reason_code: 'dgpu_asleep' } });
   assert.deepEqual(asleep.g0, ['Intel UHD', '8 %']);
