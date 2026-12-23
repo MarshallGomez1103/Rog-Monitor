@@ -32,6 +32,8 @@ Replies
     preview  {"ok", "files": [{"name", "bytes", "what"}]}: exactly what export writes; writes no zip
     export   {"ok": true, "path_name": file name of --out}; --out is a zip
     An id that is not in the list: {"ok": false, ...}
+    An export that cannot be written: {"ok": false, "code": text}, with no folder in the reply
+    Every file the app keeps in its data folder is private (0600).
 """
 
 import getpass
@@ -334,8 +336,11 @@ class ProgramCrashes(Base):
 
 class CollectLogAndExport(Base):
     def test_collect_keeps_the_last_five_minutes_now(self):
+        self.addCleanup(os.umask, os.umask(0))
         self.record([reading() for _ in range(120)], end=time.time() - 1)
         self.assertIs(self.cli("collect")["ok"], True)
+        for kept in (f for f in self.share.rglob("*") if f.is_file()):
+            self.assertEqual(kept.stat().st_mode & 0o777, 0o600, kept.name)
         self.box.unlink()
         (item,) = self.listed()
         self.assertEqual((item["kind"], item["saved"]), ("manual", True))
@@ -377,6 +382,10 @@ class CollectLogAndExport(Base):
         self.assertIn("80.5", text)  # the readings
         self.assertIn("segfault at 0", text)  # the log
         self.assert_clean(text + " ".join(sizes))
+        failed = self.cli("export", "--id", ident, "--out", str(Path(self.tmp.name) / "no-such-folder" / "a.zip"))
+        self.assertIs(failed["ok"], False)
+        self.assertTrue(isinstance(failed["code"], str) and failed["code"])
+        self.assertNotIn(self.tmp.name, json.dumps(failed))
 
     def test_an_id_that_is_not_in_the_list_opens_and_writes_nothing(self):
         ident = self.crash()
