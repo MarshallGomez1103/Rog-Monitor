@@ -258,7 +258,7 @@ test('UI: the panel button opens the page; scan with progress, result, drill-dow
   assert.equal(level1.length, 3);
   assert.match(level1[0].getAttribute('aria-label'), /^a, /);
   assert.equal(level1[1].getAttribute('aria-disabled'), null); // a file: it can be selected
-  assert.equal(level1[2].getAttribute('aria-disabled'), 'true'); // "other": nothing to do
+  assert.equal(level1[2].getAttribute('aria-disabled'), null); // "other": it opens into its list
   assert.match(b.q('.du-other').title, /du\.other/);
   assert.ok(b.qa('.du-blk').length > 3); // anidados
   assert.ok(b.qa('.du-blk').every((n) => n.style.left.endsWith('px')));

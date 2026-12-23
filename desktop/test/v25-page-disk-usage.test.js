@@ -702,7 +702,7 @@ test('a disk that cannot be read does not stop the others, and is named at the e
     assert.equal(f.log.starts.join(), `${A},${B}`, `${what}: the next disk is scanned`);
     await read(B);
     assert.ok(folderRow(app, 'boxbeta'), `${what}: its map is shown`);
-    assert.match(status(app), /^nvme0n1 · home: /, `${what}: the message names the disk`);
+    assert.match(status(app), /^home: /, `${what}: the message names the disk`);
     if (what === 'the scan runs out of time') continue;
     await app.click(app.button('map', 'Try again'), '"Try again"');
     assert.equal(f.log.starts.join(), `${A},${B},${A}`, `${what}: only that disk is scanned again`);
@@ -714,13 +714,13 @@ test('a disk that cannot be read does not stop the others, and is named at the e
 
   // two that fail are both named, and both are tried again; cancelling forgets them
   const { app, f, read } = await twoDisks({ start: (n, p) => (n < 3 ? missing() : ok(n, p)) });
-  assert.match(status(app), /nvme0n1 · home: .*nvme1n1 · vault: /);
+  assert.match(status(app), /home: .*vault: /);
   await app.click(app.button('map', 'Try again'), '"Try again"');
   await read(A);
   assert.equal(f.log.starts.join(), `${A},${B},${A},${B}`);
   await app.click(app.find('map', '#du-cancel'), 'Cancel');
   await f.done({ ok: false, reason: 'cancelled' });
-  assert.doesNotMatch(status(app), /nvme/);
+  assert.doesNotMatch(status(app), /home: |vault: /);
   assert.equal(app.button('map', 'Try again'), null);
   assert.equal(f.log.starts.length, 4);
 });

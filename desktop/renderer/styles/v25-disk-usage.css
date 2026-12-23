@@ -56,6 +56,7 @@
 #page-map .du-blk.du-selected { outline: 2px solid var(--fg); outline-offset: -3px; }
 #page-map .du-blk:focus-visible { outline: 2px solid var(--acc); outline-offset: -3px; }
 #page-map .du-blk[aria-disabled] { cursor: default; }
+#page-map .du-blk.du-other:not([aria-disabled]) { cursor: pointer; }
 #page-map .du-lab { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 8px 10px; font-size: 13px; font-weight: 700; line-height: 17px; }
 #page-map .du-lab small { font-family: inherit; font-size: 12px; font-weight: 400; color: color-mix(in srgb, var(--fg) 80%, transparent); }
 #page-map .du-t { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -92,11 +93,20 @@
 #page-map .du-table th { text-align: left; padding: 6px 10px; font-size: 12px; font-weight: 700; color: var(--dim); }
 #page-map .du-table th:first-child { width: 46%; }
 #page-map .du-table td { padding: 6px 10px; border-top: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#page-map .du-folder { cursor: pointer; }
-#page-map .du-folder:hover { background: var(--hov); }
-#page-map .du-folder.du-selected { background: var(--selb); }
-#page-map .du-folder.du-selected td:first-child { font-weight: 700; }
-#page-map .du-folder:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+#page-map :is(.du-folder, .du-item) { cursor: pointer; }
+#page-map :is(.du-folder, .du-item):hover { background: var(--hov); }
+#page-map :is(.du-folder, .du-item).du-selected { background: var(--selb); }
+#page-map :is(.du-folder, .du-item).du-selected td:first-child { font-weight: 700; }
+#page-map :is(.du-folder, .du-item):focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+
+/* what "Other" groups: a list in the place of the map, as tall as it, with its own scroll */
+#page-map .du-others { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; height: 196px; overflow: auto; }
+#page-map .du-single .du-others { height: 360px; }
+#page-map .du-others > * { flex: none; }
+#page-map .du-others th { position: sticky; top: 0; background: var(--card); }
+#page-map .du-others th:first-child { width: 52%; }
+#page-map .du-others th:last-child { width: 20%; }
+#page-map .du-left { margin: 0; font-size: 12px; color: var(--dim); }
 
 /* largest files and extensions, closed until asked for */
 #page-map .du-extra { display: block; }
