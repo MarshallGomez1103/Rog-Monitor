@@ -231,6 +231,17 @@ async fn run_benchmark(ctx: &Ctx, kind: &str, seconds: &Value, opts: &Value) -> 
     run_json_module(ctx, "rog_monitor.benchmarks", &args, timeout).await
 }
 
+/// Arguments of `rog_monitor --fleet-add` for what the renderer sent: an argument list, no shell.
+/// A leading "-" would be read as an option of the command.
+fn fleet_add_args(v: &Value) -> Option<Vec<String>> {
+    let text = |key: &str| v[key].as_str().filter(|t| !t.is_empty() && !t.starts_with('-')).map(String::from);
+    let mut args = vec!["--fleet-add".to_string(), text("alias")?, text("target")?];
+    if !matches!(&v["identity"], Value::Null) && v["identity"] != json!("") {
+        args.extend(["--fleet-key".to_string(), text("identity")?]);
+    }
+    Some(args)
+}
+
 /// What the renderer asks of the login entry; the older on/off switch sent booleans.
 fn requested_mode(v: &Value) -> Option<&'static str> {
     match v {
@@ -821,6 +832,13 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
         }
         "fleet-stop" => st.fleet.stop(),
         "fleet-command" => st.fleet.send(&a0),
+        "fleet-add" => match fleet_add_args(&a0) {
+            Some(args) => {
+                let ok = crate::util::run_python_module(ctx, "rog_monitor", &args, 10000).await.ok;
+                json!({"ok": ok})
+            }
+            None => json!({"ok": false}),
+        },
         "disk-usage-trash" => match crate::disk_usage::trash_args(&a0, st.disk_scan.last_root().as_deref()) {
             Ok(args) => run_json_module(ctx, "rog_monitor.disk_trash", &args, 30000).await,
             Err(reason) => json!({"ok": false, "reason": reason}),
@@ -1204,6 +1222,17 @@ async fn update_desktop_deps(ctx: &Ctx, before: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fleet_add_takes_only_plain_text() {
+        let got = fleet_add_args(&json!({"alias": "web 02; true", "target": "u@host", "identity": "/k id"}));
+        assert_eq!(got.unwrap(), ["--fleet-add", "web 02; true", "u@host", "--fleet-key", "/k id"]);
+        assert_eq!(fleet_add_args(&json!({"alias": "a", "target": "u@host"})).unwrap().len(), 3);
+        for bad in [json!(null), json!({"alias": "a"}), json!({"alias": "-a", "target": "u@host"}),
+            json!({"alias": "a", "target": "u@host", "identity": 1})] {
+            assert_eq!(fleet_add_args(&bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn autostart_modes_are_checked_and_read_back() {

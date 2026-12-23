@@ -40,6 +40,7 @@
     onFleetUpdate: subscribe('fleet-update'),
     onFleetState: subscribe('fleet-state'),
     fleetCommand: (cmd, alias) => call('fleet-command', { cmd, alias }),
+    fleetAdd: (data) => call('fleet-add', data),
     diskUsageStart: (p) => call('disk-usage-start', { path: p }),
     diskUsageTrash: (p) => call('disk-usage-trash', { path: p }),
     diskUsageReveal: (p) => call('disk-usage-reveal', { path: p }),

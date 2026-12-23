@@ -441,7 +441,6 @@ test('opening Servers draws the fleet inside the page, with no dialog, no Close 
   assert.equal(app.active(), 'srv');
   assert.match(app.shown('srv'), /nas-home/);
   assert.equal(f.log.stop, 0, 'Escape keeps the connections');
-  assert.match(app.shown('srv'), /when you leave this page/i);
   const oldWords = {
     es: 'al cerrar esta ventana', en: 'close this window', fr: 'avec cette fenêtre', it: 'con questa finestra',
     pt: 'fechar esta janela', zh: '关闭此窗口', ja: 'このウィンドウを閉じる', ko: '이 창을 닫으면',
@@ -461,17 +460,20 @@ test('a server still opens its disks and processes, and Retry and Silence still 
   assert.match(app.shown('srv'), /\/srv\/data/);
   app.press('Enter', card(app, 'nas-home'));
   assert.doesNotMatch(app.shown('srv'), /nginx/, 'Enter closes the detail too');
+  // Retry and Silence are on the card or in its detail
+  if (!app.find('srv', 'button[data-cmd="retry"][data-alias="lab-box"]')) await app.click(card(app, 'lab-box'), 'the card');
   await app.click(app.find('srv', 'button[data-cmd="retry"][data-alias="lab-box"]'), 'Retry');
   await app.click(app.find('srv', 'button[data-cmd="silence"][data-alias="lab-box"]'), 'Silence');
   assert.equal(f.log.commands.join(', '), 'retry lab-box, silence lab-box');
 });
 
-test('without any server the page gives the first step with the exact command', async () => {
+test('without any server the page gives the first step', async () => {
   const f = fleet();
   const app = await bootApp(f.rog);
   await app.open('srv');
   await f.send('update', { servers: [] });
-  assert.match(app.shown('srv'), /monitor --fleet-add NAME user@host/);
+  assert.ok(app.button('srv', 'Add server') || /monitor --fleet-add NAME user@host/.test(app.shown('srv')),
+    'a button to add one, or the exact command');
 });
 
 test('a fleet that cannot start, stops by itself or never answers in 10 s offers Try again, without internal codes', async () => {

@@ -121,6 +121,7 @@ contextBridge.exposeInMainWorld('rog', {
   fleetStart: () => ipcRenderer.invoke('fleet-start'),
   fleetStop: () => ipcRenderer.invoke('fleet-stop'),
   fleetCommand: (cmd, alias) => ipcRenderer.invoke('fleet-command', { cmd, alias }),
+  fleetAdd: (data) => ipcRenderer.invoke('fleet-add', data),
   onFleetUpdate: subscribe('fleet-update'),
   onFleetState: subscribe('fleet-state'),
 });
