@@ -64,7 +64,7 @@ function assertSaid(said, key) {
 for (const [code, key] of [
   ['local_changes', 'dlg.maint_local_changes'],
   ['diverged', 'dlg.maint_diverged'],
-  [undefined, 'dlg.maint_failed'],
+  [undefined, 'dlg.maint_update_failed'],
 ]) {
   test(`an update that ends with ${code || 'no code'} says ${key}`, async () => {
     assertSaid(await pressed('maint-update', 'maint-status', key, {
