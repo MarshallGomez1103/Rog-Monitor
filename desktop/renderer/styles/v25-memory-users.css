@@ -1,0 +1,37 @@
+/* "Programs using memory / video memory": the columns of the folder table, the thin bar of the
+   Summary. Every selector stays inside the card. */
+.v25-mu-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.v25-mu p { margin: 0; font-size: 13px; color: var(--dim); }
+.v25-mu-more { align-self: flex-start; }
+
+.v25-mu-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(48px, 1fr) minmax(74px, max-content) 76px 48px;
+  gap: 12px;
+  align-items: center;
+  padding: 0 8px;
+}
+.v25-mu-head { font-size: 12px; font-weight: 700; color: var(--dim); }
+.v25-mu-head > span:nth-child(n + 3) { text-align: right; }
+
+.v25-mu-list { display: flex; flex-direction: column; margin-top: -6px; }
+.v25-mu-row {
+  min-height: 34px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+.v25-mu-row:hover { background: var(--hov); }
+.v25-mu-row:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; border-radius: 6px; }
+.v25-mu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.v25-mu-num { text-align: right; white-space: nowrap; }
+.v25-mu-bar { display: block; height: 4px; }
+.v25-mu-bar > .v25-bar-fill { display: block; }
+.v25-mu[data-v25-mu="ram"] .v25-mu-bar { color: var(--mem); }
+.v25-mu:not([data-v25-mu="ram"]) .v25-mu-bar { color: var(--gpu); }
