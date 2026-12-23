@@ -866,9 +866,10 @@
 
   async function doTrash(item) {
     const rog = api();
+    const toMap = () => { if (active && !state.confirm) (panel.querySelector('.du-map button') || $('#du-pick') || $('#du-cancel')).focus(); };
     closeConfirm(false);
-    if (typeof rog.diskUsageTrash !== 'function') { state.message = trashErrorText('unavailable'); render(); return; }
-    state.busy = true; state.message = text('trashing'); render();
+    if (typeof rog.diskUsageTrash !== 'function') { state.message = trashErrorText('unavailable'); render(); toMap(); return; }
+    state.busy = true; state.message = text('trashing'); render(); toMap();
     let res = null;
     try { res = await rog.diskUsageTrash(item.path); } catch (_) { res = null; }
     state.busy = false;
@@ -887,9 +888,9 @@
     } else {
       state.message = trashErrorText(res && res.reason);
     }
+    const inPage = panel.contains(doc.activeElement); // the user may be somewhere else by now
     render();
-    const f = active && !state.confirm && (panel.querySelector('.du-map button') || $('#du-pick'));
-    if (f) f.focus();
+    if (inPage) toMap();
   }
 
   // A bar under a list row, as long as its share of the biggest row, in the colour of its type.

@@ -580,6 +580,33 @@ test('UI: a move that ends while another question is open leaves the focus in th
   assert.ok(b.document.activeElement === b.q('#du-confirm-no'));
 });
 
+test('UI: the focus stays on the page while an item is being moved, and is not taken back from elsewhere', async () => {
+  let moved;
+  const b = await scanned({ diskUsageTrash: () => new Promise((resolve) => { moved = resolve; }) });
+  const move = async () => {
+    await b.qa('.du-pick')[0].dispatch('click');
+    await b.q('.du-trash').dispatch('click');
+    b.q('#du-confirm-yes').focus();
+    return { answer: b.q('#du-confirm-yes').dispatch('click') };
+  };
+  let { answer } = await move();
+  assert.ok(b.document.activeElement === b.q('.du-map button'), 'while it moves');
+  moved({ ok: false, reason: 'missing' });
+  await answer;
+  assert.ok(b.document.activeElement === b.q('.du-map button'), 'afterwards');
+  ({ answer } = await move());
+  const outside = b.document.getElementById('disk-usage-open');
+  outside.focus();
+  moved({ ok: false });
+  await answer;
+  assert.ok(b.document.activeElement === outside);
+  ({ answer } = await move());
+  await b.q('#du-pick').dispatch('click'); // a new scan is running when the move ends
+  moved({ ok: false });
+  await answer;
+  assert.ok(b.document.activeElement === b.q('#du-cancel'));
+});
+
 test('UI: "Show in folder" opens the selected item in the file manager and explains a failure', async () => {
   const shown = [];
   const answers = [{ ok: true, method: 'filemanager1' }, { ok: false, reason: 'missing' }, { ok: false, reason: 'no_opener' }];
