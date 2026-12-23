@@ -227,13 +227,10 @@ jobs:
 
       - name: Run v25 visual regression (WebKitGTK, xvfb)
         run: |
-          # Keep --allow-missing-baselines until the remaining 30 Ubuntu 24.04
-          # WebKitGTK baselines are added from the CI artifact after push.
           xvfb-run -a -s "-screen 0 1920x1080x24" /usr/bin/python3 scripts/visual-regression.py \
             --engine webkitgtk \
             --out "$RUNNER_TEMP/visual-webkitgtk" \
             --baseline-dir tests/visual-baselines/webkitgtk \
-            --allow-missing-baselines \
             --threshold 1.0
 
       - name: Upload v25 visual screenshots
