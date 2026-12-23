@@ -131,7 +131,6 @@
     'summary.limit_fmt':     { en: 'limit {pct} %', es: 'límite {pct} %', fr: 'limite {pct} %', it: 'limite {pct} %', pt: 'limite {pct} %', zh: '上限 {pct} %', ja: '上限 {pct} %', ko: '제한 {pct} %' },
     'summary.health_epp':    { en: 'Health {health} · EPP {epp}', es: 'Salud {health} · EPP {epp}', fr: 'Santé {health} · EPP {epp}', it: 'Salute {health} · EPP {epp}', pt: 'Saúde {health} · EPP {epp}', zh: '健康度 {health} · EPP {epp}', ja: '健全性 {health} · EPP {epp}', ko: '수명 {health} · EPP {epp}' },
     'summary.fan_limit_title':{ en: 'Limit {pct} %', es: 'Límite {pct} %', fr: 'Limite {pct} %', it: 'Limite {pct} %', pt: 'Limite {pct} %', zh: '上限 {pct} %', ja: '上限 {pct} %', ko: '상한 {pct} %' },
-    'summary.fan_limit':     { en: 'limit {cap} of {max} rpm', es: 'límite {cap} de {max} rpm', fr: 'limite {cap} sur {max} tr/min', it: 'limite {cap} di {max} rpm', pt: 'limite {cap} de {max} rpm', zh: '上限 {cap} rpm（最大 {max}）', ja: '上限 {cap} rpm（最大 {max}）', ko: '상한 {cap} rpm (최대 {max})' },
     'summary.recv':          { en: 'Recv', es: 'Recibe', fr: 'Reçu', it: 'Ricevuto', pt: 'Recebe', zh: '接收', ja: '受信', ko: '수신' },
     'summary.send':          { en: 'Send', es: 'Envía', fr: 'Envoyé', it: 'Inviato', pt: 'Envia', zh: '发送', ja: '送信', ko: '송신' },
     'summary.win_1m':        { en: '1 min', es: '1 min', fr: '1 min', it: '1 min', pt: '1 min', zh: '1 分钟', ja: '1 分', ko: '1분' },

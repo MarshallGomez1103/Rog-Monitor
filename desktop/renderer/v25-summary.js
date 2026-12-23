@@ -56,7 +56,6 @@
     'summary.limit_fmt': { en: 'limit {pct} %', es: 'límite {pct} %' },
     'summary.health_epp': { en: 'Health {health} · EPP {epp}', es: 'Salud {health} · EPP {epp}' },
     'summary.fan_limit_title': { en: 'Limit {pct} %', es: 'Límite {pct} %' },
-    'summary.fan_limit': { en: 'limit {cap} of {max} rpm', es: 'límite {cap} de {max} rpm' },
     'fans.max_estimated': { en: 'maximum estimated', es: 'máximo estimado' },
     'summary.recv': { en: 'Receive', es: 'Recibe' },
     'summary.send': { en: 'Send', es: 'Envía' },
@@ -783,10 +782,9 @@
     return hasFixtureParam(win, 'v25-extreme');
   }
 
-  // Under the bar: what the line stands for, or why there is none.
+  // Under the bar: only that the maximum is a guess, while the fan was never measured.
   function fanNote(fan, tFn, doc) {
-    if (!fan.maxRpm) return tr(tFn, 'fans.max_estimated', null, doc);
-    return fan.capRpm ? tr(tFn, 'summary.fan_limit', { cap: fan.capRpm, max: fan.maxRpm }, doc) : '';
+    return fan.maxRpm ? '' : tr(tFn, 'fans.max_estimated', null, doc);
   }
 
   function renderFanRowsHtml(fans, tFn, doc) {

@@ -9,8 +9,8 @@
 //    puts it on each fan as `max_rpm`. It is not read again until a calibration or a profile
 //    change, not even after a failed read. 'power-saver' is asked for as 'quiet'. There is no
 //    profile to ask for before the first snapshot, and one read covers it.
-//  - Summary row (.v25-sum-fan-row): the line is .v25-fanbar-limit; "limit 6000 of 7000 rpm" and
-//    "maximum estimated" are visible text, not a title.
+//  - Summary row (.v25-sum-fan-row): the line is .v25-fanbar-limit; "maximum estimated" is
+//    visible text, not a title. The limit is the line alone: Summary writes no "6000 of 7000 rpm".
 //  - Fan page: the line is [data-v25-fan="bar-limit"]; "Measure" is [data-v25-fan="calibrate-btn"].
 //    A Summary row is itself a button, so Measure is only on the fan page.
 //  - "No line" means no line element, or one that is hidden, display: none or classed `hidden`.
@@ -382,8 +382,7 @@ test('the bar is rpm over the measured maximum and the line is the cap in force,
     await app.settle(profile, cap);
     for (let i = 0; i < KEYS.length; i += 1) {
       assertFan(app, i, { pct: MEASURED_PCT[i], line: limits[i] }, profile);
-      const wanted = `limit ${cap} of ${MAX[KEYS[i]]} rpm`;
-      assert.ok(app.row(i).text().includes(wanted), `${profile}: Summary row says "${wanted}": ${app.row(i).text()}`);
+      assert.ok(!LIMIT_TEXT.test(app.row(i).text()), `${profile}: ${app.row(i).text()}`);
       assert.ok(app.page(i).max().includes(String(MAX[KEYS[i]])), `${profile}: fan page shows the measured maximum`);
       assert.ok(!ESTIMATED.test(app.row(i).text() + app.page(i).text()), `${profile}: a measured maximum is not estimated`);
     }
@@ -412,7 +411,7 @@ test('a measured maximum beats an old one kept in local storage', async () => {
   const app = await bootApp({ localStorage: { v25FanCalibration: JSON.stringify({ cpu: old }) } });
   await app.settle('performance', 6000);
   assertFan(app, 0, { pct: 51, line: 86 }, 'old stored value');
-  assert.ok(app.row(0).text().includes('limit 6000 of 7000 rpm'), app.row(0).text());
+  assert.ok(!LIMIT_TEXT.test(app.row(0).text()), app.row(0).text());
   assert.ok(app.page(0).max().includes('7000'), app.page(0).max());
 });
 
@@ -459,7 +458,7 @@ test('an open app follows the maximum appearing and the cap going and coming bac
   app.rog.max = { ...MAX }; // measured elsewhere; a profile change reads it
   await app.settle('balanced', 5500);
   assertFan(app, 0, { pct: 51, line: 79 }, 'measured');
-  assert.ok(app.row(0).text().includes('limit 5500 of 7000 rpm'), app.row(0).text());
+  assert.ok(!LIMIT_TEXT.test(app.row(0).text()), app.row(0).text());
   assert.ok(!ESTIMATED.test(app.row(0).text()), app.row(0).text());
 
   await app.settle('balanced', null);
@@ -583,7 +582,7 @@ test('after Measure the new maximum shows everywhere and an unsaved edit stays',
     assert.ok(app.page(i).max().includes(String(MAX[KEYS[i]])), `${KEYS[i]}: ${app.page(i).max()}`);
     assert.ok(!ESTIMATED.test(app.row(i).text() + app.page(i).text()), `${KEYS[i]} is no longer estimated`);
   }
-  assert.ok(app.row(0).text().includes('limit 6000 of 7000 rpm'), app.row(0).text());
+  assert.ok(!LIMIT_TEXT.test(app.row(0).text()), app.row(0).text());
   assert.equal(app.page(0).input(1).value, '44', 'the edit is still there');
 });
 
@@ -607,20 +606,19 @@ test('after calibrating from the old fan dialog the new maximum replaces the ear
 
 /* ---------- languages ---------- */
 
-test('the limit text, the estimate, Measure and its question are in all eight languages', async () => {
+test('the estimate, Measure and its question are in all eight languages', async () => {
   const app = await bootApp({ rog: fakeRog({ max: { cpu: 7000 } }) });
   await app.settle('performance', 6000);
   const texts = {};
   for (const lang of LANGS) {
     app.env.window.i18n.set(lang);
     await app.settle('performance', 6000);
-    const limit = app.row(0).leaves().filter((s) => s.includes('6000') && s.includes('7000'));
     const estimate = app.row(1).leaves().filter((s) => !/\d/.test(s) && s !== 'GPU' && s !== '—');
     const measure = app.page(1).measure().textContent.trim();
     await app.page(1).press();
     const question = app.question();
     await app.answer(false);
-    texts[lang] = { limit: limit.join(' '), estimate: estimate.join(' '), measure, question };
+    texts[lang] = { estimate: estimate.join(' '), measure, question };
     for (const [name, text] of Object.entries(texts[lang])) {
       assert.ok(text, `${lang}: ${name} is shown`);
       assert.ok(!/\{\w+\}|^[a-z]+(\.\w+)+$/.test(text), `${lang}: ${name} is filled in: ${text}`);
