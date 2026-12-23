@@ -341,8 +341,7 @@
     const sev = SEVERITIES.includes(level) ? level : 'info';
     const source = _sourceOf(e);
     const type = ctx && ctx.type ? ctx.type : 'telemetry';
-    const id = (ctx && ctx.key) || `${ts} ${msg}`;
-    return `<li class="event-item evp-${sev}" role="button" tabindex="0" data-id="${_esc(id)}" data-key="${_esc(key)}" data-source="${_esc(source)}" data-type="${_esc(type)}" title="${_esc(_t(`event.explain.${key}.title`))}">` +
+    return `<li class="event-item evp-${sev}" role="button" tabindex="0" data-id="${_esc(`${ts} ${msg}`)}" data-alert="${_esc((ctx && ctx.key) || '')}" data-key="${_esc(key)}" data-source="${_esc(source)}" data-type="${_esc(type)}" title="${_esc(_t(`event.explain.${key}.title`))}">` +
       `<time>${_esc(ts)}</time> ` +
       `<span class="evp-sev"><span aria-hidden="true">${SEV_ICONS[sev]}</span> ${_esc(_t(`event.filter.sev.${sev}`))}</span> ` +
       `<span class="evp-msg">${_esc(msg)}</span> ` +
@@ -369,7 +368,9 @@
 
     /* a new event redraws the list: the keyboard stays on the event it was on */
     const focused = document.activeElement;
-    const keep = focused && focused.getAttribute ? focused.getAttribute('data-id') : null;
+    const was = (name) => (focused && focused.getAttribute ? focused.getAttribute(name) : null);
+    const keepId = was('data-id');
+    const keepAlert = was('data-alert');
     const shown = moreBtn ? _paged.visible(_pager, filtered) : filtered;
     ul.innerHTML = shown.map(_rowHtml).join('');
 
@@ -381,8 +382,14 @@
           _openModal(li.dataset.key, li);
         }
       });
-      if (keep && li.getAttribute('data-id') === keep) li.focus({ preventScroll: true });
     });
+    if (keepId) {
+      const rows = [...ul.querySelectorAll('.event-item')];
+      /* a repeated alert comes back with a new time and count: follow it by its alert key */
+      const same = rows.find((li) => li.getAttribute('data-id') === keepId)
+        || (keepAlert && rows.find((li) => li.getAttribute('data-alert') === keepAlert));
+      if (same) same.focus({ preventScroll: true });
+    }
   }
 
   /* ------------------------------------------------------------------ modal */
