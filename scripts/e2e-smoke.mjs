@@ -270,7 +270,7 @@ try {
 
   // 5) filtros de eventos: alternar un chip
   await hideWizard();
-  const chipSel = '.event-chip[data-axis="sev"][data-filter-key="warn"]';
+  const chipSel = '#event-filter-bar .v25-seg[data-axis="sev"][data-filter-key="warn"]';
   const had = await ev(`!!document.querySelector(${Q(chipSel)})`);
   if (check('chips de filtro de eventos existen', had)) {
     const p0 = await ev(`document.querySelector(${Q(chipSel)}).getAttribute('aria-pressed')`);
