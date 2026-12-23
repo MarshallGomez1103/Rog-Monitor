@@ -118,8 +118,10 @@ def _normalize_appearance(raw) -> dict | None:
     return out
 
 
-# Music-mode band choices (desktop/renderer/aura-beat-model.js).
-MUSIC_BANDS = ("auto", "kick", "snare", "bass", "vocals", "full", "peak")
+# Music-mode band choices (desktop/renderer/aura-beat-model.js); "custom" is one set by hand,
+# at one of the positions of the band slider (BAND_STEPS in desktop/renderer/app.js).
+MUSIC_BANDS = ("auto", "kick", "snare", "bass", "vocals", "full", "peak", "custom")
+BAND_SLIDER_STEPS = 16
 
 
 def _normalize_aura_draft(raw) -> dict | None:
@@ -144,6 +146,9 @@ def _normalize_aura_draft(raw) -> dict | None:
     band = raw.get("music_band")
     if isinstance(band, str) and band in MUSIC_BANDS:
         out["music_band"] = band
+    step = raw.get("music_band_step")
+    if type(step) is int and 0 <= step < BAND_SLIDER_STEPS:
+        out["music_band_step"] = step
     return out
 
 

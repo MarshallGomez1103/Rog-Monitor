@@ -437,6 +437,14 @@ class AuraDraft(SettingsBase):
             res = settings.update_settings({"aura_draft": {"music_band": bad}})
             self.assertEqual(res["aura_draft"], {})
 
+    def test_band_chosen_by_hand_kept_with_its_position(self):
+        raw = {"music_band": "custom", "music_band_step": 7}
+        res = settings.update_settings({"aura_draft": raw})
+        self.assertEqual(res["aura_draft"], raw)
+        for bad in (-1, 16, 2.5, True, "3", None):
+            res = settings.update_settings({"aura_draft": {"music_band_step": bad}})
+            self.assertEqual(res["aura_draft"], {})
+
     def test_bad_music_options_dropped(self):
         raw = {"music_zones": "yes", "music_rainbow": 1, "music_sensitivity": True}
         self.assertEqual(settings.update_settings({"aura_draft": raw})["aura_draft"], {})

@@ -1027,6 +1027,7 @@ function currentAuraFormState() {
     music_rainbow: $('aura-music-rainbow').checked,
     music_sensitivity: Number($('aura-music-sens').value) || 100,
     music_band: $('aura-music-band').value || 'auto',
+    ...($('aura-music-band').value === 'custom' ? { music_band_step: auraBandStep } : {}),
     music_external: $('aura-music-external').checked,
   };
 }
@@ -1041,7 +1042,7 @@ function bandAt(step) {
   return { low_hz: BAND_STEPS[step], high_hz: Math.round(BAND_STEPS[step] * 8 / 3) };
 }
 
-// A band chosen on the slider is kept here; the saved draft only knows the presets.
+// A band chosen on the slider is kept here and in the saved draft.
 function storedBandStep() {
   try {
     const raw = localStorage.getItem(BAND_STEP_KEY);
@@ -1296,7 +1297,8 @@ function setAuraForm(state) {
   if (typeof state.music_band === 'string' && window.RogAuraZones.MUSIC_BANDS.includes(state.music_band)) {
     $('aura-music-band').value = state.music_band;
   }
-  const step = storedBandStep();
+  const step = storedBandStep()
+    ?? (state.music_band === 'custom' && BAND_STEPS[state.music_band_step] ? state.music_band_step : null);
   if (step !== null) {
     auraBandStep = step;
     $('aura-music-band').value = 'custom';
@@ -1612,8 +1614,7 @@ async function applyAuraState(state, successMessage) {
   }
   // reflect EXACTLY what was applied; never let a stale snapshot undo it
   auraMusicPicked = false;
-  setAuraForm(res.state || state);
-  saveAuraDraft(res.state || state);
+  setAuraForm(res.state || state); // saves the draft with the music options, which the reply does not carry
   markAuraDirty(false);
   toast(successMessage);
   await refreshAuraState(true);
