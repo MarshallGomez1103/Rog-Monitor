@@ -281,8 +281,9 @@ PRELOAD_STUB_JS = """
     diskUsageStart: (path) => {
       // the two mounted disks of the demo readings have their own folders
       const G0 = 1073741824;
-      const folder = (name, gb, files) => ({ name, kind: 'dir', size: gb * G0, mine: gb * G0, files,
-        dirs: 0, children: [{ name: 'data.bin', size: gb * G0, mine: gb * G0, kind: 'file' }] });
+      const folder = (name, gb, files) => ({ name, kind: 'dir', files, dirs: 0,
+        size: gb * G0, mine: gb * G0,
+        children: [{ name: 'data.bin', size: gb * G0, mine: gb * G0, kind: 'file' }] });
       const disks = {
         '/home': [1.6, [folder('demo', 288, 140655), folder('flatpak', 96, 210033),
           folder('sysroot', 61, 188410), folder('cache', 44, 88102), folder('Videos', 38, 412),
