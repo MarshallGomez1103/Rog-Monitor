@@ -461,7 +461,7 @@
       if (destroyed || token !== asked) return;
       reading = false;
       const read = storedHistory(reply);
-      if (read) stored = read;
+      stored = read; // after a failed read an older one is not drawn under "only this session"
       const hadFocus = doc.activeElement === retry;
       historyFailed = !read;
       render();
