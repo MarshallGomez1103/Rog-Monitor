@@ -50,6 +50,15 @@ The snapshot also carries two additive keys.
 - `battery.voltage_v`: the present voltage in volts, from `voltage_now`, or `null` when it cannot
   be read. Only the Linux reader sends it. `battery` stays `null` with no battery.
 
+## Graphics cards and processes
+
+- `gpu.active` is the dedicated card that is awake, `gpu.igpu` the integrated one. `gpu.dgpu`
+  appears only when an AMD or Intel dedicated card is asleep: it identifies the card without
+  waking it.
+- Each listed process also carries `ppid`, `uid`, `user`, `state` (the letter of
+  `/proc/<pid>/stat`), `starttime` (clock ticks since boot, which tells a reused pid apart) and
+  `rss_bytes`. `uid` and `user` are `null` when the owner cannot be read.
+
 ## Medición reproducible sin sensores
 
 ```sh

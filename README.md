@@ -251,8 +251,7 @@ Threat model and reporting process: [SECURITY.md](SECURITY.md).
 - **One page per part of the laptop**: processor, memory, each graphics card, disk and
   network, each fan, thermal, battery, power, processes, startup and services, and
   system information, next to a one-screen Summary.
-- Numbered blocks: CPU, GPU, Fans, Lighting, History, Benchmarks, System, Events,
-  and Processes.
+- **Tools as pages**: events, lighting, benchmarks, servers and disk usage.
 - **Power Center**: CPU/GPU power limit control with firmware clamps (ASUS
   hardware; see below).
 - **12 palettes** x light/dark mode: Magma (default), Nebula, Ocean, Glacier, Reactor,
