@@ -183,7 +183,7 @@ mode still shows CPU, RAM, load, disks and the top processes from `/proc`, copyi
 alarms (CPU, RAM, disk, temperature, load, down for N minutes), for example
 `monitor --fleet-alarm "AWS db" disk 80`; `m` silences one for 1 h, 8 h or until
 tomorrow. In the desktop app, the **Servers** page shows the same cards with their disks and
-top processes; the connections run only while that page is open. Details: [spec](docs/fleet/spec.md),
+top processes, and **Add server** adds one; the connections run only while that page is open. Details: [spec](docs/fleet/spec.md),
 [threat model](docs/fleet/security.md).
 
 ## Security at a glance

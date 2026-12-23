@@ -27,11 +27,12 @@ right click go back, `q` quits.
 
 ## In the desktop app
 
-The small **Servers** button in the top bar opens the same fleet as cards: state, CPU, RAM, fullest disk, hottest
-sensor, load, uptime, active alarms and, for a server you click, its disks and top processes.
+The **Servers** page in the sidebar shows the same fleet as cards, three per row: state, CPU, RAM, fullest disk,
+hottest sensor, load, uptime, active alarms and, for a server you click, its disks and top processes.
 Each card has **Retry** (for a server that is not online) and **Silence** (1 h, 8 h, until
-9:00 tomorrow, off). Adding servers and checking a new host key stay in the terminal
-(`monitor --fleet-add`, then `monitor --fleet` and `a`), so the app never accepts a key for you.
+9:00 tomorrow, off). **Add server** asks for a name, the address and an optional key file, and runs the same checked
+`monitor --fleet-add`. Checking a new host key stays in the terminal (`monitor --fleet`, then `a`), so the app never
+accepts a key for you.
 
 Behind it, both shells (Electron `fleet-stream.js`, Tauri `fleet.rs`) start
 `python -m rog_monitor --fleet-json --interval 2` only while the view is open and stop it when
