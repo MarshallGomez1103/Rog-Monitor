@@ -456,10 +456,11 @@ class ApplyState(AuraCase):
         ])
         self.assertEqual(self.store()["last_applied"]["colour"], "00ff00")
 
-    def test_breathe_never_sends_colour2_even_if_requested(self):
+    def test_breathe_repeats_the_first_colour_and_ignores_colour2(self):
         aura.apply_state({"effect": "breathe", "colour": "ff0000", "colour2": "0000ff", "speed": "high"})
         self.assertEqual(self.cap.applied()[1],
-                         [ASUSCTL, "aura", "effect", "breathe", "--colour", "ff0000", "--speed", "high"])
+                         [ASUSCTL, "aura", "effect", "breathe", "--colour", "ff0000",
+                          "--colour2", "ff0000", "--speed", "high"])
 
     def test_stars_sends_both_colours(self):
         aura.apply_state({"effect": "stars", "colour": "ff0000", "colour2": "0000ff"})

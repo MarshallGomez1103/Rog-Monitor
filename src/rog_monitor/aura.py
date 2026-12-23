@@ -210,11 +210,10 @@ EFFECT_META = {
 
 
 # Hardware reality overrides for internal ASUS 4-zone keyboards.
-# `asusctl aura effect breathe --help` anuncia
-# --colour2, pero el firmware IGNORA el segundo color (respira un solo color).
-# This keyboard firmware ignores the second color, so the UI hides it. Forcing
-# colours=1 here removes color2 in the UI and --colour2 in apply_state for
-# breathe. Do not raise this to 2 without retesting real hardware.
+# This keyboard firmware ignores the second colour of breathe, so the UI hides it:
+# colours=1. A command that lists --colour2 still requires it, so apply_state
+# sends the first colour twice. Do not raise this to 2 without retesting real
+# hardware.
 HARDWARE_CAP_OVERRIDE = {
     "breathe": {"colours": 1},
 }
@@ -477,6 +476,8 @@ class AuraManager:
         # Apply hardware-reality overrides (e.g. breathe ignores colour2 here).
         override = HARDWARE_CAP_OVERRIDE.get(effect_id)
         if override:
+            if caps.get("colours", 0) >= 2:
+                caps = dict(caps, colour2_required=True)
             caps = dict(caps, **override)
         return caps
 
@@ -709,11 +710,12 @@ def apply_state(raw: dict) -> dict:
         _CAPS_CACHE[eid] = mgr._probe_effect_caps(eid)
     caps = _CAPS_CACHE[eid]
 
-    commands = [[mgr.asusctl, "leds", "set", state["brightness"]]]
     cmd = [mgr.asusctl, "aura", "effect", eid]
     if caps.get("colours", 0) >= 1 and state["colour"]:
         cmd.extend(["--colour", state["colour"]])
-    if caps.get("colours", 0) >= 2 and state["colour2"]:
+    if caps.get("colour2_required"):
+        cmd.extend(["--colour2", state["colour"]])
+    elif caps.get("colours", 0) >= 2 and state["colour2"]:
         cmd.extend(["--colour2", state["colour2"]])
     if caps.get("speed") and state["speed"]:
         cmd.extend(["--speed", state["speed"]])
@@ -721,7 +723,10 @@ def apply_state(raw: dict) -> dict:
         cmd.extend(["--direction", state["direction"]])
     if state["zone"]:
         cmd.extend(["--zone", state["zone"]])
-    commands.append(cmd)
+    # Off is only the brightness: an effect sent after it could fail, or light up again.
+    commands = [[mgr.asusctl, "leds", "set", state["brightness"]]]
+    if state["brightness"] != "off":
+        commands.append(cmd)
 
     outputs = []
     for command in commands:
@@ -745,7 +750,9 @@ def apply_state(raw: dict) -> dict:
                 )
             else:
                 friendly = _clean_error(out) or "Falló el comando Aura."
-            return {"ok": False, "err": friendly, "command": command, "raw": out}
+            # `detail` is shown to the person: the tool's own words, never an exception with its path.
+            detail = None if mgr.asusctl in out else _clean_error(out)
+            return {"ok": False, "err": friendly, "detail": detail, "command": command, "raw": out}
         if out:
             outputs.append(out)
 
@@ -759,12 +766,15 @@ def apply_state(raw: dict) -> dict:
 
 
 def _clean_error(out: str) -> str:
-    """First meaningful line of an asusctl error, without the dump."""
-    for line in (out or "").splitlines():
-        line = line.strip()
-        if line and not line.startswith(("[", "Software version", "Product family",
-                                         "Board name", "Supported")):
-            return line
+    """First meaningful line of an asusctl error, without the dump.
+
+    A line ending in ":" announces the next one, so both are kept.
+    """
+    lines = [line.strip() for line in (out or "").splitlines()]
+    lines = [line for line in lines if line and not line.startswith(
+        ("[", "Software version", "Product family", "Board name", "Supported"))]
+    if lines:
+        return " ".join(lines[:2] if lines[0].endswith(":") else lines[:1])
     return (out or "").strip().split("\n", 1)[0]
 
 
