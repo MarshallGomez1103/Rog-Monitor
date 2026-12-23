@@ -21,7 +21,7 @@
   const FFT_SIZE = 2048;
   const BAND_MIN_HZ = 60;
   const BAND_MAX_HZ = 8000;
-  const SENSITIVITY_MIN = 0.5;
+  const SENSITIVITY_MIN = 0.1;
   const SENSITIVITY_MAX = 2;
   const MAX_ZONES = 4;
   // The live bars of the Lighting page: what is captured, nothing above half the sample rate.
@@ -201,7 +201,7 @@
   function normalizeSensitivity(value) {
     let n = Number(value);
     if (!Number.isFinite(n)) return 1;
-    if (n > 10) n /= 100; // percentage (50..200) from the UI
+    if (n >= 10) n /= 100; // percentage (10..200) from the UI; a factor never reaches 10
     return Math.min(SENSITIVITY_MAX, Math.max(SENSITIVITY_MIN, n));
   }
 

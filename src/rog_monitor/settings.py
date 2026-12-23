@@ -140,7 +140,7 @@ def _normalize_aura_draft(raw) -> dict | None:
             out[key] = raw[key]
     sens = raw.get("music_sensitivity")
     if isinstance(sens, (int, float)) and not isinstance(sens, bool) and math.isfinite(sens):
-        out["music_sensitivity"] = int(_clamp(round(sens), 50, 200))
+        out["music_sensitivity"] = int(_clamp(round(sens), 10, 200))
     band = raw.get("music_band")
     if isinstance(band, str) and band in MUSIC_BANDS:
         out["music_band"] = band

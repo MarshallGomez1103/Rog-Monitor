@@ -12,7 +12,7 @@ pub const SAMPLE_RATE: f64 = 22050.0;
 pub const FFT_SIZE: usize = 2048;
 pub const BAND_MIN_HZ: f64 = 60.0;
 pub const BAND_MAX_HZ: f64 = 8000.0;
-pub const SENSITIVITY_MIN: f64 = 0.5;
+pub const SENSITIVITY_MIN: f64 = 0.1;
 pub const SENSITIVITY_MAX: f64 = 2.0;
 pub const MAX_ZONES: usize = 4;
 /// The live bars of the Lighting page: what is captured, nothing above half the sample rate.
@@ -267,8 +267,8 @@ pub fn normalize_sensitivity_num(value: f64) -> f64 {
     if !n.is_finite() {
         return 1.0;
     }
-    if n > 10.0 {
-        n /= 100.0; // percentage (50..200) from the UI
+    if n >= 10.0 {
+        n /= 100.0; // percentage (10..200) from the UI; a factor never reaches 10
     }
     n.clamp(SENSITIVITY_MIN, SENSITIVITY_MAX)
 }
@@ -491,7 +491,7 @@ mod tests {
     #[test]
     fn constants_match_js() {
         assert_eq!((SAMPLE_RATE, FFT_SIZE, BAND_MIN_HZ, BAND_MAX_HZ), (22050.0, 2048, 60.0, 8000.0));
-        assert_eq!((SENSITIVITY_MIN, SENSITIVITY_MAX, MAX_ZONES), (0.5, 2.0, 4));
+        assert_eq!((SENSITIVITY_MIN, SENSITIVITY_MAX, MAX_ZONES), (0.1, 2.0, 4));
     }
 
     #[test]
@@ -833,16 +833,16 @@ mod tests {
             MusicOptions { zones: false, rainbow: false, sensitivity: 0.75, band: "peak", range: None }
         );
         assert_eq!(
-            normalize_music_options(&json!({"sensitivity":0.1})),
-            MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak", range: None }
+            normalize_music_options(&json!({"sensitivity":0.01})),
+            MusicOptions { zones: false, rainbow: false, sensitivity: 0.1, band: "peak", range: None }
         );
         assert_eq!(
             normalize_music_options(&json!({"sensitivity":9})),
             MusicOptions { zones: false, rainbow: false, sensitivity: 2.0, band: "peak", range: None }
         );
         assert_eq!(
-            normalize_music_options(&json!({"sensitivity":11})),
-            MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak", range: None }
+            normalize_music_options(&json!({"sensitivity":10})),
+            MusicOptions { zones: false, rainbow: false, sensitivity: 0.1, band: "peak", range: None }
         );
         assert_eq!(
             normalize_music_options(&json!({"sensitivity":"abc"})),
@@ -854,7 +854,7 @@ mod tests {
         );
         assert_eq!(
             normalize_music_options(&json!({"sensitivity":""})),
-            MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak", range: None }
+            MusicOptions { zones: false, rainbow: false, sensitivity: 0.1, band: "peak", range: None }
         );
         assert_eq!(
             normalize_music_options(&json!({"sensitivity":true})),
@@ -866,7 +866,7 @@ mod tests {
         );
         assert_eq!(
             normalize_music_options(&json!({"sensitivity":"0x10"})),
-            MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak", range: None }
+            MusicOptions { zones: false, rainbow: false, sensitivity: 0.16, band: "peak", range: None }
         );
         assert_eq!(
             normalize_music_options(&json!({"sensitivity":"Infinity"})),
