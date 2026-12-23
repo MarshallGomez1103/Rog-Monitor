@@ -34,6 +34,20 @@ def _reply(target: str, state: str = "ok", programs=(), total_kb=None,
             "total_mb": round(total_kb / 1024) if total_kb else None, "programs": list(programs)}
 
 
+def _image(entry: Path) -> str | None:
+    """The file name of what a process runs, only to tell whether parent and child are one
+    program. A sandboxed helper hides `exe`, but its command line stays readable."""
+    try:
+        path = os.readlink(entry / "exe").removesuffix(" (deleted)")
+    except OSError:
+        try:
+            first = (entry / "cmdline").read_bytes().split(b"\0")[0].split(b" ")[0]
+            path = first.decode("utf-8", "replace")
+        except OSError:
+            return None
+    return os.path.basename(path) or None
+
+
 def _processes(proc: Path) -> dict[int, dict]:
     table = {}
     for entry in proc.iterdir():
@@ -47,12 +61,9 @@ def _processes(proc: Path) -> dict[int, dict]:
         except (OSError, ValueError, IndexError):
             continue  # ended while being read
         comm = stat[stat.index("(") + 1:end]
-        try:
-            exe = os.readlink(entry / "exe").removesuffix(" (deleted)")
-        except OSError:
-            exe = None  # someone else's process
-        table[int(entry.name)] = {"name": comm.rstrip("/").rsplit("/", 1)[-1] or comm,
-                                  "ppid": ppid, "rss_kb": rss_kb, "exe": exe, "dir": entry}
+        name = comm.rstrip("/").rsplit("/", 1)[-1] or comm
+        table[int(entry.name)] = {"name": name, "ppid": ppid, "rss_kb": rss_kb,
+                                  "image": _image(entry), "dir": entry}
     table.pop(os.getpid(), None)  # the reader is not one of the programs it reports
     return table
 
@@ -63,7 +74,10 @@ def _program(pid: int, table: dict) -> str:
     me = table[pid]
     for _ in range(64):  # a reused pid must not make a loop
         up = table.get(me["ppid"])
-        if not up or (up["exe"] != me["exe"] if me["exe"] else up["name"] != me["name"]):
+        if not up:
+            break
+        same = up["image"] == me["image"] if me["image"] else up["name"] == me["name"]
+        if not same:
             break
         me = up
     return me["name"]
@@ -94,6 +108,15 @@ def _pss_kb(entry: Path) -> int | None:
     return None
 
 
+def _private_kb(entry: Path) -> int | None:
+    """Resident minus shared pages, for a process whose proportional size cannot be read."""
+    try:
+        fields = (entry / "statm").read_text().split()
+        return (int(fields[1]) - int(fields[2])) * PAGE_KB
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 def _mem_total_kb(proc: Path) -> int | None:
     try:
         for line in (proc / "meminfo").read_text().splitlines():
@@ -110,7 +133,8 @@ def _ram(proc: Path) -> dict:
     for name, members in _group({p: row["rss_kb"] for p, row in table.items()}, table).items():
         if len(members) > 1:
             # resident sizes would count the pages the processes share once each
-            members = [(pid, _pss_kb(table[pid]["dir"]) or kb) for pid, kb in members]
+            members = [(pid, _pss_kb(table[pid]["dir"]) or _private_kb(table[pid]["dir"]) or kb)
+                       for pid, kb in members]
         sizes[name] = (len(members), sum(kb for _, kb in members))
     return _reply("ram", programs=_rows(sizes), total_kb=_mem_total_kb(proc))
 
@@ -243,8 +267,9 @@ def read(target: str, proc: Path | str = "/proc", system: str | None = None) -> 
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m rog_monitor.memory_users",
-                                     description="List the programs using memory (changes nothing).")
+    parser = argparse.ArgumentParser(
+        prog="python -m rog_monitor.memory_users",
+        description="List the programs using memory (changes nothing).")
     parser.add_argument("--json", action="store_true", help="print the list as JSON")
     parser.add_argument("--target", choices=TARGETS, default="ram")
     args = parser.parse_args(argv)
