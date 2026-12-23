@@ -853,6 +853,19 @@ ipcMain.handle('readSmart', async (_e, device) => {
   };
 });
 
+/* ---------- servers over SSH: add one (a single command, not part of the stream) ---------- */
+// Add a server with the checked `--fleet-add` command: an argument list, never a shell. The new
+// host key is not accepted here. The reply carries no detail: it could name files of this computer.
+ipcMain.handle('fleet-add', async (_e, data) => {
+  const { alias, target, identity } = data || {};
+  const args = identity ? [alias, target, identity] : [alias, target];
+  // a leading "-" would be read as an option of the command
+  if (!args.every((v) => typeof v === 'string' && v && !v.startsWith('-'))) return { ok: false };
+  const res = await runPythonModule('rog_monitor',
+    ['--fleet-add', alias, target, ...(identity ? ['--fleet-key', identity] : [])]);
+  return { ok: res.ok };
+});
+
 /* ---------- servers over SSH (fleet, read-only) ----------
    Only while the Servers view is open: one `rog_monitor --fleet-json` process holds the SSH
    links (keys only, strict host keys) and sends a frame every 2 s; closing the view stops it. */
@@ -865,17 +878,6 @@ ipcMain.handle('fleet-start', () => fleetStream.start());
 ipcMain.handle('fleet-stop', () => fleetStream.stop());
 ipcMain.handle('fleet-command', (_e, payload) =>
   fleetStream.send(payload && payload.cmd, payload && payload.alias));
-// Add a server with the checked `--fleet-add` command: an argument list, never a shell. The new
-// host key is not accepted here. The reply carries no detail: it could name files of this computer.
-ipcMain.handle('fleet-add', async (_e, data) => {
-  const { alias, target, identity } = data || {};
-  const args = identity ? [alias, target, identity] : [alias, target];
-  // a leading "-" would be read as an option of the command
-  if (!args.every((v) => typeof v === 'string' && v && !v.startsWith('-'))) return { ok: false };
-  const res = await runPythonModule('rog_monitor',
-    ['--fleet-add', alias, target, ...(identity ? ['--fleet-key', identity] : [])]);
-  return { ok: res.ok };
-});
 
 /* ---------- disk space usage (WizTree-like view, read-only) ----------
    Only when a button is pressed and a folder picked. The scanner runs in another Python

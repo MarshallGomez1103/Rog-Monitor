@@ -7,12 +7,12 @@
   'use strict';
 
   const FIELDS = [['alias', ''], ['target', 'user@192.0.2.10'], ['port', '22'], ['identity', '~/.ssh/id_ed25519']];
-  const DIALOG = '<form class="v25-card" novalidate><h2 id="fleet-add-title" class="v25-ch" data-k="fleet.add"></h2>' +
-    FIELDS.map(([name, hint]) => `<label><span data-k="fleet.f_${name}"></span><input name="${name}" type="text" ` +
+  const DIALOG = '<form class="v25-card" novalidate><h2 id="fleet-add-title" class="v25-ch" data-i18n="fleet.add"></h2>' +
+    FIELDS.map(([name, hint]) => `<label><span data-i18n="fleet.f_${name}"></span><input name="${name}" type="text" ` +
       `placeholder="${hint}" autocomplete="off" spellcheck="false"${name === 'port' ? ' inputmode="numeric"' : ''}></label>`).join('') +
     '<p role="alert" class="hidden"></p><div class="fleet-add-actions">' +
-    '<button type="button" class="v25-btn" data-k="fleet.cancel"></button>' +
-    '<button type="submit" class="v25-btn sug" data-k="fleet.confirm"></button></div></form>';
+    '<button type="button" class="v25-btn" data-i18n="fleet.cancel"></button>' +
+    '<button type="submit" class="v25-btn sug" data-i18n="fleet.confirm"></button></div></form>';
 
   /** user@host[:port] as the fleet command reads it: a bare IPv6 address needs its brackets. */
   function withPort(target, port) {
@@ -35,18 +35,18 @@
     const isOpen = () => Boolean(dialog) && !dialog.classList.contains('hidden');
     function translate() {
       add.textContent = t('fleet.add');
-      dialog?.querySelectorAll('[data-k]').forEach((node) => { node.textContent = t(node.dataset.k); });
+      dialog?.querySelectorAll('[data-i18n]').forEach((node) => { node.textContent = t(node.dataset.i18n); });
     }
     function setBusy(on) {
       busy = on;
       const submit = find('button[type="submit"]');
-      submit.dataset.k = on ? 'fleet.adding' : 'fleet.confirm';
+      submit.dataset.i18n = on ? 'fleet.adding' : 'fleet.confirm';
       if (on) submit.setAttribute('aria-disabled', 'true'); else submit.removeAttribute('aria-disabled');
       translate();
     }
     function complain(key, name) {
       const alert = find('[role="alert"]');
-      alert.dataset.k = key;
+      alert.dataset.i18n = key;
       alert.classList.remove('hidden');
       translate();
       if (name) field(name).focus();
