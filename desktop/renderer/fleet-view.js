@@ -147,7 +147,7 @@
       html += `<small class="fleet-host">${esc(c.host)}${c.model ? ' · ' + esc(c.model) : ''}</small>`;
       if (c.online) {
         html += '<dl class="fleet-metrics">' + c.metrics.slice(2).map((m) =>
-          `<div class="lvl-${m.level}"><dt>${esc(m.label)}</dt><dd>${esc(m.value)}${m.pct === null ? '' : bar(m, m.key)}</dd></div>`).join('') + '</dl>';
+          `<div class="lvl-${m.level}"><dt>${esc(m.label)}</dt><dd>${esc(m.value.replace(/(?<=\d)(?=[%°])/, ' '))}${m.pct === null ? '' : bar(m, m.key)}</dd></div>`).join('') + '</dl>';
         if (c.uptime || c.basic) html += `<small class="fleet-meta">${esc([c.uptime, c.basic ? text('fleet.basic', translate) : ''].filter(Boolean).join(' · '))}</small>`;
       }
       if (c.hint) html += `<p class="fleet-hint">${esc(c.hint).replace('monitor --fleet', '<code>monitor --fleet</code>')}</p>`;
@@ -156,14 +156,17 @@
       html += '<div class="fleet-actions">' +
         (c.canRetry ? `<button class="v25-btn" type="button" data-cmd="retry" data-alias="${esc(c.alias)}">${esc(text('fleet.again', translate))}</button>` : '') +
         `<button class="v25-btn" type="button" data-cmd="silence" data-alias="${esc(c.alias)}">${esc(text('fleet.silence', translate))}</button></div>`;
-      if (c.online) {
+      // a heading with an empty table says nothing: no rows, no heading
+      if (c.online && c.disks.length) {
         html += `<h3>${esc(text('fleet.disks', translate))}</h3><table class="fleet-table"><tbody>` +
-          c.disks.map((d) => `<tr><td>${esc(d.mount)}</td><td class="num lvl-${level(d.percent, 90)}">${d.percent === null ? '—' : d.percent.toFixed(0) + '%'}</td>` +
+          c.disks.map((d) => `<tr><td>${esc(d.mount)}</td><td class="num lvl-${level(d.percent, 90)}">${d.percent === null ? '—' : d.percent.toFixed(0) + ' %'}</td>` +
             `<td class="num">${d.used === null || d.total === null ? '' : `${d.used.toFixed(0)}/${d.total.toFixed(0)} GB`}</td>` +
-            `<td class="num">${d.temp === null ? '' : d.temp.toFixed(0) + '°C'}</td></tr>`).join('') + '</tbody></table>' +
-          `<h3>${esc(text('fleet.procs', translate))}</h3><table class="fleet-table"><tbody>` +
+            `<td class="num">${d.temp === null ? '' : d.temp.toFixed(0) + ' °C'}</td></tr>`).join('') + '</tbody></table>';
+      }
+      if (c.online && c.procs.length) {
+        html += `<h3>${esc(text('fleet.procs', translate))}</h3><table class="fleet-table"><tbody>` +
           c.procs.map((p) => `<tr><td class="num">${p.pid === null ? '' : p.pid}</td><td>${esc(p.name)}</td>` +
-            `<td class="num">${p.cpu === null ? '' : p.cpu.toFixed(1) + '%'}</td><td class="num">${p.mem === null ? '' : p.mem.toFixed(0) + ' MB'}</td></tr>`).join('') +
+            `<td class="num">${p.cpu === null ? '' : p.cpu.toFixed(1) + ' %'}</td><td class="num">${p.mem === null ? '' : p.mem.toFixed(0) + ' MB'}</td></tr>`).join('') +
           '</tbody></table>';
       }
       html += '</article>';
