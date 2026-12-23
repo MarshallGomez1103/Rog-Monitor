@@ -262,12 +262,48 @@ PRELOAD_STUB_JS = """
     fleetAdd: () => Promise.resolve({ ok: true }),
     // demo replies: disk usage
     onDiskUsageProgress: (cb) => { handlers.duProgress = cb; return noop; },
-    onDiskUsageDone: (cb) => { handlers.duDone = cb; return noop; },
+    onDiskUsageDone: (cb) => {
+      handlers.duDone = cb;
+      // the captured page gets the disks of the demo readings, as the live readings would
+      if (((window.location || {}).search || '').includes('page=map')) {
+        window.addEventListener('load', () => {
+          const fixture = window.RogV25Summary.buildDemoFixture();
+          window.RogDiskUsage.setDisks(fixture.snapshots[fixture.snapshots.length - 1].sys.disks);
+        });
+      }
+      return noop;
+    },
     diskUsagePickFolder: () => Promise.resolve({ ok: true, path: '/home/demo' }),
     diskUsageCancel: () => Promise.resolve({ ok: true }),
     diskUsageReveal: () => Promise.resolve({ ok: true }),
     diskUsageTrash: () => Promise.resolve({ ok: true }),
+    diskUsageCheck: () => Promise.resolve({ ok: true, missing: [] }),
     diskUsageStart: (path) => {
+      // the two mounted disks of the demo readings have their own folders
+      const G0 = 1073741824;
+      const folder = (name, gb, files) => ({ name, kind: 'dir', size: gb * G0, mine: gb * G0, files,
+        dirs: 0, children: [{ name: 'data.bin', size: gb * G0, mine: gb * G0, kind: 'file' }] });
+      const disks = {
+        '/home': [1.6, [folder('demo', 288, 140655), folder('flatpak', 96, 210033),
+          folder('sysroot', 61, 188410), folder('cache', 44, 88102), folder('Videos', 38, 412),
+          folder('Downloads', 37, 1208)]],
+        '/mnt/games': [2.2, [folder('SteamLibrary', 512, 61204), folder('Projects', 72, 402118),
+          folder('VMs', 58, 96), folder('Music', 38, 5312)]],
+      };
+      if (disks[path]) {
+        const [elapsed, children] = disks[path];
+        const sum = (k) => children.reduce((n, c) => n + c[k], 0);
+        setTimeout(() => handlers.duDone && handlers.duDone({ id: 1, ok: true, result: {
+          root: path, total_bytes: sum('size'), mine_bytes: sum('mine'), files: sum('files'),
+          dirs: children.length, elapsed_s: elapsed, partial: false, errors: {}, skipped: {},
+          tree: { name: path, kind: 'dir', size: sum('size'), mine: sum('mine'), children,
+            files: sum('files'), dirs: children.length },
+          top_files: children.slice(0, 4).map((c) => ({ path: path + '/' + c.name + '/data.bin',
+            size: c.size, mine: true })),
+          extensions: [{ ext: 'bin', bytes: sum('size'), count: children.length }],
+        } }), 60);
+        return Promise.resolve({ ok: true, id: 1, path });
+      }
       const G = 1073741824;
       const file = (name, gb, mine = gb) => ({ name, size: gb * G, mine: mine * G, kind: 'file' });
       const dir = (name, children) => ({
