@@ -12,6 +12,10 @@
   const RES = { gpu: 'gpu', disk: 'disk', wifi: 'net' }; // bar colour of a sensor, else temperature
 
   const TEXT = {
+    'v25.thermal.now': {
+      en: 'Throttling', es: 'Estrangulamiento', fr: 'Limitation thermique', it: 'Throttling',
+      pt: 'Estrangulamento', zh: '降频', ja: 'スロットリング', ko: '스로틀링',
+    },
     'v25.thermal.yes': {
       en: 'Yes', es: 'Sí', fr: 'Oui', it: 'Sì', pt: 'Sim', zh: '是', ja: 'はい', ko: '예',
     },
@@ -294,7 +298,7 @@
     function render() {
       const m = extractThermalModel(lastSnapshot);
       setText(refs.title, t('v25.page.thermal'));
-      setText(refs['lbl-throttle'], t('cpu.spec_throttling'));
+      setText(refs['lbl-throttle'], t('v25.thermal.now'));
       setText(refs['lbl-hottest'], t('v25.thermal.hottest'));
       setText(refs['lbl-hot90'], t('v25.thermal.above'));
       setText(refs['lbl-throttle-count'], t('v25.thermal.since'));

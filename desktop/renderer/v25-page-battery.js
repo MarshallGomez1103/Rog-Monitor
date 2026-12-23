@@ -303,7 +303,7 @@
       + '<div data-v25-battery="power-graph"></div>'
       + '<div class="v25-pw-history" data-v25-battery="history-error" hidden>'
       + '<span class="v25-lb" role="alert" data-v25-battery="history-text"></span>'
-      + '<button type="button" class="v25-btn" data-v25-battery="history-retry"></button>'
+      + `<button type="button" class="v25-btn" data-v25-battery="history-retry">${t('batpage.retry')}</button>`
       + '</div>'
       + '<section class="v25-card" data-v25-battery="limit-card">'
       + '<h2 class="v25-ch" data-v25-battery="lbl-limit-title"></h2>'
