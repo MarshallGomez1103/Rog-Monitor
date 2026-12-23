@@ -531,6 +531,55 @@ test('UI: a folder can be moved from inside it; refusals are explained and nothi
   assert.equal(old.q('#du-status').textContent, 'T:du.err_unavailable');
 });
 
+test('UI: with the trash question open the other keys leave the map behind it alone', async () => {
+  const b = await scanned();
+  await b.qa('.du-map button')[0].dispatch('click'); // into "a"
+  await b.q('.du-trash').dispatch('click');
+  for (const [key, extra] of [['Backspace'], ['ArrowUp', { altKey: true }]]) {
+    await b.key(key, extra);
+    assert.equal(b.qa('.du-crumb').length, 2, `${key}: the folder does not change`);
+    assert.ok(b.document.activeElement === b.q('#du-confirm-no'), `${key}: the focus stays in the question`);
+  }
+  await b.key('Escape');
+  await b.key('Backspace');
+  assert.equal(b.qa('.du-crumb').length, 1); // answered: the key works again
+});
+
+test('UI: the folder opened while another one is being moved is still the open one afterwards', async () => {
+  const dir = (name, size) => ({ name, size, kind: 'dir', mine: size, files: 1, dirs: 0,
+    children: [{ name: name + '.bin', size, kind: 'file', mine: size }] });
+  let moved;
+  const b = await scanned({ diskUsageTrash: () => new Promise((resolve) => { moved = resolve; }) }, { top_files: [],
+    tree: { name: '/r', size: 600, kind: 'dir', mine: 600, files: 3, dirs: 3, children: [dir('one', 300), dir('two', 200), dir('three', 100)] } });
+  const openFolder = () => b.qa('.du-crumb').map((c) => c.textContent).join('/');
+  await b.qa('.du-map button')[0].dispatch('click'); // into "one"
+  await b.q('.du-trash').dispatch('click');
+  const answer = b.q('#du-confirm-yes').dispatch('click');
+  await b.qa('.du-crumb')[0].dispatch('click');
+  await b.qa('.du-map button')[2].dispatch('click'); // into "three", the last one, while it moves
+  assert.equal(openFolder(), '/r/three');
+  moved({ ok: true });
+  await answer;
+  assert.equal(openFolder(), '/r/three');
+  assert.equal(b.q('.du-info-path').textContent, '/r/three');
+});
+
+test('UI: a move that ends while another question is open leaves the focus in that question', async () => {
+  let moved;
+  const b = await scanned({ diskUsageTrash: () => new Promise((resolve) => { moved = resolve; }) });
+  await b.qa('.du-pick')[0].dispatch('click');
+  await b.q('.du-trash').dispatch('click');
+  const answer = b.q('#du-confirm-yes').dispatch('click');
+  await b.q('#du-pick').dispatch('click'); // a new scan ends before the move does
+  b.subs.done({ id: 1, ok: true, result: { ...RESULT, tree: mineTree(), top_files: [{ path: '/r/a/a2.txt', size: 200, mine: true }] } });
+  await b.qa('.du-pick')[0].dispatch('click');
+  await b.q('.du-trash').dispatch('click');
+  moved({ ok: true });
+  await answer;
+  assert.ok(b.q('.du-confirm'));
+  assert.ok(b.document.activeElement === b.q('#du-confirm-no'));
+});
+
 test('UI: "Show in folder" opens the selected item in the file manager and explains a failure', async () => {
   const shown = [];
   const answers = [{ ok: true, method: 'filemanager1' }, { ok: false, reason: 'missing' }, { ok: false, reason: 'no_opener' }];

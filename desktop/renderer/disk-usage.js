@@ -454,6 +454,7 @@
       (doc.activeElement === no ? yes : no).focus();
       return;
     }
+    if (state.confirm) return; // the other page keys wait for the answer
     const inField = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     if ((e.key === 'Backspace' && !inField) || (e.key === 'ArrowUp' && e.altKey)) {
       if (state.phase === 'done' && state.view.length) { e.preventDefault(); goTo(state.view.length - 1); }
@@ -872,15 +873,22 @@
     try { res = await rog.diskUsageTrash(item.path); } catch (_) { res = null; }
     state.busy = false;
     if (res && res.ok) {
+      // the view holds positions and the removal shifts them: find the open folder again by name
+      const names = state.view.map((_, k) => nodeAt(state.result.tree, state.view.slice(0, k + 1)).name);
       removeFromResult(state.result, item);
       state.selected = null;
-      if (state.folderItem && item.path === state.folderItem.path) state.view = state.view.slice(0, -1);
+      state.view = [];
+      for (const name of names) {
+        const at = nodeAt(state.result.tree, state.view).children.findIndex((c) => c.kind === 'dir' && c.name === name);
+        if (at < 0) break; // the folder on screen is the one that was moved: its parent
+        state.view.push(at);
+      }
       state.message = text('trashed', { name: item.name, size: fmtBytes(item.size) });
     } else {
       state.message = trashErrorText(res && res.reason);
     }
     render();
-    const f = active && (panel.querySelector('.du-map button') || $('#du-pick'));
+    const f = active && !state.confirm && (panel.querySelector('.du-map button') || $('#du-pick'));
     if (f) f.focus();
   }
 
