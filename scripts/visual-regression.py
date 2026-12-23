@@ -55,7 +55,8 @@ PRELOAD_STUB_JS = """
     ok: true, kind, seconds: 45, when, id: `demo-${kind}-${peak}`,
     started_at: '2026-01-10T18:00:00+00:00', samples: benchSamples(peak),
     summary: { cpu_temp_max: peak, cpu_package_max: peak + 2, cpu_watts_max: 64.8,
-      gpu_temp_max: peak - 14, gpu_watts_max: 85, gpu_util_max: 99, throttle_events: 0, throttle_ms: 0,
+      gpu_temp_max: peak - 14, gpu_watts_max: 85, gpu_util_max: 99,
+      throttle_events: 0, throttle_ms: 0,
       fan_rpm_max: { cpu_fan: 5200, gpu_fan: 4900 } } });
   try {
     localStorage.setItem('benchmarkHistoryV2', JSON.stringify([
