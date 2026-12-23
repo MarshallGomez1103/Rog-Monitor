@@ -646,6 +646,7 @@ impl Music {
 
     /// `on_stop` notifies the window (music-stopped) when the capture ends on its own.
     /// `raw_options` = the renderer's options ({zones, rainbow, sensitivity}); Null = original mode.
+    #[allow(clippy::too_many_arguments)] // one callback per event the window hears
     pub async fn start(
         self: &Arc<Self>,
         ctx: Arc<Ctx>,
