@@ -1,6 +1,6 @@
 /*
- * v25 Battery page: charge, health, cycles, energy, voltage, a charge graph of this session
- * and the charge limit, the only thing the page changes.
+ * v25 Battery page: the charge and power of the last 24 hours, the charge limit (the only thing
+ * the page changes) and the battery figures. Without stored history both graphs show this visit.
  * Classic IIFE exposing window.RogV25PageBattery and CommonJS module.exports.
  */
 (function (root) {
@@ -22,17 +22,16 @@
       pt: 'Saúde', zh: '健康度', ja: '健康度', ko: '건강도',
     },
     'batpage.cycles': {
-      en: 'Charge cycles', es: 'Ciclos de carga', fr: 'Cycles de charge', it: 'Cicli di carica',
-      pt: 'Ciclos de carga', zh: '循环次数', ja: '充電サイクル数', ko: '충전 사이클',
+      en: 'Cycles', es: 'Ciclos', fr: 'Cycles', it: 'Cicli',
+      pt: 'Ciclos', zh: '循环次数', ja: 'サイクル数', ko: '사이클',
     },
     'batpage.energy_now': {
       en: 'Energy now', es: 'Energía actual', fr: 'Énergie actuelle', it: 'Energia attuale',
       pt: 'Energia atual', zh: '当前能量', ja: '現在の電力量', ko: '현재 에너지',
     },
     'batpage.energy_full': {
-      en: 'Full charge capacity', es: 'Capacidad con carga completa', fr: 'Capacité à pleine charge',
-      it: 'Capacità a piena carica', pt: 'Capacidade com carga total', zh: '满充容量',
-      ja: '満充電容量', ko: '완충 용량',
+      en: 'Current capacity', es: 'Capacidad actual', fr: 'Capacité actuelle', it: 'Capacità attuale',
+      pt: 'Capacidade atual', zh: '当前容量', ja: '現在の容量', ko: '현재 용량',
     },
     'batpage.energy_design': {
       en: 'Design capacity', es: 'Capacidad de diseño', fr: 'Capacité d’origine', it: 'Capacità di progetto',
@@ -42,9 +41,86 @@
       en: 'Voltage', es: 'Voltaje', fr: 'Tension', it: 'Tensione',
       pt: 'Tensão', zh: '电压', ja: '電圧', ko: '전압',
     },
-    'batpage.details': {
-      en: 'Details', es: 'Detalles', fr: 'Détails', it: 'Dettagli',
-      pt: 'Detalhes', zh: '详细信息', ja: '詳細', ko: '세부 정보',
+    'batpage.state': {
+      en: 'State', es: 'Estado', fr: 'État', it: 'Stato',
+      pt: 'Estado', zh: '状态', ja: '状態', ko: '상태',
+    },
+    'batpage.state_charging': {
+      en: 'Charging', es: 'Cargando', fr: 'En charge', it: 'In carica',
+      pt: 'Carregando', zh: '充电中', ja: '充電中', ko: '충전 중',
+    },
+    'batpage.state_plugged': {
+      en: 'Plugged in', es: 'Con cargador', fr: 'Sur secteur', it: 'Collegata',
+      pt: 'Na tomada', zh: '已插电', ja: '接続中', ko: '전원 연결',
+    },
+    'batpage.state_battery': {
+      en: 'On battery', es: 'Con batería', fr: 'Sur batterie', it: 'A batteria',
+      pt: 'Na bateria', zh: '使用电池', ja: 'バッテリー駆動', ko: '배터리 사용',
+    },
+    'batpage.power': {
+      en: 'Power', es: 'Potencia', fr: 'Puissance', it: 'Potenza',
+      pt: 'Potência', zh: '功率', ja: '電力', ko: '전력',
+    },
+    'batpage.limit_short': {
+      en: 'Limit', es: 'Límite', fr: 'Limite', it: 'Limite',
+      pt: 'Limite', zh: '上限', ja: '上限', ko: '제한',
+    },
+    'batpage.cycles_note': {
+      en: 'The firmware reports 0: not reliable', es: 'El firmware reporta 0: no es confiable',
+      fr: 'Le micrologiciel indique 0 : non fiable', it: 'Il firmware riporta 0: non affidabile',
+      pt: 'O firmware informa 0: não é confiável', zh: '固件报告 0：不可靠',
+      ja: 'ファームウェアの報告は 0：信頼できません', ko: '펌웨어가 0을 보고함: 신뢰할 수 없음',
+    },
+    'batpage.graph_hours': {
+      en: 'Charge in the last {n} h', es: 'Carga en las últimas {n} h', fr: 'Charge sur les {n} dernières h',
+      it: 'Carica nelle ultime {n} h', pt: 'Carga nas últimas {n} h', zh: '最近 {n} 小时的电量',
+      ja: '直近 {n} 時間の充電残量', ko: '최근 {n}시간의 충전량',
+    },
+    'batpage.graph_minutes': {
+      en: 'Charge in the last {n} min', es: 'Carga en los últimos {n} min',
+      fr: 'Charge sur les {n} dernières min', it: 'Carica negli ultimi {n} min',
+      pt: 'Carga nos últimos {n} min', zh: '最近 {n} 分钟的电量', ja: '直近 {n} 分の充電残量',
+      ko: '최근 {n}분의 충전량',
+    },
+    'batpage.power_graph': {
+      en: 'Charging and discharging power', es: 'Potencia de carga y descarga',
+      fr: 'Puissance de charge et de décharge', it: 'Potenza di carica e scarica',
+      pt: 'Potência de carga e descarga', zh: '充电和放电功率', ja: '充電と放電の電力',
+      ko: '충전 및 방전 전력',
+    },
+    'batpage.history_failed': {
+      en: 'Could not read the stored history. The graphs show only this session.',
+      es: 'No se pudo leer el historial guardado. Las gráficas muestran solo esta sesión.',
+      fr: 'Impossible de lire l’historique enregistré. Les graphiques ne montrent que cette session.',
+      it: 'Impossibile leggere la cronologia salvata. I grafici mostrano solo questa sessione.',
+      pt: 'Não foi possível ler o histórico guardado. Os gráficos mostram apenas esta sessão.',
+      zh: '无法读取已保存的历史记录。图表仅显示本次会话。',
+      ja: '保存された履歴を読み込めませんでした。グラフはこのセッションのみを表示します。',
+      ko: '저장된 기록을 읽을 수 없습니다. 그래프는 이번 세션만 표시합니다.',
+    },
+    'batpage.retry': {
+      en: 'Try again', es: 'Reintentar', fr: 'Réessayer', it: 'Riprova',
+      pt: 'Tentar de novo', zh: '重试', ja: '再試行', ko: '다시 시도',
+    },
+    'batpage.limit_switch': {
+      en: 'Charge only up to {n} % to look after the battery',
+      es: 'Cargar solo hasta {n} % para cuidar la batería',
+      fr: 'Charger seulement jusqu’à {n} % pour ménager la batterie',
+      it: 'Carica solo fino a {n} % per preservare la batteria',
+      pt: 'Carregar só até {n} % para preservar a bateria',
+      zh: '仅充到 {n}% 以保护电池',
+      ja: 'バッテリーを長持ちさせるため {n} % まで充電する',
+      ko: '배터리 보호를 위해 {n}%까지만 충전',
+    },
+    'batpage.limit_none': {
+      en: 'This computer offers no charge limit.',
+      es: 'Este equipo no permite limitar la carga.',
+      fr: 'Cet ordinateur ne propose pas de limite de charge.',
+      it: 'Questo computer non offre un limite di carica.',
+      pt: 'Este computador não oferece limite de carga.',
+      zh: '此电脑不支持充电上限。',
+      ja: 'このコンピューターには充電の上限を設定する機能がありません。',
+      ko: '이 컴퓨터는 충전 제한을 지원하지 않습니다.',
     },
     'batpage.graph': {
       en: 'Charge this session (last 15 minutes)',
@@ -59,10 +135,6 @@
     'batpage.limit': {
       en: 'Charge limit', es: 'Límite de carga', fr: 'Limite de charge', it: 'Limite di carica',
       pt: 'Limite de carga', zh: '充电上限', ja: '充電の上限', ko: '충전 제한',
-    },
-    'batpage.limit_now': {
-      en: 'Current limit', es: 'Límite actual', fr: 'Limite actuelle', it: 'Limite attuale',
-      pt: 'Limite atual', zh: '当前上限', ja: '現在の上限', ko: '현재 제한',
     },
     'batpage.limit_new': {
       en: 'New limit (%)', es: 'Nuevo límite (%)', fr: 'Nouvelle limite (%)', it: 'Nuovo limite (%)',
@@ -118,16 +190,23 @@
 
   if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
 
-  // [slot, model key, unit]
+  // [slot, model key, unit] of the detail rows
   const ROWS = [
-    ['charge', 'charge', ' %'],
-    ['health', 'health', ' %'],
-    ['cycles', 'cycles', ''],
-    ['energy-now', 'energyNowWh', ' Wh'],
-    ['energy-full', 'energyFullWh', ' Wh'],
     ['energy-design', 'energyDesignWh', ' Wh'],
+    ['energy-full', 'energyFullWh', ' Wh'],
+    ['energy-now', 'energyNowWh', ' Wh'],
     ['voltage', 'voltageV', ' V'],
   ];
+  // [slot, label key] of the big figures
+  const FIGURES = [
+    ['charge', 'batpage.charge'],
+    ['state', 'batpage.state'],
+    ['health', 'batpage.health'],
+    ['cycles', 'batpage.cycles'],
+    ['power', 'batpage.power'],
+    ['limit', 'batpage.limit_short'],
+  ];
+  const LIMIT_DEFAULT = 80; // what the switch asks for when it is turned on
 
   function numOrNull(v) {
     return typeof v === 'number' && Number.isFinite(v) ? v : null;
@@ -143,6 +222,10 @@
       health: read('health_percent'),
       // firmware that does not count cycles reports 0
       cycles: read('cycle_count') || null,
+      zeroCycles: read('cycle_count') === 0,
+      status: bat && typeof bat.status === 'string' ? bat.status : null,
+      onAc: bat && typeof bat.on_ac === 'boolean' ? bat.on_ac : null,
+      watts: read('watts'),
       energyNowWh: read('energy_now_wh'),
       energyFullWh: read('energy_full_wh'),
       energyDesignWh: read('energy_full_design_wh'),
@@ -151,11 +234,23 @@
     };
   }
 
-  function kvRow(slot) {
-    return '<div class="v25-kv-row">'
-      + `<dt class="v25-kv-key" data-v25-battery="lbl-${slot}"></dt>`
-      + `<dd class="v25-kv-val" data-v25-battery="${slot}">${DASH}</dd>`
-      + '</div>';
+  function stateKey(m) {
+    if (m.status === 'Charging') return 'batpage.state_charging';
+    if (m.onAc === true) return 'batpage.state_plugged';
+    if (m.onAc === false || m.status === 'Discharging') return 'batpage.state_battery';
+    return null;
+  }
+
+  // The stored history from its first reading on. Null when the read failed; empty series when
+  // nothing is stored yet.
+  function storedHistory(reply) {
+    const bat = reply && reply.ok === true ? reply.battery : null;
+    if (!bat || !Array.isArray(bat.pct) || !Array.isArray(bat.watts)) return null;
+    const read = (v) => numOrNull(v) !== null;
+    const first = bat.pct.findIndex((v, i) => read(v) || read(bat.watts[i]));
+    if (first < 0 || bat.pct.filter(read).length < 2) return { pct: [], watts: [], seconds: 0 };
+    const pct = bat.pct.slice(first);
+    return { pct, watts: bat.watts.slice(first), seconds: pct.length * (numOrNull(reply.bucket_s) || 0) };
   }
 
   function createBatteryPage(opts = {}) {
@@ -174,18 +269,46 @@
     let busy = false;
     let destroyed = false;
     let errorKey = null;
-    const history = graphApi.createRingBuffer(HIST_CAPACITY);
+    const session = graphApi.createRingBuffer(HIST_CAPACITY);
+    const sessionWatts = graphApi.createRingBuffer(HIST_CAPACITY);
+    let samples = 0;
+    let stored = null;
+    let historyFailed = false;
+    let reading = false;
+    let onScreen = false;
+    let asked = 0;
+
+    const figure = ([slot]) => '<div class="v25-pw-stat">'
+      + `<dt class="v25-lb" data-v25-battery="lbl-${slot}"></dt>`
+      + `<dd class="v25-pw-big" data-v25-battery="${slot}">${DASH}</dd>`
+      + '</div>';
+    const fact = (slot) => '<div class="v25-pw-fact">'
+      + `<dt class="v25-lb" data-v25-battery="lbl-${slot}"></dt>`
+      + `<dd data-v25-battery="${slot}">${DASH}</dd>`
+      + '</div>';
 
     // render() writes every text; the button also starts named
     container.innerHTML = '<header class="v25-page-head">'
       + '<h1 class="v25-page-title" data-v25-battery="title"></h1>'
       + '<span class="v25-page-sub" role="status" data-v25-battery="notice"></span>'
       + '</header>'
-      + '<div class="v25-split"><div class="v25-split-main">'
-      + '<section class="v25-card"><div data-v25-battery="graph"></div></section>'
-      + '<section class="v25-card">'
+      + '<div class="v25-pw-split" data-v25-battery="split"><div class="v25-pw-main">'
+      + '<div data-v25-battery="graph" tabindex="-1"></div>'
+      + '<div data-v25-battery="power-graph"></div>'
+      + '<div class="v25-pw-history" data-v25-battery="history-error" hidden>'
+      + '<span class="v25-lb" role="alert" data-v25-battery="history-text"></span>'
+      + '<button type="button" class="v25-btn" data-v25-battery="history-retry"></button>'
+      + '</div>'
+      + '<section class="v25-card" data-v25-battery="limit-card">'
       + '<h2 class="v25-ch" data-v25-battery="lbl-limit-title"></h2>'
-      + `<dl class="v25-kv-list">${kvRow('limit')}</dl>`
+      + '<button type="button" role="switch" aria-checked="false" class="v25-pw-switch"'
+      + ' data-v25-battery="limit-switch" hidden>'
+      + '<span data-v25-battery="limit-switch-text"></span>'
+      + '<span class="v25-pw-knob" aria-hidden="true"></span>'
+      + '</button>'
+      + '<span class="v25-pw-track v25-pw-limit-track" data-v25-battery="limit-track" hidden>'
+      + '<span class="v25-pw-fill" data-v25-battery="limit-bar"></span></span>'
+      + '<div class="v25-lb" data-v25-battery="limit-none" hidden></div>'
       + '<div class="v25-fan-actions" data-v25-battery="limit-form" hidden>'
       + '<label class="v25-lb" for="v25-battery-limit" data-v25-battery="lbl-limit-input"></label>'
       + '<input id="v25-battery-limit" type="number" class="v25-fan-in" data-v25-battery="limit-input"'
@@ -196,10 +319,14 @@
       + '<div role="alert" data-v25-battery="limit-error"></div>'
       + '</section>'
       + '</div>'
-      + '<aside class="v25-split-side"><section class="v25-card">'
-      + '<h2 class="v25-ch" data-v25-battery="lbl-details"></h2>'
-      + `<dl class="v25-kv-list">${ROWS.map(([slot]) => kvRow(slot)).join('')}</dl>`
-      + '</section></aside>'
+      + '<div class="v25-pw-side">'
+      + `<dl class="v25-pw-figures">${FIGURES.map(figure).join('')}</dl>`
+      + `<dl class="v25-pw-facts">${ROWS.map(([slot]) => fact(slot)).join('')}`
+      + '<div class="v25-pw-fact" data-v25-battery="cycles-row" hidden>'
+      + '<dt class="v25-lb" data-v25-battery="lbl-cycles-note"></dt>'
+      + '<dd data-v25-battery="cycles-note"></dd>'
+      + '</div></dl>'
+      + '</div>'
       + '</div>';
 
     const refs = {};
@@ -209,20 +336,48 @@
     const input = refs['limit-input'];
     const button = refs['limit-apply'];
 
-    const graph = graphApi.createGraphController(refs.graph, {
-      document: doc,
-      resource: 'bat',
-      height: 150,
-      // placeholders: a label exists only if it is not empty at creation
-      tl: DASH,
-      tr: DASH,
+    const toggle = refs['limit-switch'];
+    const retry = refs['history-retry'];
+
+    // placeholders: a label exists only if it is not empty at creation
+    const makeGraph = (el, resource, height) => graphApi.createGraphController(el, {
+      document: doc, resource, height, tl: DASH, tr: DASH,
     });
+    const graph = makeGraph(refs.graph, 'bat', 160);
+    const powerGraph = makeGraph(refs['power-graph'], 'gpu', 90);
 
     const canSet = () => Boolean(rog) && typeof rog.setBatteryLimit === 'function';
 
     function setText(el, text) {
       // an unchanged live region must not be written again, or it is read out every second
       if (el.textContent !== text) el.textContent = text;
+    }
+
+    function setHidden(el, hidden) {
+      if (el.hidden !== hidden) el.hidden = hidden;
+    }
+
+    // the stored history is drawn when it reaches further back than what this session has seen
+    function renderGraphs() {
+      const longer = stored && stored.seconds > Math.min(samples, HIST_CAPACITY);
+      const pct = longer ? stored.pct : session.slice();
+      const watts = longer ? stored.watts : sessionWatts.slice();
+      let label = t('batpage.graph');
+      if (longer && stored.seconds >= 5400) {
+        label = t('batpage.graph_hours').replace('{n}', String(Math.round(stored.seconds / 3600)));
+      } else if (longer) {
+        label = t('batpage.graph_minutes').replace('{n}', String(Math.round(stored.seconds / 60)));
+      }
+      for (const el of [refs.graph, refs['power-graph']]) {
+        if (longer) el.setAttribute('data-stored', '');
+        else el.removeAttribute('data-stored');
+      }
+      const peak = watts.reduce((top, v) => (v > top ? v : top), 100);
+      const max = Math.ceil(peak / 25) * 25;
+      graph.setLabels({ tl: label, tr: '100 %' });
+      graph.update(pct, null);
+      powerGraph.setLabels({ tl: t('batpage.power_graph'), tr: `${max} W` });
+      powerGraph.update(watts, null, { max });
     }
 
     function render() {
@@ -232,30 +387,86 @@
       if (received && !lastSnapshot) notice = t('batpage.no_data');
       else if (received && !m.present) notice = t('batpage.no_battery');
       setText(refs.notice, notice);
+      // a computer without a battery has no graphs, figures or limit to show
+      setHidden(refs.split, Boolean(lastSnapshot) && !m.present);
+
+      for (const [slot, key] of FIGURES) setText(refs[`lbl-${slot}`], t(key));
+      setText(refs.charge, m.charge === null ? DASH : `${m.charge} %`);
+      const state = stateKey(m);
+      setText(refs.state, state ? t(state) : DASH);
+      setText(refs.health, m.health === null ? DASH : `${m.health} %`);
+      let cycles = DASH;
+      if (m.cycles !== null) cycles = String(m.cycles);
+      else if (m.zeroCycles) cycles = '0';
+      setText(refs.cycles, cycles);
+      setText(refs.power, m.watts === null ? DASH : `${Math.round(m.watts * 10) / 10} W`);
+      setText(refs.limit, m.chargeLimit === null ? DASH : `${m.chargeLimit} %`);
 
       for (const [slot, key, unit] of ROWS) {
         setText(refs[`lbl-${slot}`], t(`batpage.${slot.replace('-', '_')}`));
         setText(refs[slot], m[key] === null ? DASH : `${m[key]}${unit}`);
       }
-      setText(refs['lbl-details'], t('batpage.details'));
-      setText(refs['lbl-limit-title'], t('batpage.limit'));
-      setText(refs['lbl-limit'], t('batpage.limit_now'));
-      setText(refs.limit, m.chargeLimit === null ? DASH : `${m.chargeLimit} %`);
+      setHidden(refs['cycles-row'], !m.zeroCycles);
+      setText(refs['lbl-cycles-note'], t('batpage.cycles'));
+      setText(refs['cycles-note'], m.zeroCycles ? t('batpage.cycles_note') : '');
 
+      setText(refs['lbl-limit-title'], t('batpage.limit'));
       const offered = m.chargeLimit !== null && canSet();
-      refs['limit-form'].hidden = !offered;
-      refs['limit-hint'].hidden = !offered;
+      const limited = m.chargeLimit !== null && m.chargeLimit < LIMIT_MAX;
+      setHidden(toggle, !offered);
+      setHidden(refs['limit-track'], m.chargeLimit === null);
+      refs['limit-bar'].style.width = `${m.chargeLimit === null ? 0 : Math.max(0, Math.min(100, m.chargeLimit))}%`;
+      toggle.setAttribute('aria-checked', String(limited));
+      setText(refs['limit-switch-text'],
+        t('batpage.limit_switch').replace('{n}', String(limited ? m.chargeLimit : LIMIT_DEFAULT)));
+      setHidden(refs['limit-none'], !(m.present && m.chargeLimit === null));
+      setText(refs['limit-none'], t('batpage.limit_none'));
+      setHidden(refs['limit-form'], !offered);
+      setHidden(refs['limit-hint'], !offered);
       setText(refs['lbl-limit-input'], t('batpage.limit_new'));
       setText(refs['limit-hint'], t('batpage.hint'));
       setText(button, t(busy ? 'batpage.applying' : 'batpage.apply'));
       // aria-disabled, not disabled: a disabled button drops the keyboard focus
-      if (busy) button.setAttribute('aria-disabled', 'true');
-      else button.removeAttribute('aria-disabled');
+      for (const el of [button, toggle]) {
+        if (busy) el.setAttribute('aria-disabled', 'true');
+        else el.removeAttribute('aria-disabled');
+      }
       input.readOnly = busy;
       setText(refs['limit-error'], errorKey ? t(errorKey) : '');
 
-      graph.setLabels({ tl: t('batpage.graph'), tr: '100 %' });
-      graph.update(history.slice(), null);
+      setHidden(refs['history-error'], !historyFailed);
+      setText(refs['history-text'], historyFailed ? t('batpage.history_failed') : '');
+      setText(retry, t('batpage.retry'));
+      if (reading) retry.setAttribute('aria-disabled', 'true');
+      else retry.removeAttribute('aria-disabled');
+
+      renderGraphs();
+    }
+
+    async function askHistory() {
+      if (!rog || typeof rog.historyQuery !== 'function') return;
+      const token = ++asked;
+      reading = true;
+      let reply = null;
+      try {
+        reply = await rog.historyQuery('24h');
+      } catch (_) { /* told below, in the page's own words */ }
+      if (destroyed || token !== asked) return;
+      reading = false;
+      const read = storedHistory(reply);
+      if (read) stored = read;
+      const hadFocus = doc.activeElement === retry;
+      historyFailed = !read;
+      render();
+      // the retry button leaves with the message: the focus goes to what it brought back
+      if (hadFocus && !historyFailed) refs.graph.focus();
+    }
+
+    // the history is read when the page comes on screen, never per tick
+    function watchScreen() {
+      const visible = !container.hidden;
+      if (visible && !onScreen) askHistory();
+      onScreen = visible;
     }
 
     // the field follows the snapshot until the user types in it
@@ -271,9 +482,8 @@
       if (input.value !== next) input.value = next;
     }
 
-    async function apply() {
+    async function apply(value) {
       if (busy || !canSet() || extractBatteryModel(lastSnapshot).chargeLimit === null) return;
-      const value = Number(input.value);
       if (!Number.isInteger(value) || value < LIMIT_MIN || value > LIMIT_MAX) {
         errorKey = 'batpage.invalid';
         render();
@@ -306,22 +516,40 @@
       setText(refs['limit-error'], '');
     });
     input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') apply();
+      if (event.key === 'Enter') apply(Number(input.value));
     });
-    button.addEventListener('click', apply);
+    button.addEventListener('click', () => apply(Number(input.value)));
+    toggle.addEventListener('click', () => {
+      const limit = extractBatteryModel(lastSnapshot).chargeLimit;
+      // the switch drops what was being typed: the field then follows what is read back
+      edited = false;
+      apply(limit < LIMIT_MAX ? LIMIT_MAX : LIMIT_DEFAULT);
+    });
+    retry.addEventListener('click', () => {
+      if (reading) return;
+      askHistory();
+      render();
+    });
 
     function update(snapshot, updateOpts) {
       lastSnapshot = snapshot || null;
       received = true;
-      if (!updateOpts || updateOpts.push !== false) history.push(extractBatteryModel(lastSnapshot).charge);
+      if (!updateOpts || updateOpts.push !== false) {
+        const m = extractBatteryModel(lastSnapshot);
+        session.push(m.charge);
+        sessionWatts.push(m.watts);
+        samples += 1;
+      }
       syncInput();
       render();
+      watchScreen();
     }
 
     if (lastSnapshot) {
       update(lastSnapshot);
     } else {
       render();
+      watchScreen();
     }
 
     return {
@@ -330,6 +558,7 @@
       destroy() {
         destroyed = true;
         graph.destroy();
+        powerGraph.destroy();
         container.replaceChildren();
       },
     };
