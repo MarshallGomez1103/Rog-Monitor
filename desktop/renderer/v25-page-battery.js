@@ -179,8 +179,14 @@
       ko: '충전 제한을 변경할 수 없습니다. 현재 제한을 확인한 뒤 다시 시도하세요.',
     },
     'batpage.no_battery': {
-      en: 'No battery', es: 'Sin batería', fr: 'Aucune batterie', it: 'Nessuna batteria',
-      pt: 'Sem bateria', zh: '没有电池', ja: 'バッテリーなし', ko: '배터리 없음',
+      en: 'No battery: this computer reports none.',
+      es: 'Sin batería: este equipo no informa ninguna.',
+      fr: 'Aucune batterie : cet ordinateur n’en signale pas.',
+      it: 'Nessuna batteria: questo computer non ne segnala.',
+      pt: 'Sem bateria: este computador não indica nenhuma.',
+      zh: '没有电池：此电脑未报告任何电池。',
+      ja: 'バッテリーなし：このコンピューターにはバッテリーがありません。',
+      ko: '배터리 없음: 이 컴퓨터에서 배터리가 보고되지 않습니다.',
     },
     'batpage.no_data': {
       en: 'No data', es: 'Sin datos', fr: 'Aucune donnée', it: 'Nessun dato',
@@ -290,8 +296,8 @@
     // render() writes every text; the button also starts named
     container.innerHTML = '<header class="v25-page-head">'
       + '<h1 class="v25-page-title" data-v25-battery="title"></h1>'
-      + '<span class="v25-page-sub" role="status" data-v25-battery="notice"></span>'
       + '</header>'
+      + '<div class="v25-lb" role="status" data-v25-battery="notice"></div>'
       + '<div class="v25-pw-split" data-v25-battery="split"><div class="v25-pw-main">'
       + '<div data-v25-battery="graph" tabindex="-1"></div>'
       + '<div data-v25-battery="power-graph"></div>'
@@ -419,8 +425,9 @@
       toggle.setAttribute('aria-checked', String(limited));
       setText(refs['limit-switch-text'],
         t('batpage.limit_switch').replace('{n}', String(limited ? m.chargeLimit : LIMIT_DEFAULT)));
-      setHidden(refs['limit-none'], !(m.present && m.chargeLimit === null));
-      setText(refs['limit-none'], t('batpage.limit_none'));
+      // without a limit the card says why, or only a dash while there is no reading
+      setHidden(refs['limit-none'], m.chargeLimit !== null);
+      setText(refs['limit-none'], m.present ? t('batpage.limit_none') : DASH);
       setHidden(refs['limit-form'], !offered);
       setHidden(refs['limit-hint'], !offered);
       setText(refs['lbl-limit-input'], t('batpage.limit_new'));

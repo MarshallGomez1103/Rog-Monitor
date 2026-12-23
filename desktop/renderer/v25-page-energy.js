@@ -43,6 +43,10 @@
       en: 'Battery', es: 'Batería', fr: 'Batterie', it: 'Batteria',
       pt: 'Bateria', zh: '电池', ja: 'バッテリー', ko: '배터리',
     },
+    'energy.no_data': {
+      en: 'No data', es: 'Sin datos', fr: 'Aucune donnée', it: 'Nessun dato',
+      pt: 'Sem dados', zh: '无数据', ja: 'データなし', ko: '데이터 없음',
+    },
     'energy.total': {
       en: 'Computer power draw', es: 'Consumo del equipo', fr: 'Consommation de l’ordinateur',
       it: 'Consumo del computer', pt: 'Consumo do computador', zh: '整机功耗',
@@ -205,6 +209,7 @@
     const t = opts.t || (win && win.t) || ((key) => key);
 
     let lastSnapshot = opts.snapshot || null;
+    let lost = false; // had readings, or was waiting for them, and was told there are none
     const cpuBuf = graphApi.createRingBuffer(HIST_CAPACITY);
     const gpuBuf = graphApi.createRingBuffer(HIST_CAPACITY);
 
@@ -220,6 +225,7 @@
       + '<h1 class="v25-page-title" data-v25-energy="title"></h1>'
       + '</header>'
       + '<div class="v25-pw-stack">'
+      + '<div class="v25-lb" data-v25-energy="notice" role="status" hidden></div>'
       + '<div class="v25-pw-cards">'
       + stat('lbl-profile', value('profile'))
       + stat('lbl-source', value('source'),
@@ -297,6 +303,8 @@
     function render() {
       const m = extractEnergyModel(lastSnapshot);
       setText(refs.title, t('v25.page.energy'));
+      refs.notice.hidden = !lost;
+      setText(refs.notice, lost ? t('energy.no_data') : '');
       setText(refs['lbl-profile'], t('energy.profile'));
       setText(refs['lbl-source'], t('energy.source'));
       setText(refs['lbl-battery'], `${t('common.battery')}:`);
@@ -330,9 +338,12 @@
       const procs = estimateProcs(lastSnapshot, m).slice(0, PROC_ROWS);
       renderProcs(procs);
       refs.procs.hidden = !procs.length;
-      const none = !procs.length && Boolean(lastSnapshot && Array.isArray(lastSnapshot.procs));
-      refs['procs-empty'].hidden = !none;
-      setText(refs['procs-empty'], none ? t('energy.no_procs') : '');
+      // an empty list and a list that was not read are not the same
+      const listed = Boolean(lastSnapshot && Array.isArray(lastSnapshot.procs));
+      refs['procs-empty'].hidden = procs.length > 0;
+      let none = '';
+      if (!procs.length) none = listed ? t('energy.no_procs') : DASH;
+      setText(refs['procs-empty'], none);
 
       const gpu = gpuBuf.slice();
       const cpu = cpuBuf.slice();
@@ -344,6 +355,7 @@
 
     function update(snapshot, updateOpts) {
       lastSnapshot = snapshot || null;
+      lost = !lastSnapshot;
       if (!updateOpts || updateOpts.push !== false) {
         const m = extractEnergyModel(lastSnapshot);
         cpuBuf.push(m.cpuWatts);
@@ -352,7 +364,8 @@
       render();
     }
 
-    update(lastSnapshot, { push: Boolean(lastSnapshot) });
+    if (lastSnapshot) update(lastSnapshot);
+    else render();
 
     return {
       update,

@@ -218,7 +218,7 @@
       + '<dl class="v25-pw-stat">'
       + `<dt class="v25-lb" data-v25-thermal="lbl-${slot}"></dt>`
       + `<dd class="v25-pw-big" data-v25-thermal="${slot}">${DASH}</dd>`
-      + `</dl><div class="v25-lb">${below}</div></section>`;
+      + `</dl><div class="v25-lb" data-v25-thermal="sub-${slot}">${below}</div></section>`;
     const span = (slot, text = '') => `<span data-v25-thermal="${slot}">${text}</span>`;
 
     // every text is written with textContent by render(), so the markup holds no strings
@@ -304,6 +304,7 @@
 
       setText(refs.throttle, m.throttling === null ? DASH : t(m.throttling ? 'v25.thermal.yes' : 'v25.thermal.no'));
       setText(refs['throttle-count'], m.throttleCount === null ? DASH : String(m.throttleCount));
+      refs['sub-throttle'].hidden = m.throttleCount === null;
       setText(refs.hot90, m.hot90 === null ? DASH
         : t(m.hot90 === 1 ? 'v25.thermal.core' : 'v25.thermal.cores').replace('{n}', String(m.hot90)));
       setText(refs['guard-cpu'], fmtTemp(ceilings.cpu));

@@ -17,12 +17,23 @@
 #page-thermal .v25-pw-cards,
 #page-energy .v25-pw-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
 #page-energy .v25-pw-cards {
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* two by two, never three and one */
+@media (max-width: 1199px) {
+  #page-energy .v25-pw-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#page-bat [data-v25-battery="notice"]:not(:empty) {
+  margin-bottom: 12px;
 }
 
 #page-thermal .v25-pw-stat,
@@ -302,7 +313,7 @@
   text-align: left;
 }
 
-#page-energy .v25-pw-procs td {
+#page-energy .v25-pw-procs tbody td {
   padding: 6px 10px;
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
