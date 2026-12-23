@@ -443,6 +443,17 @@ row ask once (see SECURITY.md); a single resident helper is still future work.
 
 ## Installation
 
+On Linux, one line installs or updates it, with whatever is missing (Python included):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MarshallGomez1103/Rog-Monitor/master/get.sh | sh
+```
+
+It asks before the optional system step and can be run again to update or repair. On Bazzite and
+other atomic systems, if Python is missing it says which command adds it.
+
+From a clone:
+
 ```bash
 git clone https://github.com/MarshallGomez1103/Rog-Monitor.git
 cd Rog-Monitor
