@@ -86,8 +86,8 @@
       'power.confirm.beyondQuestion': { es: '¿Aplicar fuera del rango seguro?', en: 'Apply outside the safe range?' },
       // --- panel avanzado ---
       'power.advanced.intro': {
-        es: '¿No quieres complicarte? La mayoría solo activa el GUARDIÁN (abajo) y listo. El modo avanzado es para quien quiere afinar a mano: elige marca y componente, busca tu modelo y abre la documentación oficial de undervolt/overclock. Estos límites varían por modelo; consulta siempre la fuente oficial antes de salir del rango seguro.',
-        en: 'Don’t want the hassle? Most people just turn on the GUARDIAN (below) and that’s it. Advanced mode is for hand-tuning: pick a brand and component, search your model and open the official undervolt/overclock docs. These limits vary by model; always check the official source before leaving the safe range.',
+        es: '¿No quieres complicarte? La mayoría solo activa el Guardián (abajo) y listo. El modo avanzado es para quien quiere afinar a mano: elige marca y componente, busca tu modelo y abre la documentación oficial de undervolt/overclock. Estos límites varían por modelo; consulta siempre la fuente oficial antes de salir del rango seguro.',
+        en: 'Don’t want the hassle? Most people just turn on the Guardian (below) and that’s it. Advanced mode is for hand-tuning: pick a brand and component, search your model and open the official undervolt/overclock docs. These limits vary by model; always check the official source before leaving the safe range.',
       },
       'power.advanced.unavailable': {
         es: 'La base de documentación de dispositivos aún no está disponible. Igual puedes ajustar dentro de los rangos seguros detectados para tu equipo.',
@@ -114,22 +114,22 @@
       'power.advanced.models': { es: 'Modelos / familias', en: 'Models / families' },
       'power.advanced.allVendors': { es: 'Todas las marcas', en: 'All brands' },
       'power.modal_sub': {
-        es: 'Límites de potencia CPU y GPU. Cada cambio requiere tu contraseña (pkexec). Los valores están acotados a los rangos seguros del firmware.',
-        en: 'CPU and GPU power limits. Every change requires your password (pkexec). Values are clamped to the firmware safe ranges.',
-        fr: 'Limites de puissance CPU et GPU. Chaque changement demande votre mot de passe (pkexec). Les valeurs sont limitées aux plages sûres du firmware.',
-        it: 'Limiti di potenza CPU e GPU. Ogni modifica richiede la password (pkexec). I valori sono limitati agli intervalli sicuri del firmware.',
-        pt: 'Limites de potência da CPU e GPU. Cada alteração requer a sua senha (pkexec). Os valores ficam dentro das faixas seguras do firmware.',
-        zh: 'CPU 和 GPU 功耗限制。每次更改都需要密码（pkexec）。数值会限制在固件安全范围内。',
-        ja: 'CPU と GPU の電力制限です。変更ごとにパスワード（pkexec）が必要です。値はファームウェアの安全範囲に制限されます。',
-        ko: 'CPU 및 GPU 전력 제한입니다. 변경할 때마다 비밀번호(pkexec)가 필요합니다. 값은 펌웨어 안전 범위로 제한됩니다.',
+        es: 'Límites de potencia de CPU y GPU. Cada cambio pide tu contraseña.',
+        en: 'CPU and GPU power limits. Every change asks for your password.',
+        fr: 'Limites de puissance CPU et GPU. Chaque changement demande votre mot de passe.',
+        it: 'Limiti di potenza CPU e GPU. Ogni modifica richiede la password.',
+        pt: 'Limites de potência da CPU e GPU. Cada alteração pede a sua senha.',
+        zh: 'CPU 和 GPU 功耗限制。每次更改都需要密码。',
+        ja: 'CPU と GPU の電力制限です。変更のたびにパスワードが必要です。',
+        ko: 'CPU 및 GPU 전력 제한입니다. 변경할 때마다 비밀번호가 필요합니다.',
       },
       'power.tab_guardian': { es: 'GUARDIÁN', en: 'GUARDIAN', fr: 'GARDIEN', it: 'GUARDIANO', pt: 'GUARDIÃO', zh: '守护', ja: 'ガーディアン', ko: '가디언' },
       'power.tab_cpu': { es: 'CPU', en: 'CPU', fr: 'CPU', it: 'CPU', pt: 'CPU', zh: 'CPU', ja: 'CPU', ko: 'CPU' },
       'power.tab_gpu': { es: 'GPU', en: 'GPU', fr: 'GPU', it: 'GPU', pt: 'GPU', zh: 'GPU', ja: 'GPU', ko: 'GPU' },
       'power.guardian.title': { es: 'GUARDIÁN CPU/GPU', en: 'CPU/GPU GUARDIAN', fr: 'GARDIEN CPU/GPU', it: 'GUARDIANO CPU/GPU', pt: 'GUARDIÃO CPU/GPU', zh: 'CPU/GPU 守护', ja: 'CPU/GPU ガーディアン', ko: 'CPU/GPU 가디언' },
       'power.guardian.desc': {
-        es: 'Automático conservador: mantiene CPU y GPU bajo los techos elegidos. Primero sube ventiladores/perfil térmico; si no basta, baja Dynamic Boost y PL2. Respeta el cap de ventiladores configurado en Ventiladores.',
-        en: 'Conservative automatic mode: keeps CPU and GPU under your chosen ceilings. It raises fans/thermal profile first; if that is not enough, it lowers Dynamic Boost and PL2. It respects the fan cap configured in Fans.',
+        es: 'Automático conservador: mantiene CPU y GPU bajo los techos elegidos. Primero sube ventiladores/perfil térmico; si no basta, baja Dynamic Boost y PL2. Respeta el límite configurado en Ventiladores.',
+        en: 'Conservative automatic mode: keeps CPU and GPU under your chosen ceilings. It raises fans/thermal profile first; if that is not enough, it lowers Dynamic Boost and PL2. It respects the limit set in Fans.',
         fr: 'Mode automatique conservateur : maintient CPU et GPU sous les plafonds choisis. Il augmente d’abord les ventilateurs/profil thermique ; si cela ne suffit pas, il baisse Dynamic Boost et PL2. Il respecte le plafond de ventilateurs configuré dans Ventilateurs.',
         it: 'Modalità automatica conservativa: mantiene CPU e GPU sotto le soglie scelte. Prima aumenta ventole/profilo termico; se non basta, abbassa Dynamic Boost e PL2. Rispetta il limite ventole configurato in Ventole.',
         pt: 'Modo automático conservador: mantém CPU e GPU abaixo dos tetos escolhidos. Primeiro sobe ventoinhas/perfil térmico; se não bastar, reduz Dynamic Boost e PL2. Respeita o limite de ventoinhas configurado em Ventoinhas.',
@@ -151,8 +151,8 @@
         ko: '팬을 올리고 열이 계속되면 장비 보호를 위해 Dynamic Boost/PL2를 낮춥니다. 일반 사용용.',
       },
       'power.guardian.modeGamingTip': {
-        es: 'Solo ventiladores al máximo: nunca recorta potencia, así no hay thermal throttling mientras juegas. Techos altos (95°C/87°C).',
-        en: 'Fans only, up to the cap: never cuts power, so it avoids thermal throttling while you play. High ceilings (95°C/87°C).',
+        es: 'Solo ventiladores, hasta el límite: nunca recorta potencia, así no hay thermal throttling mientras juegas. Techos altos (95°C/87°C).',
+        en: 'Fans only, up to the limit: never cuts power, so it avoids thermal throttling while you play. High ceilings (95°C/87°C).',
         fr: 'Ventilateurs seulement, jusqu’au plafond : ne réduit jamais la puissance, pour éviter le throttling thermique en jeu. Plafonds hauts (95 °C/87 °C).',
         it: 'Solo ventole fino al limite: non taglia mai la potenza, così evita il throttling termico mentre giochi. Soglie alte (95 °C/87 °C).',
         pt: 'Só ventoinhas até ao limite: nunca corta potência, evitando throttling térmico enquanto joga. Tetos altos (95 °C/87 °C).',
@@ -162,10 +162,10 @@
       },
       'power.guardian.cpuCeiling': { es: 'Techo CPU', en: 'CPU ceiling', fr: 'Plafond CPU', it: 'Soglia CPU', pt: 'Teto CPU', zh: 'CPU 上限', ja: 'CPU 上限', ko: 'CPU 상한' },
       'power.guardian.gpuCeiling': { es: 'Techo GPU', en: 'GPU ceiling', fr: 'Plafond GPU', it: 'Soglia GPU', pt: 'Teto GPU', zh: 'GPU 上限', ja: 'GPU 上限', ko: 'GPU 상한' },
-      'power.guardian.gamingCap': { es: 'Tope ventiladores Gaming', en: 'Gaming fan cap', fr: 'Plafond ventilateurs Jeu', it: 'Limite ventole Gaming', pt: 'Limite de ventoinhas Gaming', zh: '游戏风扇上限', ja: 'ゲーム時ファン上限', ko: '게이밍 팬 상한' },
+      'power.guardian.gamingCap': { es: 'Límite de ventiladores en Gaming', en: 'Gaming fan limit', fr: 'Plafond ventilateurs Jeu', it: 'Limite ventole Gaming', pt: 'Limite de ventoinhas Gaming', zh: '游戏风扇上限', ja: 'ゲーム時ファン上限', ko: '게이밍 팬 상한' },
       'power.guardian.gamingCapHint': {
-        es: 'Solo en Gaming: los ventiladores pueden subir hasta este tope (default = máximo medido). Súbelo para enfriar más; bájalo por ruido.',
-        en: 'Gaming only: fans may rise up to this cap (default = measured max). Raise it for more cooling; lower it for less noise.',
+        es: 'Solo en Gaming: los ventiladores pueden subir hasta este límite (por defecto, el máximo medido). Súbelo para enfriar más; bájalo por ruido.',
+        en: 'Gaming only: fans may rise up to this limit (by default, the measured maximum). Raise it for more cooling; lower it for less noise.',
         fr: 'Jeu seulement : les ventilateurs peuvent monter jusqu’à ce plafond (par défaut = maximum mesuré). Montez-le pour refroidir plus ; baissez-le pour moins de bruit.',
         it: 'Solo Gaming: le ventole possono salire fino a questo limite (default = massimo misurato). Alzalo per raffreddare di più; abbassalo per meno rumore.',
         pt: 'Só em Gaming: as ventoinhas podem subir até este limite (padrão = máximo medido). Aumente para arrefecer mais; reduza para menos ruído.',
@@ -173,15 +173,15 @@
         ja: 'ゲーム時のみ: ファンはこの上限まで上がります（既定=実測最大）。冷却重視なら上げ、静音重視なら下げます。',
         ko: '게이밍에서만: 팬이 이 상한까지 올라갈 수 있습니다(기본값=실측 최대). 냉각을 더 원하면 올리고, 소음을 줄이려면 낮추세요.',
       },
-      'power.guardian.gamingCapSaved': { es: 'Tope de Gaming: {v} RPM ✓', en: 'Gaming cap: {v} RPM ✓', fr: 'Plafond Jeu : {v} RPM ✓', it: 'Limite Gaming: {v} RPM ✓', pt: 'Limite Gaming: {v} RPM ✓', zh: '游戏上限：{v} RPM ✓', ja: 'ゲーム上限: {v} RPM ✓', ko: '게이밍 상한: {v} RPM ✓' },
+      'power.guardian.gamingCapSaved': { es: 'Límite en Gaming: {v} RPM ✓', en: 'Gaming limit: {v} RPM ✓', fr: 'Plafond Jeu : {v} RPM ✓', it: 'Limite Gaming: {v} RPM ✓', pt: 'Limite Gaming: {v} RPM ✓', zh: '游戏上限：{v} RPM ✓', ja: 'ゲーム上限: {v} RPM ✓', ko: '게이밍 상한: {v} RPM ✓' },
       'power.guardian.sim': { es: 'Simulación (no toca el hardware)', en: 'Simulation (does not touch the hardware)', fr: 'Simulation (ne touche pas au matériel)', it: 'Simulazione (non tocca l’hardware)', pt: 'Simulação (não toca no hardware)', zh: '模拟（不改动硬件）', ja: 'シミュレーション（ハードウェアには触れません）', ko: '시뮬레이션(하드웨어를 건드리지 않음)' },
-      'power.guardian.simHint': { es: 'Recomendado la primera vez: el guardián solo registra qué haría (journal y última decisión). Desactívala para que recorte potencia de verdad.', en: 'Recommended the first time: the guardian only logs what it would do (journal and last decision). Turn it off to let it really cut power.', fr: 'Recommandé la première fois : le gardien note seulement ce qu’il ferait (journal et dernière décision). Désactivez-le pour qu’il réduise vraiment la puissance.', it: 'Consigliato la prima volta: il guardiano registra solo ciò che farebbe (journal e ultima decisione). Disattivalo per ridurre davvero la potenza.', pt: 'Recomendado na primeira vez: o guardião só regista o que faria (journal e última decisão). Desative para cortar potência a sério.', zh: '首次建议开启：守护只记录它会做什么（日志与最近决策）。关闭后才会真正限制功率。', ja: '初回は推奨：ガーディアンは実行する内容を記録するだけです（ジャーナルと直近の判断）。オフにすると実際に電力を制限します。', ko: '처음에는 권장: 가디언은 수행할 작업만 기록합니다(저널 및 마지막 결정). 끄면 실제로 전력을 제한합니다.' },
+      'power.guardian.simHint': { es: 'Recomendado la primera vez: el guardián solo anota qué haría, en Última decisión. Desactívala para que recorte potencia de verdad.', en: 'Recommended the first time: the guardian only notes what it would do, under Last decision. Turn it off to let it really cut power.', fr: 'Recommandé la première fois : le gardien note seulement ce qu’il ferait (journal et dernière décision). Désactivez-le pour qu’il réduise vraiment la puissance.', it: 'Consigliato la prima volta: il guardiano registra solo ciò che farebbe (journal e ultima decisione). Disattivalo per ridurre davvero la potenza.', pt: 'Recomendado na primeira vez: o guardião só regista o que faria (journal e última decisão). Desative para cortar potência a sério.', zh: '首次建议开启：守护只记录它会做什么（日志与最近决策）。关闭后才会真正限制功率。', ja: '初回は推奨：ガーディアンは実行する内容を記録するだけです（ジャーナルと直近の判断）。オフにすると実際に電力を制限します。', ko: '처음에는 권장: 가디언은 수행할 작업만 기록합니다(저널 및 마지막 결정). 끄면 실제로 전력을 제한합니다.' },
       'power.guardian.lastDecision': { es: 'Última decisión', en: 'Last decision', fr: 'Dernière décision', it: 'Ultima decisione', pt: 'Última decisão', zh: '最近决策', ja: '直近の判断', ko: '마지막 결정' },
       'power.guardian.simulated': { es: 'simulada', en: 'simulated', fr: 'simulée', it: 'simulata', pt: 'simulada', zh: '模拟', ja: 'シミュレーション', ko: '시뮬레이션' },
-      'power.guardian.fanCap': { es: 'Tope de ventiladores', en: 'Fan cap', fr: 'Plafond des ventilateurs', it: 'Limite ventole', pt: 'Limite de ventoinhas', zh: '风扇上限', ja: 'ファン上限', ko: '팬 상한' },
-      'power.guardian.fanCapBody': { es: 'El guardián usa el cap global que ya configuraste en Ventiladores. Si quieres menos ruido, baja ese cap; si quieres más protección térmica, súbelo.', en: 'The guardian uses the global cap already configured in Fans. Lower that cap for less noise; raise it for more thermal protection.', fr: 'Le gardien utilise le plafond global déjà configuré dans Ventilateurs. Baissez-le pour moins de bruit ; montez-le pour plus de protection thermique.', it: 'Il guardiano usa il limite globale già configurato in Ventole. Abbassalo per meno rumore; alzalo per più protezione termica.', pt: 'O guardião usa o limite global já configurado em Ventoinhas. Reduza esse limite para menos ruído; aumente para mais proteção térmica.', zh: '守护模式使用已在“风扇”中配置的全局上限。降低可减少噪声；提高可增强热保护。', ja: 'ガーディアンは「ファン」で設定済みのグローバル上限を使います。静音には下げ、熱保護には上げてください。', ko: '가디언은 팬에서 이미 설정한 전역 상한을 사용합니다. 소음을 줄이려면 낮추고, 열 보호를 강화하려면 올리세요.' },
+      'power.guardian.fanCap': { es: 'Límite de ventiladores', en: 'Fan limit', fr: 'Plafond des ventilateurs', it: 'Limite ventole', pt: 'Limite de ventoinhas', zh: '风扇上限', ja: 'ファン上限', ko: '팬 상한' },
+      'power.guardian.fanCapBody': { es: 'El guardián usa el límite que ya fijaste en Ventiladores. Bájalo si quieres menos ruido; súbelo si quieres más protección térmica.', en: 'The guardian uses the limit already set in Fans. Lower it for less noise; raise it for more thermal protection.', fr: 'Le gardien utilise le plafond global déjà configuré dans Ventilateurs. Baissez-le pour moins de bruit ; montez-le pour plus de protection thermique.', it: 'Il guardiano usa il limite globale già configurato in Ventole. Abbassalo per meno rumore; alzalo per più protezione termica.', pt: 'O guardião usa o limite global já configurado em Ventoinhas. Reduza esse limite para menos ruído; aumente para mais proteção térmica.', zh: '守护模式使用已在“风扇”中配置的全局上限。降低可减少噪声；提高可增强热保护。', ja: 'ガーディアンは「ファン」で設定済みのグローバル上限を使います。静音には下げ、熱保護には上げてください。', ko: '가디언은 팬에서 이미 설정한 전역 상한을 사용합니다. 소음을 줄이려면 낮추고, 열 보호를 강화하려면 올리세요.' },
       'power.guardian.cost': { es: 'Costo estimado', en: 'Estimated cost', fr: 'Coût estimé', it: 'Costo stimato', pt: 'Custo estimado', zh: '估算成本', ja: '推定コスト', ko: '예상 비용' },
-      'power.guardian.costBody': { es: 'Con los watts actuales del stream, una hora costaría aprox. {cost}. Edita el precio por kWh si tu tarifa es distinta.', en: 'Using the current watts in the stream, one hour would cost about {cost}. Edit the kWh price if your tariff is different.', fr: 'Avec les watts actuels du flux, une heure coûterait environ {cost}. Modifiez le prix du kWh si votre tarif diffère.', it: 'Con i watt attuali dello stream, un’ora costerebbe circa {cost}. Modifica il prezzo per kWh se la tua tariffa è diversa.', pt: 'Com os watts atuais do stream, uma hora custaria cerca de {cost}. Edite o preço por kWh se a sua tarifa for diferente.', zh: '按当前数据流中的功耗，一小时约需 {cost}。如果电价不同，请编辑每 kWh 价格。', ja: '現在のストリームのワット数では、1時間あたり約 {cost} です。料金が異なる場合は kWh 単価を編集してください。', ko: '현재 스트림의 와트 기준으로 1시간 비용은 약 {cost}입니다. 요금이 다르면 kWh 가격을 수정하세요.' },
+      'power.guardian.costBody': { es: 'Con el consumo actual, una hora costaría aprox. {cost}. Edita el precio por kWh si tu tarifa es distinta.', en: 'At the current power draw, one hour would cost about {cost}. Edit the kWh price if your tariff is different.', fr: 'Avec la consommation actuelle, une heure coûterait environ {cost}. Modifiez le prix du kWh si votre tarif diffère.', it: 'Con il consumo attuale, un’ora costerebbe circa {cost}. Modifica il prezzo per kWh se la tua tariffa è diversa.', pt: 'Com o consumo atual, uma hora custaria cerca de {cost}. Edite o preço por kWh se a sua tarifa for diferente.', zh: '按当前功耗，一小时约需 {cost}。如果电价不同，请编辑每 kWh 价格。', ja: '現在の消費電力では、1時間あたり約 {cost} です。料金が異なる場合は kWh 単価を編集してください。', ko: '현재 소비 전력 기준으로 1시간 비용은 약 {cost}입니다. 요금이 다르면 kWh 가격을 수정하세요.' },
       // --- reset / errores / acciones (fallbacks; pueden ya existir en CORE) ---
       'power.reset.title': { es: 'RESET A FÁBRICA', en: 'FACTORY RESET' },
       'power.reset.body': {
@@ -193,12 +193,6 @@
       'power.resetting': { es: 'RESETEANDO…', en: 'RESETTING…' },
       'power.apply': { es: 'APLICAR', en: 'APPLY' },
       'power.applying': { es: 'APLICANDO…', en: 'APPLYING…' },
-      'power.err': { es: 'Error', en: 'Error' },
-      'power.err_fetch': { es: 'No se pudo obtener el estado de potencia', en: 'Could not read the power state' },
-      'power.err_no_response': { es: 'Sin respuesta del backend', en: 'No response from the backend' },
-      'power.err_apply': { es: 'No se aplicó', en: 'Not applied' },
-      'power.err_reset': { es: 'No se pudo resetear', en: 'Could not reset' },
-      'power.err_unknown': { es: 'error desconocido', en: 'unknown error' },
       'power.notAvailableConfig': { es: 'No disponible en esta configuración', en: 'Not available in this configuration' },
       'power.consentRecover': { es: 'Si el sistema se cuelga tras aplicar, reinicia.', en: 'If the system hangs after applying, reboot.' },
     };
@@ -229,7 +223,7 @@
       'power.confirm.beyondTitle': { fr: 'CONFIRMATION SUPPLÉMENTAIRE — Hors de la plage sûre', it: 'CONFERMA AGGIUNTIVA — Fuori dall’intervallo sicuro', pt: 'CONFIRMAÇÃO ADICIONAL — Fora do intervalo seguro', zh: '额外确认 — 超出安全范围', ja: '追加の確認 — 安全範囲外', ko: '추가 확인 — 안전 범위 초과' },
       'power.confirm.beyondBody': { fr: 'Ces valeurs dépassent la plage sûre recommandée pour votre appareil. Le risque d’instabilité ou de dommages est PLUS ÉLEVÉ :', it: 'Questi valori superano l’intervallo sicuro consigliato per il tuo dispositivo. Il rischio di instabilità o danni è PIÙ ALTO:', pt: 'Estes valores excedem o intervalo seguro recomendado para o seu dispositivo. O risco de instabilidade ou danos é MAIOR:', zh: '这些数值超出了您设备推荐的安全范围。不稳定或损坏的风险更高：', ja: 'これらの値はお使いのデバイスで推奨される安全範囲を超えています。不安定化や損傷のリスクがより高くなります：', ko: '이 값들은 기기에 권장되는 안전 범위를 초과합니다. 불안정해지거나 손상될 위험이 더 높습니다:' },
       'power.confirm.beyondQuestion': { fr: 'Appliquer hors de la plage sûre ?', it: 'Applicare fuori dall’intervallo sicuro?', pt: 'Aplicar fora do intervalo seguro?', zh: '是否在安全范围之外应用？', ja: '安全範囲外で適用しますか？', ko: '안전 범위를 벗어나 적용하시겠습니까?' },
-      'power.advanced.intro': { fr: 'Pas envie de vous compliquer la vie ? La plupart des gens activent simplement le GARDIEN (ci-dessous) et c’est tout. Le mode avancé sert au réglage manuel : choisissez une marque et un composant, cherchez votre modèle et ouvrez la documentation officielle d’undervolt/overclock. Ces limites varient selon le modèle ; consultez toujours la source officielle avant de sortir de la plage sûre.', it: 'Non vuoi complicarti la vita? La maggior parte delle persone attiva semplicemente il GUARDIANO (qui sotto) e basta. La modalità avanzata serve per la regolazione manuale: scegli marca e componente, cerca il tuo modello e apri la documentazione ufficiale su undervolt/overclock. Questi limiti variano in base al modello; consulta sempre la fonte ufficiale prima di uscire dall’intervallo sicuro.', pt: 'Não quer complicação? A maioria das pessoas apenas ativa o GUARDIÃO (abaixo) e pronto. O modo avançado é para quem quer ajustar manualmente: escolha a marca e o componente, procure o seu modelo e abra a documentação oficial de undervolt/overclock. Estes limites variam conforme o modelo; consulte sempre a fonte oficial antes de sair do intervalo seguro.', zh: '不想折腾？大多数人只需开启下方的守护即可。高级模式适用于手动调校：选择品牌和组件，搜索您的型号，并打开官方的降压/超频文档。这些限制因型号而异；在超出安全范围之前，请务必查阅官方资料。', ja: '面倒なことはしたくありませんか？ほとんどの方は、下のガーディアンを有効にするだけで十分です。詳細モードは手動で細かく調整したい方向けです。メーカーとコンポーネントを選び、モデルを検索して、公式のアンダーボルト／オーバークロック資料を開いてください。これらの制限はモデルによって異なります。安全範囲を超える前に、必ず公式の情報源を確認してください。', ko: '복잡한 건 싫으신가요? 대부분은 아래의 가디언만 켜면 끝입니다. 고급 모드는 직접 세밀하게 조정하려는 분을 위한 것입니다. 브랜드와 구성요소를 선택하고, 모델을 검색한 뒤 공식 언더볼트/오버클럭 문서를 여세요. 이 한도는 모델마다 다르므로, 안전 범위를 벗어나기 전에 반드시 공식 자료를 확인하세요.' },
+      'power.advanced.intro': { fr: 'Pas envie de vous compliquer la vie ? La plupart des gens activent simplement le Gardien (ci-dessous) et c’est tout. Le mode avancé sert au réglage manuel : choisissez une marque et un composant, cherchez votre modèle et ouvrez la documentation officielle d’undervolt/overclock. Ces limites varient selon le modèle ; consultez toujours la source officielle avant de sortir de la plage sûre.', it: 'Non vuoi complicarti la vita? La maggior parte delle persone attiva semplicemente il Guardiano (qui sotto) e basta. La modalità avanzata serve per la regolazione manuale: scegli marca e componente, cerca il tuo modello e apri la documentazione ufficiale su undervolt/overclock. Questi limiti variano in base al modello; consulta sempre la fonte ufficiale prima di uscire dall’intervallo sicuro.', pt: 'Não quer complicação? A maioria das pessoas apenas ativa o Guardião (abaixo) e pronto. O modo avançado é para quem quer ajustar manualmente: escolha a marca e o componente, procure o seu modelo e abra a documentação oficial de undervolt/overclock. Estes limites variam conforme o modelo; consulte sempre a fonte oficial antes de sair do intervalo seguro.', zh: '不想折腾？大多数人只需开启下方的守护即可。高级模式适用于手动调校：选择品牌和组件，搜索您的型号，并打开官方的降压/超频文档。这些限制因型号而异；在超出安全范围之前，请务必查阅官方资料。', ja: '面倒なことはしたくありませんか？ほとんどの方は、下のガーディアンを有効にするだけで十分です。詳細モードは手動で細かく調整したい方向けです。メーカーとコンポーネントを選び、モデルを検索して、公式のアンダーボルト／オーバークロック資料を開いてください。これらの制限はモデルによって異なります。安全範囲を超える前に、必ず公式の情報源を確認してください。', ko: '복잡한 건 싫으신가요? 대부분은 아래의 가디언만 켜면 끝입니다. 고급 모드는 직접 세밀하게 조정하려는 분을 위한 것입니다. 브랜드와 구성요소를 선택하고, 모델을 검색한 뒤 공식 언더볼트/오버클럭 문서를 여세요. 이 한도는 모델마다 다르므로, 안전 범위를 벗어나기 전에 반드시 공식 자료를 확인하세요.' },
       'power.advanced.unavailable': { fr: 'La base de documentation des appareils n’est pas encore disponible. Vous pouvez tout de même régler dans les plages sûres détectées pour votre machine.', it: 'Il database della documentazione dei dispositivi non è ancora disponibile. Puoi comunque regolare entro gli intervalli sicuri rilevati per il tuo computer.', pt: 'A base de documentação de dispositivos ainda não está disponível. Você ainda pode ajustar dentro dos intervalos seguros detectados para o seu equipamento.', zh: '设备文档数据库暂不可用。您仍可在为本机检测到的安全范围内进行调整。', ja: 'デバイスのドキュメントデータベースはまだ利用できません。お使いの本体で検出された安全範囲内であれば、引き続き調整できます。', ko: '기기 문서 데이터베이스를 아직 사용할 수 없습니다. 이 기기에서 감지된 안전 범위 내에서는 계속 조정할 수 있습니다.' },
       'power.advanced.safeRangeRules': { fr: 'Plages sûres', it: 'Intervalli sicuri', pt: 'Intervalos seguros', zh: '安全范围', ja: '安全範囲', ko: '안전 범위' },
       'power.advanced.officialDocs': { fr: 'Documentation officielle', it: 'Documentazione ufficiale', pt: 'Documentação oficial', zh: '官方文档', ja: '公式ドキュメント', ko: '공식 문서' },
@@ -255,7 +249,6 @@
       'power.resetting': { fr: 'RÉINITIALISATION…', it: 'RIPRISTINO IN CORSO…', pt: 'RESETANDO…', zh: '正在恢复…', ja: 'リセット中…', ko: '초기화 중…' },
       'power.apply': { fr: 'APPLIQUER', it: 'APPLICA', pt: 'APLICAR', zh: '应用', ja: '適用', ko: '적용' },
       'power.applying': { fr: 'APPLICATION…', it: 'APPLICAZIONE…', pt: 'APLICANDO…', zh: '正在应用…', ja: '適用中…', ko: '적용 중…' },
-      'power.err': { fr: 'Erreur', it: 'Errore', pt: 'Erro', zh: '错误', ja: 'エラー', ko: '오류' },
       'power.notAvailableConfig': { fr: 'Non disponible dans cette configuration', it: 'Non disponibile in questa configurazione', pt: 'Não disponível nesta configuração', zh: '当前配置下不可用', ja: 'この構成では利用できません', ko: '이 구성에서는 사용할 수 없습니다' },
     };
     try { window.i18n.register(D6); } catch (_) { /* nunca bloquea la UI */ }
@@ -422,9 +415,9 @@
         const tickPct = ((ctrl.default - ctrl.min) / (ctrl.max - ctrl.min)) * 100;
         const tick = document.createElement('span');
         tick.className = 'power-default-tick';
-        tick.style.left = `${tickPct}%`;
+        tick.style.left = `calc(${tickPct}% + ${8 - tickPct * 0.16}px)`;
         tick.title = t('power.factory_value', { v: ctrl.default, u: ctrl.unit || '' });
-        tick.textContent = `▲${ctrl.default}`;
+        tick.textContent = `▲\n${ctrl.default}`;
         sliderWrap.appendChild(slider);
         sliderWrap.appendChild(tick);
         rowEl.appendChild(sliderWrap);
@@ -795,13 +788,82 @@
     strip.appendChild(rails);
   }
 
+  /* Sentence case for the strings stored in capitals, and the messages of failed reads. */
+  if (window.i18n && typeof window.i18n.register === 'function') {
+    const rows = {
+      'modal.power': ['Centro de poder', 'Power center', 'Centre d’alimentation', 'Centro alimentazione', 'Centro de energia'],
+      'power.tab_guardian': ['Guardián', 'Guardian', 'Gardien', 'Guardiano', 'Guardião'],
+      'power.guardian.title': ['Guardián CPU/GPU', 'CPU/GPU guardian', 'Gardien CPU/GPU', 'Guardiano CPU/GPU', 'Guardião CPU/GPU'],
+      'power.reset.title': ['Reset a fábrica', 'Factory reset', 'Réinitialisation usine', 'Ripristino di fabbrica', 'Reset de fábrica'],
+      'power.reset': ['Reset a fábrica', 'Factory reset', 'Réinit. usine', 'Ripristino di fabbrica', 'Reset de fábrica'],
+      'power.resetting': ['Reseteando…', 'Resetting…', 'Réinitialisation…', 'Ripristino in corso…', 'Resetando…'],
+      'power.apply': ['Aplicar', 'Apply', 'Appliquer', 'Applica', 'Aplicar'],
+      'power.applying': ['Aplicando…', 'Applying…', 'Application…', 'Applicazione…', 'Aplicando…'],
+      'power.thermalDisable': ['Desactivar guardián', 'Disable guardian', 'Désactiver le gardien', 'Disattiva guardiano', 'Desativar guardião'],
+      'power.thermalEnable': ['Activar guardián', 'Enable guardian', 'Activer le gardien', 'Attiva guardiano', 'Ativar guardião'],
+      'power.confirm.title': ['Confirmar cambios', 'Confirm changes', 'Confirmer les modifications', 'Conferma le modifiche', 'Confirmar alterações'],
+      'power.consentTitle': ['Ajuste de relojes de la GPU', 'GPU clock offsets', 'Décalages d’horloge GPU', 'Offset di clock GPU', 'Offsets de clock da GPU'],
+    };
+    const dict = {};
+    for (const [key, [es, en, fr, it, pt]] of Object.entries(rows)) dict[key] = { es, en, fr, it, pt };
+    window.i18n.register(dict);
+    window.i18n.register({
+      'power.confirm.continueBtn': { es: 'Continuar y aplicar', en: 'Continue and apply', fr: 'Continuer et appliquer', it: 'Continua e applica', pt: 'Continuar e aplicar', zh: '继续并应用', ja: '続行して適用', ko: '계속하여 적용' },
+      'power.confirm.pkexec': { es: 'Se pedirá tu contraseña de administrador para cambiar los límites. La app no la guarda.', en: 'Your administrator password will be asked to change the limits. The app does not store it.', fr: 'Votre mot de passe administrateur sera demandé pour modifier les limites. L’application ne le conserve pas.', it: 'Verrà chiesta la password di amministratore per cambiare i limiti. L’app non la memorizza.', pt: 'Será pedida a sua senha de administrador para alterar os limites. O app não a guarda.', zh: '更改限制时需要管理员密码。应用不会保存密码。', ja: '制限を変更するには管理者パスワードが必要です。アプリは保存しません。', ko: '한도를 변경하려면 관리자 비밀번호가 필요합니다. 앱은 저장하지 않습니다.' },
+      'power.apply_failed': { es: 'No se aplicaron todos los cambios. Revisa los valores actuales y vuelve a intentarlo.', en: 'Not every change was applied. Check the current values and try again.', fr: 'Toutes les modifications n’ont pas été appliquées. Vérifiez les valeurs actuelles et réessayez.', it: 'Non tutte le modifiche sono state applicate. Controlla i valori attuali e riprova.', pt: 'Nem todas as alterações foram aplicadas. Verifique os valores atuais e tente novamente.', zh: '有更改未能应用。请检查当前值后重试。', ja: '適用されなかった変更があります。現在の値を確認して、もう一度お試しください。', ko: '적용되지 않은 변경 사항이 있습니다. 현재 값을 확인한 후 다시 시도하세요.' },
+      'power.reset_failed': { es: 'No se restauraron los valores de fábrica. Vuelve a intentarlo.', en: 'The factory values were not restored. Try again.', fr: 'Les valeurs d’usine n’ont pas été rétablies. Réessayez.', it: 'I valori di fabbrica non sono stati ripristinati. Riprova.', pt: 'Os valores de fábrica não foram restaurados. Tente novamente.', zh: '未恢复出厂值。请重试。', ja: '出荷時の値に戻せませんでした。もう一度お試しください。', ko: '출고 값을 복원하지 못했습니다. 다시 시도하세요.' },
+      'power.guardian.failed': { es: 'El guardián no cambió. Vuelve a intentarlo.', en: 'The guardian was not changed. Try again.', fr: 'Le gardien n’a pas été modifié. Réessayez.', it: 'Il guardiano non è cambiato. Riprova.', pt: 'O guardião não foi alterado. Tente novamente.', zh: '守护状态未改变。请重试。', ja: 'ガーディアンは変更されていません。もう一度お試しください。', ko: '가디언이 변경되지 않았습니다. 다시 시도하세요.' },
+      'power.unread_limits': { es: 'No se pudieron leer los límites de potencia.', en: 'The power limits could not be read.', fr: 'Impossible de lire les limites de puissance.', it: 'Impossibile leggere i limiti di potenza.', pt: 'Não foi possível ler os limites de potência.', zh: '无法读取功耗限制。', ja: '電力制限を読み込めませんでした。', ko: '전력 제한을 읽을 수 없습니다.' },
+      'power.unread_docs': { es: 'No se pudo leer la documentación de los dispositivos.', en: 'The device documentation could not be read.', fr: 'Impossible de lire la documentation des appareils.', it: 'Impossibile leggere la documentazione dei dispositivi.', pt: 'Não foi possível ler a documentação dos dispositivos.', zh: '无法读取设备文档。', ja: 'デバイスの資料を読み込めませんでした。', ko: '장치 문서를 읽을 수 없습니다.' },
+      'power.no_matches': { es: 'Sin coincidencias. Prueba otra marca o componente.', en: 'No matches. Try another brand or component.', fr: 'Aucun résultat. Essayez une autre marque ou un autre composant.', it: 'Nessun risultato. Prova un’altra marca o componente.', pt: 'Sem resultados. Experimente outra marca ou componente.', zh: '没有匹配项。请尝试其他品牌或组件。', ja: '一致する項目がありません。別のブランドか部品を選んでください。', ko: '일치하는 항목이 없습니다. 다른 브랜드나 부품을 선택하세요.' },
+    });
+  }
+
+  // The answer, or null when the read fails, says no, or has not answered after 10 s.
+  function read(call) {
+    return new Promise((resolve) => {
+      const late = setTimeout(() => resolve(null), 10000);
+      const done = (res) => { clearTimeout(late); resolve(res && res.ok !== false ? res : null); };
+      new Promise((ok) => ok(call())).then(done, () => done(null));
+    });
+  }
+
+  function retryButton(again) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'v25-btn power-retry';
+    b.textContent = t('config.retry');
+    b.addEventListener('click', () => {
+      // the button goes away with the next paint: keep the focus inside the dialog
+      const cancel = $('power-cancel');
+      if (cancel && cancel.focus) cancel.focus();
+      again();
+    });
+    return b;
+  }
+
+  /* The one status line of the dialog: waiting, failed (with "Try again") or unsupported. */
+  function showPowerStatus(msg, again) {
+    const box = $('power-unavail');
+    if (!box) return;
+    box.textContent = msg || '';
+    if (again) box.appendChild(retryButton(again));
+    box.style.display = msg ? 'block' : 'none';
+  }
+
   /* ================================================================
      openPowerModal — llama a getPowerControl(), construye los sliders
      y abre el modal.
   ================================================================= */
+  let generation = 0;       // a later open or retry makes the earlier answers stale
+  let returnFocus = null;
+
   async function openPowerModal() {
     const modal = $('power-modal');
+    const request = ++generation;
     pendingChanges = {};
+    powerState = null;
+    if (modal.classList.contains('hidden')) returnFocus = document.activeElement;
     modal.classList.remove('hidden');
 
     // cerrar panel avanzado al (re)abrir
@@ -812,29 +874,24 @@
     const cpuPanel = $('power-cpu-panel');
     const gpuPanel = $('power-gpu-panel');
     const guardianPanel = $('power-guardian-panel');
-    const unavail = $('power-unavail');
-    if (cpuPanel) cpuPanel.innerHTML = `<p class="dim" style="padding:1rem">${t('power.loading')}</p>`;
-    if (gpuPanel) gpuPanel.innerHTML = '';
-    if (guardianPanel) guardianPanel.innerHTML = '';
-    if (unavail) unavail.style.display = 'none';
+    for (const panel of [cpuPanel, gpuPanel, guardianPanel]) {
+      if (panel) { panel.innerHTML = ''; panel.replaceChildren(); }
+    }
+    refreshApplyState();
+    showPowerStatus(t('power.loading'));
 
-    let result;
-    try {
-      result = await window.rog.getPowerControl();
-    } catch (err) {
-      showPowerError(`${tf('power.err_fetch', 'No se pudo obtener el estado de potencia')}: ${err.message}`);
+    const result = await read(() => window.rog.getPowerControl());
+    if (request !== generation) return;
+    if (!result) {
+      showPowerStatus(t('power.unread_limits'), openPowerModal);
       return;
     }
-
-    if (!result || result.ok === false) {
-      showPowerError(result ? result.err : tf('power.err_no_response', 'Sin respuesta del backend'));
-      return;
-    }
+    showPowerStatus('');
 
     powerState = result;
 
     if (!result.available) {
-      showPowerError(t('power.err_unavailable'));
+      showPowerStatus(t('power.err_unavailable'));
       // An AMD GPU is controlled through amdgpu sysfs, not the ASUS/NVIDIA
       // path above: still offer it, on the GPU tab.
       renderAmdGpu(gpuPanel).then((n) => { if (n) switchTab('gpu'); });
@@ -865,7 +922,6 @@
       const guardianSection = document.createElement('div');
       guardianSection.id = 'power-thermal-guardian';
       guardianSection.className = 'power-thermal-guardian';
-      guardianSection.innerHTML = `<p class="dim" style="padding:0.5rem 0">${t('power.thermalLoading')}</p>`;
       guardianPanel.appendChild(guardianSection);
       renderThermalGuardian();
     }
@@ -881,25 +937,37 @@
   /* ================================================================
      renderThermalGuardian — pinta la sección del guardián CPU/GPU.
   ================================================================= */
+  let guardianRequest = 0;
+
   async function renderThermalGuardian() {
     const section = $('power-thermal-guardian');
     if (!section) return;
+    const request = ++guardianRequest;
+    const note = (msg, again) => {
+      section.innerHTML = '';
+      section.replaceChildren();
+      const p = document.createElement('p');
+      p.className = 'power-status-note';
+      p.textContent = msg;
+      section.appendChild(p);
+      if (again) section.appendChild(retryButton(again));
+    };
+    if (!section.children.length) note(t('power.thermalLoading'));
 
-    let result;
-    try {
-      result = await window.rog.getThermalGuardian();
-    } catch (err) {
-      section.innerHTML = `<p class="power-control-reason">${t('power.thermalError')}: ${escapeHtmlLocal(err.message)}</p>`;
-      return;
-    }
-
-    if (!result || result.ok === false) {
-      section.innerHTML = `<p class="power-control-reason">${t('power.thermalError')}</p>`;
+    // both reads come before painting, so a slow one cannot leave the section half drawn
+    const [result, gc] = await Promise.all([
+      read(() => window.rog.getThermalGuardian()),
+      read(() => window.rog.getGamingCap()),
+    ]);
+    if (request !== guardianRequest) return;
+    if (!result) {
+      note(t('power.thermalError'), () => { note(t('power.thermalLoading')); renderThermalGuardian(); });
       return;
     }
 
     thermalState = result;
     section.innerHTML = '';
+    section.replaceChildren();
 
     const header = document.createElement('div');
     header.className = 'power-control-header';
@@ -937,7 +1005,7 @@
     modeLabel.textContent = tf('power.guardian.modeLabel', 'Modo') + ':';
     modeRow.appendChild(modeLabel);
     const modeSeg = document.createElement('div');
-    modeSeg.className = 'segment power-guardian-modeseg';
+    modeSeg.className = 'v25-segs power-guardian-modeseg';
     const modeBtns = {};
     [
       ['protection', tf('power.guardian.modeProtection', 'Protección')],
@@ -945,15 +1013,18 @@
     ].forEach(([key, lbl]) => {
       const b = document.createElement('button');
       b.type = 'button';
-      if (selectedMode === key) b.classList.add('active');
+      b.className = 'v25-seg';
+      b.setAttribute('aria-pressed', String(selectedMode === key));
+      if (selectedMode === key) b.classList.add('on');
       b.textContent = lbl;
       b.title = key === 'gaming'
         ? tf('power.guardian.modeGamingTip', 'Solo ventiladores al máximo: nunca recorta potencia, así no hay thermal throttling mientras juegas. Techos altos (95°C/87°C).')
         : tf('power.guardian.modeProtectionTip', 'Sube ventiladores y, si el calor persiste, recorta Dynamic Boost/PL2 para proteger el equipo. Uso general.');
       b.addEventListener('click', () => {
         selectedMode = key;
-        Object.values(modeBtns).forEach((x) => x.classList.remove('active'));
-        b.classList.add('active');
+        Object.values(modeBtns).forEach((x) => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+        b.classList.add('on');
+        b.setAttribute('aria-pressed', 'true');
         // En Gaming subimos los techos por defecto si seguían en los de Protección.
         if (key === 'gaming') {
           if (Number(cpuRow.slider.value) <= 92) { cpuRow.slider.value = 95; cpuRow.num.value = 95; }
@@ -990,7 +1061,6 @@
     section.appendChild(gpuRow.row);
 
     // Tope de ventiladores SOLO para Gaming (default = máximo medido).
-    const gc = await window.rog.getGamingCap().catch(() => ({}));
     const gamingCapRow = document.createElement('div');
     gamingCapRow.className = 'power-control-row power-guardian-gamingcap';
     const gcLabel = document.createElement('span');
@@ -1068,7 +1138,7 @@
     section.appendChild(renderGuardianCost());
 
     const toggleBtn = document.createElement('button');
-    toggleBtn.className = 'ghost power-thermal-toggle';
+    toggleBtn.className = 'v25-btn power-thermal-toggle';
     toggleBtn.textContent = result.active ? t('power.thermalDisable') : t('power.thermalEnable');
     toggleBtn.addEventListener('click', async () => {
       const enabling = !result.active;
@@ -1084,13 +1154,15 @@
           dry: simCheck.checked,
         });
       } catch (err) {
-        powerToast(`${t('power.thermalError')}: ${err.message}`, 'err');
+        console.warn('[power] guardian:', err);
+        powerToast(t('power.guardian.failed'), 'err');
         toggleBtn.disabled = false;
         toggleBtn.textContent = result.active ? t('power.thermalDisable') : t('power.thermalEnable');
         return;
       }
       if (!res || res.ok === false) {
-        powerToast(`${t('power.thermalError')}: ${(res && res.err) || tf('power.err_unknown', 'error desconocido')}`, 'err');
+        console.warn('[power] guardian:', res && res.err);
+        powerToast(t('power.guardian.failed'), 'err');
         toggleBtn.disabled = false;
         toggleBtn.textContent = result.active ? t('power.thermalDisable') : t('power.thermalEnable');
         return;
@@ -1149,9 +1221,8 @@
     const defaultPrice = 0.18;
     let price = Number(localStorage.getItem(priceKey));
     if (!Number.isFinite(price) || price <= 0) price = defaultPrice;
-    const cpuW = Number(latestStats?.cpu_watts || 0);
-    const gpuW = Number(latestStats?.gpu?.active?.power || 0);
-    const totalW = Math.max(0, cpuW + gpuW);
+    const watts = [latestStats?.cpu_watts, latestStats?.gpu?.active?.power].filter(Number.isFinite);
+    const totalW = Math.max(0, watts.reduce((sum, w) => sum + w, 0));
     const hourly = (totalW / 1000) * price;
 
     const label = document.createElement('span');
@@ -1164,8 +1235,8 @@
     const body = document.createElement('span');
     body.className = 'power-control-tooltip';
     body.textContent = tf('power.guardian.costBody',
-      'Con los watts actuales del stream, una hora costaría aprox. {cost}. Edita el precio por kWh si tu tarifa es distinta.',
-      { cost: `$${hourly.toFixed(3)}/h` });
+      'Con el consumo actual, una hora costaría aprox. {cost}. Edita el precio por kWh si tu tarifa es distinta.',
+      { cost: watts.length ? `$${hourly.toFixed(3)}/h` : '—' });
     row.appendChild(body);
 
     const input = document.createElement('input');
@@ -1200,25 +1271,14 @@
     return window.RogAmdGpu.render(box).then((n) => { if (!n) box.remove(); return n; }).catch(() => 0);
   }
 
-  function showPowerError(msg) {
-    const unavail = $('power-unavail');
-    if (unavail) {
-      unavail.textContent = msg;
-      unavail.style.display = 'block';
-    }
-    const cpuPanel = $('power-cpu-panel');
-    const gpuPanel = $('power-gpu-panel');
-    if (cpuPanel) cpuPanel.innerHTML = '';
-    if (gpuPanel) gpuPanel.innerHTML = '';
-  }
-
   /* ================================================================
      switchTab — cambia entre CPU y GPU.
   ================================================================= */
   function switchTab(tab) {
     activeTab = tab;
     document.querySelectorAll('#power-tabs button').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tab);
+      btn.classList.toggle('on', btn.dataset.tab === tab);
+      btn.setAttribute('aria-pressed', String(btn.dataset.tab === tab));
     });
     const cpuPanel = $('power-cpu-panel');
     const gpuPanel = $('power-gpu-panel');
@@ -1233,6 +1293,8 @@
   ================================================================= */
   function closePowerModal() {
     $('power-modal').classList.add('hidden');
+    generation++;
+    if (returnFocus && returnFocus.isConnected && returnFocus.focus) returnFocus.focus();
   }
 
   /* ================================================================
@@ -1252,13 +1314,11 @@
     if (deviceDocs !== null) return deviceDocs;
     // 1) IPC nuevo, si A-POWER-BE/main lo expusieron
     if (window.rog && typeof window.rog.getDeviceDocs === 'function') {
-      try {
-        const res = await window.rog.getDeviceDocs();
-        if (res && (res.vendors || res.docs || Array.isArray(res))) {
-          deviceDocs = normalizeDocs(res);
-          return deviceDocs;
-        }
-      } catch (_) { /* cae al fetch */ }
+      const res = await read(() => window.rog.getDeviceDocs());
+      if (res && (res.vendors || res.docs || Array.isArray(res))) {
+        deviceDocs = normalizeDocs(res);
+        return deviceDocs;
+      }
     }
     // 2) fetch directo del JSON (file://). Tolera ausencia.
     for (const p of DEVICE_DOCS_PATHS) {
@@ -1271,8 +1331,7 @@
         }
       } catch (_) { /* siguiente ruta */ }
     }
-    deviceDocs = false; // marcado como "intentado y no disponible"
-    return deviceDocs;
+    return null; // not read: nothing is cached, so trying again reads again
   }
 
   /* normalizeDocs — acepta varias formas posibles del JSON de A-POWER-BE y lo
@@ -1322,10 +1381,11 @@
     const panel = $('power-advanced-panel');
     if (!panel) return;
     if (panel.classList.contains('hidden')) {
-      await renderAdvancedPanel();
-      panel.classList.remove('hidden');
+      panel.classList.remove('hidden'); // at once: the read answers inside it
       const btn = $('power-advanced-btn');
-      if (btn) btn.classList.add('active');
+      if (btn) { btn.classList.add('active'); btn.setAttribute('aria-expanded', 'true'); }
+      refreshApplyState();
+      await renderAdvancedPanel();
     } else {
       closeAdvancedPanel();
     }
@@ -1336,7 +1396,7 @@
     const panel = $('power-advanced-panel');
     if (panel) panel.classList.add('hidden');
     const btn = $('power-advanced-btn');
-    if (btn) btn.classList.remove('active');
+    if (btn) { btn.classList.remove('active'); btn.setAttribute('aria-expanded', 'false'); }
   }
 
   async function renderAdvancedPanel() {
@@ -1346,6 +1406,7 @@
 
     const docs = await loadDeviceDocs();
     panel.innerHTML = '';
+    panel.replaceChildren();
 
     // título + intro del panel
     const intro = document.createElement('p');
@@ -1354,7 +1415,16 @@
       'Modo avanzado: elige marca y componente para ver la documentación oficial y los rangos seguros. Estos límites varían por modelo; consulta siempre la fuente oficial antes de salir del rango seguro.');
     panel.appendChild(intro);
 
-    if (!docs || docs.length === 0) {
+    if (!docs) {
+      const failed = document.createElement('p');
+      failed.className = 'power-status-note';
+      failed.textContent = t('power.unread_docs');
+      panel.appendChild(failed);
+      panel.appendChild(retryButton(renderAdvancedPanel));
+      appendAdvancedAck(panel);
+      return;
+    }
+    if (docs.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'power-control-reason';
       empty.textContent = tf('power.advanced.unavailable',
@@ -1404,7 +1474,7 @@
     tools.className = 'power-advanced-tools';
     const supportedBtn = document.createElement('button');
     supportedBtn.type = 'button';
-    supportedBtn.className = 'ghost';
+    supportedBtn.className = 'v25-btn';
     supportedBtn.textContent = tf('power.advanced.showSupported', 'Ver soportados');
     const supportedMeta = document.createElement('span');
     supportedMeta.className = 'power-advanced-supported-meta';
@@ -1440,8 +1510,7 @@
         if (v || c || q) {
           const empty = document.createElement('p');
           empty.className = 'power-control-reason';
-          empty.textContent = tf('power.advanced.noMatches',
-            'Sin coincidencias. Usa marca/componente o agrega una entrada oficial a device_docs.json.');
+          empty.textContent = t('power.no_matches');
           result.appendChild(empty);
         }
         return;
@@ -1710,29 +1779,19 @@
     try {
       result = await window.rog.setPowerControl(pendingChanges);
     } catch (err) {
-      powerToast(`${tf('power.err', 'Error')}: ${err.message}`, 'err');
-      if (applyBtn) { applyBtn.disabled = false; applyBtn.textContent = tf('power.apply', 'APLICAR'); }
-      return;
+      result = { ok: false, err };
     }
 
     if (applyBtn) applyBtn.textContent = tf('power.apply', 'APLICAR');
 
+    // Even a failure may have changed part of the hardware: read it again, unless the dialog was closed meanwhile.
+    if (!$('power-modal').classList.contains('hidden')) await openPowerModal();
+
     if (!result || result.ok === false) {
-      powerToast(`${tf('power.err_apply', 'No se aplicó')}: ${(result && result.err) || tf('power.err_unknown', 'error desconocido')}`, 'err');
-      if (applyBtn) applyBtn.disabled = false;
+      console.warn('[power] apply:', result && result.err);
+      powerToast(t('power.apply_failed'), 'err');
       return;
     }
-
-    // actualizar estado local con los valores frescos del hardware
-    if (result.controls) {
-      powerState.controls = result.controls;
-    }
-
-    pendingChanges = {};
-    if (applyBtn) applyBtn.disabled = true;
-
-    // refrescar los paneles con los nuevos valores del hardware
-    await openPowerModal();
     powerToast(t('power.applied_ok'), 'ok');
   }
 
@@ -1755,7 +1814,8 @@
     try {
       result = await window.rog.resetPowerControl();
     } catch (err) {
-      powerToast(`${tf('power.err_reset', 'Error al resetear')}: ${err.message}`, 'err');
+      console.warn('[power] reset:', err);
+      powerToast(t('power.reset_failed'), 'err');
       if (resetBtn) { resetBtn.disabled = false; resetBtn.textContent = tf('power.reset', 'RESET A FÁBRICA'); }
       return;
     }
@@ -1763,7 +1823,8 @@
     if (resetBtn) resetBtn.textContent = tf('power.reset', 'RESET A FÁBRICA');
 
     if (!result || result.ok === false) {
-      powerToast(`${tf('power.err_reset', 'No se pudo resetear')}: ${(result && result.err) || tf('power.err_unknown', 'error desconocido')}`, 'err');
+      console.warn('[power] reset:', result && result.err);
+      powerToast(t('power.reset_failed'), 'err');
       if (resetBtn) resetBtn.disabled = false;
       return;
     }
@@ -1804,6 +1865,35 @@
     // botón PODER en la topbar
     const powerBtn = $('power-btn');
     if (powerBtn) powerBtn.addEventListener('click', openPowerModal);
+
+    // the buttons and tabs of index.html take the new look
+    const look = (el, ...classes) => { if (el) { el.classList.remove('ghost'); el.classList.add(...classes); } };
+    look($('power-advanced-btn'), 'v25-btn');
+    look($('power-apply'), 'v25-btn', 'sug');
+    look($('power-reset'), 'v25-btn', 'dang');
+    look($('power-cancel'), 'v25-btn');
+    look($('power-tabs'), 'v25-segs');
+    // their strings in index.html are stored in capitals: use this page's sentence-case ones
+    for (const [id, key] of [['power-apply', 'power.apply'], ['power-reset', 'power.reset']]) {
+      const b = $(id);
+      if (b) { b.setAttribute('data-i18n', key); b.textContent = t(key); }
+    }
+    document.querySelectorAll('#power-tabs button').forEach((btn) => {
+      look(btn, 'v25-seg');
+      btn.classList.remove('active');
+      if (btn.dataset.tab === activeTab) btn.classList.add('on');
+    });
+
+    // Escape closes, unless it is answering a question on top of this dialog. On the document:
+    // it runs before the window listeners, while that question is still open.
+    document.addEventListener('keydown', (e) => {
+      const dialog = $('power-modal');
+      const question = $('confirm-modal');
+      if (e.key !== 'Escape' || e.defaultPrevented || !dialog || dialog.classList.contains('hidden')) return;
+      if (question && !question.classList.contains('hidden')) return;
+      e.preventDefault?.();
+      closePowerModal();
+    }, true);
 
     // botón AVANZADO
     const advBtn = $('power-advanced-btn');

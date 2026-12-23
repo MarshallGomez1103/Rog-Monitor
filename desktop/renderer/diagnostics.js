@@ -24,19 +24,18 @@ if (window.i18n && typeof window.i18n.register === 'function') {
     'diag.test_section':  { es: 'Tests interactivos', en: 'Interactive Tests', fr: 'Tests interactifs', it: 'Test interattivi', pt: 'Testes interativos', zh: '交互测试', ja: 'インタラクティブテスト', ko: '인터랙티브 테스트' },
 
     /* --- info card labels --- */
-    'diag.cpu_model':     { es: 'Modelo CPU', en: 'CPU Model', fr: 'Modèle CPU', it: 'Modello CPU', pt: 'Modelo CPU', zh: 'CPU 型号', ja: 'CPUモデル', ko: 'CPU 모델' },
-    'diag.cpu_temp':      { es: 'Temp. CPU', en: 'CPU Temp', fr: 'Temp. CPU', it: 'Temp. CPU', pt: 'Temp. CPU', zh: 'CPU 温度', ja: 'CPU温度', ko: 'CPU 온도' },
-    'diag.cpu_freq':      { es: 'Frec. CPU', en: 'CPU Freq', fr: 'Fréq. CPU', it: 'Freq. CPU', pt: 'Freq. CPU', zh: 'CPU 频率', ja: 'CPU周波数', ko: 'CPU 주파수' },
+    'diag.cpu_model':     { es: 'Modelo CPU', en: 'CPU model', fr: 'Modèle CPU', it: 'Modello CPU', pt: 'Modelo CPU', zh: 'CPU 型号', ja: 'CPUモデル', ko: 'CPU 모델' },
+    'diag.cpu_temp':      { es: 'Temp. CPU', en: 'CPU temperature', fr: 'Temp. CPU', it: 'Temp. CPU', pt: 'Temp. CPU', zh: 'CPU 温度', ja: 'CPU温度', ko: 'CPU 온도' },
+    'diag.cpu_freq':      { es: 'Frec. CPU', en: 'CPU frequency', fr: 'Fréq. CPU', it: 'Freq. CPU', pt: 'Freq. CPU', zh: 'CPU 频率', ja: 'CPU周波数', ko: 'CPU 주파수' },
     'diag.gpu_name':      { es: 'GPU (dGPU)', en: 'GPU (dGPU)', fr: 'GPU (dGPU)', it: 'GPU (dGPU)', pt: 'GPU (dGPU)', zh: 'GPU（独显）', ja: 'GPU（dGPU）', ko: 'GPU (dGPU)' },
-    'diag.gpu_temp':      { es: 'Temp. GPU', en: 'GPU Temp', fr: 'Temp. GPU', it: 'Temp. GPU', pt: 'Temp. GPU', zh: 'GPU 温度', ja: 'GPU温度', ko: 'GPU 온도' },
-    'diag.gpu_util':      { es: 'Uso GPU', en: 'GPU Usage', fr: 'Util. GPU', it: 'Uso GPU', pt: 'Uso GPU', zh: 'GPU 使用率', ja: 'GPU使用率', ko: 'GPU 사용률' },
-    'diag.igpu_mode':     { es: 'Modo gráfico', en: 'GPU Mode', fr: 'Mode graphique', it: 'Modalità grafica', pt: 'Modo gráfico', zh: '显卡模式', ja: 'グラフィックモード', ko: '그래픽 모드' },
+    'diag.gpu_temp':      { es: 'Temp. GPU', en: 'GPU temperature', fr: 'Temp. GPU', it: 'Temp. GPU', pt: 'Temp. GPU', zh: 'GPU 温度', ja: 'GPU温度', ko: 'GPU 온도' },
+    'diag.gpu_util':      { es: 'Uso GPU', en: 'GPU usage', fr: 'Util. GPU', it: 'Uso GPU', pt: 'Uso GPU', zh: 'GPU 使用率', ja: 'GPU使用率', ko: 'GPU 사용률' },
+    'diag.igpu_mode':     { es: 'Modo gráfico', en: 'GPU mode', fr: 'Mode graphique', it: 'Modalità grafica', pt: 'Modo gráfico', zh: '显卡模式', ja: 'グラフィックモード', ko: '그래픽 모드' },
     'diag.battery':       { es: 'Batería', en: 'Battery', fr: 'Batterie', it: 'Batteria', pt: 'Bateria', zh: '电池', ja: 'バッテリー', ko: '배터리' },
     'diag.fans':          { es: 'Ventiladores', en: 'Fans', fr: 'Ventilateurs', it: 'Ventilatori', pt: 'Ventoinhas', zh: '风扇', ja: 'ファン', ko: '팬' },
-    'diag.mb_vendor':     { es: 'Fabricante placa', en: 'Board Vendor', fr: 'Fabricant carte', it: 'Produttore scheda', pt: 'Fabricante placa', zh: '主板厂商', ja: 'マザーボードメーカー', ko: '보드 제조사' },
-    'diag.mb_name':       { es: 'Modelo placa', en: 'Board Model', fr: 'Modèle carte', it: 'Modello scheda', pt: 'Modelo placa', zh: '主板型号', ja: 'マザーボードモデル', ko: '보드 모델' },
+    'diag.mb_vendor':     { es: 'Fabricante placa', en: 'Board maker', fr: 'Fabricant carte', it: 'Produttore scheda', pt: 'Fabricante placa', zh: '主板厂商', ja: 'マザーボードメーカー', ko: '보드 제조사' },
+    'diag.mb_name':       { es: 'Modelo placa', en: 'Board model', fr: 'Modèle carte', it: 'Modello scheda', pt: 'Modelo placa', zh: '主板型号', ja: 'マザーボードモデル', ko: '보드 모델' },
     'diag.bios':          { es: 'BIOS', en: 'BIOS', fr: 'BIOS', it: 'BIOS', pt: 'BIOS', zh: 'BIOS', ja: 'BIOS', ko: 'BIOS' },
-    'diag.no_data':       { es: 'sin datos', en: 'no data', fr: 'pas de données', it: 'nessun dato', pt: 'sem dados', zh: '无数据', ja: 'データなし', ko: '데이터 없음' },
     'diag.waiting_backend': { es: 'Esperando datos del backend…', en: 'Waiting for backend data…', fr: 'En attente des données du backend…', it: 'In attesa dei dati del backend…', pt: 'A aguardar dados do backend…', zh: '正在等待后端数据…', ja: 'バックエンドのデータを待機中…', ko: '백엔드 데이터 대기 중…' },
     'diag.ac_short':      { es: 'AC', en: 'AC', fr: 'Secteur', it: 'AC', pt: 'AC', zh: '外接电源', ja: 'AC', ko: 'AC' },
     'diag.battery_short': { es: 'Batería', en: 'Battery', fr: 'Batterie', it: 'Batteria', pt: 'Bateria', zh: '电池', ja: 'バッテリー', ko: '배터리' },
@@ -65,22 +64,50 @@ if (window.i18n && typeof window.i18n.register === 'function') {
   });
 }
 
+/* Sentence case for the labels once stored in capitals; no internal names while waiting. */
+if (window.i18n && typeof window.i18n.register === 'function') {
+  const rows = {
+    'diag.display_hint': ['Pasa por colores lisos para ver píxeles muertos. Clic o Intro para avanzar, Esc para salir.', 'Cycles solid colors to detect dead pixels. Click or press Enter to advance, Esc to exit.', 'Affiche des couleurs unies pour repérer les pixels morts. Clic ou Entrée pour avancer, Échap pour quitter.', 'Mostra colori pieni per trovare pixel morti. Clic o Invio per avanzare, Esc per uscire.', 'Mostra cores lisas para detetar píxeis mortos. Clique ou Enter para avançar, Esc para sair.', '循环纯色检测坏点。点击或按回车前进，Esc 退出。', '単色を順に表示して不良ピクセルを探します。クリックか Enter で次へ、Esc で終了。', '단색을 차례로 보여 불량 화소를 찾습니다. 클릭 또는 Enter로 다음, Esc로 종료.'],
+    'diag.display_click': ['Clic o Intro para avanzar · Esc para salir', 'Click or Enter to advance · Esc to exit', 'Clic ou Entrée pour avancer · Échap pour quitter', 'Clic o Invio per avanzare · Esc per uscire', 'Clique ou Enter para avançar · Esc para sair', '点击或回车继续 · Esc 退出', 'クリックか Enter で次へ · Esc で終了', '클릭 또는 Enter로 다음 · Esc로 종료'],
+    'diag.title': ['Diagnóstico del hardware', 'Hardware diagnostics', 'Diagnostic matériel', 'Diagnostica hardware', 'Diagnóstico de hardware', '硬件诊断', 'ハードウェア診断', '하드웨어 진단'],
+    'diag.info_section': ['Información del sistema', 'System information', 'Informations système', 'Informazioni di sistema', 'Informações do sistema', '系统信息', 'システム情報', '시스템 정보'],
+    'diag.kb_title': ['Prueba de teclado', 'Keyboard test', 'Test du clavier', 'Test della tastiera', 'Teste de teclado', '键盘测试', 'キーボードテスト', '키보드 테스트'],
+    'diag.sound_title': ['Prueba de sonido', 'Sound test', 'Test audio', 'Test audio', 'Teste de som', '声音测试', 'サウンドテスト', '사운드 테스트'],
+    'diag.display_title': ['Prueba de pantalla', 'Display test', 'Test d’écran', 'Test dello schermo', 'Teste de ecrã', '屏幕测试', 'ディスプレイテスト', '디스플레이 테스트'],
+    'diag.waiting_backend': ['Esperando las lecturas…', 'Waiting for the readings…', 'En attente des mesures…', 'In attesa delle letture…', 'A aguardar as leituras…', '正在等待读数…', '測定値を待っています…', '측정값을 기다리는 중…'],
+    'diag.unread': ['No se pudieron leer los datos del equipo.', 'The system information could not be read.', 'Impossible de lire les informations système.', 'Impossibile leggere le informazioni di sistema.', 'Não foi possível ler as informações do sistema.', '无法读取系统信息。', 'システム情報を読み込めませんでした。', '시스템 정보를 읽을 수 없습니다.'],
+    'diag.kb_hint': ['Pulsa cualquier tecla. Las teclas pulsadas se iluminan.', 'Press any key. Pressed keys light up.', 'Appuyez sur une touche. Les touches pressées s’allument.', 'Premi un tasto. I tasti premuti si illuminano.', 'Carregue numa tecla. As teclas premidas iluminam-se.', '按下任意键，按过的键会点亮。', '任意のキーを押してください。押したキーが点灯します。', '아무 키나 누르세요. 누른 키에 불이 들어옵니다.'],
+    'diag.kb_reset': ['Reiniciar', 'Reset', 'Réinitialiser', 'Azzera', 'Reiniciar', '重置', 'リセット', '초기화'],
+    'diag.kb_activate': ['Probar el teclado', 'Test the keyboard', 'Tester le clavier', 'Prova la tastiera', 'Testar o teclado', '测试键盘', 'キーボードをテスト', '키보드 테스트'],
+    'diag.sound_left': ['Izquierda', 'Left', 'Gauche', 'Sinistra', 'Esquerda', '左声道', '左', '왼쪽'],
+    'diag.sound_right': ['Derecha', 'Right', 'Droite', 'Destra', 'Direita', '右声道', '右', '오른쪽'],
+    'diag.sound_both': ['Ambos', 'Both', 'Les deux', 'Entrambi', 'Ambos', '两声道', '両方', '양쪽'],
+    'diag.display_start': ['Iniciar la prueba', 'Start test', 'Lancer le test', 'Avvia il test', 'Iniciar o teste', '开始测试', 'テスト開始', '테스트 시작'],
+  };
+  const dict = {};
+  for (const [key, [es, en, fr, it, pt, zh, ja, ko]] of Object.entries(rows)) dict[key] = { es, en, fr, it, pt, zh, ja, ko };
+  window.i18n.register(dict);
+}
+
 /* ============================================================
    DOM helpers
    ============================================================ */
 const _$ = (id) => document.getElementById(id);
 const _dt  = (k, vars) => (window.t ? window.t(k, vars) : k);
+// The latest sample; the demo data only fills the second one.
+const _diagStats = () => (typeof lastStats !== 'undefined' && lastStats)
+  || (typeof v25LastSnapshot !== 'undefined' && v25LastSnapshot) || null;
 
 /* ============================================================
    INFO CARDS — leer de lastStats (referencia a la var de app.js)
    ============================================================ */
 function _diagFmt(v, decimals = 0, unit = '') {
-  if (v == null || v !== v) return _dt('diag.no_data');
+  if (v == null || v !== v) return '—';
   return (typeof v === 'number' ? v.toFixed(decimals) : v) + (unit ? ' ' + unit : '');
 }
 
 function _buildInfoCards(stats) {
-  if (!stats) return `<p class="dim" style="padding:0.5rem">${_dt('diag.waiting_backend')}</p>`;
+  if (!stats) return `<p class="diag-empty">${_dt('diag.waiting_backend')}</p>`;
 
   const cpu   = stats.cpu   || {};
   const gpu   = stats.gpu   || {};
@@ -93,7 +120,7 @@ function _buildInfoCards(stats) {
   const fanRPMs = fans
     .filter((f) => f && f.rpm != null)
     .map((f) => `${f.label || '?'}: ${f.rpm} RPM`)
-    .join(' · ') || _dt('diag.no_data');
+    .join(' · ') || '—';
 
   const batText = bat.capacity != null
     ? [
@@ -101,33 +128,28 @@ function _buildInfoCards(stats) {
         bat.on_ac ? `⚡ ${_dt('diag.ac_short')}` : `🔋 ${_dt('diag.battery_short')}`,
         bat.charge_limit ? _dt('diag.charge_limit_short', { pct: bat.charge_limit }) : '',
       ].filter(Boolean).join(' · ')
-    : _dt('diag.no_data');
+    : '—';
 
   const cards = [
-    { label: _dt('diag.cpu_model'),  value: cpu.model  || _dt('diag.no_data') },
-    { label: _dt('diag.cpu_temp'),   value: _diagFmt(cpu.avg, 1), sub: cpu.package != null ? `pkg ${cpu.package.toFixed(0)}°C` : '' },
-    { label: _dt('diag.cpu_freq'),   value: _diagFmt(cpu.freq_ghz, 2), sub: 'GHz' },
-    { label: _dt('diag.gpu_name'),   value: active.name || _dt('diag.no_data') },
+    { label: _dt('diag.cpu_model'),  value: cpu.model  || '—' },
+    { label: _dt('diag.cpu_temp'),   value: _diagFmt(cpu.avg, 1), sub: [cpu.avg != null ? '°C' : '', cpu.package != null ? `pkg ${cpu.package.toFixed(0)} °C` : ''].filter(Boolean).join(' · ') },
+    { label: _dt('diag.cpu_freq'),   value: _diagFmt(cpu.freq_ghz, 2), sub: cpu.freq_ghz != null ? 'GHz' : '' },
+    { label: _dt('diag.gpu_name'),   value: active.name || '—' },
     { label: _dt('diag.gpu_temp'),   value: _diagFmt(active.temp, 1), sub: active.temp != null ? '°C' : '' },
-    { label: _dt('diag.gpu_util'),   value: active.util != null ? `${active.util.toFixed(0)}%` : _dt('diag.no_data') },
-    { label: _dt('diag.igpu_mode'),  value: gpu.mode   || _dt('diag.no_data') },
+    { label: _dt('diag.gpu_util'),   value: active.util != null ? `${active.util.toFixed(0)}%` : '—' },
+    { label: _dt('diag.igpu_mode'),  value: gpu.mode   || '—' },
     { label: _dt('diag.battery'),    value: batText },
     { label: _dt('diag.fans'),       value: fanRPMs, small: true },
-    { label: _dt('diag.mb_vendor'),  value: dmi.board_vendor || _dt('diag.no_data') },
-    { label: _dt('diag.mb_name'),    value: dmi.board_name   || _dt('diag.no_data') },
-    { label: _dt('diag.bios'),       value: dmi.bios_version || _dt('diag.no_data'), sub: dmi.product_name || '' },
+    { label: _dt('diag.mb_vendor'),  value: dmi.board_vendor || '—' },
+    { label: _dt('diag.mb_name'),    value: dmi.board_name   || '—' },
+    { label: _dt('diag.bios'),       value: dmi.bios_version || '—', sub: dmi.product_name || '' },
   ];
 
-  return cards.map(({ label, value, sub, small }) => {
-    const text = String(value || '');
-    const long = !small && text.length > 24;
-    return `
-    <div class="diag-card-item">
-      <span class="diag-card-label">${label}</span>
-      <span class="diag-card-value${small ? ' small' : ''}${long ? ' long' : ''}">${value}</span>
-      ${sub ? `<span class="diag-card-sub">${sub}</span>` : ''}
-    </div>`;
-  }).join('');
+  return `<div class="v25-kv-list">` + cards.map(({ label, value, sub }) => `
+    <div class="v25-kv-row">
+      <span class="v25-kv-key">${label}</span>
+      <span class="v25-kv-val">${value}${sub ? ` <span class="diag-sub">${sub}</span>` : ''}</span>
+    </div>`).join('') + `</div>`;
 }
 
 /* ============================================================
@@ -195,42 +217,44 @@ function _buildDiagModal() {
     <div class="modal-card diag-card">
       <h3 id="diag-title" data-i18n="diag.title">${_dt('diag.title')}</h3>
 
-      <p class="diag-section-title" data-i18n="diag.info_section">${_dt('diag.info_section')}</p>
-      <div class="diag-cards-grid" id="diag-info-grid"></div>
+      <section class="v25-card">
+        <h4 class="v25-ch" data-i18n="diag.info_section">${_dt('diag.info_section')}</h4>
+        <div id="diag-info-grid"></div>
+      </section>
 
-      <p class="diag-section-title" data-i18n="diag.test_section">${_dt('diag.test_section')}</p>
+      <section class="v25-card">
+        <h4 class="v25-ch" data-i18n="diag.kb_title">${_dt('diag.kb_title')}</h4>
+        <p class="diag-hint" data-i18n="diag.kb_hint">${_dt('diag.kb_hint')}</p>
+        <button type="button" class="v25-btn sug" id="diag-kb-activate" data-i18n="diag.kb_activate">${_dt('diag.kb_activate')}</button>
+        <div class="diag-kb-wrap" id="diag-kb-wrap">
+          ${_buildKeyboard()}
+        </div>
+        <div class="diag-kb-counter">
+          <span data-i18n="diag.kb_count" data-i18n-vars='{"n":0}'>${_dt('diag.kb_count', { n: 0 })}</span>
+          <button type="button" class="v25-btn" id="diag-kb-reset" data-i18n="diag.kb_reset">${_dt('diag.kb_reset')}</button>
+          <span class="diag-kb-exit-hint" id="diag-kb-exit-hint" style="display:none" data-i18n="diag.kb_exit_hint">${_dt('diag.kb_exit_hint')}</span>
+        </div>
+      </section>
 
-      <!-- Keyboard test -->
-      <p class="sub" style="font-weight:700;margin:0 0 0.25rem" data-i18n="diag.kb_title">${_dt('diag.kb_title')}</p>
-      <p class="sub dim" style="margin:0 0 0.4rem" data-i18n="diag.kb_hint">${_dt('diag.kb_hint')}</p>
-      <div class="diag-kb-wrap" id="diag-kb-wrap">
-        ${_buildKeyboard()}
-        <button type="button" class="diag-kb-activate" id="diag-kb-activate" data-i18n="diag.kb_activate">${_dt('diag.kb_activate')}</button>
-      </div>
-      <div class="diag-kb-counter">
-        <span data-i18n="diag.kb_count" data-i18n-vars='{"n":0}'>${_dt('diag.kb_count', { n: 0 })}</span>
-        &nbsp;&nbsp;
-        <button class="ghost" id="diag-kb-reset" style="font-size:0.7rem;padding:0.15rem 0.6rem" data-i18n="diag.kb_reset">${_dt('diag.kb_reset')}</button>
-        <span class="dim diag-kb-exit-hint" id="diag-kb-exit-hint" style="display:none;margin-left:8px" data-i18n="diag.kb_exit_hint">${_dt('diag.kb_exit_hint')}</span>
-      </div>
+      <section class="v25-card">
+        <h4 class="v25-ch" data-i18n="diag.sound_title">${_dt('diag.sound_title')}</h4>
+        <p class="diag-hint" data-i18n="diag.sound_hint">${_dt('diag.sound_hint')}</p>
+        <div class="diag-sound-btns">
+          <button type="button" class="v25-btn" id="diag-snd-left" data-i18n="diag.sound_left">${_dt('diag.sound_left')}</button>
+          <button type="button" class="v25-btn" id="diag-snd-right" data-i18n="diag.sound_right">${_dt('diag.sound_right')}</button>
+          <button type="button" class="v25-btn" id="diag-snd-both" data-i18n="diag.sound_both">${_dt('diag.sound_both')}</button>
+        </div>
+      </section>
 
-      <!-- Sound test -->
-      <p class="sub" style="font-weight:700;margin:1rem 0 0.25rem" data-i18n="diag.sound_title">${_dt('diag.sound_title')}</p>
-      <p class="sub dim" style="margin:0 0 0.25rem" data-i18n="diag.sound_hint">${_dt('diag.sound_hint')}</p>
-      <div class="diag-sound-btns">
-        <button class="ghost" id="diag-snd-left"  data-i18n="diag.sound_left">${_dt('diag.sound_left')}</button>
-        <button class="ghost" id="diag-snd-right" data-i18n="diag.sound_right">${_dt('diag.sound_right')}</button>
-        <button class="ghost" id="diag-snd-both"  data-i18n="diag.sound_both">${_dt('diag.sound_both')}</button>
-      </div>
+      <section class="v25-card">
+        <h4 class="v25-ch" data-i18n="diag.display_title">${_dt('diag.display_title')}</h4>
+        <p class="diag-hint" data-i18n="diag.display_hint">${_dt('diag.display_hint')}</p>
+        <div class="diag-display-btns">
+          <button type="button" class="v25-btn" id="diag-display-start" data-i18n="diag.display_start">${_dt('diag.display_start')}</button>
+        </div>
+      </section>
 
-      <!-- Display test -->
-      <p class="sub" style="font-weight:700;margin:1rem 0 0.25rem" data-i18n="diag.display_title">${_dt('diag.display_title')}</p>
-      <p class="sub dim" style="margin:0 0 0.25rem" data-i18n="diag.display_hint">${_dt('diag.display_hint')}</p>
-      <div class="diag-display-btns">
-        <button class="ghost" id="diag-display-start" data-i18n="diag.display_start">${_dt('diag.display_start')}</button>
-      </div>
-
-      <button class="ghost modal-close" id="diag-close" style="margin-top:1.2rem" data-i18n="common.close">${_dt('common.close') !== 'common.close' ? _dt('common.close') : 'Cerrar'}</button>
+      <button class="ghost modal-close" id="diag-close" data-i18n="common.close">${_dt('common.close') !== 'common.close' ? _dt('common.close') : 'Cerrar'}</button>
     </div>
   </div>
 
@@ -326,6 +350,8 @@ function _closeDisplayTest() {
 
 function _onDisplayKey(e) {
   if (e.key === 'Escape') { _closeDisplayTest(); return; }
+  // the focus is still on "Start test": without this, Enter would start over instead of advancing
+  if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); _advanceDisplayColor(); }
 }
 
 function _startDisplayTest() {
@@ -349,13 +375,18 @@ let _diagKbActive   = false;     // ¿test de teclado activo? (clic para activar
 function _activateKb() {
   _diagKbActive = true;
   const wrap = _$('diag-kb-wrap'); if (wrap) wrap.classList.add('kb-on');
+  const start = _$('diag-kb-activate'); if (start) start.disabled = true;
   const hint = _$('diag-kb-exit-hint'); if (hint) hint.style.display = '';
 }
 function _deactivateKb() {
+  const wasActive = _diagKbActive;
   _diagKbActive = false;
   _diagKbPressed.clear();
   document.querySelectorAll('.diag-key.pressed').forEach((el) => el.classList.remove('pressed'));
   const wrap = _$('diag-kb-wrap'); if (wrap) wrap.classList.remove('kb-on');
+  const start = _$('diag-kb-activate'); if (start) start.disabled = false;
+  // starting the test disabled the focused button: give the focus back to it
+  if (wasActive && !_$('diag-modal')?.classList.contains('hidden')) start?.focus?.();
   const hint = _$('diag-kb-exit-hint'); if (hint) hint.style.display = 'none';
 }
 
@@ -406,13 +437,30 @@ function _resetKbTest() {
 /* ============================================================
    UPDATE INFO CARDS (called from app.js update hook)
    ============================================================ */
+let _diagWait = null;   // running while the first reading has not arrived
+
+function _diagNoReadings() {
+  const grid = _$('diag-info-grid');
+  if (!grid) return;
+  grid.innerHTML = `<p class="diag-empty" role="status" data-i18n="diag.unread">${_dt('diag.unread')}</p>`
+    + `<button type="button" class="v25-btn" id="diag-retry" data-i18n="config.retry">${_dt('config.retry')}</button>`;
+  const retry = _$('diag-retry');
+  if (retry) retry.addEventListener('click', () => {
+    _$('diag-close')?.focus?.();
+    _diagWait = null;
+    diagUpdateInfo(_diagStats());
+  });
+}
+
 function diagUpdateInfo(stats) {
   const grid = _$('diag-info-grid');
   if (!grid) return;
   // Only repaint if modal is visible (avoid unnecessary DOM work)
   const modal = _$('diag-modal');
   if (!modal || modal.classList.contains('hidden')) return;
+  clearTimeout(_diagWait);
   grid.innerHTML = _buildInfoCards(stats);
+  if (!stats) _diagWait = setTimeout(_diagNoReadings, 10000);
   if (window.i18n && window.i18n.apply) window.i18n.apply(grid);
 }
 
@@ -462,13 +510,14 @@ function openDiag() {
   if (!modal) return;
   modal.classList.remove('hidden');
   _deactivateKb(); // el test de teclado arranca apagado; se activa con clic
-  try { if (typeof lastStats !== 'undefined' && lastStats) diagUpdateInfo(lastStats); } catch (_) {}
+  try { diagUpdateInfo(_diagStats()); } catch (_) {}
   if (window.i18n && window.i18n.apply) window.i18n.apply(modal);
 }
 
 function closeDiag() {
   const modal = _$('diag-modal');
   if (modal) modal.classList.add('hidden');
+  clearTimeout(_diagWait);
   _deactivateKb();
 }
 
@@ -494,6 +543,7 @@ function initDiagnostics() {
       if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
         const overlay = _$('diag-display-overlay');
         if (overlay && !overlay.classList.contains('hidden')) return;
+        e.preventDefault?.();
         closeDiag();
       }
     });

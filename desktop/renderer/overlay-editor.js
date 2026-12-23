@@ -19,6 +19,16 @@
   let placeDrag = null;        // { id, start, x, y, scale } while the box is dragged
   let previewUnsub = null;     // stats listener only while the modal is open (no extra IPC)
 
+  if (window.i18n && typeof window.i18n.register === 'function') {
+    window.i18n.register({
+      'overlay.monitors_reading': { es: 'Leyendo monitores…', en: 'Reading monitors…', fr: 'Lecture des écrans…', it: 'Lettura dei monitor…', pt: 'Lendo os monitores…', zh: '正在读取显示器…', ja: 'モニターを読み込み中…', ko: '모니터를 읽는 중…' },
+      'overlay.monitors_none': { es: 'No se encontró ningún monitor', en: 'No monitor found', fr: 'Aucun écran trouvé', it: 'Nessun monitor trovato', pt: 'Nenhum monitor encontrado', zh: '未找到显示器', ja: 'モニターが見つかりません', ko: '모니터를 찾을 수 없습니다' },
+      'overlay.unread_monitors': { es: 'No se pudo leer la lista de monitores.', en: 'The list of monitors could not be read.', fr: 'Impossible de lire la liste des écrans.', it: 'Impossibile leggere l’elenco dei monitor.', pt: 'Não foi possível ler a lista de monitores.', zh: '无法读取显示器列表。', ja: 'モニターの一覧を読み込めませんでした。', ko: '모니터 목록을 읽을 수 없습니다.' },
+      'overlay.unread_fps': { es: 'No se pudo comprobar el registro de FPS.', en: 'FPS logging could not be checked.', fr: 'Impossible de vérifier l’enregistrement des FPS.', it: 'Impossibile controllare la registrazione degli FPS.', pt: 'Não foi possível verificar o registo de FPS.', zh: '无法检查 FPS 记录。', ja: 'FPS の記録を確認できませんでした。', ko: 'FPS 기록을 확인할 수 없습니다.' },
+      'overlay.unread_game': { es: 'No se pudo comprobar el modo juego (MangoHud).', en: 'Game mode (MangoHud) could not be checked.', fr: 'Impossible de vérifier le mode jeu (MangoHud).', it: 'Impossibile controllare la modalità gioco (MangoHud).', pt: 'Não foi possível verificar o modo de jogo (MangoHud).', zh: '无法检查游戏模式 (MangoHud)。', ja: 'ゲームモード (MangoHud) を確認できませんでした。', ko: '게임 모드(MangoHud)를 확인할 수 없습니다.' },
+    });
+  }
+
   /* ---- preview: the same card as the overlay, with the samples the window already receives ---- */
   function currentStats() {
     // lastStats is app.js's global (latest sample); no samples yet -> sample data
@@ -60,10 +70,51 @@
     pushOverlay();
   }
 
+  /* ---- reads that can fail: the dialog stays up, says what was not read and offers it again ---- */
+  // The answer, or null when the read fails, says no, or has not answered after 10 s.
+  function read(call) {
+    return new Promise((resolve) => {
+      const late = setTimeout(() => resolve(null), 10000);
+      const done = (res) => { clearTimeout(late); resolve(res && res.ok !== false ? res : null); };
+      new Promise((ok) => ok(call())).then(done, () => done(null));
+    });
+  }
+
+  // One message with its "Try again", placed just before `anchorId`.
+  function unreadNote(key, anchorId, again) {
+    const box = document.createElement('div');
+    box.className = 'ov-unread hidden';
+    box.setAttribute('role', 'status');
+    const text = document.createElement('span');
+    text.setAttribute('data-i18n', key);
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'v25-btn';
+    retry.setAttribute('data-i18n', 'config.retry');
+    retry.addEventListener('click', () => { $('overlay-close').focus(); again(); });
+    box.append(text, retry);
+    const anchor = $(anchorId);
+    if (anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+    return { show(on) {
+      text.textContent = t(key);
+      retry.textContent = t('config.retry');
+      box.classList[on ? 'remove' : 'add']('hidden');
+    } };
+  }
+
+  // The monitor list never looks blank: it says it is being read, that there is none, or "—".
+  function monitorPlaceholder(text) {
+    $('overlay-display').replaceChildren(new Option(text, ''));
+  }
+
   async function refreshOverlayModal() {
-    const res = await window.rog.listDisplays();
-    if (!res.ok) return;
-    $('overlay-display').replaceChildren(...OV.monitorOptions(res.displays, t).map((o) => new Option(o.label, o.value)));
+    if (!$('overlay-display').value) monitorPlaceholder(t('overlay.monitors_reading'));
+    const res = await read(() => window.rog.listDisplays());
+    monitorsNote.show(!res);
+    $('overlay-display').disabled = !res || !res.displays?.length;
+    if (!res) { monitorPlaceholder('—'); return; }
+    if (!res.displays?.length) monitorPlaceholder(t('overlay.monitors_none'));
+    else $('overlay-display').replaceChildren(...OV.monitorOptions(res.displays, t).map((o) => new Option(o.label, o.value)));
     if (res.active != null) $('overlay-display').value = String(res.active);
     const v = OV.noticeView(res, t);
     $('overlay-notice').classList.toggle('hidden', !v.text);
@@ -73,7 +124,7 @@
     $('overlay-notice-action').dataset.action = v.action;
     $('overlay-notice-action').textContent = v.actionLabel;
     $('overlay-compat-row').classList.toggle('hidden', !v.offerCompat);
-    $('overlay-compat').checked = !!res.mode.compat;
+    $('overlay-compat').checked = !!(res.mode && res.mode.compat);
     offsetRange = res.offsetRange || null;
     const lim = OV.offsetLimits(offsetRange);
     for (const [k, id] of [['x', 'overlay-offset-x'], ['y', 'overlay-offset-y']]) {
@@ -144,7 +195,7 @@
     $(host).querySelectorAll(`[data-${attr}]`).forEach((b) => {
       const on = b.dataset[attr] === value;
       b.setAttribute('aria-pressed', String(on));
-      b.classList.toggle('active', on);
+      b.classList.toggle('on', on);
     });
   }
   const paintScale = () => paintSeg('ov-scale', 'scale', overlayPrefs.scale);
@@ -153,7 +204,7 @@
   function segButton(attr, id, text, tip) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'ghost';
+    b.className = 'v25-seg';
     b.dataset[attr] = id;
     b.textContent = text;
     if (tip) { b.title = tip; b.setAttribute('aria-label', tip); }
@@ -163,7 +214,7 @@
   function moveButton(r, delta, index, count) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'ghost ov-move';
+    b.className = 'v25-btn ov-move';
     b.id = `ov-mv-${r.id}-${delta < 0 ? 'up' : 'down'}`;
     b.dataset.row = r.id;
     b.dataset.move = String(delta);
@@ -220,15 +271,37 @@
   }
 
   async function refreshGameMissing() {
-    const game = await window.rog.getGameMode();
-    $('game-mode-missing').textContent = OV.missingText(game.missing, t);
+    const game = await read(() => window.rog.getGameMode());
+    $('game-mode-missing').textContent = OV.missingText(game && game.missing, t);
     return game;
   }
 
-  async function openOverlayModal() {
+  // FPS logging and game mode are both MangoHud; neither box can be used until it is read.
+  async function refreshMango() {
+    $('fps-logging').disabled = true;
+    $('game-mode').disabled = true;
+    fpsNote.show(false);
+    gameNote.show(false);
+    const fpsRead = read(() => window.rog.getFpsLogging()).then((fps) => {
+      fpsNote.show(!fps);
+      if (!fps) return;
+      $('fps-logging').checked = !!fps.enabled;
+      $('fps-logging').disabled = !fps.mangohud;
+      if (!fps.mangohud) $('fps-note').textContent = t('overlay.no_mangohud');
+    });
+    const gameRead = refreshGameMissing().then((game) => {
+      gameNote.show(!game);
+      if (!game) return;
+      $('game-mode').checked = !!game.enabled;
+      $('game-mode').disabled = !game.mangohud;
+    });
+    await Promise.all([fpsRead, gameRead]);
+  }
+
+  function openOverlayModal() {
     closeControlMenus();
     overlayReturnFocus = document.activeElement;
-    await refreshOverlayModal();
+    $('overlay-modal').classList.remove('hidden'); // at once: no read may keep the switch out of reach
     paintOverlayToggle();
     $('overlay-corner').value = overlayPrefs.corner;
     $('overlay-offset-x').value = overlayPrefs.offsetX;
@@ -236,13 +309,17 @@
     buildOverlayControls();
     paintPreview();
     if (!previewUnsub && window.rog.onStats) previewUnsub = window.rog.onStats((st) => paintPreview(st));
-    const [fps, game] = await Promise.all([window.rog.getFpsLogging(), refreshGameMissing()]);
-    $('fps-logging').checked = !!fps.enabled;
-    $('fps-logging').disabled = !fps.mangohud;
-    if (!fps.mangohud) $('fps-note').textContent = t('overlay.no_mangohud');
-    $('game-mode').checked = !!game.enabled;
-    $('game-mode').disabled = !game.mangohud;
-    $('overlay-modal').classList.remove('hidden');
+    refreshOverlayModal();
+    refreshMango();
+  }
+
+  const monitorsNote = unreadNote('overlay.unread_monitors', 'overlay-notice', () => refreshOverlayModal());
+  const fpsNote = unreadNote('overlay.unread_fps', 'fps-note', refreshMango);
+  const gameNote = unreadNote('overlay.unread_game', 'game-mode-missing', refreshMango);
+  for (const id of ['ov-scale', 'ov-skin']) $(id).classList.add('v25-segs');
+  for (const id of ['overlay-offset-reset', 'overlay-notice-action']) {
+    $(id).classList.remove('ghost');
+    $(id).classList.add('v25-btn');
   }
 
   function closeOverlayModal() {
@@ -278,9 +355,12 @@
   $('overlay-modal').addEventListener('click', (e) => { if (e.target === $('overlay-modal')) closeOverlayModal(); });
   window.addEventListener('keydown', (e) => {
     if (OV.isToggleShortcut(e)) { e.preventDefault(); setOverlayEnabled(!overlayPrefs.enabled); }
-    else if (e.key === 'Escape' && !$('overlay-modal').classList.contains('hidden')
-      && $('confirm-modal').classList.contains('hidden')) closeOverlayModal();
   });
+  // Capture: runs before a question on top of the dialog closes itself on the same Escape.
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('overlay-modal').classList.contains('hidden')
+      && $('confirm-modal').classList.contains('hidden')) { e.preventDefault?.(); closeOverlayModal(); }
+  }, true);
   window.rog.onOverlayState(({ enabled }) => { overlayPrefs.enabled = !!enabled; saveOverlayPrefs(); paintOverlayToggle(); });
   $('overlay-enabled').addEventListener('change', (e) => setOverlayEnabled(e.target.checked));
   async function patchOverlay(patch) {

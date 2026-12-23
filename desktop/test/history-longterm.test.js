@@ -223,6 +223,20 @@ test('controller: a late answer after closing does not paint; Escape and the bac
   b.window.RogLongHistory.close();
 });
 
+test('controller: opened from a menu option, the focus returns to the button of that menu', async () => {
+  const b = browser();
+  const option = b.node('option'), menuButton = b.node('menu-button');
+  option.closest = (sel) => (sel === '[role="menu"]' ? { id: 'more-menu' } : null);
+  b.doc.querySelector = (sel) => (sel === '[aria-controls="more-menu"]' ? menuButton : null);
+  b.doc.activeElement = option;
+  b.window.RogLongHistory.open(); await b.flush();
+  assert.ok(b.doc.activeElement === b.get('lt-close'));
+  // The close button is the first thing in the card, so nothing has to move it while it has the focus.
+  assert.match(b.modal().innerHTML, /^<div class="modal-card lt-card"><button [^>]*id="lt-close"/);
+  await b.key('Escape');
+  assert.ok(b.doc.activeElement === menuButton);
+});
+
 test('controller: CSV export shows path and rows; cancel shows no error; failures do', async () => {
   let b = browser();
   b.window.RogLongHistory.open(); await b.flush();

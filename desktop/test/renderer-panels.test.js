@@ -963,11 +963,17 @@ describe('diagnostics.js', () => {
     env.window.openDiag();
     assert.equal(modal.classList.contains('hidden'), false);
     env.window.diagUpdateInfo(null);
-    assert.match(grid.innerHTML, /Waiting for backend data/);
+    assert.match(grid.innerHTML, /Waiting for the readings/);
 
-    // Sparse stats -> "no data"
+    // Sparse stats -> a dash in each missing value, with no unit after it
     env.window.diagUpdateInfo({});
-    assert.match(grid.innerHTML, /no data/);
+    assert.match(grid.innerHTML, /v25-kv-val">—</);
+    assert.doesNotMatch(grid.innerHTML, /no data|GHz/);
+
+    // No live sample yet, only the one of the demo data -> its values
+    env.run("globalThis.v25LastSnapshot = { cpu: { model: 'Demo CPU' } }");
+    env.window.openDiag();
+    assert.match(grid.innerHTML, /Demo CPU/);
 
     // Full stats (battery on AC + charge limit, fans, long board name)
     env.window.diagUpdateInfo({
