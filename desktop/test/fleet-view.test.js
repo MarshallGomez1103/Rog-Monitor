@@ -161,6 +161,17 @@ test('a redraw never takes the focus from outside the page', () => {
   assert.ok(p.doc.activeElement === outside);
 });
 
+test('Enter and Space on a button inside a card belong to that button, not to the card', () => {
+  const p = openPage();
+  p.frame(online, down);
+  const button = { closest: (sel) => (sel === '[data-cmd]' ? button : null), classList: { contains: () => false } };
+  for (const key of ['Enter', ' ', 'Tab']) {
+    let passed = true; // whether the app-wide "Enter = click on the nearest role=button" gets to see it
+    p.body.on.keydown({ key, target: button, stopPropagation() { passed = false; }, preventDefault() { assert.fail('the button needs its own click'); } });
+    assert.equal(passed, key === 'Tab', key);
+  }
+});
+
 test('values stop looking live when the readings stop without a word', () => {
   const p = openPage();
   p.frame(online);

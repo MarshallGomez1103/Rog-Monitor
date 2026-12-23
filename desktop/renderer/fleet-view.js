@@ -271,7 +271,10 @@
     view.again.addEventListener('click', retry);
     view.body.addEventListener('click', onBodyClick);
     view.body.addEventListener('keydown', (e) => {
-      if ((e.key === 'Enter' || e.key === ' ') && e.target?.classList?.contains('fleet-card')) { e.preventDefault(); onBodyClick(e); }
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      // app.js turns the key into a click on the nearest role="button": for these it would be the card
+      if (e.target?.closest?.('[data-cmd]')) { e.stopPropagation(); return; }
+      if (e.target?.classList?.contains('fleet-card')) { e.preventDefault(); onBodyClick(e); }
     });
   }
   function init() {

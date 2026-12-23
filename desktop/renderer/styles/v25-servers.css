@@ -2,6 +2,7 @@
 #page-srv #fleet-sub { margin: -8px 0 14px; }
 #page-srv .v25-card { flex: none; }
 #page-srv #fleet-body { margin-bottom: 12px; }
+#page-srv #fleet-body:focus { outline: none; } /* it only holds the reading position, there is nothing to press */
 #page-srv .fleet-message { align-items: flex-start; margin-bottom: 12px; }
 #page-srv #fleet-status { margin: 0; font-size: 13px; color: inherit; }
 #page-srv .fleet-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
