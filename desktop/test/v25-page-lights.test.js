@@ -1019,7 +1019,9 @@ test('a band or a colour moved while the music starts is not lost', async () => 
   await app.click(modeTile(app, 'music'));
   await app.choose('aura-colour', '#00ff00');
   await answer();
-  assert.equal(app.el('aura-apply').getAttribute('aria-disabled'), null, 'the new colour can be applied');
+  const sent = app.env.rogCalls.filter(([method]) => method === 'setMusicOptions').pop();
+  assert.equal(sent?.[1][0].colour, '00ff00', 'the colour goes to the music that started');
+  assert.equal(app.el('aura-apply').getAttribute('aria-disabled'), 'true', 'nothing left to apply');
 });
 
 test('the card with the live bars says how to see them', async () => {

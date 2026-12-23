@@ -107,6 +107,8 @@ function createMusicEngine(opts) {
   // Changes the running engine. Each value is bounded; what is not a value is ignored.
   function setOptions(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
+    // `base` is the caller's own state: what stops the music puts back this colour too.
+    if (typeof src.colour === 'string' && /^[0-9a-f]{6}$/i.test(src.colour)) base.colour = src.colour.toLowerCase();
     if (typeof src.rainbow === 'boolean') options.rainbow = src.rainbow;
     if (typeof src.zones === 'boolean') {
       options.zones = src.zones;

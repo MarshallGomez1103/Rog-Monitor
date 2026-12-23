@@ -144,6 +144,12 @@ pub struct Engine {
     last_frame: Option<MusicFrame>,
 }
 
+/// A colour chosen while the music plays: six hex digits, like setOptions in aura-music.js.
+fn chosen_colour(raw: &Value) -> Option<String> {
+    let c = raw.get("colour")?.as_str()?;
+    (c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit())).then(|| c.to_ascii_lowercase())
+}
+
 /// `base.colour || 'ff5500'` (also for a numeric colour, like String() in JS).
 fn base_colour_of(base: &Value) -> String {
     match base.get("colour") {
@@ -206,6 +212,9 @@ impl Engine {
     pub fn set_options(&mut self, raw: &Value) {
         let flag = |k: &str| raw.get(k).and_then(Value::as_bool);
         let number = |k: &str| raw.get(k).and_then(Value::as_f64);
+        if let Some(colour) = chosen_colour(raw) {
+            self.base_colour = colour;
+        }
         if let Some(rainbow) = flag("rainbow") {
             self.options.rainbow = rainbow;
         }
@@ -766,8 +775,12 @@ impl Music {
     /// Changes the running engine; the audio capture is never touched. Values are bounded in the engine.
     pub async fn set_options(&self, ctx: &Ctx, raw: Value) -> Value {
         let engine = {
-            let s = self.st.lock().unwrap();
+            let mut s = self.st.lock().unwrap();
             if s.active {
+                // What stops the music puts back this colour, not the one it started with.
+                if let (Some(colour), Some(Value::Object(base))) = (chosen_colour(&raw), s.base.as_mut()) {
+                    base.insert("colour".into(), json!(colour));
+                }
                 s.engine.clone()
             } else {
                 None
@@ -1208,6 +1221,26 @@ mod tests {
         assert_eq!(peak.block_bytes(), BLOCK_BYTES);
         let zones = Engine::new(z::normalize_music_options(&json!({"band": "auto", "zones": true})), &base(), &json!(["1", "2"]));
         assert_eq!(zones.block_bytes(), BLOCK_BYTES);
+    }
+
+    #[test]
+    fn a_colour_chosen_while_playing_is_the_next_one_written() {
+        let mut e = Engine::new(z::normalize_music_options(&json!({"band": "auto"})), &json!({"colour": "ffffff"}), &json!([]));
+        let (mut clock, mut colours) = (1000.0, Vec::new());
+        for (i, pcm) in kick_pcm(10.0, 1024).into_iter().enumerate() {
+            if i == 40 {
+                e.set_options(&json!({"colour": "FFE600"}));
+                e.set_options(&json!({"colour": "yellow"}));
+            }
+            if let Some(plan) = e.feed(&pcm, clock) {
+                if let Some(cw) = &plan.colour {
+                    colours.push(cw.colour.clone());
+                }
+                e.finish(&plan, true, plan.colour.as_ref().map(|_| OK));
+            }
+            clock += 46.0;
+        }
+        assert_eq!(colours, ["ffffff", "ffe600"]);
     }
 
     #[test]

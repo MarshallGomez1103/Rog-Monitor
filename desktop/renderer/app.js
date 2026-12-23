@@ -400,6 +400,7 @@ let auraMusicPicked = false; // the Music segment is the chosen mode
 let musicWanted = false; // the last choice was Music: another one made while it starts wins
 let musicStarting = null; // the start that is out
 let auraLitBrightness = 'high'; // what a mode lights the keyboard with after Off
+let auraRefused = null; // { mode, detail } of the apply the keyboard did not take
 let benchmarkResult = null; // the last result that worked: it stays exportable after a failed run
 let benchBusy = false;
 let benchRun = { state: 'idle', kind: '', started: 0, total: 0, gpuTools: false };
@@ -1237,6 +1238,7 @@ function renderMusicOptions() {
   const sensText = $('light-sens-value');
   if (sensText) sensText.textContent = percent;
   renderMusicBand();
+  if (auraRefused) showAuraRefused(auraRefused);
 }
 
 // Changes the running music mode; the audio is not restarted.
@@ -1249,6 +1251,7 @@ function pushMusicOptions() {
     sensitivity: Number($('aura-music-sens').value) || 100,
     rainbow: $('aura-music-rainbow').checked,
     zones: $('aura-music-zones').checked,
+    colour: normalizeHex($('aura-colour').value),
     ...($('aura-music-band').value === 'custom' ? bandAt(auraBandStep) : {}),
   }));
 }
@@ -1263,8 +1266,23 @@ function drawMusicLevels(levels) {
   });
 }
 
+// A refused apply: the mode by name and, under Details, the tool's own line. It names the mode,
+// so it has no data-i18n: a change of language repaints it through renderMusicOptions.
+function showAuraRefused(refused) {
+  auraRefused = refused;
+  const box = $('aura-error');
+  box?.classList.toggle('hidden', !refused?.detail);
+  if (!refused) { box?.removeAttribute('open'); return; }
+  if (box && refused.detail) $('aura-error-text').textContent = refused.detail;
+  const el = $('aura-status');
+  el.removeAttribute('data-i18n');
+  el.textContent = t('lights.apply_failed', { mode: modeLabel(refused.mode, refused.mode) });
+  el.className = 'note status-dirty';
+}
+
 // The line under the keyboard controls. It keeps its key, so a change of language repaints it.
 function setAuraStatus(key, kind = '') {
+  if (auraRefused) showAuraRefused(null);
   const el = $('aura-status');
   if (!key) {
     el.removeAttribute('data-i18n');
@@ -1468,6 +1486,8 @@ function renderAuraNote(aura, asus) {
 function renderAura(aura, resetForm = false) {
   // the telemetry snapshot has no setup block: the one of the last read stays
   if (!aura.setup && auraState?.setup) aura = { ...aura, setup: auraState.setup };
+  // nor does a reading with no record of it forget what was applied
+  if (!aura.current && auraState?.current) aura = { ...aura, current: auraState.current };
   // Solo reconstruir el DOM cuando cambió algo real: el stream manda un
   // snapshot por segundo y rehacer los chips destruía el botón a mitad de
   // clic (por eso "elegía Rainbow y quedaba Static").
@@ -1639,12 +1659,14 @@ async function applyAuraState(state, successMessage) {
   setAuraApplying(false);
   if (!res.ok) {
     auraDirty = true; // what is on screen is not on the keyboard
-    setAuraStatus('lights.apply_failed', 'status-dirty');
-    toast(t('lights.apply_failed'), 'err');
+    const mode = state.brightness === 'off' ? 'off' : state.effect;
+    showAuraRefused({ mode, detail: res.detail });
+    toast(t('lights.apply_failed', { mode: modeLabel(mode, mode) }), 'err');
     return null;
   }
   // reflect EXACTLY what was applied; never let a stale snapshot undo it
   auraMusicPicked = false;
+  auraState = { ...auraState, current: res.state || state }; // on the keyboard now, before the reread
   setAuraForm(res.state || state); // saves the draft with the music options, which the reply does not carry
   markAuraDirty(false);
   toast(successMessage);
@@ -3303,9 +3325,12 @@ $('aura-mode-grid').addEventListener('click', async (e) => {
   if (musicModeActive) await stopMusic(); // another mode ends the music at once
 });
 function auraColourChosen() {
+  // While the music plays the colour goes to the keyboard at once; the rainbow would hide it.
+  if (musicModeActive) $('aura-music-rainbow').checked = false;
   saveAuraDraft(currentAuraFormState());
   renderMusicOptions();
-  markAuraDirty(true);
+  pushMusicOptionsSoon();
+  markAuraDirty(musicModeActive && auraChosenMode() === 'music' ? auraDirty : true);
 }
 $('aura-block').addEventListener('click', (e) => {
   const swatch = e.target.closest('.light-swatch');
@@ -3504,6 +3529,9 @@ async function startMusic() {
   setMusicButton();
   renderAuraEffectControls();
   syncAuraFields();
+  // a colour chosen while it started goes to the running engine, without a restart
+  const { colour } = currentAuraFormState();
+  if (colour !== state.colour) { state.colour = colour; pushMusicOptions(); }
   markAuraDirty(JSON.stringify(state) !== JSON.stringify(currentAuraFormState()));
   renderMusicBeat();
   renderMusicExternal();
