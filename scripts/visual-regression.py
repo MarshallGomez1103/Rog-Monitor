@@ -295,6 +295,17 @@ PRELOAD_STUB_JS = """
       return Promise.resolve({ ok: true, id: 1, path });
     },
     // demo replies: dialogs
+    getSettings: () => Promise.resolve({
+      ok: true, ui_prefs_migrated: true, notifications: true, close_action: 'quit',
+      // The theme of the captured URL: without it the saved settings would turn every theme neon.
+      appearance: ((theme) => ({ theme, mode: theme === 'light' ? 'light' : 'dark', zoom_level: 0 }))(
+        new URLSearchParams(location.search).get('theme') || 'neon'),
+      alerts: { cpu_temp_warn: 92, gpu_temp_warn: 83, cpu_power_warn: 120,
+        fan_stopped_cpu_temp: 70, cooldown_seconds: 60, throttle_min_ms: 100 },
+      temp_colors: { cpu: [60, 75, 88], gpu: [55, 70, 80] },
+    }),
+    getAutostart: () => Promise.resolve({ ok: true, mode: 'off' }),
+    appInfo: () => Promise.resolve({ appVersion: '0.0.0', coreVersion: '0.0.0', repo: '/opt/rog-monitor' }),
     listDisplays: () =>
       Promise.resolve({ ok: true, displays: [{ name: 'eDP-1', width: 2560, height: 1600 }] }),
     setOverlay: () => Promise.resolve({ ok: true }),

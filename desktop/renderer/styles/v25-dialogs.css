@@ -1,1 +1,303 @@
-/* Dialogs opened from the menu, in the v25 look. Loaded last, so it wins over the older sheets. */
+/* One look for every dialog (.modal). Loaded last, so it wins over the older sheets. Dialogs sit
+   outside the v25 shell: the font and the colours are set here. */
+
+.modal { font-family: Inter, 'Adwaita Sans', Cantarell, system-ui, sans-serif; color: var(--fg); letter-spacing: normal; text-transform: none; }
+.modal [hidden] { display: none !important; }
+/* the backdrop takes the focus when the dialog's code focuses nothing: no ring around the window */
+.modal[tabindex="-1"]:focus, .modal[tabindex="-1"]:focus-visible { outline: none; }
+.modal .i18n-glyph { display: none; }
+
+/* ---------- card: scrolls inside the window ---------- */
+
+.modal .modal-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  clip-path: none;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .5);
+  padding: 0 20px 20px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+/* Close: top right, stays there while the body scrolls. The cross is drawn; the text stays as its name. */
+.modal .modal-card > .modal-close {
+  position: sticky;
+  top: 12px;
+  z-index: 3;
+  display: block;
+  flex: none;
+  align-self: flex-end;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  margin: 12px -8px -44px auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  clip-path: none;
+  box-shadow: none;
+  background: linear-gradient(var(--btn), var(--btn)), var(--card);
+  color: var(--fg);
+  overflow: hidden;
+  white-space: nowrap;
+  text-indent: 200%;
+  cursor: pointer;
+}
+.modal .modal-card > .modal-close:hover { background: linear-gradient(var(--hov), var(--hov)), linear-gradient(var(--btn), var(--btn)), var(--card); }
+.modal .modal-card > .modal-close::before,
+.modal .modal-card > .modal-close::after {
+  content: '';
+  position: absolute;
+  top: 15px;
+  left: 9px;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.modal .modal-card > .modal-close::after { transform: rotate(-45deg); }
+
+/* ---------- titles and text ---------- */
+
+.modal button, .modal label, .modal legend, .modal summary, .modal h3, .modal h4, .modal label > span { text-transform: none; letter-spacing: normal; }
+.modal button, .modal input, .modal select { font-family: inherit; }
+
+.modal .modal-card > h3 {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -20px 4px;
+  padding: 18px 56px 10px 20px;
+  background: var(--card);
+  font-size: 17px;
+  font-weight: 700;
+}
+.modal .modal-card h3.size-title {
+  position: static;
+  margin: 20px 0 8px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.modal .modal-card p.sub { font-size: 13px; line-height: 1.45; color: var(--dim); margin: 0 0 12px; }
+.modal .note { font-size: 13px; line-height: 1.45; }
+.modal .note.dim { color: var(--dim); }
+.modal .note.status-dirty { color: var(--warn); }
+.modal .note.status-ok { color: var(--ok); }
+.modal .note.status-live { color: var(--dim); }
+
+.modal .drag-handle::before { content: none; }
+
+/* ---------- buttons and fields ---------- */
+
+.modal .ghost {
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 8px;
+  clip-path: none;
+  box-shadow: none;
+  text-shadow: none;
+  background: var(--btn);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.modal .ghost:hover { background: linear-gradient(var(--hov), var(--hov)), var(--btn); }
+.modal .ghost.aura-primary, .modal .ghost.active, .modal .ghost[aria-pressed="true"] { background: var(--acc); color: var(--accfg); }
+/* on the darker surface: the red of the dark theme is too weak on the button grey */
+.modal .ghost.danger { color: var(--bad); background: var(--view); border: 1px solid var(--line); }
+.modal .ghost:disabled { opacity: .45; cursor: default; }
+
+.modal .segment {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  clip-path: none;
+  background: var(--btn);
+}
+.modal .segment button {
+  min-height: 30px;
+  padding: 0 14px;
+  border-radius: 7px;
+  box-shadow: none;
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.modal .segment button.active { background: var(--acc); color: var(--accfg); box-shadow: none; }
+
+.modal select, .modal .settings-grid input {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--view);
+  color: var(--fg);
+  font-size: 13px;
+  padding: 6px 8px;
+}
+.modal select:disabled, .modal input:disabled { opacity: .45; }
+.modal input[type="checkbox"] { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--acc); }
+
+/* ---------- action rows: main action at the bottom right ---------- */
+
+.modal .confirm-actions { margin-top: 16px; }
+#alerts-modal .confirm-actions, #maintenance-modal .confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+#alerts-modal .confirm-actions {
+  position: sticky;
+  bottom: -20px;
+  z-index: 2;
+  margin: 16px -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+#alerts-modal #alerts-status { flex: 1 1 220px; margin: 0; }
+
+/* ---------- Settings: rows grouped in boxes ---------- */
+
+#config-modal .select-row, #config-modal .check-row, #maintenance-modal .check-row, #confirm-modal .check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--btn);
+  color: var(--fg);
+  font-size: 13px;
+}
+#config-modal .select-row { justify-content: space-between; min-height: 52px; }
+#config-modal .select-row select { flex: 0 1 260px; min-width: 0; }
+#config-modal h3.size-title + .select-row { border-top: 0; border-radius: 10px 10px 0 0; }
+#config-modal label.check-row[for="set-fan-eco"] { border-radius: 0 0 10px 10px; }
+#maintenance-modal .check-row, #confirm-modal .check-row { border-top: 0; border-radius: 10px; }
+#confirm-modal .check-row { margin-top: 12px; }
+#config-modal [data-i18n="modal.theme_sub"] { display: none; }
+#config-modal #config-status { margin: 0 0 8px; }
+
+/* Appearance: one choice of four */
+#config-modal .theme-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#config-modal .theme-card {
+  padding: 0 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  clip-path: none;
+  background: var(--view);
+  color: var(--fg);
+}
+#config-modal .theme-card.active { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc); }
+#config-modal .theme-card .swatch { height: 52px; padding: 0 10px; gap: 6px; border-bottom: 1px solid var(--line); border-radius: 9px 9px 0 0; }
+#config-modal .theme-card .name { padding: 7px 10px 0; font-size: 13px; }
+#config-modal .theme-system .swatch { background: linear-gradient(135deg, #222226 50%, #fafafb 50%); }
+@media (max-width: 560px) { #config-modal .theme-grid { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- the other dialogs ---------- */
+
+/* A label stays next to its field; when a neighbour wraps, the spare height goes above the text. */
+#alerts-modal .settings-grid { gap: 14px 12px; }
+#alerts-modal .settings-grid label { justify-content: flex-end; gap: 6px; border-left: 0; padding-left: 0; font-size: 12.5px; color: var(--dim); }
+#alerts-modal .settings-grid label > span { min-height: 0; align-items: center; }
+#alerts-modal .settings-grid input { margin-top: 0; }
+#alerts-modal .dot { flex: none; vertical-align: -1px; }
+/* the same yellow and orange the overlay draws these levels with */
+#alerts-modal .dot.warn { background: #f1c21b; }
+#alerts-modal .dot.hot { background: #ff832b; }
+
+#lang-modal .modal-card { max-width: 460px; }
+#lang-modal .lang-grid { margin: 4px 0 0; }
+#lang-modal .lang-option { border: 1px solid var(--line); border-radius: 10px; clip-path: none; background: var(--btn); color: var(--fg); box-shadow: none; }
+#lang-modal .lang-option.active { border-color: var(--acc); background: var(--acc); color: var(--accfg); }
+#lang-modal .lang-flag { border: 0; padding: 0; color: inherit; font-family: inherit; font-size: 12px; letter-spacing: normal; }
+#lang-modal .lang-name { font-size: 13px; letter-spacing: normal; }
+
+#commands-modal .cmd-row { border-bottom-color: var(--line); }
+#commands-modal .cmd-argv { border: 0; border-radius: 8px; background: var(--view); color: var(--fg); }
+#commands-modal .cmd-why { color: var(--dim); }
+
+#maintenance-modal hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0 0; }
+#maintenance-modal .maint-actions { margin: 0; }
+
+#about-modal .note { margin: 4px 0; overflow-wrap: anywhere; }
+#about-modal #about-retry { margin-top: 10px; }
+
+.modal .confirm-card { border-color: var(--line); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); }
+.modal .confirm-message { overflow-wrap: anywhere; }
+
+/* Power Center and roadmap set their card with an id: the shared card and title still apply. */
+#power-modal .modal-card h3 { text-transform: none; letter-spacing: normal; color: var(--fg); font-size: 17px; }
+#power-modal #power-title-row { padding: 18px 48px 6px 0; }
+#power-modal #power-title-row h3 { margin: 0; }
+#roadmap-modal .modal-card { max-height: calc(100vh - 48px); }
+#roadmap-modal .modal-card > .modal-close { margin-top: 12px; }
+#roadmap-modal .roadmap-scroll h3 { margin: 0 0 4px; padding: 18px 56px 4px 0; font-size: 17px; font-weight: 700; }
+
+/* Older dialogs that came along: table heads and kickers at 12px, no capitals. */
+.modal th, .modal .fan-cap-kicker { font-size: 12px; text-transform: none; letter-spacing: normal; }
+.modal #vram-procs th { font-size: 12px; letter-spacing: normal; text-transform: none; }
+.modal .vram-mode-info { font-size: 12px; opacity: 1; }
+.modal #fan-cap-state { color: var(--fg); opacity: 1; }
+
+/* Roadmap: 12px or more, no capitals, no spaced letters, no glow. */
+#roadmap-modal .roadmap-status-pill, #roadmap-modal .roadmap-sep, #roadmap-modal .roadmap-phase-head,
+#roadmap-modal .roadmap-phase-note, #roadmap-modal .roadmap-item-date, #roadmap-modal .roadmap-item-arrow,
+#roadmap-modal .roadmap-item-body, #roadmap-modal li {
+  font-size: 12px;
+  font-style: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  text-shadow: none;
+}
+#roadmap-modal .roadmap-status-pill, #roadmap-modal .roadmap-phase-head { color: var(--fg); }
+#roadmap-modal .roadmap-phase-note { color: var(--dim); opacity: 1; }
+#roadmap-modal .roadmap-item-title { font-size: 13px; text-shadow: none; }
+#roadmap-modal .roadmap-item.done .roadmap-item-title { color: var(--fg); }
+
+/* Monospace is for commands and paths only: process tables, their filter and count use the dialog font. */
+.modal .proc-table, .modal .proc-table td, .modal #ram-procs td, .modal #vram-procs td, .modal #allprocs-filter, .modal .allprocs-count {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+.modal .allprocs-count { font-size: 12px; }
+
+/* Fan curves: 12px or more. */
+.modal .fan-curve-rpm, .modal .fan-curve-dba, .modal .fan-curve-head span, .modal .fan-active-indicator,
+.modal .fan-axis text { font-family: inherit; font-size: 12px; }
+.modal .curve-table, .modal .curve-table span, .modal .curve-table input, .modal .fan-cap-kicker { font-family: inherit; }
+.modal .curve-table span { font-size: 12px; }
+.modal .fan-curve-dba { color: var(--fg) !important; }
+.modal #vram-retry { margin-bottom: 8px; }
+
+/* Fan curves: round cards, numbers centred on their boxes (no spinner taking room), main action last. */
+.modal .fan-cap-panel, .modal .curve-fan { clip-path: none; border-radius: 10px; }
+.modal .curve-table span { text-align: center; }
+.modal .curve-table input { appearance: textfield; }
+.modal .curve-table input::-webkit-inner-spin-button, .modal .curve-table input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+#fan-modal .mode-row { justify-content: flex-end; }
+#fan-modal #fan-close { order: 1; }
+#fan-modal .ghost#fan-save { order: 2; background: var(--acc); color: var(--accfg); }
+
+/* Roadmap: the card scrolls, like every dialog; the current version is a heading, not a pill. */
+#roadmap-modal .roadmap-card { display: block; overflow-y: auto; }
+#roadmap-modal .roadmap-scroll { overflow: visible; padding-right: 0; }
+#roadmap-modal .roadmap-scroll h3 { position: sticky; top: 0; z-index: 2; background: var(--card); }
+#roadmap-modal .roadmap-status-pill { padding: 0; border: 0; background: none; font-size: 13px; }
+
+.modal #allprocs-filter {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--view);
+  color: var(--fg);
+  box-shadow: none;
+}
+
+/* No glow: it smears on a light background. */
+.modal td, .modal th, .modal h3 span { text-shadow: none; }
+#diag-modal #diag-title { color: var(--fg); text-shadow: none; }

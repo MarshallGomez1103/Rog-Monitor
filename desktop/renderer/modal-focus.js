@@ -8,7 +8,9 @@
  *  - Tab / Shift+Tab wrap around inside the top dialog (focus trap);
  *  - if focus lands outside every open dialog, it goes back to the top one;
  *  - when it closes, returns focus to where it was before opening (or to the button of the
- *    dropdown menu that held that element, if the menu has already closed).
+ *    dropdown menu that held that element, if the menu has already closed);
+ *  - every .modal has its close button first in its card, and Escape presses that button on the
+ *    top dialog only.
  * The pure logic (isOpen, focusables, nextFocus, topmost) is tested in Node with a fake DOM.
  */
 (function (root) {
@@ -53,10 +55,31 @@
     return open.length ? open[open.length - 1] : null;
   }
 
+  // One close button per .modal, first in its card (top right, first for keyboard and screen reader).
+  // The dialog's own button is moved, so its id and handlers stay. A dialog without one gets a button
+  // that does what a click outside the card does.
+  function closeButton(dialog, doc, win) {
+    if (!hasClass(dialog, 'modal') || !dialog.querySelector) return null;
+    const card = dialog.querySelector('.modal-card');
+    if (!card) return null;
+    let button = card.querySelector('.modal-close');
+    if (!button) {
+      button = doc.createElement('button');
+      button.setAttribute('type', 'button');
+      button.setAttribute('class', 'modal-close');
+      button.setAttribute('data-i18n', 'common.close');
+      button.textContent = win.t ? win.t('common.close') : 'Close';
+      button.addEventListener('click', () => dialog.click());
+    }
+    if (card.firstChild !== button) card.insertBefore(button, card.firstChild);
+    return button;
+  }
+
   function install(doc, win) {
     const stack = [];
     const returnTo = new Map();
     const watched = new WeakSet();
+    const focused = []; // the last few focused elements, oldest first
     const Observer = win.MutationObserver;
     const later = (fn) => (win.setTimeout ? win.setTimeout(fn, 0) : fn());
 
@@ -69,9 +92,13 @@
     function onChange(dialog) {
       const open = isOpen(dialog);
       const idx = stack.indexOf(dialog);
+      if (open) closeButton(dialog, doc, win); // its module may have filled the card since
       if (open && idx === -1) {
         stack.push(dialog);
-        returnTo.set(dialog, doc.activeElement);
+        // A dialog that focused its own button before this ran: the opener is the focus before that.
+        const now = doc.activeElement;
+        const inside = now && dialog.contains(now);
+        returnTo.set(dialog, inside ? focused.filter((el) => !dialog.contains(el)).pop() : now);
         // The modal's code usually focuses its field/button right after opening: leave it.
         later(() => { if (isOpen(dialog) && !dialog.contains(doc.activeElement)) focusDialog(dialog); });
       } else if (!open && idx !== -1) {
@@ -85,8 +112,9 @@
         // The button that opened the modal usually lives in a dropdown menu that is already closed (hidden, not
         // focusable): then focus goes to that menu's button.
         if (doc.activeElement !== back) {
-          const menu = back.closest ? back.closest('.control-menu') : null;
-          const toggle = menu && menu.querySelector('[data-menu-toggle]');
+          const menu = back.closest ? back.closest('.control-menu') || back.closest('[role="menu"]') : null;
+          const toggle = menu && (menu.querySelector('[data-menu-toggle]')
+            || (menu.id && doc.querySelector(`[aria-controls="${menu.id}"]`)));
           if (toggle) toggle.focus();
         }
       }
@@ -95,6 +123,7 @@
     function watch(dialog) {
       if (watched.has(dialog)) return;
       watched.add(dialog);
+      closeButton(dialog, doc, win);
       new Observer(() => onChange(dialog)).observe(dialog, { attributes: true, attributeFilter: ['class', 'hidden'] });
       if (isOpen(dialog)) onChange(dialog);
     }
@@ -112,7 +141,23 @@
       if (target) { e.preventDefault(); target.focus(); }
     }
 
+    // Nothing below the top dialog hears the key. A dialog that uses Escape itself keeps it
+    // (preventDefault or stopPropagation, or the screen test of Diagnostics).
+    function onEscape(e) {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (isOpen(doc.querySelector('#diag-display-overlay'))) return;
+      scan();
+      const open = openDialogs();
+      const close = open.length ? closeButton(topmost(open, stack), doc, win) : null;
+      if (!close) return;
+      e.preventDefault();
+      e.stopImmediatePropagation?.();
+      close.click();
+    }
+
     function onFocusin(e) {
+      focused.push(e.target);
+      if (focused.length > 4) focused.shift();
       const open = openDialogs();
       if (!open.length || open.some((d) => d.contains(e.target))) return;
       focusDialog(topmost(open, stack));
@@ -130,6 +175,7 @@
       }
     }).observe(doc.body, { childList: true });
     doc.addEventListener('keydown', onKeydown, true);
+    doc.addEventListener('keydown', onEscape); // after the capture handlers of the dialogs
     doc.addEventListener('focusin', onFocusin, true);
     return { stack, scan, onKeydown, onFocusin };
   }
