@@ -4153,6 +4153,7 @@ $('export-events').addEventListener('click', async (e) => {
   const text = t('bench.detail.header', { date: today }) + '\n\n'
     + events.map((e) => { const [ts, level, msg, key, ctx] = e; return `${ts}  [${level.toUpperCase()}]  [${key || 'info'}]${ctx && ctx.source ? `  [${ctx.source}/${ctx.type}]` : ''}  ${msg}`; }).join('\n') + '\n';
   const res = await window.rog.exportEvents(text);
+  if (res.err === 'cancelado') return;
   toast(res.ok ? t('events.exported', { path: res.path }) : t('events.export_failed', { err: res.err }));
 });
 

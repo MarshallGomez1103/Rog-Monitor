@@ -289,6 +289,11 @@ html[data-theme="neon"] .v25-it.on,
   color: var(--bad);
 }
 
+/* the plain red is under 4.5:1 on the grey button of this theme */
+html[data-theme="dark"] .v25-btn.dang {
+  color: color-mix(in srgb, var(--bad) 60%, var(--fg));
+}
+
 .v25-btn:disabled,
 .v25-btn[aria-disabled="true"] {
   opacity: .45;
