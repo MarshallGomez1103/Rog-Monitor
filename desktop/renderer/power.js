@@ -795,13 +795,75 @@
     strip.appendChild(rails);
   }
 
+  /* Sentence case for the strings stored in capitals, and the messages of failed reads. */
+  if (window.i18n && typeof window.i18n.register === 'function') {
+    const rows = {
+      'modal.power': ['Centro de poder', 'Power center', 'Centre d’alimentation', 'Centro alimentazione', 'Centro de energia'],
+      'power.tab_guardian': ['Guardián', 'Guardian', 'Gardien', 'Guardiano', 'Guardião'],
+      'power.guardian.title': ['Guardián CPU/GPU', 'CPU/GPU guardian', 'Gardien CPU/GPU', 'Guardiano CPU/GPU', 'Guardião CPU/GPU'],
+      'power.reset.title': ['Reset a fábrica', 'Factory reset', 'Réinitialisation usine', 'Ripristino di fabbrica', 'Reset de fábrica'],
+      'power.reset': ['Reset a fábrica', 'Factory reset', 'Réinit. usine', 'Ripristino di fabbrica', 'Reset de fábrica'],
+      'power.resetting': ['Reseteando…', 'Resetting…', 'Réinitialisation…', 'Ripristino in corso…', 'Resetando…'],
+      'power.apply': ['Aplicar', 'Apply', 'Appliquer', 'Applica', 'Aplicar'],
+      'power.applying': ['Aplicando…', 'Applying…', 'Application…', 'Applicazione…', 'Aplicando…'],
+      'power.thermalDisable': ['Desactivar guardián', 'Disable guardian', 'Désactiver le gardien', 'Disattiva guardiano', 'Desativar guardião'],
+      'power.thermalEnable': ['Activar guardián', 'Enable guardian', 'Activer le gardien', 'Attiva guardiano', 'Ativar guardião'],
+    };
+    const dict = {};
+    for (const [key, [es, en, fr, it, pt]] of Object.entries(rows)) dict[key] = { es, en, fr, it, pt };
+    window.i18n.register(dict);
+    window.i18n.register({
+      'power.unread_limits': { es: 'No se pudieron leer los límites de potencia.', en: 'The power limits could not be read.', fr: 'Impossible de lire les limites de puissance.', it: 'Impossibile leggere i limiti di potenza.', pt: 'Não foi possível ler os limites de potência.', zh: '无法读取功耗限制。', ja: '電力制限を読み込めませんでした。', ko: '전력 제한을 읽을 수 없습니다.' },
+      'power.unread_docs': { es: 'No se pudo leer la documentación de los dispositivos.', en: 'The device documentation could not be read.', fr: 'Impossible de lire la documentation des appareils.', it: 'Impossibile leggere la documentazione dei dispositivi.', pt: 'Não foi possível ler a documentação dos dispositivos.', zh: '无法读取设备文档。', ja: 'デバイスの資料を読み込めませんでした。', ko: '장치 문서를 읽을 수 없습니다.' },
+      'power.no_matches': { es: 'Sin coincidencias. Prueba otra marca o componente.', en: 'No matches. Try another brand or component.', fr: 'Aucun résultat. Essayez une autre marque ou un autre composant.', it: 'Nessun risultato. Prova un’altra marca o componente.', pt: 'Sem resultados. Experimente outra marca ou componente.', zh: '没有匹配项。请尝试其他品牌或组件。', ja: '一致する項目がありません。別のブランドか部品を選んでください。', ko: '일치하는 항목이 없습니다. 다른 브랜드나 부품을 선택하세요.' },
+    });
+  }
+
+  // The answer, or null when the read fails, says no, or has not answered after 10 s.
+  function read(call) {
+    return new Promise((resolve) => {
+      const late = setTimeout(() => resolve(null), 10000);
+      const done = (res) => { clearTimeout(late); resolve(res && res.ok !== false ? res : null); };
+      new Promise((ok) => ok(call())).then(done, () => done(null));
+    });
+  }
+
+  function retryButton(again) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'v25-btn power-retry';
+    b.textContent = t('config.retry');
+    b.addEventListener('click', () => {
+      // the button goes away with the next paint: keep the focus inside the dialog
+      const cancel = $('power-cancel');
+      if (cancel && cancel.focus) cancel.focus();
+      again();
+    });
+    return b;
+  }
+
+  /* The one status line of the dialog: waiting, failed (with "Try again") or unsupported. */
+  function showPowerStatus(msg, again) {
+    const box = $('power-unavail');
+    if (!box) return;
+    box.textContent = msg || '';
+    if (again) box.appendChild(retryButton(again));
+    box.style.display = msg ? 'block' : 'none';
+  }
+
   /* ================================================================
      openPowerModal — llama a getPowerControl(), construye los sliders
      y abre el modal.
   ================================================================= */
+  let generation = 0;       // a later open or retry makes the earlier answers stale
+  let returnFocus = null;
+
   async function openPowerModal() {
     const modal = $('power-modal');
+    const request = ++generation;
     pendingChanges = {};
+    powerState = null;
+    if (modal.classList.contains('hidden')) returnFocus = document.activeElement;
     modal.classList.remove('hidden');
 
     // cerrar panel avanzado al (re)abrir
@@ -812,29 +874,24 @@
     const cpuPanel = $('power-cpu-panel');
     const gpuPanel = $('power-gpu-panel');
     const guardianPanel = $('power-guardian-panel');
-    const unavail = $('power-unavail');
-    if (cpuPanel) cpuPanel.innerHTML = `<p class="dim" style="padding:1rem">${t('power.loading')}</p>`;
-    if (gpuPanel) gpuPanel.innerHTML = '';
-    if (guardianPanel) guardianPanel.innerHTML = '';
-    if (unavail) unavail.style.display = 'none';
+    for (const panel of [cpuPanel, gpuPanel, guardianPanel]) {
+      if (panel) { panel.innerHTML = ''; panel.replaceChildren(); }
+    }
+    refreshApplyState();
+    showPowerStatus(t('power.loading'));
 
-    let result;
-    try {
-      result = await window.rog.getPowerControl();
-    } catch (err) {
-      showPowerError(`${tf('power.err_fetch', 'No se pudo obtener el estado de potencia')}: ${err.message}`);
+    const result = await read(() => window.rog.getPowerControl());
+    if (request !== generation) return;
+    if (!result) {
+      showPowerStatus(t('power.unread_limits'), openPowerModal);
       return;
     }
-
-    if (!result || result.ok === false) {
-      showPowerError(result ? result.err : tf('power.err_no_response', 'Sin respuesta del backend'));
-      return;
-    }
+    showPowerStatus('');
 
     powerState = result;
 
     if (!result.available) {
-      showPowerError(t('power.err_unavailable'));
+      showPowerStatus(t('power.err_unavailable'));
       // An AMD GPU is controlled through amdgpu sysfs, not the ASUS/NVIDIA
       // path above: still offer it, on the GPU tab.
       renderAmdGpu(gpuPanel).then((n) => { if (n) switchTab('gpu'); });
@@ -865,7 +922,6 @@
       const guardianSection = document.createElement('div');
       guardianSection.id = 'power-thermal-guardian';
       guardianSection.className = 'power-thermal-guardian';
-      guardianSection.innerHTML = `<p class="dim" style="padding:0.5rem 0">${t('power.thermalLoading')}</p>`;
       guardianPanel.appendChild(guardianSection);
       renderThermalGuardian();
     }
@@ -881,25 +937,37 @@
   /* ================================================================
      renderThermalGuardian — pinta la sección del guardián CPU/GPU.
   ================================================================= */
+  let guardianRequest = 0;
+
   async function renderThermalGuardian() {
     const section = $('power-thermal-guardian');
     if (!section) return;
+    const request = ++guardianRequest;
+    const note = (msg, again) => {
+      section.innerHTML = '';
+      section.replaceChildren();
+      const p = document.createElement('p');
+      p.className = 'power-status-note';
+      p.textContent = msg;
+      section.appendChild(p);
+      if (again) section.appendChild(retryButton(again));
+    };
+    if (!section.children.length) note(t('power.thermalLoading'));
 
-    let result;
-    try {
-      result = await window.rog.getThermalGuardian();
-    } catch (err) {
-      section.innerHTML = `<p class="power-control-reason">${t('power.thermalError')}: ${escapeHtmlLocal(err.message)}</p>`;
-      return;
-    }
-
-    if (!result || result.ok === false) {
-      section.innerHTML = `<p class="power-control-reason">${t('power.thermalError')}</p>`;
+    // both reads come before painting, so a slow one cannot leave the section half drawn
+    const [result, gc] = await Promise.all([
+      read(() => window.rog.getThermalGuardian()),
+      read(() => window.rog.getGamingCap()),
+    ]);
+    if (request !== guardianRequest) return;
+    if (!result) {
+      note(t('power.thermalError'), () => { note(t('power.thermalLoading')); renderThermalGuardian(); });
       return;
     }
 
     thermalState = result;
     section.innerHTML = '';
+    section.replaceChildren();
 
     const header = document.createElement('div');
     header.className = 'power-control-header';
@@ -937,7 +1005,7 @@
     modeLabel.textContent = tf('power.guardian.modeLabel', 'Modo') + ':';
     modeRow.appendChild(modeLabel);
     const modeSeg = document.createElement('div');
-    modeSeg.className = 'segment power-guardian-modeseg';
+    modeSeg.className = 'v25-segs power-guardian-modeseg';
     const modeBtns = {};
     [
       ['protection', tf('power.guardian.modeProtection', 'Protección')],
@@ -945,15 +1013,18 @@
     ].forEach(([key, lbl]) => {
       const b = document.createElement('button');
       b.type = 'button';
-      if (selectedMode === key) b.classList.add('active');
+      b.className = 'v25-seg';
+      b.setAttribute('aria-pressed', String(selectedMode === key));
+      if (selectedMode === key) b.classList.add('on');
       b.textContent = lbl;
       b.title = key === 'gaming'
         ? tf('power.guardian.modeGamingTip', 'Solo ventiladores al máximo: nunca recorta potencia, así no hay thermal throttling mientras juegas. Techos altos (95°C/87°C).')
         : tf('power.guardian.modeProtectionTip', 'Sube ventiladores y, si el calor persiste, recorta Dynamic Boost/PL2 para proteger el equipo. Uso general.');
       b.addEventListener('click', () => {
         selectedMode = key;
-        Object.values(modeBtns).forEach((x) => x.classList.remove('active'));
-        b.classList.add('active');
+        Object.values(modeBtns).forEach((x) => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+        b.classList.add('on');
+        b.setAttribute('aria-pressed', 'true');
         // En Gaming subimos los techos por defecto si seguían en los de Protección.
         if (key === 'gaming') {
           if (Number(cpuRow.slider.value) <= 92) { cpuRow.slider.value = 95; cpuRow.num.value = 95; }
@@ -990,7 +1061,6 @@
     section.appendChild(gpuRow.row);
 
     // Tope de ventiladores SOLO para Gaming (default = máximo medido).
-    const gc = await window.rog.getGamingCap().catch(() => ({}));
     const gamingCapRow = document.createElement('div');
     gamingCapRow.className = 'power-control-row power-guardian-gamingcap';
     const gcLabel = document.createElement('span');
@@ -1068,7 +1138,7 @@
     section.appendChild(renderGuardianCost());
 
     const toggleBtn = document.createElement('button');
-    toggleBtn.className = 'ghost power-thermal-toggle';
+    toggleBtn.className = 'v25-btn power-thermal-toggle';
     toggleBtn.textContent = result.active ? t('power.thermalDisable') : t('power.thermalEnable');
     toggleBtn.addEventListener('click', async () => {
       const enabling = !result.active;
@@ -1200,25 +1270,14 @@
     return window.RogAmdGpu.render(box).then((n) => { if (!n) box.remove(); return n; }).catch(() => 0);
   }
 
-  function showPowerError(msg) {
-    const unavail = $('power-unavail');
-    if (unavail) {
-      unavail.textContent = msg;
-      unavail.style.display = 'block';
-    }
-    const cpuPanel = $('power-cpu-panel');
-    const gpuPanel = $('power-gpu-panel');
-    if (cpuPanel) cpuPanel.innerHTML = '';
-    if (gpuPanel) gpuPanel.innerHTML = '';
-  }
-
   /* ================================================================
      switchTab — cambia entre CPU y GPU.
   ================================================================= */
   function switchTab(tab) {
     activeTab = tab;
     document.querySelectorAll('#power-tabs button').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tab);
+      btn.classList.toggle('on', btn.dataset.tab === tab);
+      btn.setAttribute('aria-pressed', String(btn.dataset.tab === tab));
     });
     const cpuPanel = $('power-cpu-panel');
     const gpuPanel = $('power-gpu-panel');
@@ -1233,6 +1292,8 @@
   ================================================================= */
   function closePowerModal() {
     $('power-modal').classList.add('hidden');
+    generation++;
+    if (returnFocus && returnFocus.isConnected && returnFocus.focus) returnFocus.focus();
   }
 
   /* ================================================================
@@ -1252,13 +1313,11 @@
     if (deviceDocs !== null) return deviceDocs;
     // 1) IPC nuevo, si A-POWER-BE/main lo expusieron
     if (window.rog && typeof window.rog.getDeviceDocs === 'function') {
-      try {
-        const res = await window.rog.getDeviceDocs();
-        if (res && (res.vendors || res.docs || Array.isArray(res))) {
-          deviceDocs = normalizeDocs(res);
-          return deviceDocs;
-        }
-      } catch (_) { /* cae al fetch */ }
+      const res = await read(() => window.rog.getDeviceDocs());
+      if (res && (res.vendors || res.docs || Array.isArray(res))) {
+        deviceDocs = normalizeDocs(res);
+        return deviceDocs;
+      }
     }
     // 2) fetch directo del JSON (file://). Tolera ausencia.
     for (const p of DEVICE_DOCS_PATHS) {
@@ -1271,8 +1330,7 @@
         }
       } catch (_) { /* siguiente ruta */ }
     }
-    deviceDocs = false; // marcado como "intentado y no disponible"
-    return deviceDocs;
+    return null; // not read: nothing is cached, so trying again reads again
   }
 
   /* normalizeDocs — acepta varias formas posibles del JSON de A-POWER-BE y lo
@@ -1322,10 +1380,11 @@
     const panel = $('power-advanced-panel');
     if (!panel) return;
     if (panel.classList.contains('hidden')) {
-      await renderAdvancedPanel();
-      panel.classList.remove('hidden');
+      panel.classList.remove('hidden'); // at once: the read answers inside it
       const btn = $('power-advanced-btn');
-      if (btn) btn.classList.add('active');
+      if (btn) { btn.classList.add('active'); btn.setAttribute('aria-expanded', 'true'); }
+      refreshApplyState();
+      await renderAdvancedPanel();
     } else {
       closeAdvancedPanel();
     }
@@ -1336,7 +1395,7 @@
     const panel = $('power-advanced-panel');
     if (panel) panel.classList.add('hidden');
     const btn = $('power-advanced-btn');
-    if (btn) btn.classList.remove('active');
+    if (btn) { btn.classList.remove('active'); btn.setAttribute('aria-expanded', 'false'); }
   }
 
   async function renderAdvancedPanel() {
@@ -1346,6 +1405,7 @@
 
     const docs = await loadDeviceDocs();
     panel.innerHTML = '';
+    panel.replaceChildren();
 
     // título + intro del panel
     const intro = document.createElement('p');
@@ -1354,7 +1414,16 @@
       'Modo avanzado: elige marca y componente para ver la documentación oficial y los rangos seguros. Estos límites varían por modelo; consulta siempre la fuente oficial antes de salir del rango seguro.');
     panel.appendChild(intro);
 
-    if (!docs || docs.length === 0) {
+    if (!docs) {
+      const failed = document.createElement('p');
+      failed.className = 'power-status-note';
+      failed.textContent = t('power.unread_docs');
+      panel.appendChild(failed);
+      panel.appendChild(retryButton(renderAdvancedPanel));
+      appendAdvancedAck(panel);
+      return;
+    }
+    if (docs.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'power-control-reason';
       empty.textContent = tf('power.advanced.unavailable',
@@ -1404,7 +1473,7 @@
     tools.className = 'power-advanced-tools';
     const supportedBtn = document.createElement('button');
     supportedBtn.type = 'button';
-    supportedBtn.className = 'ghost';
+    supportedBtn.className = 'v25-btn';
     supportedBtn.textContent = tf('power.advanced.showSupported', 'Ver soportados');
     const supportedMeta = document.createElement('span');
     supportedMeta.className = 'power-advanced-supported-meta';
@@ -1440,8 +1509,7 @@
         if (v || c || q) {
           const empty = document.createElement('p');
           empty.className = 'power-control-reason';
-          empty.textContent = tf('power.advanced.noMatches',
-            'Sin coincidencias. Usa marca/componente o agrega una entrada oficial a device_docs.json.');
+          empty.textContent = t('power.no_matches');
           result.appendChild(empty);
         }
         return;
@@ -1804,6 +1872,29 @@
     // botón PODER en la topbar
     const powerBtn = $('power-btn');
     if (powerBtn) powerBtn.addEventListener('click', openPowerModal);
+
+    // the buttons and tabs of index.html take the new look
+    const look = (el, ...classes) => { if (el) { el.classList.remove('ghost'); el.classList.add(...classes); } };
+    look($('power-advanced-btn'), 'v25-btn');
+    look($('power-apply'), 'v25-btn', 'sug');
+    look($('power-reset'), 'v25-btn', 'dang');
+    look($('power-cancel'), 'v25-btn');
+    look($('power-tabs'), 'v25-segs');
+    document.querySelectorAll('#power-tabs button').forEach((btn) => {
+      look(btn, 'v25-seg');
+      btn.classList.remove('active');
+      if (btn.dataset.tab === activeTab) btn.classList.add('on');
+    });
+
+    // Escape closes, unless it is answering a question on top of this dialog. On the document:
+    // it runs before the window listeners, while that question is still open.
+    document.addEventListener('keydown', (e) => {
+      const dialog = $('power-modal');
+      const question = $('confirm-modal');
+      if (e.key !== 'Escape' || e.defaultPrevented || !dialog || dialog.classList.contains('hidden')) return;
+      if (question && !question.classList.contains('hidden')) return;
+      closePowerModal();
+    }, true);
 
     // botón AVANZADO
     const advBtn = $('power-advanced-btn');

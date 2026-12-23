@@ -42,3 +42,31 @@
 #overlay-modal .ov-mtag { font-family: inherit; font-size: 12px; letter-spacing: normal; border-radius: 6px; }
 #overlay-modal .ov-moves { gap: 4px; border: 0; }
 #overlay-modal .ov-moves .ov-move { width: 34px; height: 30px; padding: 0; border: 0; }
+
+/* ---------- Power Center ---------- */
+#power-modal h3 { font-weight: 700; letter-spacing: normal; text-transform: none; text-shadow: none; color: var(--fg); }
+#power-modal #power-tabs { gap: 2px; }
+#power-modal #power-tabs button { flex: 1; border: 0; font-size: 13px; letter-spacing: normal; text-transform: none; text-shadow: none; box-shadow: none; }
+#power-modal #power-tabs button:not(.on) { background: transparent; color: var(--fg); }
+#power-modal #power-actions button { text-transform: none; }
+#power-modal #power-advanced-btn.active { background: var(--selb); color: var(--fg); }
+#power-modal #power-unavail { margin: 0 0 12px; padding: 16px; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); font-size: 14px; color: var(--fg); }
+#power-modal .power-status-note { margin: 0 0 10px; font-size: 14px; color: var(--fg); }
+#power-modal #power-unavail .power-retry { display: flex; margin: 10px auto 0; }
+#power-modal #power-safety-rails { font-size: 12px; border: 0; border-radius: 8px; background: var(--btn); color: var(--dim); }
+#power-modal .power-control-header { flex-wrap: wrap; gap: 4px 8px; }
+#power-modal .power-control-label { font-size: 13px; font-weight: 700; letter-spacing: normal; text-transform: none; }
+#power-modal .power-control-unit, #power-modal .power-control-default, #power-modal .power-live-note, #power-modal .power-control-tooltip,
+#power-modal .power-range-note, #power-modal .power-advanced-toggle, #power-modal #power-pl-warn, #power-modal .power-danger-consequence,
+#power-modal .power-danger-beyond, #power-modal .power-danger-rails { font-size: 12px; font-style: normal; letter-spacing: normal; }
+#power-modal .power-control.locked .power-control-reason { font-size: 12px; border: 0; border-radius: 8px; background: var(--btn); }
+#power-modal .power-default-tick { font-size: 12px; bottom: -18px; color: var(--dim); }
+#power-modal .power-control-row { margin-bottom: 8px; }
+#power-modal .power-numbox { border-radius: 8px; border-color: var(--line); background: var(--btn); color: var(--fg); font-size: 13px; }
+#power-modal .power-slider::-webkit-slider-thumb { border-radius: 50%; clip-path: none; }
+#power-modal .power-control.power-offset { border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
+#power-modal .power-thermal-status { padding: 0; border: 0; background: transparent; font-size: 12px; letter-spacing: normal; text-transform: none; color: var(--dim); }
+#power-modal .power-guardian-note, #power-modal .power-guardian-cost { font-size: 12px; border: 0; border-radius: 8px; background: var(--btn); }
+#power-modal .power-danger-head { font-size: 13px; letter-spacing: normal; text-transform: none; }
+#power-modal .power-danger-move { font-size: 13px; }
+#power-modal .power-thermal-toggle { display: flex; width: 100%; }
