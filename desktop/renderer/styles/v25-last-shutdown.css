@@ -1,0 +1,71 @@
+/* Events page: how the last session ended */
+
+#page-ev .v25-ls[hidden] {
+  display: none;
+}
+
+#page-ev .v25-ls p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+#page-ev .v25-ls .v25-ls-note,
+#page-ev .v25-ls .v25-ls-dim {
+  color: var(--dim);
+}
+
+#page-ev .v25-ls .v25-card {
+  gap: 8px;
+}
+
+#page-ev .v25-ls-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+#page-ev .v25-ls .v25-ls-cause {
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+#page-ev .v25-ls-sub {
+  margin: 8px 0 4px;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#page-ev .v25-ls-table {
+  width: 100%;
+  max-width: 560px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* a number and its heading share the same right edge */
+#page-ev .v25-ls-table th,
+#page-ev .v25-ls-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+#page-ev .v25-ls-table th {
+  color: var(--dim);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#page-ev .v25-ls-table th:first-child,
+#page-ev .v25-ls-table td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
