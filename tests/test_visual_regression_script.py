@@ -234,6 +234,11 @@ class DomAssertionsTests(unittest.TestCase):
         ok_det, reasons_det = VR.evaluate_dom_assertions(cpu_sc, detail_scroll)
         self.assertTrue(ok_det, reasons_det)
 
+        detail_scroll["blank_tail"] = 900
+        ok_tail, reasons_tail = VR.evaluate_dom_assertions(cpu_sc, detail_scroll)
+        self.assertFalse(ok_tail)
+        self.assertTrue(any("past its content" in r for r in reasons_tail))
+
         overflow_doc = _valid_metrics("sum")
         overflow_doc["doc_scroll_height"] = 800
         ok_doc, reasons_doc = VR.evaluate_dom_assertions(sum_sc, overflow_doc)

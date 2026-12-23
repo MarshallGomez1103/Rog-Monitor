@@ -40,6 +40,7 @@ IMPLEMENTED_PAGES = ("sum", "cpu", "mem", "g0", "g1", "d0", "d1", "wifi", "eth",
                      "fan1", "thermal", "bat", "energy", "procs", "svc", "info",
                      "ev", "light", "bench", "srv", "map")
 ZERO_SCROLL_PAGES = ("sum", "cred")
+MAX_BLANK_TAIL = 120  # px a page may scroll after the last thing drawn
 
 PRELOAD_STUB_JS = """
 (() => {
@@ -685,6 +686,16 @@ for (const card of document.querySelectorAll('.v25-sum-card, .v25-card')) {
     horizontalOverflows.push(`${title} (${card.scrollWidth} > ${card.clientWidth})`);
   }
 }
+// empty space left under the last thing drawn, when the page scrolls
+let blankTail = 0;
+if (main && main.scrollHeight > main.clientHeight) {
+  const top = main.getBoundingClientRect().top - main.scrollTop;
+  let bottom = 0;
+  for (const el of main.querySelectorAll('svg, canvas, img, input, button, select, p, span, td, li, b, h2, h3, dt, dd, label')) {
+    if (isVisible(el)) bottom = Math.max(bottom, el.getBoundingClientRect().bottom - top);
+  }
+  blankTail = Math.round(main.scrollHeight - bottom);
+}
 const svgs = document.querySelectorAll('#page-sum .v25-svg, #page-sum .v25-graph-box svg');
 const credCards = Array.from(document.querySelectorAll('#page-cred .v25-card'))
   .filter((card) => Boolean(card.querySelector('a[href^="https://"]')));
@@ -694,6 +705,7 @@ return JSON.stringify({
   main_client_height: main ? main.clientHeight : 0,
   doc_scroll_height: document.documentElement ? document.documentElement.scrollHeight : 0,
   inner_height: window.innerHeight || 0,
+  blank_tail: blankTail,
   page_active: isVisible(pageEl),
   page_text_len: pageEl ? (pageEl.textContent || '').trim().length : 0,
   svg_chart_count: svgs.length,
@@ -741,6 +753,10 @@ def evaluate_dom_assertions(
     inner_h = int(metrics.get("inner_height") or 0)
     if inner_h <= 0 or d_scroll > inner_h:
         reasons.append(f"document vertical overflow ({d_scroll} > {inner_h})")
+
+    tail = int(metrics.get("blank_tail") or 0)
+    if tail > MAX_BLANK_TAIL:
+        reasons.append(f"#v25-main scrolls {tail} px past its content")
 
     if not metrics.get("page_active") or int(metrics.get("page_text_len") or 0) <= 0:
         reasons.append(f"inactive or empty #page-{scenario.page}")
