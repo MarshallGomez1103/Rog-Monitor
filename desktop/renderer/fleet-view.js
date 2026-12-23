@@ -212,8 +212,10 @@
     if (!modal || modal.classList.contains('hidden')) return;
     modal.classList.add('hidden');
     if (typeof root.rog?.fleetStop === 'function') root.rog.fleetStop().catch(() => {});
-    if (offUpdate) { offUpdate(); offUpdate = null; }
-    if (offState) { offState(); offState = null; }
+    if (typeof offUpdate === 'function') offUpdate();
+    offUpdate = null;
+    if (typeof offState === 'function') offState();
+    offState = null;
     if (returnFocus?.isConnected) returnFocus.focus();
   }
 
