@@ -24,6 +24,7 @@ import time
 import urllib.request
 
 from .cached import Cached
+from .memory_info import BLANK
 
 # ---------------------------------------------------------------------------
 # Structures (fixed sizes, verifiable on any platform)
@@ -711,6 +712,7 @@ class WinSysReader:
         ram = dict.fromkeys(("ram_total_gb", "ram_used_gb", "ram_percent",
                              "ram_available_gb", "ram_buffers_gb", "ram_cached_gb"))
         swap = dict.fromkeys(("swap_used_gb", "swap_total_gb", "swap_percent"))
+        extra = dict(BLANK)
         try:
             m = self.api.memory()
         except OSError:
@@ -720,6 +722,9 @@ class WinSysReader:
             ram.update(ram_total_gb=m["total_phys"] / gib, ram_used_gb=used / gib,
                        ram_percent=round(used * 100 / m["total_phys"]),
                        ram_available_gb=m["avail_phys"] / gib)
+            # GlobalMemoryStatusEx: the "page file" pair is the commit limit and what is left
+            extra.update(committed_gb=(m["total_page"] - m["avail_page"]) / gib,
+                         commit_limit_gb=m["total_page"] / gib)
             # Page file = commit limit - physical RAM (approx., like
             # Task Manager); never negative.
             page_total = max(0, m["total_page"] - m["total_phys"])
@@ -733,7 +738,7 @@ class WinSysReader:
         except OSError:
             uptime = None
         return {
-            **ram, **swap,
+            **ram, **swap, **extra,
             "rx_mbps": None if rx is None else rx * 8 / 1_000_000,
             "tx_mbps": None if tx is None else tx * 8 / 1_000_000,
             "disks": self._disks(),

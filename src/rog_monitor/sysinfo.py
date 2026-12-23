@@ -6,7 +6,7 @@ import re
 import shutil
 import time
 
-from . import hwmon
+from . import hwmon, memory_info
 from .disk_depth import DiskTemps, TrimReader, normalize_self_test, smart_risk
 
 # ---------------------------------------------------------------------------
@@ -493,13 +493,34 @@ class NetIfacesReader:
         proc_wireless: str = "/proc/net/wireless",
         clock=time.monotonic,
         now: float | None = None,
+        run=None,
     ):
+        self.run = run  # runs `iw`; None = never asked
+        self._links: dict[str, tuple[float, dict]] = {}
         self.sys_net = sys_net
         self.proc_net_dev = proc_net_dev
         self.proc_wireless = proc_wireless
         self.clock = clock
         self._last = _proc_net_dev_map(self.proc_net_dev)
         self._ts = clock() if now is None else now
+
+    # a Wi-Fi card publishes its speed only through nl80211: `iw` is asked at most this often
+    LINK_TTL_S = 5.0
+
+    def _wifi_link(self, iface: str, now: float) -> dict:
+        """speed_mbps and signal_dbm from `iw dev <iface> link`; link_read False when it failed."""
+        at, link = self._links.get(iface, (None, {}))
+        if at is None or now - at >= self.LINK_TTL_S:
+            out = self.run(["iw", "dev", iface, "link"])
+            if out is None:
+                link = {"link_read": False}
+            else:
+                speed = re.search(r"tx bitrate:\s*([0-9.]+) MBit/s", out)
+                signal = re.search(r"signal:\s*(-[0-9]+) dBm", out)
+                link = {"speed_mbps": float(speed[1]) if speed else None,
+                        "signal_dbm": int(signal[1]) if signal else None}
+            self._links[iface] = (now, link)
+        return link
 
     def read(
         self,
@@ -554,6 +575,16 @@ class NetIfacesReader:
                 rx_kbs = round(max(0, rx_bytes - prev_rx) / dt / 1000, 2)
                 tx_kbs = round(max(0, tx_bytes - prev_tx) / dt / 1000, 2)
 
+            driver = _net_driver(iface_dir)
+            if vpn_kind in ("tailscale", "wireguard"):  # a tunnel has no hardware to describe
+                mac = driver = speed_mbps = None
+            signal = wireless.get(iface) if kind == "wifi" else None
+            link = {}
+            if kind == "wifi" and self.run and _net_link_up(iface_dir, operstate):
+                link = self._wifi_link(iface, ts_now)
+                speed_mbps = link.get("speed_mbps") or speed_mbps
+                signal = signal if signal is not None else link.get("signal_dbm")
+
             out.append({
                 "iface": iface,
                 "kind": kind,
@@ -567,8 +598,9 @@ class NetIfacesReader:
                 "speed_mbps": speed_mbps,
                 "mtu": mtu,
                 "mac": mac,
-                "driver": _net_driver(iface_dir),
-                "signal_dbm": wireless.get(iface) if kind == "wifi" else None,
+                "driver": driver,
+                "signal_dbm": signal,
+                **({"link_read": False} if link.get("link_read") is False else {}),
             })
 
         if dev_stats is not None and (self._last is None or dt is not None):
@@ -577,11 +609,14 @@ class NetIfacesReader:
 
 
 class SysReader:
-    def __init__(self, chips: dict, proc_root: str = "/proc", sys_root: str = "/sys"):
+    def __init__(self, chips: dict, proc_root: str = "/proc", sys_root: str = "/sys", run=None):
         # proc_root/sys_root se inyectan en los tests (tests/fixtures/proc/...)
         self.proc, self.sys = proc_root, sys_root
         self.nvme_devs = chips.get("nvme", [])
         self.drivetemp_devs = chips.get("drivetemp", [])
+        if run is None and sys_root == "/sys":  # a fixture tree never starts real commands
+            run = memory_info.run_text
+        self.memory_info = memory_info.MemoryInfoReader(sys_root, run)
         # None = /proc/net/dev ilegible: sin base no hay tasa (N-DEF-02)
         self._net_last = self._net_bytes(f"{self.proc}/net/dev")
         self._net_ts = time.monotonic()
@@ -591,6 +626,7 @@ class SysReader:
             f"{self.proc}/net/dev",
             f"{self.proc}/net/wireless",
             now=self._net_ts,
+            run=run,
         )
         # I/O rate tracking: {block_dev: (reads, sectors_r, writes, sectors_w, io_ticks)}
         self._io_last = _diskstats(self.proc)
@@ -805,6 +841,18 @@ class SysReader:
         self._net_last, self._net_ts = cur, now
         return rates
 
+    def _counts(self) -> dict:
+        """Processes (/proc/<pid>), threads (loadavg "running/total") and open files."""
+        try:
+            processes = sum(name.isdigit() for name in os.listdir(self.proc)) or None
+        except OSError:
+            processes = None
+        threads = re.search(r"\d+/(\d+)", _read_sysfs_str(f"{self.proc}/loadavg") or "")
+        fds = (_read_sysfs_str(f"{self.proc}/sys/fs/file-nr") or "").split()
+        return {"processes": processes,
+                "threads": int(threads[1]) if threads else None,
+                "fds": int(fds[0]) if fds and fds[0].isdigit() else None}
+
     def read(self) -> dict:
         mem = _meminfo(self.proc)
         gib = 1024 * 1024  # kB -> GiB
@@ -886,6 +934,8 @@ class SysReader:
         return {
             **ram,
             **swap,
+            **self.memory_info.read(mem),
+            **self._counts(),
             # Mbit/s; None sin tasa fiable (ver _net_rates)
             "rx_mbps": None if rx_rate is None else rx_rate * 8 / 1_000_000,
             "tx_mbps": None if tx_rate is None else tx_rate * 8 / 1_000_000,

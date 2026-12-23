@@ -34,6 +34,7 @@ from .gpu_info import GpuInfoReader
 from .provenance import ProvenanceReader
 from .cached import Cached
 from .drivers import DriverInventory
+from .memory_info import BLANK
 from .platform_profile import PlatformProfileReader
 from .sysinfo import SysReader
 
@@ -131,7 +132,7 @@ def _sys_unavailable() -> dict:
         "swap_used_gb": None, "swap_total_gb": None, "swap_percent": None,
         "rx_mbps": None, "tx_mbps": None,
         "disks": [], "disk_io": [], "nvme_temps": [], "smart_block_devices": [],
-        "load": None, "uptime_s": None, "uptime_h": None, "dmi": {}, "trim": None,
+        "load": None, "uptime_s": None, "uptime_h": None, "dmi": {}, "trim": None, **BLANK,
     }
 
 

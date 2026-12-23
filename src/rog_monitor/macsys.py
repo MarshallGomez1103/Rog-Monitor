@@ -29,6 +29,7 @@ import subprocess
 import time
 
 from .cached import Cached
+from .memory_info import BLANK
 
 # ---------------------------------------------------------------------------
 # Structures and constants (fixed sizes, checkable on any platform)
@@ -561,7 +562,7 @@ class MacSysReader:
             load = None
         uptime = None if self._boot is None else max(0.0, time.time() - self._boot)
         return {
-            **ram, **swap,
+            **ram, **swap, **BLANK,
             "rx_mbps": None if rx is None else rx * 8 / 1_000_000,
             "tx_mbps": None if tx is None else tx * 8 / 1_000_000,
             "disks": self._disks(),

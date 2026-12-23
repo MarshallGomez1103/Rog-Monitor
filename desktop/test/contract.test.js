@@ -41,6 +41,11 @@ const REQUIRED = [
   'sys.disks[].read_iops', 'sys.disks[].write_iops', 'sys.disks[].busy_pct',
   'sys.disks[].removable', 'sys.disks[].temp',
   'sys.ram_available_gb', 'sys.ram_cached_gb', 'sys.ram_buffers_gb',
+  // counts and memory facts (CPU and Memory pages)
+  'sys.processes', 'sys.threads', 'sys.fds', 'sys.committed_gb', 'sys.commit_limit_gb', 'sys.shared_gb',
+  'sys.zram_active', 'sys.zram_used_gb', 'sys.zram_ratio', 'sys.mem_speed_mts', 'sys.mem_speed_rated_mts',
+  'sys.mem_slots_used', 'sys.mem_slots_total', 'sys.mem_type', 'sys.mem_form_factor',
+  'sys.hw_reserved_mb', 'sys.mem_modules', 'sys.mem_dmi_failed',
   'sys.swap_used_gb', 'sys.swap_total_gb', 'sys.swap_percent',
   'sys.disk_io', 'sys.disk_io[].dev', 'sys.disk_io[].busy_pct',
   'sys.disk_io[].read_mbps', 'sys.disk_io[].write_mbps',
