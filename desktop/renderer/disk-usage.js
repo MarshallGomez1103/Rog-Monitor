@@ -1,7 +1,7 @@
 /* Disk space usage (WizTree-style view), read-only.
- * Opened from the Disks panel. The scan starts ONLY when the button is pressed and a
+ * A page of the layout, also opened from the Disks panel. The scan starts ONLY when the button is pressed and a
  * folder is chosen (default: home); it runs in a separate process (main → rog_monitor.disk_usage),
- * so the telemetry stream does not wait. The modal fills the window; the mounted disks are
+ * so the telemetry stream does not wait. Drawn inside its page; the mounted disks are
  * one click away (secondary disks included). "Squarified" map (rectangles, square corners,
  * 1 px gaps, folders in neutral fills by depth, files coloured by type), click/Enter to go in, breadcrumbs to
  * go up, a list of the largest files in the current folder and totals by extension,
@@ -14,15 +14,19 @@
   const LANGS = ['es', 'en', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
   const WORDS = {
     open: ['USO DE ESPACIO', 'SPACE USAGE', 'ESPACE UTILISÉ', 'USO SPAZIO', 'USO DE ESPAÇO', '空间占用', '容量の内訳', '공간 사용량'],
-    title: ['Uso de espacio en disco', 'Disk space usage', 'Utilisation de l’espace disque', 'Utilizzo dello spazio su disco', 'Uso do espaço em disco', '磁盘空间占用', 'ディスク容量の内訳', '디스크 공간 사용량'],
-    intro: ['Analiza una carpeta y muestra qué ocupa más espacio. Solo mueve a la papelera lo que tú confirmes; nunca borra para siempre.', 'Scans a folder and shows what takes the most space. It only moves to the trash what you confirm; it never deletes for good.', 'Analyse un dossier et montre ce qui occupe le plus d’espace. Ne met à la corbeille que ce que vous confirmez ; ne supprime jamais définitivement.', 'Analizza una cartella e mostra cosa occupa più spazio. Sposta nel cestino solo ciò che confermi; non elimina mai per sempre.', 'Analisa uma pasta e mostra o que ocupa mais espaço. Só move para o lixo o que confirmar; nunca apaga para sempre.', '扫描一个文件夹并显示占用空间最多的内容。只会把你确认的内容移到回收站，从不永久删除。', 'フォルダーをスキャンし、容量を多く使っているものを表示します。確認したものだけをゴミ箱へ移し、完全に削除することはありません。', '폴더를 분석해 공간을 가장 많이 차지하는 항목을 보여 줍니다. 확인한 항목만 휴지통으로 옮기며 영구 삭제하지 않습니다.'],
-    scope: ['Se queda en el mismo sistema de archivos, no sigue enlaces simbólicos y omite /proc, /sys, /dev y /run (los discos en /run/media sí se analizan).', 'Stays on the same filesystem, does not follow symlinks and skips /proc, /sys, /dev and /run (disks under /run/media are scanned).', 'Reste sur le même système de fichiers, ne suit pas les liens symboliques et ignore /proc, /sys, /dev et /run (les disques sous /run/media sont analysés).', 'Resta sullo stesso file system, non segue i collegamenti simbolici e salta /proc, /sys, /dev e /run (i dischi in /run/media vengono analizzati).', 'Fica no mesmo sistema de ficheiros, não segue ligações simbólicas e ignora /proc, /sys, /dev e /run (os discos em /run/media são analisados).', '仅限同一文件系统，不跟随符号链接，并跳过 /proc、/sys、/dev 和 /run（/run/media 下的磁盘会扫描）。', '同じファイルシステム内だけを調べ、シンボリックリンクはたどらず、/proc・/sys・/dev・/run は除外します（/run/media のディスクはスキャンします）。', '같은 파일 시스템 안에서만 분석하고, 심볼릭 링크를 따라가지 않으며 /proc, /sys, /dev, /run은 건너뜁니다(/run/media의 디스크는 분석합니다).'],
+    intro: ["Elige una carpeta o un disco para ver qué ocupa más espacio. Nada se borra para siempre: solo va a la papelera lo que tú confirmes.", "Choose a folder or a disk to see what takes the most space. Nothing is deleted for good: only what you confirm goes to the trash.", "Choisissez un dossier ou un disque pour voir ce qui occupe le plus d’espace. Rien n’est supprimé définitivement : seul ce que vous confirmez va à la corbeille.", "Scegli una cartella o un disco per vedere cosa occupa più spazio. Nulla viene eliminato per sempre: va nel cestino solo ciò che confermi.", "Escolha uma pasta ou um disco para ver o que ocupa mais espaço. Nada é apagado para sempre: só vai para o lixo o que confirmar.", "选择文件夹或磁盘，查看占用空间最多的内容。不会永久删除任何内容：只有你确认的项目才会移到回收站。", "フォルダーかディスクを選ぶと、容量を多く使っているものがわかります。完全に削除されるものはなく、確認したものだけがゴミ箱へ移動します。", "폴더나 디스크를 선택하면 공간을 가장 많이 차지하는 항목을 볼 수 있습니다. 영구 삭제되는 것은 없으며, 확인한 항목만 휴지통으로 이동합니다."],
+    scope: ["El análisis se queda en el disco elegido y no sigue enlaces.", "The scan stays on the disk you choose and does not follow links.", "L’analyse reste sur le disque choisi et ne suit pas les liens.", "L’analisi resta sul disco scelto e non segue i collegamenti.", "A análise fica no disco escolhido e não segue ligações.", "扫描只在所选磁盘内进行，不跟随链接。", "スキャンは選んだディスク内だけを対象にし、リンクはたどりません。", "분석은 선택한 디스크 안에서만 하며 링크를 따라가지 않습니다."],
     pick: ['Elegir carpeta y analizar…', 'Choose folder and scan…', 'Choisir un dossier et analyser…', 'Scegli cartella e analizza…', 'Escolher pasta e analisar…', '选择文件夹并扫描…', 'フォルダーを選んでスキャン…', '폴더 선택 후 분석…'],
     disks: ['Discos:', 'Disks:', 'Disques :', 'Dischi:', 'Discos:', '磁盘：', 'ディスク：', '디스크:'],
     scan_disk: ['Analizar todo el disco montado en {mount} ({used} de {total})', 'Scan the whole disk mounted at {mount} ({used} of {total})', 'Analyser tout le disque monté sur {mount} ({used} sur {total})', 'Analizza tutto il disco montato su {mount} ({used} di {total})', 'Analisar todo o disco montado em {mount} ({used} de {total})', '扫描挂载在 {mount} 的整个磁盘（已用 {used}，共 {total}）', '{mount} にマウントされたディスク全体をスキャン（{used} / {total}）', '{mount}에 마운트된 디스크 전체 분석 ({used} / {total})'],
     again: ['Analizar otra carpeta…', 'Scan another folder…', 'Analyser un autre dossier…', 'Analizza un’altra cartella…', 'Analisar outra pasta…', '扫描其他文件夹…', '別のフォルダーをスキャン…', '다른 폴더 분석…'],
     scanning: ['Analizando {path}…', 'Scanning {path}…', 'Analyse de {path}…', 'Analisi di {path}…', 'A analisar {path}…', '正在扫描 {path}…', '{path} をスキャン中…', '{path} 분석 중…'],
     progress: ['{entries} entradas · {size} · {secs} s', '{entries} entries · {size} · {secs} s', '{entries} entrées · {size} · {secs} s', '{entries} voci · {size} · {secs} s', '{entries} entradas · {size} · {secs} s', '{entries} 个条目 · {size} · {secs} 秒', '{entries} 項目 · {size} · {secs} 秒', '항목 {entries}개 · {size} · {secs}초'],
+    retry: ["Reintentar", "Try again", "Réessayer", "Riprova", "Tentar novamente", "重试", "再試行", "다시 시도"],
+    starting: ["Preparando el análisis de {path}…", "Starting to scan {path}…", "Démarrage de l’analyse de {path}…", "Avvio dell’analisi di {path}…", "A iniciar a análise de {path}…", "正在准备扫描 {path}…", "{path} のスキャンを準備中…", "{path} 분석을 준비하는 중…"],
+    err_silent: ["El análisis no ha empezado en 10 segundos. No se ha cambiado nada. Inténtalo de nuevo.", "The scan did not start in 10 seconds. Nothing was changed. Try again.", "L’analyse n’a pas démarré en 10 secondes. Rien n’a été modifié. Réessayez.", "L’analisi non è partita entro 10 secondi. Non è cambiato nulla. Riprova.", "A análise não começou em 10 segundos. Nada foi alterado. Tente novamente.", "扫描在 10 秒内没有开始。未做任何更改。请重试。", "10 秒経ってもスキャンが始まりません。何も変更していません。もう一度お試しください。", "10초 안에 분석이 시작되지 않았습니다. 바뀐 것은 없습니다. 다시 시도하세요."],
+    trash_mixed: ["Una parte es del sistema o de otro usuario: no se mueve desde aquí.", "Part of it belongs to the system or another user, so it is not moved from here.", "Une partie appartient au système ou à un autre utilisateur : il n’est pas déplacé d’ici.", "Una parte appartiene al sistema o a un altro utente: non si sposta da qui.", "Uma parte pertence ao sistema ou a outro utilizador: não é movido daqui.", "其中一部分属于系统或其他用户，因此不能从这里移动。", "一部がシステムまたは他のユーザーのものなので、ここからは移動しません。", "일부가 시스템 또는 다른 사용자의 것이라 여기서는 옮기지 않습니다."],
+    trash_unknown: ["No se sabe de quién es: no se mueve desde aquí.", "It is not known whose it is, so it is not moved from here.", "On ne sait pas à qui il appartient : il n’est pas déplacé d’ici.", "Non si sa di chi sia: non si sposta da qui.", "Não se sabe a quem pertence: não é movido daqui.", "无法确认归属，因此不能从这里移动。", "持ち主がわからないため、ここからは移動しません。", "누구의 것인지 알 수 없어 여기서는 옮기지 않습니다."],
     cancel: ['Cancelar', 'Cancel', 'Annuler', 'Annulla', 'Cancelar', '取消', 'キャンセル', '취소'],
     cancelled: ['Análisis cancelado.', 'Scan cancelled.', 'Analyse annulée.', 'Analisi annullata.', 'Análise cancelada.', '扫描已取消。', 'スキャンをキャンセルしました。', '분석이 취소되었습니다.'],
     summary: ['{size} en {files} archivos y {dirs} carpetas · {secs} s', '{size} in {files} files and {dirs} folders · {secs} s', '{size} dans {files} fichiers et {dirs} dossiers · {secs} s', '{size} in {files} file e {dirs} cartelle · {secs} s', '{size} em {files} ficheiros e {dirs} pastas · {secs} s', '{size}，{files} 个文件，{dirs} 个文件夹 · {secs} 秒', '{size}（ファイル {files} 個、フォルダー {dirs} 個）· {secs} 秒', '{size} · 파일 {files}개, 폴더 {dirs}개 · {secs}초'],
@@ -45,13 +49,12 @@
     map_label: ['Mapa de espacio de {path}', 'Space map of {path}', 'Carte de l’espace de {path}', 'Mappa dello spazio di {path}', 'Mapa de espaço de {path}', '{path} 的空间图', '{path} の容量マップ', '{path}의 공간 지도'],
     hint: ['Clic o Enter en una carpeta para entrar; Retroceso o las migas para subir.', 'Click or press Enter on a folder to open it; Backspace or the breadcrumb goes up.', 'Clic ou Entrée sur un dossier pour l’ouvrir ; Retour arrière ou le fil d’Ariane pour remonter.', 'Clic o Invio su una cartella per aprirla; Backspace o il percorso per risalire.', 'Clique ou Enter numa pasta para entrar; Retrocesso ou o caminho para subir.', '点击文件夹或按 Enter 进入；按 Backspace 或使用路径返回。', 'フォルダーをクリックまたは Enter で開きます。Backspace またはパスで戻ります。', '폴더를 클릭하거나 Enter로 열고, Backspace 또는 경로로 위로 이동합니다.'],
     empty: ['Esta carpeta está vacía.', 'This folder is empty.', 'Ce dossier est vide.', 'Questa cartella è vuota.', 'Esta pasta está vazia.', '此文件夹为空。', 'このフォルダーは空です。', '이 폴더는 비어 있습니다.'],
-    close: ['Cerrar', 'Close', 'Fermer', 'Chiudi', 'Fechar', '关闭', '閉じる', '닫기'],
     err_generic: ['No se pudo analizar la carpeta.', 'The folder could not be scanned.', 'Impossible d’analyser le dossier.', 'Impossibile analizzare la cartella.', 'Não foi possível analisar a pasta.', '无法扫描该文件夹。', 'フォルダーをスキャンできませんでした。', '폴더를 분석할 수 없습니다.'],
     err_busy: ['Ya hay un análisis en curso.', 'A scan is already running.', 'Une analyse est déjà en cours.', 'Un’analisi è già in corso.', 'Já há uma análise em curso.', '已有扫描正在进行。', 'すでにスキャン中です。', '이미 분석이 진행 중입니다.'],
     err_path: ['La ruta no es una carpeta absoluta válida.', 'The path is not a valid absolute folder.', 'Le chemin n’est pas un dossier absolu valide.', 'Il percorso non è una cartella assoluta valida.', 'O caminho não é uma pasta absoluta válida.', '该路径不是有效的绝对文件夹路径。', 'パスが有効な絶対フォルダーではありません。', '경로가 올바른 절대 폴더가 아닙니다.'],
     err_missing: ['La carpeta no existe o no se puede leer.', 'The folder does not exist or cannot be read.', 'Le dossier n’existe pas ou est illisible.', 'La cartella non esiste o non è leggibile.', 'A pasta não existe ou não pode ser lida.', '文件夹不存在或无法读取。', 'フォルダーが存在しないか、読み取れません。', '폴더가 없거나 읽을 수 없습니다.'],
     err_not_directory: ['La ruta elegida no es una carpeta.', 'The chosen path is not a folder.', 'Le chemin choisi n’est pas un dossier.', 'Il percorso scelto non è una cartella.', 'O caminho escolhido não é uma pasta.', '所选路径不是文件夹。', '選んだパスはフォルダーではありません。', '선택한 경로가 폴더가 아닙니다.'],
-    err_virtual_fs: ['/proc, /sys, /dev y /run son sistemas de archivos virtuales: no se analizan.', '/proc, /sys, /dev and /run are virtual filesystems and are not scanned.', '/proc, /sys, /dev et /run sont des systèmes de fichiers virtuels : non analysés.', '/proc, /sys, /dev e /run sono file system virtuali: non vengono analizzati.', '/proc, /sys, /dev e /run são sistemas de ficheiros virtuais: não são analisados.', '/proc、/sys、/dev 和 /run 是虚拟文件系统，不会扫描。', '/proc・/sys・/dev・/run は仮想ファイルシステムのため、スキャンしません。', '/proc, /sys, /dev, /run은 가상 파일 시스템이라 분석하지 않습니다.'],
+    err_virtual_fs: ["Esa carpeta contiene información del sistema, no archivos: no se analiza.", "That folder holds system information, not files, so it is not scanned.", "Ce dossier contient des informations système, pas des fichiers : il n’est pas analysé.", "Quella cartella contiene informazioni di sistema, non file: non viene analizzata.", "Essa pasta contém informações do sistema, não ficheiros: não é analisada.", "该文件夹包含的是系统信息而不是文件，因此不扫描。", "そのフォルダーはファイルではなくシステム情報なので、スキャンしません。", "그 폴더는 파일이 아니라 시스템 정보를 담고 있어 분석하지 않습니다."],
     err_unavailable: ['Esta función no está disponible en esta versión de la app.', 'This feature is not available in this version of the app.', 'Cette fonction n’est pas disponible dans cette version de l’app.', 'Questa funzione non è disponibile in questa versione dell’app.', 'Esta função não está disponível nesta versão da app.', '此版本的应用不提供该功能。', 'このバージョンのアプリではこの機能を利用できません。', '이 버전의 앱에서는 이 기능을 사용할 수 없습니다.'],
     owner_summary: ['Tuyo: {mine} · Sistema y otros usuarios: {sys}', 'Yours: {mine} · System and other users: {sys}', 'À vous : {mine} · Système et autres utilisateurs : {sys}', 'Tuoi: {mine} · Sistema e altri utenti: {sys}', 'Seus: {mine} · Sistema e outros utilizadores: {sys}', '你的：{mine} · 系统和其他用户：{sys}', 'あなたのもの：{mine} · システムと他のユーザー：{sys}', '내 파일: {mine} · 시스템 및 다른 사용자: {sys}'],
     legend_mine: ['Tuyo', 'Yours', 'À vous', 'Tuo', 'Seu', '你的', 'あなたのもの', '내 파일'],
@@ -390,9 +393,11 @@
   }
 
   /* ------------------------------------------------------------ UI */
-  let modal = null; let returnFocus = null; let initialized = false;
+  const START_MS = 10000;
+  let panel = null; let doc = null; let active = false; let initialized = false;
+  let attempt = 0; let deadline = null; // a new start or leaving makes older answers stale
   let state = { phase: 'idle', result: null, view: [], scanId: null, progress: null, message: '', path: '',
-    mode: 'folders', selected: null, confirm: null, busy: false, folderItem: null };
+    mode: 'folders', selected: null, confirm: null, busy: false, folderItem: null, retry: false };
   let disks = [];
   let pages = { files: 10, ext: 10, types: 10 };
   let unsubscribe = [];
@@ -400,7 +405,7 @@
 
   const api = () => (root && root.rog) || {};
   function el(tag, attrs, content) {
-    const node = document.createElement(tag);
+    const node = doc.createElement(tag);
     if (attrs) for (const [k, v] of Object.entries(attrs)) {
       if (v == null || v === false) continue;
       if (k === 'class') node.className = v; else node.setAttribute(k, v === true ? '' : String(v));
@@ -408,7 +413,7 @@
     if (content != null) node.textContent = String(content);
     return node;
   }
-  const $ = (sel) => modal.querySelector(sel);
+  const $ = (sel) => panel.querySelector(sel);
 
   function errorText(reason) {
     if (reason === 'busy') return text('err_busy');
@@ -421,32 +426,31 @@
     return text('err_generic');
   }
 
-  function build() {
-    if (modal) return;
-    modal = el('div', { id: 'disk-usage-modal', class: 'modal hidden', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'du-title' });
-    const card = el('div', { class: 'modal-card du-card' });
-    card.append(
-      el('h3', { id: 'du-title' }),
-      el('p', { class: 'sub', id: 'du-intro' }),
+  function build(host) {
+    if (panel && panel.parentNode === host) return;
+    doc = host.ownerDocument;
+    panel = el('div', { class: 'du-root' });
+    const start = el('div', { class: 'v25-card du-start' });
+    const again = el('button', { type: 'button', class: 'v25-btn sug', id: 'du-again' });
+    again.addEventListener('click', () => startScan(state.path));
+    start.append(
+      el('p', { class: 'du-intro', id: 'du-intro' }),
       el('div', { class: 'du-actions' }),
       el('p', { class: 'du-status', id: 'du-status', role: 'status', 'aria-live': 'polite' }),
-      el('div', { id: 'du-body' }),
-      el('button', { class: 'ghost modal-close', type: 'button', id: 'du-close' }),
+      el('div', { class: 'du-progress', 'aria-hidden': 'true' }),
+      again,
     );
-    modal.appendChild(card);
-    document.body.appendChild(modal);
-    $('#du-close').addEventListener('click', close);
-    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
-    modal.addEventListener('keydown', onKey);
+    panel.append(start, el('div', { id: 'du-body' }));
+    panel.addEventListener('keydown', onKey);
+    host.appendChild(panel);
   }
 
   function onKey(e) {
     if (e.key === 'Escape' && state.confirm) { e.preventDefault(); closeConfirm(true); return; }
-    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
     if (state.confirm && e.key === 'Tab') { // focus stays on the two answers
       const no = $('#du-confirm-no'); const yes = $('#du-confirm-yes');
       e.preventDefault();
-      (document.activeElement === no ? yes : no).focus();
+      (doc.activeElement === no ? yes : no).focus();
       return;
     }
     const inField = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
@@ -454,28 +458,26 @@
       if (state.phase === 'done' && state.view.length) { e.preventDefault(); goTo(state.view.length - 1); }
       return;
     }
-    if (e.key === 'Tab') { // focus trapped inside the modal
-      const focusables = [...modal.querySelectorAll('button:not([disabled]), [tabindex="0"]')].filter((n) => n.offsetParent !== null || n === document.activeElement);
-      if (!focusables.length) return;
-      const first = focusables[0]; const last = focusables[focusables.length - 1];
-      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    }
   }
 
+  const busy = () => state.phase === 'starting' || state.phase === 'scanning';
+  const progressLine = (p) => text('scanning', { path: state.path }) + ' ' + text('progress', {
+    entries: fmtCount(p.entries || 0), size: fmtBytes(p.bytes || 0), secs: Number(p.elapsed_s || 0).toFixed(1) });
+
   function render() {
-    if (!modal) return;
-    $('#du-title').textContent = text('title');
-    $('#du-intro').textContent = text('intro') + ' ' + text('scope');
-    $('#du-close').textContent = text('close');
+    if (!active) return;
+    const intro = $('#du-intro');
+    intro.textContent = text('intro') + ' ' + text('scope');
+    intro.hidden = Boolean(state.result) || busy();
     const actions = $('.du-actions');
     actions.textContent = '';
-    if (state.phase === 'scanning') {
-      const b = el('button', { class: 'ghost', type: 'button', id: 'du-cancel' }, text('cancel'));
+    if (busy()) {
+      const b = el('button', { class: 'v25-btn', type: 'button', id: 'du-cancel' }, text('cancel'));
       b.addEventListener('click', cancelScan);
       actions.appendChild(b);
     } else {
-      const b = el('button', { class: 'ghost', type: 'button', id: 'du-pick' }, text(state.result ? 'again' : 'pick'));
+      const b = el('button', { class: state.result || state.retry ? 'v25-btn' : 'v25-btn sug', type: 'button', id: 'du-pick' },
+        text(state.result ? 'again' : 'pick'));
       b.addEventListener('click', pickAndScan);
       actions.appendChild(b);
       if (disks.length) {
@@ -483,7 +485,7 @@
         group.appendChild(el('span', { class: 'du-disks-label', id: 'du-disks-label' }, text('disks')));
         for (const d of disks) {
           const tip = text('scan_disk', { mount: d.mount, used: fmtBytes(d.used), total: fmtBytes(d.total) });
-          const db = el('button', { class: 'ghost du-disk', type: 'button', title: tip, 'aria-label': tip });
+          const db = el('button', { class: 'v25-btn du-disk', type: 'button', title: tip, 'aria-label': tip });
           db.append(el('span', { class: 'du-disk-name' }, d.label), el('small', null, d.mount));
           db.addEventListener('click', () => startScan(d.mount));
           group.appendChild(db);
@@ -492,15 +494,14 @@
       }
     }
     const status = $('#du-status');
-    if (state.phase === 'scanning') {
-      const p = state.progress || {};
-      status.textContent = text('scanning', { path: state.path }) + ' ' + text('progress', {
-        entries: fmtCount(p.entries || 0), size: fmtBytes(p.bytes || 0), secs: (p.elapsed_s || 0).toFixed(1) });
-      status.title = p.current || '';
-    } else {
-      status.textContent = state.message || '';
-      status.title = '';
-    }
+    status.textContent = state.phase === 'starting' ? text('starting', { path: state.path })
+      : state.phase === 'scanning' ? progressLine(state.progress || {}) : state.message || '';
+    status.title = (state.phase === 'scanning' && state.progress && state.progress.current) || '';
+    status.hidden = !status.textContent;
+    $('.du-progress').hidden = !busy();
+    const again = $('#du-again');
+    again.textContent = text('retry');
+    again.hidden = busy() || !state.retry;
     renderBody();
   }
 
@@ -508,7 +509,7 @@
     const body = $('#du-body');
     body.textContent = '';
     const res = state.result;
-    if (!res || state.phase === 'scanning') return;
+    if (!res || busy()) return;
     const notes = el('ul', { class: 'du-notes' });
     const add = (msg, cls) => notes.appendChild(el('li', cls ? { class: cls } : null, msg));
     add(text('summary', { size: fmtBytes(res.total_bytes), files: fmtCount(res.files), dirs: fmtCount(res.dirs),
@@ -524,14 +525,15 @@
     body.appendChild(notes);
 
     // folders / file types
-    const switcher = el('div', { class: 'du-views', role: 'group', 'aria-label': text('view_label') });
+    const switcher = el('div', { class: 'v25-segs du-views', role: 'group', 'aria-label': text('view_label') });
     for (const mode of ['folders', 'types']) {
-      const b = el('button', { type: 'button', class: 'du-view', 'aria-pressed': state.mode === mode ? 'true' : 'false' },
+      const b = el('button', { type: 'button', class: 'v25-seg du-view' + (state.mode === mode ? ' on' : ''),
+        'aria-pressed': state.mode === mode ? 'true' : 'false' },
         text(mode === 'folders' ? 'view_folders' : 'view_types'));
       b.addEventListener('click', () => {
         if (state.mode === mode) return;
         state.mode = mode; state.selected = null; render();
-        const again = modal.querySelector('.du-view[aria-pressed="true"]');
+        const again = panel.querySelector('.du-view[aria-pressed="true"]');
         if (again) again.focus();
       });
       switcher.appendChild(b);
@@ -555,7 +557,7 @@
       if (!last) crumbs.appendChild(el('span', { class: 'du-sep', 'aria-hidden': 'true' }, '/'));
     });
     if (state.view.length) {
-      const up = el('button', { type: 'button', class: 'ghost du-up', 'aria-label': text('up'), title: text('up') }, '..');
+      const up = el('button', { type: 'button', class: 'v25-btn du-up', 'aria-label': text('up'), title: text('up') }, '↑');
       up.addEventListener('click', () => goTo(state.view.length - 1));
       crumbs.prepend(up);
     }
@@ -607,7 +609,7 @@
   // The bar under the map: path, size, share and owner of the block under the pointer (or of
   // the selected file, or of the folder on screen), with the button to move it to the trash.
   function showInfo(item) {
-    const box = modal && modal.querySelector('#du-info');
+    const box = panel && panel.querySelector('#du-info');
     if (!box) return;
     box.textContent = '';
     if (!item) return;
@@ -620,13 +622,18 @@
     box.append(el('div', { class: 'du-info-path', title: shown }, shown),
       el('div', { class: 'du-info-meta' }, meta.join(' · ')));
     if (item.path && !state.busy && api() && typeof api().diskUsageReveal === 'function') {
-      const r = el('button', { type: 'button', class: 'ghost du-reveal' }, text('reveal'));
+      const r = el('button', { type: 'button', class: 'v25-btn du-reveal' }, text('reveal'));
       r.addEventListener('click', () => revealItem(item, box));
       box.appendChild(r);
     }
     if (!item.trashable || state.busy || state.mode !== 'folders') return;
-    if (item.owner === 'sys') { box.appendChild(el('div', { class: 'du-info-note' }, text('trash_not_mine'))); return; }
-    const b = el('button', { type: 'button', class: 'ghost danger du-trash' },
+    // fail closed: only what the scan says is the user's can be moved
+    if (item.owner !== 'mine') {
+      const why = item.owner === 'sys' ? 'trash_not_mine' : item.owner === 'mixed' ? 'trash_mixed' : 'trash_unknown';
+      box.appendChild(el('div', { class: 'du-info-note' }, text(why)));
+      return;
+    }
+    const b = el('button', { type: 'button', class: 'v25-btn dang du-trash' },
       text(item.kind === 'dir' ? 'trash_folder' : 'trash_file'));
     b.addEventListener('click', () => askTrash(item));
     box.appendChild(b);
@@ -634,7 +641,7 @@
 
   function select(item) {
     state.selected = item;
-    for (const node of modal.querySelectorAll('.du-selected')) node.classList.remove('du-selected');
+    for (const node of panel.querySelectorAll('.du-selected')) node.classList.remove('du-selected');
     showInfo(item);
   }
 
@@ -777,7 +784,7 @@
         bar(fileBars[i], fileCategory(item.name)));
       const pick = () => {
         select(item);
-        for (const row of modal.querySelectorAll('.du-pick')) row.setAttribute('aria-pressed', 'false');
+        for (const row of panel.querySelectorAll('.du-pick')) row.setAttribute('aria-pressed', 'false');
         li.classList.add('du-selected'); li.setAttribute('aria-pressed', 'true');
       };
       li.addEventListener('click', pick);
@@ -833,21 +840,21 @@
       el('p', { id: 'du-confirm-body', class: 'sub' }, text('confirm_body')),
     );
     const row = el('div', { class: 'du-actions' });
-    const no = el('button', { type: 'button', class: 'ghost', id: 'du-confirm-no' }, text('cancel'));
-    const yes = el('button', { type: 'button', class: 'ghost danger', id: 'du-confirm-yes' }, text('confirm_yes'));
+    const no = el('button', { type: 'button', class: 'v25-btn', id: 'du-confirm-no' }, text('cancel'));
+    const yes = el('button', { type: 'button', class: 'v25-btn dang', id: 'du-confirm-yes' }, text('confirm_yes'));
     no.addEventListener('click', () => closeConfirm(true));
     yes.addEventListener('click', () => doTrash(item));
     row.append(no, yes);
     box.appendChild(row);
-    modal.appendChild(box); // over the card, outside its clip-path
+    panel.appendChild(box);
     no.focus();
   }
 
   function closeConfirm(refocus) {
-    const box = modal && modal.querySelector('.du-confirm');
+    const box = panel && panel.querySelector('.du-confirm');
     if (box) box.remove();
     state.confirm = null;
-    if (refocus) { const b = modal.querySelector('.du-trash'); if (b) b.focus(); }
+    if (refocus) { const b = panel.querySelector('.du-trash'); if (b) b.focus(); }
   }
 
   async function doTrash(item) {
@@ -867,7 +874,7 @@
       state.message = trashErrorText(res && res.reason);
     }
     render();
-    const f = modal.querySelector('.du-map button') || $('#du-pick');
+    const f = active && (panel.querySelector('.du-map button') || $('#du-pick'));
     if (f) f.focus();
   }
 
@@ -895,13 +902,13 @@
     items.slice(0, info.visible).forEach((it, i) => list.appendChild(row(it, i)));
     wrap.appendChild(list);
     if (info.remaining > 0) {
-      const more = el('button', { type: 'button', class: 'ghost du-more' }, text('more', { n: info.next }));
+      const more = el('button', { type: 'button', class: 'v25-btn du-more' }, text('more', { n: info.next }));
       more.addEventListener('click', () => {
         pages[key] += 10;
         const focusIndex = info.visible;
         render();
         // focus stays on the first new row or on the new button
-        const lists = modal.querySelectorAll('.du-list');
+        const lists = panel.querySelectorAll('.du-list');
         const target = lists[key === 'ext' ? lists.length - 1 : 0];
         const next = target && target.children[focusIndex] && target.children[focusIndex].querySelector('.du-name');
         if (next) { next.setAttribute('tabindex', '-1'); next.focus(); }
@@ -916,7 +923,7 @@
     state.selected = null;
     pages.files = 10;
     render();
-    const first = modal.querySelector('.du-map button');
+    const first = panel.querySelector('.du-map button');
     if (first) first.focus();
   }
 
@@ -925,59 +932,86 @@
     state.selected = null;
     pages.files = 10;
     render();
-    const first = modal.querySelector('.du-map button') || modal.querySelector('#du-pick');
+    const first = panel.querySelector('.du-map button') || panel.querySelector('#du-pick');
     if (first) first.focus();
+  }
+
+  const NO_RETRY = ['cancelled', 'unavailable', 'virtual_fs', 'not_directory', 'invalid_path', 'not_absolute'];
+  function fail(reason) {
+    state = { ...state, phase: state.result ? 'done' : 'idle', retry: Boolean(state.path) && !NO_RETRY.includes(reason),
+      message: reason === 'silent' ? text('err_silent') : errorText(reason) };
+    render();
+    const f = active && (state.retry ? $('#du-again') : $('#du-pick'));
+    if (f) f.focus();
   }
 
   async function pickAndScan() {
     const rog = api();
-    if (typeof rog.diskUsagePickFolder !== 'function' || typeof rog.diskUsageStart !== 'function') {
-      state.message = errorText('unavailable'); render(); return;
-    }
-    const picked = await rog.diskUsagePickFolder();
-    if (!picked || !picked.ok || !picked.path) return;
+    if (typeof rog.diskUsagePickFolder !== 'function' || typeof rog.diskUsageStart !== 'function') { fail('unavailable'); return; }
+    const mine = attempt;
+    let picked = null;
+    try { picked = await rog.diskUsagePickFolder(); } catch (_) { state.path = ''; fail(null); return; }
+    // the page was left while the chooser was open: nothing starts unseen
+    if (mine !== attempt || !active || !picked || !picked.ok || !picked.path) return;
     await startScan(picked.path);
   }
 
+  const focusCancel = () => { const c = active && $('#du-cancel'); if (c) c.focus(); };
+
   async function startScan(path) {
     const rog = api();
-    if (typeof rog.diskUsageStart !== 'function') { state.message = errorText('unavailable'); render(); return; }
-    if (state.phase === 'scanning') return;
-    const res = await rog.diskUsageStart(path);
-    if (!res || !res.ok) { state.message = errorText(res && res.reason); render(); return; }
-    state = { ...state, phase: 'scanning', scanId: res.id, path: res.path, progress: null, message: '' };
+    if (typeof rog.diskUsageStart !== 'function') { fail('unavailable'); return; }
+    if (busy()) return;
+    const mine = ++attempt;
+    state = { ...state, phase: 'starting', scanId: null, path, progress: null, message: '', retry: false };
     render();
-    const cancelBtn = $('#du-cancel');
-    if (cancelBtn) cancelBtn.focus();
+    focusCancel();
+    // only the answer to the start is timed: a running scan takes as long as it takes
+    if (root.setTimeout) deadline = root.setTimeout(() => { if (mine === attempt) { attempt++; api().diskUsageCancel?.(); fail('silent'); } }, START_MS);
+    let res = null;
+    try { res = await rog.diskUsageStart(path); } catch (_) { res = null; }
+    if (mine !== attempt) { if (res && res.ok && !busy()) api().diskUsageCancel?.(); return; }
+    if (root.clearTimeout) root.clearTimeout(deadline);
+    if (!res || !res.ok) { fail(res && res.reason); return; }
+    state = { ...state, phase: 'scanning', scanId: res.id, path: res.path };
+    render();
+    focusCancel();
   }
 
   function cancelScan() {
     const rog = api();
     if (typeof rog.diskUsageCancel === 'function') rog.diskUsageCancel();
+    // cancelled before the start answered: there is no scan to wait for
+    if (state.phase === 'starting') {
+      attempt++;
+      state = { ...state, phase: state.result ? 'done' : 'idle', message: text('cancelled') };
+      render();
+    }
   }
 
   function onProgress(p) {
     if (!p || p.id !== state.scanId || state.phase !== 'scanning') return;
     state.progress = p;
-    if (modal && !modal.classList.contains('hidden')) {
+    if (active) {
       const status = $('#du-status');
-      status.textContent = text('scanning', { path: state.path }) + ' ' + text('progress', {
-        entries: fmtCount(p.entries), size: fmtBytes(p.bytes), secs: Number(p.elapsed_s || 0).toFixed(1) });
+      status.textContent = progressLine(p);
       status.title = p.current || '';
     }
   }
 
   function onDone(d) {
     if (!d || d.id !== state.scanId) return;
-    const hadFocus = modal && modal.contains(document.activeElement);
+    const hadFocus = active && panel.contains(doc.activeElement);
+    if (panel) closeConfirm(false);
     if (d.ok && d.result) {
-      state = { ...state, phase: 'done', result: d.result, view: [], message: '', selected: null, busy: false };
+      state = { ...state, phase: 'done', result: d.result, view: [], message: '', selected: null, busy: false, retry: false };
       pages = { files: 10, ext: 10, types: 10 };
     } else {
-      state = { ...state, phase: state.result ? 'done' : 'idle', message: errorText(d.reason) };
+      fail(d.reason);
+      return;
     }
     render();
-    if (hadFocus) { const f = modal.querySelector('.du-map button') || $('#du-pick'); if (f) f.focus(); }
+    if (hadFocus) { const f = panel.querySelector('.du-map button') || $('#du-pick'); if (f) f.focus(); }
   }
 
   function init() {
@@ -986,9 +1020,14 @@
     const rog = api();
     if (typeof rog.onDiskUsageProgress === 'function') unsubscribe.push(rog.onDiskUsageProgress(onProgress));
     if (typeof rog.onDiskUsageDone === 'function') unsubscribe.push(rog.onDiskUsageDone(onDone));
-    if (root.i18n && typeof root.i18n.onChange === 'function') root.i18n.onChange(() => { if (modal && !modal.classList.contains('hidden')) render(); });
+    if (root.i18n && typeof root.i18n.onChange === 'function') root.i18n.onChange(render);
     const btn = document.getElementById('disk-usage-open');
-    if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); open(btn); });
+    if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); open(); });
+    // the question also closes with Escape when the focus is no longer inside it
+    if (document.addEventListener) document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && active && state.confirm) closeConfirm(true);
+    });
+    if (root.addEventListener) root.addEventListener('pagehide', leave);
     if (typeof root.ResizeObserver === 'function') {
       let lastW = 0; let lastH = 0;
       resizeObserver = new root.ResizeObserver((entries) => {
@@ -1001,23 +1040,28 @@
     }
   }
 
-  function open(trigger) {
-    init(); build();
-    if (modal.classList.contains('hidden')) returnFocus = trigger || document.activeElement;
-    modal.classList.remove('hidden');
+  /** The page is on screen. Nothing is scanned until a folder or a disk is chosen. */
+  function enter(host) {
+    init(); build(host);
+    active = true;
     render();
-    const f = $('#du-pick') || $('#du-cancel');
-    if (f) f.focus();
   }
 
-  // Closing does not leave a scan running in the background: it is cancelled.
-  function close() {
-    if (!modal || modal.classList.contains('hidden')) return;
+  // Leaving does not leave a scan running in the background: it is cancelled.
+  function leave() {
+    if (!active) return;
     closeConfirm(false);
-    if (state.phase === 'scanning') cancelScan();
-    modal.classList.add('hidden');
+    if (busy()) cancelScan();
+    active = false;
+    attempt++;
+    if (root.clearTimeout) root.clearTimeout(deadline);
     if (resizeObserver) resizeObserver.disconnect();
-    if (returnFocus && returnFocus.isConnected) returnFocus.focus();
+  }
+
+  /** The button of the Disks panel: go to the page. */
+  function open() {
+    const item = document.querySelector('#v25-sidebar [data-v25-page="map"]');
+    if (item) item.click();
   }
 
   // The Disks panel passes the mounted disks on every telemetry update.
@@ -1025,13 +1069,13 @@
     const next = diskShortcuts(list);
     const same = next.length === disks.length && next.every((d, i) => d.mount === disks[i].mount && d.label === disks[i].label);
     disks = next;
-    if (!same && modal && !modal.classList.contains('hidden') && state.phase !== 'scanning') render();
+    if (!same && !busy()) render();
   }
 
   if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
   const exported = { squarify, layoutTreemap, fmtBytes, fmtCount, nodeAt, joinPath, filesUnder, pageInfo,
     categoryOf, extensionOf, fileCategory, folderHue, extShade, FOLDER_HUES, barWidths, diskShortcuts, typeTree, ownerOf, removeFromResult,
-    CATEGORIES, TEXT, init, open, close, setDisks };
+    CATEGORIES, TEXT, init, open, enter, leave, setDisks };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   if (root) root.RogDiskUsage = exported;
   if (root && typeof document !== 'undefined') {

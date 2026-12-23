@@ -7,7 +7,7 @@
 
   function createDiskUsagePage({ container, t }) {
     const page = root.RogV25Adopt.adoptPage({ container, t, titleKey: 'v25.page.map', blocks: [] });
-    return { ...page, enter() { root.RogDiskUsage.open(); }, leave() { root.RogDiskUsage.close(); } };
+    return { ...page, enter() { root.RogDiskUsage.enter(container); }, leave() { root.RogDiskUsage.leave(); } };
   }
 
   const api = { createDiskUsagePage };
