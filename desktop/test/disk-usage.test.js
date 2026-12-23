@@ -160,6 +160,7 @@ function makeDom() {
     get className() { return this.attrs.class || ''; }
     set className(v) { this.attrs.class = v; }
     get id() { return this.attrs.id; }
+    get ownerDocument() { return doc; }
     setAttribute(k, v) { this.attrs[k] = String(v); }
     getAttribute(k) { return this.attrs[k] ?? null; }
     removeAttribute(k) { delete this.attrs[k]; }
@@ -211,10 +212,17 @@ function browser(rogOverrides = {}) {
   let ro = null;
   window.ResizeObserver = function (cb) { ro = { cb, observed: null }; return { observe: (n) => { ro.observed = n; }, disconnect: () => { ro.observed = null; } }; };
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), { window, document }, { filename: file });
+  const host = document.createElement('div');
+  host.setAttribute('id', 'page-map');
+  document.body.appendChild(host);
+  const enter = () => window.RogDiskUsage.enter(host);
+  const leave = () => window.RogDiskUsage.leave();
+  // the sidebar item of the layout: clicking it shows the page
+  document.querySelector = (s) => (s.includes('data-v25-page="map"') ? { click: enter } : null);
   const q = (s) => document.body.querySelector(s);
   const qa = (s) => document.body.querySelectorAll(s);
-  return { window, document, subs, calls, q, qa, i18nCbs, ro: () => ro,
-    key: (key, extra = {}) => q('#disk-usage-modal').dispatch('keydown', { key, target: document.activeElement || q('#disk-usage-modal'), ...extra }) };
+  return { window, document, subs, calls, q, qa, i18nCbs, enter, leave, ro: () => ro,
+    key: (key, extra = {}) => q('.du-root').dispatch('keydown', { key, target: document.activeElement || q('.du-root'), ...extra }) };
 }
 
 const RESULT = {
@@ -226,13 +234,11 @@ const RESULT = {
   extensions_other: { bytes: 5, count: 2, kinds: 2 },
 };
 
-test('UI: the panel button opens the modal; scan with progress, result, drill-down, breadcrumbs and pager', async () => {
+test('UI: the panel button opens the page; scan with progress, result, drill-down, breadcrumbs and pager', async () => {
   const b = browser();
   await b.document.getElementById('disk-usage-open').dispatch('click');
-  const modal = b.q('#disk-usage-modal');
-  assert.ok(!modal.classList.contains('hidden'));
-  assert.equal(b.document.activeElement, b.q('#du-pick'));
-  assert.equal(b.q('#du-title').textContent, 'T:du.title');
+  assert.ok(b.q('#du-pick'));
+  assert.deepEqual(b.calls, []);
   await b.q('#du-pick').dispatch('click');
   assert.deepEqual(b.calls, ['pick', ['start', '/r']]);
   assert.equal(b.document.activeElement, b.q('#du-cancel'));
@@ -281,32 +287,26 @@ test('UI: the panel button opens the modal; scan with progress, result, drill-do
   b.ro().cb([{ contentRect: { width: 800 } }]);
   b.i18nCbs.forEach((fn) => fn());
   assert.equal(b.qa('.du-map button').length, 3);
-  // Tab trapped in the modal
-  b.q('#du-close').focus();
-  const ev = await b.key('Tab');
-  assert.ok(ev.defaultPrevented);
-  assert.equal(b.document.activeElement, b.q('#du-pick'));
-  const back = await b.key('Tab', { shiftKey: true });
-  assert.ok(back.defaultPrevented);
-  // Escape closes and returns focus to the panel button
-  await b.key('Escape');
-  assert.ok(modal.classList.contains('hidden'));
-  assert.equal(b.document.activeElement, b.document.getElementById('disk-usage-open'));
+  // a page traps nothing: Tab and Escape are left alone
+  b.q('#du-pick').focus();
+  assert.ok(!(await b.key('Tab')).defaultPrevented);
+  assert.ok(!(await b.key('Escape')).defaultPrevented);
+  assert.ok(b.q('.du-map'));
 });
 
 test('UI: start-up errors, cancel on close, final failure and missing API', async () => {
   const b = browser({ diskUsageStart: async () => ({ ok: false, reason: 'virtual_fs' }) });
-  b.window.RogDiskUsage.open();
+  b.enter();
   await b.q('#du-pick').dispatch('click');
   assert.equal(b.q('#du-status').textContent, 'T:du.err_virtual_fs');
 
   const c = browser();
-  c.window.RogDiskUsage.open();
+  c.enter();
   await c.q('#du-pick').dispatch('click');
-  c.window.RogDiskUsage.close();
+  c.leave();
   assert.ok(c.calls.includes('cancel'));
-  c.window.RogDiskUsage.close(); // already closed: nothing
-  c.window.RogDiskUsage.open();
+  c.leave(); // already left: nothing
+  c.enter();
   await c.q('#du-cancel').dispatch('click');
   c.subs.done({ id: 1, ok: false, cancelled: true, reason: 'cancelled' });
   assert.equal(c.q('#du-status').textContent, 'T:du.cancelled');
@@ -317,18 +317,18 @@ test('UI: start-up errors, cancel on close, final failure and missing API', asyn
   }
 
   const d = browser({ diskUsagePickFolder: undefined });
-  d.window.RogDiskUsage.open();
+  d.enter();
   await d.q('#du-pick').dispatch('click');
   assert.equal(d.q('#du-status').textContent, 'T:du.err_unavailable');
 
   const e = browser({ diskUsagePickFolder: async () => ({ ok: false, cancelled: true }) });
-  e.window.RogDiskUsage.open();
+  e.enter();
   await e.q('#du-pick').dispatch('click');
   assert.ok(!e.calls.some((x) => Array.isArray(x)));
 
   // empty folder or no detail
   const f = browser();
-  f.window.RogDiskUsage.open();
+  f.enter();
   await f.q('#du-pick').dispatch('click');
   f.subs.done({ id: 1, ok: true, result: { ...RESULT, partial: false, errors: {}, skipped: {}, extensions_other: null,
     tree: { name: '/r', size: 0, kind: 'dir', children: [] }, top_files: [] } });
@@ -409,7 +409,7 @@ test('removeFromResult: takes a file or folder out and fixes sizes, counts, top 
 
 async function scanned(overrides = {}, result = {}) {
   const b = browser(overrides);
-  b.window.RogDiskUsage.open();
+  b.enter();
   await b.q('#du-pick').dispatch('click');
   b.subs.done({ id: 1, ok: true, result: { ...RESULT, tree: mineTree(), mine_bytes: 700,
     top_files: [{ path: '/r/a/a1/x.bin', size: 400, mine: true }, { path: '/r/b.iso', size: 300, mine: false }], ...result } });
@@ -435,6 +435,27 @@ test('UI: owner summary, legend, hatched system blocks and the info bar', async 
   assert.equal(b.q('.du-trash'), null);
   await b.q('.du-map').dispatch('mouseleave');
   assert.equal(b.q('.du-info-path').textContent, '/r');
+});
+
+test('UI: the trash is offered only for what the scan says is yours', async () => {
+  const b = await scanned({}, { top_files: [{ path: '/r/unknown.bin', size: 400 }] });
+  await b.qa('.du-pick')[0].dispatch('click');
+  assert.equal(b.q('.du-trash'), null);
+  assert.equal(b.q('.du-info-note').textContent, 'T:du.trash_unknown');
+  const m = await scanned({}, { tree: { name: '/r', size: 100, kind: 'dir', mine: 50, children: [
+    { name: 'half', size: 100, kind: 'dir', mine: 50, children: [{ name: 'x.bin', size: 100, kind: 'file', mine: 50 }] }] } });
+  await m.qa('.du-map button')[0].dispatch('click'); // into "half"
+  assert.equal(m.q('.du-trash'), null);
+  assert.equal(m.q('.du-info-note').textContent, 'T:du.trash_mixed');
+});
+
+test('UI: tabbing from the map to the info bar keeps the button being focused', async () => {
+  const b = await scanned({ diskUsageReveal: async () => ({ ok: true }) });
+  const iso = b.qa('.du-map button')[1];
+  await iso.dispatch('focus');
+  const reveal = b.q('.du-reveal');
+  await b.q('.du-map').dispatch('focusout', { relatedTarget: reveal });
+  assert.equal(b.q('.du-reveal'), reveal);
 });
 
 test('UI: types view groups by file type and keeps its own list', async () => {
@@ -472,7 +493,7 @@ test('UI: a file goes to the trash only after the confirmation; Escape and Cance
   assert.equal(b.document.activeElement, b.q('#du-confirm-yes'));
   await b.key('Escape'); // closes the question, not the window
   assert.equal(b.q('.du-confirm'), null);
-  assert.ok(!b.q('#disk-usage-modal').classList.contains('hidden'));
+  assert.ok(b.q('.du-map'));
   await b.q('.du-trash').dispatch('click');
   await b.q('#du-confirm-no').dispatch('click');
   assert.deepEqual(trashed, []);
@@ -508,6 +529,55 @@ test('UI: a folder can be moved from inside it; refusals are explained and nothi
   await old.q('.du-trash').dispatch('click');
   await old.q('#du-confirm-yes').dispatch('click');
   assert.equal(old.q('#du-status').textContent, 'T:du.err_unavailable');
+});
+
+test('UI: with the trash question open the other keys leave the map behind it alone', async () => {
+  const b = await scanned();
+  await b.qa('.du-map button')[0].dispatch('click'); // into "a"
+  await b.q('.du-trash').dispatch('click');
+  for (const [key, extra] of [['Backspace'], ['ArrowUp', { altKey: true }]]) {
+    await b.key(key, extra);
+    assert.equal(b.qa('.du-crumb').length, 2, `${key}: the folder does not change`);
+    assert.ok(b.document.activeElement === b.q('#du-confirm-no'), `${key}: the focus stays in the question`);
+  }
+  await b.key('Escape');
+  await b.key('Backspace');
+  assert.equal(b.qa('.du-crumb').length, 1); // answered: the key works again
+});
+
+test('UI: the folder opened while another one is being moved is still the open one afterwards', async () => {
+  const dir = (name, size) => ({ name, size, kind: 'dir', mine: size, files: 1, dirs: 0,
+    children: [{ name: name + '.bin', size, kind: 'file', mine: size }] });
+  let moved;
+  const b = await scanned({ diskUsageTrash: () => new Promise((resolve) => { moved = resolve; }) }, { top_files: [],
+    tree: { name: '/r', size: 600, kind: 'dir', mine: 600, files: 3, dirs: 3, children: [dir('one', 300), dir('two', 200), dir('three', 100)] } });
+  const openFolder = () => b.qa('.du-crumb').map((c) => c.textContent).join('/');
+  await b.qa('.du-map button')[0].dispatch('click'); // into "one"
+  await b.q('.du-trash').dispatch('click');
+  const answer = b.q('#du-confirm-yes').dispatch('click');
+  await b.qa('.du-crumb')[0].dispatch('click');
+  await b.qa('.du-map button')[2].dispatch('click'); // into "three", the last one, while it moves
+  assert.equal(openFolder(), '/r/three');
+  moved({ ok: true });
+  await answer;
+  assert.equal(openFolder(), '/r/three');
+  assert.equal(b.q('.du-info-path').textContent, '/r/three');
+});
+
+test('UI: a move that ends while another question is open leaves the focus in that question', async () => {
+  let moved;
+  const b = await scanned({ diskUsageTrash: () => new Promise((resolve) => { moved = resolve; }) });
+  await b.qa('.du-pick')[0].dispatch('click');
+  await b.q('.du-trash').dispatch('click');
+  const answer = b.q('#du-confirm-yes').dispatch('click');
+  await b.q('#du-pick').dispatch('click'); // a new scan ends before the move does
+  b.subs.done({ id: 1, ok: true, result: { ...RESULT, tree: mineTree(), top_files: [{ path: '/r/a/a2.txt', size: 200, mine: true }] } });
+  await b.qa('.du-pick')[0].dispatch('click');
+  await b.q('.du-trash').dispatch('click');
+  moved({ ok: true });
+  await answer;
+  assert.ok(b.q('.du-confirm'));
+  assert.ok(b.document.activeElement === b.q('#du-confirm-no'));
 });
 
 test('UI: "Show in folder" opens the selected item in the file manager and explains a failure', async () => {
@@ -559,7 +629,7 @@ test('UI: a mounted disk scans in one click; files, bars and the type view are c
   const b = browser();
   b.window.RogDiskUsage.setDisks([{ mount: '/', label: 'root', used_gb: 10, total_gb: 20 },
     { mount: '/run/media/me/Data', label: 'Data', used_gb: 1, total_gb: 2 }]);
-  b.window.RogDiskUsage.open();
+  b.enter();
   const shortcuts = b.qa('.du-disk');
   assert.equal(shortcuts.length, 2);
   assert.match(shortcuts[1].getAttribute('aria-label'), /du\.scan_disk/);
@@ -584,9 +654,17 @@ test('UI: a mounted disk scans in one click; files, bars and the type view are c
   assert.ok(b.qa('.du-types .du-blk').every((n) => /du-cat-/.test(n.className)));
   assert.ok(b.qa('.du-cats .du-sw').length >= 1);
   assert.ok(b.qa('.du-list')[0].children.every((li) => li.querySelector('.du-bar')));
-  // a new list of disks redraws the open window
+  // a new list of disks redraws the page on screen
   b.window.RogDiskUsage.setDisks([{ mount: '/home', label: 'home' }]);
   assert.equal(b.qa('.du-disk').length, 1);
+});
+
+test('UI: a redraw after a size change keeps the keyboard focus on the map', async () => {
+  const b = await scanned();
+  b.q('.du-map button').focus();
+  b.ro().cb([{ contentRect: { width: 640, height: 300 } }]);
+  assert.ok(b.document.activeElement.isConnected);
+  assert.equal(b.document.activeElement, b.q('.du-map button'));
 });
 
 test('folder hues cycle and extension shades are stable', () => {

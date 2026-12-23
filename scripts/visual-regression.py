@@ -207,7 +207,68 @@ PRELOAD_STUB_JS = """
     gameSessionStart: () => Promise.resolve({ ok: true, session_id: 'demo-s3', baseline: false }),
     gameSessionSample: () => Promise.resolve({ ok: true, count: 1 }),
     // demo replies: servers
+    onFleetUpdate: (cb) => { handlers.fleetFrame = cb; return () => { handlers.fleetFrame = null;
+      }; },
+    onFleetState: () => noop,
+    fleetStart: () => {
+      setTimeout(() => handlers.fleetFrame && handlers.fleetFrame({ schema: 1, servers: [
+        { alias: 'nas-home', host: '192.0.2.10', state: 'online', mode: 'full',
+          card: { cpu: 12.3, ram: 40, disk: 61, temp: 49, load: 0.52, uptime_h: 312.4,
+            model: 'Xeon E-2224' },
+          disks: [{ mount: '/srv/data', percent: 61, used_gb: 2440, total_gb: 4000, temp: 36 }],
+          procs: [{ pid: 812, name: 'nginx', cpu: 2.5, mem_mb: 100 }, { pid: 977,
+            name: 'postgres', cpu: 1.1, mem_mb: 420 }],
+          alarms: [], limits: { cpu: 95, ram: 90, disk: 90, temp: 85 } },
+        { alias: 'web-01', host: '192.0.2.24', state: 'online', mode: 'basic',
+          card: { cpu: 71.8, ram: 83, disk: 93, temp: null, load: 3.4, uptime_h: 41.2 },
+          alarms: ['disk 93%'], limits: { cpu: 95, ram: 90, disk: 90 } },
+        { alias: 'lab-box', host: '192.0.2.11', state: 'unreachable' },
+        { alias: 'pi-garage', host: '192.0.2.40', state: 'host_key_unknown' },
+      ] }), 30);
+      return Promise.resolve({ ok: true });
+    },
+    fleetStop: () => Promise.resolve({ ok: true }),
+    fleetCommand: () => Promise.resolve({ ok: true }),
     // demo replies: disk usage
+    onDiskUsageProgress: (cb) => { handlers.duProgress = cb; return noop; },
+    onDiskUsageDone: (cb) => { handlers.duDone = cb; return noop; },
+    diskUsagePickFolder: () => Promise.resolve({ ok: true, path: '/home/demo' }),
+    diskUsageCancel: () => Promise.resolve({ ok: true }),
+    diskUsageReveal: () => Promise.resolve({ ok: true }),
+    diskUsageTrash: () => Promise.resolve({ ok: true }),
+    diskUsageStart: (path) => {
+      const G = 1073741824;
+      const file = (name, gb, mine = gb) => ({ name, size: gb * G, mine: mine * G, kind: 'file' });
+      const dir = (name, children) => ({
+        name, kind: 'dir', children, files: children.length, dirs: 0,
+        size: children.reduce((n, c) => n + c.size, 0), mine: children.reduce((n,
+          c) => n + c.mine, 0),
+      });
+      const tree = dir(path, [
+        dir('Gaming', [file('world.pak', 58), file('textures.pak', 31), file('voices.pak', 9)]),
+        dir('Videos', [file('trip.mkv', 22), file('match.mp4', 14), file('clip.webm', 3)]),
+        dir('VirtualMachines', [file('test.qcow2', 40)]),
+        dir('Downloads', [file('system.iso', 6), file('photos.zip', 4), file('setup.appimage', 1)]),
+        dir('shared', [file('backup.tar', 12, 0)]),
+        file('notes.pdf', 1),
+      ]);
+      const top = (p, gb, mine = true) => ({ path: path + '/' + p, size: gb * G, mine });
+      setTimeout(() => handlers.duDone && handlers.duDone({ id: 1, ok: true, result: {
+        root: path, total_bytes: tree.size, mine_bytes: tree.mine, files: 48213, dirs: 3911,
+          elapsed_s: 8.4,
+        partial: false, errors: { permission: 3 }, skipped: {}, tree,
+        top_files: [top('Gaming/world.pak', 58), top('VirtualMachines/test.qcow2', 40),
+          top('Gaming/textures.pak', 31),
+          top('Videos/trip.mkv', 22), top('Videos/match.mp4', 14), top('shared/backup.tar', 12,
+            false),
+          top('Gaming/voices.pak', 9), top('Downloads/system.iso', 6)],
+        extensions: [{ ext: 'pak', bytes: 98 * G, count: 3 }, { ext: 'qcow2', bytes: 40 * G,
+          count: 1 },
+          { ext: 'mkv', bytes: 22 * G, count: 1 }, { ext: 'mp4', bytes: 14 * G, count: 1 },
+          { ext: 'tar', bytes: 12 * G, count: 1 }, { ext: 'iso', bytes: 6 * G, count: 1 }],
+      } }), 60);
+      return Promise.resolve({ ok: true, id: 1, path });
+    },
     // demo replies: dialogs
     listDisplays: () =>
       Promise.resolve({ ok: true, displays: [{ name: 'eDP-1', width: 2560, height: 1600 }] }),
