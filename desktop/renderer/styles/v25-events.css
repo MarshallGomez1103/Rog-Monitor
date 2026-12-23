@@ -1,7 +1,32 @@
-/* Events page */
+/* Events page: tabs, the list, the chosen close and the saved closes */
 
-#page-ev #events-block {
+#page-ev .v25-page-head {
+  align-items: center;
+}
+
+#page-ev .v25-card {
   flex: none;
+  margin: 0 0 16px;
+}
+
+#page-ev .v25-card[hidden],
+#page-ev .evp-closes[hidden] {
+  display: none;
+}
+
+#page-ev .evp-tabs {
+  align-self: flex-start;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-bottom: 16px;
+}
+
+#page-ev .evp-dim,
+#page-ev .evp-closes {
+  margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 #page-ev .evp-stale {
@@ -11,36 +36,8 @@
   font-weight: 700;
 }
 
-#page-ev .evp-stale:empty {
-  display: none;
-}
-
-/* ---------- filters ---------- */
-
-#page-ev #event-filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 24px;
-}
-
-#page-ev .evp-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-#page-ev .evp-label {
-  color: var(--dim);
-  font-size: 13px;
-}
-
-#page-ev .v25-segs {
-  flex-wrap: wrap;
-}
-
-/* nothing to filter before there are events */
-#page-ev #events-block:has(.evp-state) #event-filter-bar {
+#page-ev .evp-stale:empty,
+#page-ev .evp-slot:empty {
   display: none;
 }
 
@@ -60,46 +57,50 @@
 
 #page-ev #events li {
   display: grid;
-  grid-template-columns: 62px 96px minmax(0, 1fr) 92px;
-  align-items: baseline;
-  gap: 12px;
-  padding: 9px 8px;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 4px;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
   color: var(--fg);
   cursor: pointer;
 }
 
-#page-ev #events li:hover {
-  background: var(--hov);
+/* room for the day when an entry is not from today */
+#page-ev #events.evp-dated li {
+  grid-template-columns: 104px minmax(0, 1fr) auto;
 }
 
-#page-ev #events li:last-child {
-  border-bottom: 0;
+#page-ev #events li:hover,
+#page-ev #events li.evp-chosen {
+  background: var(--hov);
 }
 
 #page-ev #events li time {
   margin: 0;
   color: var(--dim);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
+/* severity is a shape and a name, the colour only helps */
 #page-ev .evp-sev {
+  display: inline-block;
+  width: 16px;
   color: var(--dim);
+  font-size: 12px;
 }
 
 #page-ev .evp-warn .evp-sev {
   color: var(--warn);
-  font-weight: 700;
 }
 
 #page-ev .evp-crit .evp-sev {
   color: var(--bad);
-  font-weight: 800;
 }
 
 #page-ev .evp-msg {
@@ -108,10 +109,11 @@
 
 #page-ev .evp-src {
   color: var(--dim);
+  font-size: 12px;
   text-align: right;
 }
 
-/* one line of text instead of events: loading, none yet, nothing matches */
+/* one line of text instead of events: loading, none yet, nothing of that kind */
 #page-ev #events li.evp-state,
 #page-ev #events li.evp-none {
   display: flex;
@@ -131,18 +133,201 @@
   font-size: 15px;
 }
 
-#page-ev #events-more {
-  align-self: flex-start;
+#page-ev .evp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#page-ev #events-more,
+#page-ev #export-events {
   margin: 0;
+}
+
+#page-ev #export-events {
+  margin-left: auto;
 }
 
 #page-ev .evp-retry {
   align-self: center;
 }
 
-#page-ev #events-help {
+#page-ev .evp-closes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+
+#page-ev .evp-closes p {
   margin: 0;
+}
+
+/* ---------- the chosen close ---------- */
+
+#page-ev .evp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#page-ev .evp-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#page-ev .evp-titles h3 {
+  overflow-wrap: anywhere;
+}
+
+#page-ev .evp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#page-ev .evp-cause,
+#page-ev .evp-advice {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#page-ev .evp-cause {
+  font-weight: 700;
+}
+
+#page-ev .evp-graphs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+
+#page-ev .evp-graph {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+#page-ev .evp-plot {
+  position: relative;
+}
+
+#page-ev .evp-plot .v25-graph-box {
+  cursor: default;
+}
+
+/* the moment of the close: the right end of the five minutes, clear of the frame */
+#page-ev .evp-mark {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  bottom: 0;
+  width: 2px;
+  background: var(--bad);
+}
+
+#page-ev .evp-noread {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--dim);
   font-size: 12px;
-  line-height: 1.5;
 }
+
+#page-ev .evp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+#page-ev .evp-panel-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#page-ev .evp-log {
+  max-height: 220px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--view);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#page-ev .evp-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+#page-ev .evp-files li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 70px;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+#page-ev .evp-size {
+  color: var(--dim);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- saved closes ---------- */
+
+#page-ev .evp-scroll {
+  overflow-x: auto;
+}
+
+#page-ev .evp-saved table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+#page-ev .evp-saved th,
+#page-ev .evp-saved td {
+  padding: 6px 10px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#page-ev .evp-saved th {
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#page-ev .evp-saved td {
+  border-top: 1px solid var(--line);
+}
+
+#page-ev .evp-saved th:nth-child(1) { width: 34%; }
+#page-ev .evp-saved th:nth-child(2) { width: 18%; }
+#page-ev .evp-saved th:nth-child(3) { width: 30%; }
+#page-ev .evp-saved th:nth-child(4) { width: 18%; }

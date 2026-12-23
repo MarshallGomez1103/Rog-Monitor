@@ -154,23 +154,15 @@ PRELOAD_STUB_JS = """
     onStats: (cb) => {
       const q = window.location.search;
       if (!q.includes('page=ev') || !q.includes('fixture=v25-demo')) return noop;
-      const at = (time, level, msg, cat, source) =>
-        [time, level, msg, cat, { source, type: 'alert' }];
+      const at = (h, m, s, level, msg, cat, source) => [
+        [h, m, s].map((n) => String(n).padStart(2, '0')).join(':'), level, msg, cat,
+        { source, type: 'alert', ts_epoch: new Date().setHours(h, m, s, 0) / 1000 }];
+      // oldest first, as the backend sends them
       const events = [
-        at('09:02:11', 'info', 'Profile changed to Balanced', 'power', 'system'),
-        at('09:05:40', 'warn', 'RAM at 91 %', 'memory', 'ram'),
-        at('09:11:02', 'warn', 'Disk /mnt/games at 96 %', 'disk', 'disk'),
-        at('09:18:27', 'info', 'Plugged in', 'battery', 'power'),
-        at('09:26:53', 'warn', 'Abnormal CPU power: 96 W', 'power', 'power'),
-        at('09:31:08', 'crit', 'GPU hot: 86°C', 'thermal', 'gpu'),
-        at('09:40:15', 'info', 'Profile changed to Performance', 'power', 'system'),
-        at('09:44:36', 'warn', 'Thermal throttling: the CPU lowered its frequency to protect '
-          + 'itself (7 times, 240 ms, package 98°C). If it happens often under load, check '
-          + 'cooling. ×3', 'throttle', 'cpu'),
-        at('09:47:02', 'crit', 'Fan gpu stopped while CPU at 88°C', 'fan', 'fan'),
-        at('09:52:19', 'crit', 'CPU hot: 95°C', 'thermal', 'cpu'),
-        at('09:58:44', 'info', 'Profile changed to Balanced', 'power', 'system'),
-        at('10:03:30', 'warn', 'Swap at 82 %', 'memory', 'ram'),
+        at(8, 3, 11, 'info', 'Plugged in', 'battery', 'power'),
+        at(8, 41, 2, 'info', 'Profile changed to Performance', 'power', 'system'),
+        at(9, 42, 36, 'warn', 'CPU hot: 92°C', 'thermal', 'cpu'),
+        at(10, 1, 14, 'crit', 'Fan gpu stopped while CPU at 63°C', 'fan', 'fan'),
       ];
       window.addEventListener('load', () => {
         const fixture = window.RogV25Summary.buildDemoFixture();
@@ -178,6 +170,31 @@ PRELOAD_STUB_JS = """
       });
       return noop;
     },
+    getIncidents: () => {
+      const today = (h, m, s) => new Date().setHours(h, m, s, 0) / 1000;
+      const wave = (base, amp, i) => base + amp * (Math.sin(i / 3) + Math.sin(i / 7)) / 2;
+      const minutes = Array.from({ length: 60 }, (_, i) => ({
+        t: -300 + i * 5, cpu_temp: wave(72, 8, i), gpu_temp: wave(66, 6, i + 4),
+        gpu_power: wave(86, 14, i + 9), ram_gib: wave(21, 2, i + 2), vram_gib: wave(6, 0.6, i),
+      }));
+      const close = (id, kind, ts, program, reason_text, saved) => ({
+        id, kind, ts, program, reason: kind === 'shutdown' ? 'unrecorded' : 'signal', reason_text,
+        confidence: kind === 'shutdown' ? 'unknown' : 'certain', saved, samples: minutes });
+      return Promise.resolve({ ok: true, partial: [], incidents: [
+        close('demo-1', 'app_crash', today(10, 1, 14), 'Voidrunner.exe', 'SIGSEGV', true),
+        close('demo-2', 'shutdown', today(3, 12, 0), null, '', true),
+        close('demo-3', 'app_crash', today(22, 5, 0) - 86400, 'mapeditor', 'SIGABRT', false),
+      ] });
+    },
+    getIncidentLog: () => Promise.resolve({ ok: true, lines: [
+      'voidrunner[812]: segfault at 0 ip 0000000000000000 error 4',
+      'kernel: NVRM: Xid 79, GPU has fallen off the bus' ] }),
+    collectIncident: () => Promise.resolve({ ok: true }),
+    previewIncidentExport: () => Promise.resolve({ ok: true, files: [
+      { name: 'readings.csv', bytes: 4096, what: 'Readings of the last 5 minutes' },
+      { name: 'log.txt', bytes: 1536, what: 'System log around the close' },
+      { name: 'summary.txt', bytes: 512, what: 'What happened, in words' } ] }),
+    exportIncident: () => Promise.resolve({ ok: false, code: 'cancelled' }),
     // demo replies: lights
     getAuraState: () => {
       const effect = (id, label, extra) => Object.assign({ id, label, colours: 1 }, extra);
