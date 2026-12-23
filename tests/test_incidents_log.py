@@ -1,0 +1,74 @@
+"""What the log of an incident keeps and what it drops. Names are made up; nothing real is read."""
+
+import getpass
+import json
+import os
+import socket
+import unittest
+from unittest import mock
+
+from rog_monitor import incidents
+from rog_monitor import last_shutdown as ls
+
+AT = 1_700_000_000.0
+
+
+class LogText(unittest.TestCase):
+    def setUp(self):
+        for p in (mock.patch.object(getpass, "getuser", lambda: "secretuser"),
+                  mock.patch.object(socket, "gethostname", lambda: "example-host.lan"),
+                  mock.patch.dict(os.environ, {"HOME": "/home/sam"})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_paths_arguments_secrets_and_names_leave_no_trace(self):
+        for line, kept in (
+            ("Started app - /home/secretuser/My Games/a b.bin movie of ana.mkv", "Started app - …"),
+            ("Running game.bin --profile holiday", "Running game.bin …"),
+            ("Opened Z:\\users\\secretuser\\save.dat", "Opened …"),
+            ("Launch command line: game holiday.sav", "Launch …"),
+            ("login api_key=abc123 done", "login …"),
+            ("wlan0: associate with 0a:1B:2c:3d:4E:5f", "wlan0: associate with …"),
+            ("SecretUser on EXAMPLE-HOST, then example-host.lan", "user on host, then host"),
+            ("session of sam: same sample", "session of user: same sample"),
+        ):
+            self.assertEqual(incidents._clean(line), kept)
+
+    def test_ordinary_system_lines_stay_whole(self):
+        for line in ("game.bin[4242]: segfault at 0 ip 0000000000000000 error 4",
+                     "NVRM: Xid (PCI:0000:01:00): 79, GPU has fallen off the bus.",
+                     "nvme0n1: I/O error, x86-64 status -5", "Process 4242 (game.bin) dumped core."):
+            self.assertEqual(incidents._clean(line), line)
+
+    def journal(self, *entries):
+        asked = []
+
+        def run(argv, _timeout):
+            asked.append(argv)
+            return "".join(json.dumps(dict(e, _BOOT_ID="b", __REALTIME_TIMESTAMP=str(int(AT * 1e6)))) + "\n"
+                           for e in entries)
+
+        with mock.patch.object(ls, "run_journal", run):
+            lines = incidents._log_lines({"ts": AT, "kind": "app_crash", "program": "a-very-long-program-name"})
+        return asked[0], lines
+
+    def test_a_long_stack_trace_is_read_whole_and_then_bounded(self):
+        stack = "\n".join(f"#{i} frame" for i in range(500))
+        argv, lines = self.journal({"MESSAGE": "before", "_PID": "1", "SYSLOG_IDENTIFIER": "systemd"},
+                                   {"MESSAGE": stack, "SYSLOG_IDENTIFIER": "systemd-coredump"})
+        self.assertIn("--all", argv)  # without it journalctl gives null for a message over 4 KiB
+        self.assertIn("before", lines[0])  # one trace does not push out what led to it
+        self.assertEqual(len(lines), 1 + incidents.MESSAGE_LINES)
+        self.assertIn("#0 frame", lines[1])  # the thread that crashed comes first
+
+    def test_only_the_system_warnings_and_the_program_itself_are_quoted(self):
+        _argv, lines = self.journal(
+            {"MESSAGE": "chatter", "SYSLOG_IDENTIFIER": "browser", "PRIORITY": "6"},
+            {"MESSAGE": "warning", "SYSLOG_IDENTIFIER": "browser", "PRIORITY": "4"},
+            {"MESSAGE": "own", "SYSLOG_IDENTIFIER": "a-very-long-pro", "PRIORITY": "6"},
+            {"MESSAGE": "typed", "_TRANSPORT": "audit", "_PID": "1"})
+        self.assertEqual([line.split(": ", 1)[1] for line in lines], ["warning", "own"])
+
+
+if __name__ == "__main__":
+    unittest.main()

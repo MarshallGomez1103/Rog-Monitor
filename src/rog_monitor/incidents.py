@@ -39,6 +39,7 @@ KEPT = {"app_crash": LIMIT, "shutdown": 20, "manual": 20}  # files that stay on 
 TIMEOUT_S = 10
 LOG_READ = 4000
 LOG_LINES = 400
+MESSAGE_LINES = 40  # of a stack trace; the thread that crashed comes first
 SAMPLE_KEYS = ("cpu_temp", "gpu_temp", "gpu_power", "ram_gib", "vram_gib")
 
 # From the first path, option, command line or secret on, the rest of a log line is dropped:
@@ -243,7 +244,7 @@ def _log_lines(item: dict):
     start = item["ts"] - BEFORE_S
     end = item["ts"] + (0 if item["kind"] == "manual" else AFTER_S)
     text = ls.run_journal(["journalctl", f"--since=@{int(start)}", f"--until=@{int(end) + 1}",
-                           "-n", str(LOG_READ), "-o", "json", "-q", "--no-pager",
+                           "-n", str(LOG_READ), "-o", "json", "--all", "-q", "--no-pager",
                            "--output-fields=MESSAGE,_PID,_TRANSPORT,PRIORITY,SYSLOG_IDENTIFIER,_COMM"],
                           TIMEOUT_S)
     if text is None:
@@ -258,7 +259,7 @@ def _log_lines(item: dict):
         if not about or raw.get("_TRANSPORT") == "audit" or not start <= ts <= end + 1:
             continue
         head = f"{time.strftime('%H:%M:%S', time.localtime(ts))} {_scrub(source)}: "
-        lines += [head + _clean(part) for part in message.splitlines() if part.strip()]
+        lines += [head + _clean(part) for part in [p for p in message.splitlines() if p.strip()][:MESSAGE_LINES]]
     return lines[-LOG_LINES:]
 
 
