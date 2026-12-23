@@ -151,7 +151,7 @@
       const close = open.length ? closeButton(topmost(open, stack), doc, win) : null;
       if (!close) return;
       e.preventDefault();
-      e.stopImmediatePropagation();
+      e.stopImmediatePropagation?.();
       close.click();
     }
 
