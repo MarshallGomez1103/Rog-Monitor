@@ -22,6 +22,15 @@
 
   const tr = (translate) => translate || (root && root.t) || ((key) => key);
 
+  /* Failure messages in plain words: the reason the read gave stays out of the screen. */
+  if (root && root.i18n && typeof root.i18n.register === 'function') {
+    root.i18n.register({
+      'lt.load_failed': { es: 'No se pudo leer el historial.', en: 'The history could not be read.', fr: 'Impossible de lire l’historique.', it: 'Impossibile leggere lo storico.', pt: 'Não foi possível ler o histórico.', zh: '无法读取历史。', ja: '履歴を読み込めませんでした。', ko: '기록을 읽을 수 없습니다.' },
+      'lt.export_failed': { es: 'No se pudo exportar el historial. Vuelve a intentarlo.', en: 'The history could not be exported. Try again.', fr: 'Impossible d’exporter l’historique. Réessayez.', it: 'Impossibile esportare lo storico. Riprova.', pt: 'Não foi possível exportar o histórico. Tente novamente.', zh: '无法导出历史。请重试。', ja: '履歴を書き出せませんでした。もう一度お試しください。', ko: '기록을 내보낼 수 없습니다. 다시 시도하세요.' },
+      'lt.save_failed': { es: 'No se pudo guardar el ajuste. Vuelve a intentarlo.', en: 'The setting could not be saved. Try again.', fr: 'Impossible d’enregistrer le réglage. Réessayez.', it: 'Impossibile salvare l’impostazione. Riprova.', pt: 'Não foi possível guardar a definição. Tente novamente.', zh: '无法保存设置。请重试。', ja: '設定を保存できませんでした。もう一度お試しください。', ko: '설정을 저장할 수 없습니다. 다시 시도하세요.' },
+    });
+  }
+
   function validRange(range) { return RANGES.includes(range) ? range : '24h'; }
 
   function fmt(value, unit) {
@@ -114,16 +123,18 @@
     modal.innerHTML =
       '<div class="modal-card lt-card">' +
       '<h3 id="lt-title"></h3><p class="sub" id="lt-sub"></p>' +
-      '<div class="lt-toolbar"><div class="hist-seg" role="group" id="lt-range">' +
-      RANGES.map((r) => `<button type="button" class="hist-seg-btn" data-range="${r}" aria-pressed="false"></button>`).join('') +
-      '</div><button type="button" class="ghost" id="lt-export"></button></div>' +
+      '<div class="lt-toolbar"><div class="v25-segs" role="group" id="lt-range">' +
+      RANGES.map((r) => `<button type="button" class="hist-seg-btn v25-seg" data-range="${r}" aria-pressed="false"></button>`).join('') +
+      '</div><button type="button" class="v25-btn" id="lt-export"></button></div>' +
       '<p class="lt-status" id="lt-status" role="status" aria-live="polite"></p>' +
+      '<button type="button" class="v25-btn hidden" id="lt-retry" data-i18n="config.retry"></button>' +
+      '<div id="lt-body">' +
       '<div class="chart-row grid2 lt-charts">' +
       CHARTS.map(([metric]) =>
         `<div class="chart" data-lt="${metric}"><label></label><small class="lt-stats"></small><canvas id="lt-chart-${metric}"></canvas></div>`).join('') +
       '</div>' +
       '<h4 class="lt-disks-title hidden" id="lt-disks-title"></h4>' +
-      '<div class="chart-row grid2 lt-charts" id="lt-disks"></div>' +
+      '<div class="chart-row grid2 lt-charts" id="lt-disks"></div></div>' +
       '<div class="lt-settings"><label class="check-row" for="lt-enabled"><input type="checkbox" id="lt-enabled"> <span id="lt-enabled-label"></span></label>' +
       '<label class="lt-retention"><span id="lt-retention-label"></span> <select id="lt-retention"></select></label></div>' +
       '<button class="ghost modal-close" type="button" id="lt-close"></button></div>';
@@ -132,6 +143,7 @@
       const b = e.target.closest('[data-range]');
       if (b) load(b.dataset.range);
     });
+    $m('#lt-retry').addEventListener('click', () => { $m('#lt-close').focus(); load(); });
     $m('#lt-export').addEventListener('click', exportCsv);
     $m('#lt-close').addEventListener('click', close);
     $m('#lt-enabled').addEventListener('change', saveSettings);
@@ -152,9 +164,11 @@
     modal.querySelectorAll('[data-range]').forEach((b) => {
       b.textContent = t('lt.range_' + b.dataset.range);
       b.setAttribute('aria-pressed', String(b.dataset.range === range));
+      b.classList[b.dataset.range === range ? 'add' : 'remove']('on');
     });
     $m('#lt-export').textContent = t('lt.export');
     $m('#lt-close').textContent = t('common.close');
+    $m('#lt-retry').textContent = t('config.retry');
     $m('#lt-enabled-label').textContent = t('lt.enabled');
     $m('#lt-retention-label').textContent = t('lt.retention');
   }
@@ -168,9 +182,13 @@
     const view = viewModel(lastResult, range);
     texts();
     $m('#lt-sub').textContent = view.ok ? t('lt.sub', { n: view.rows }) : '';
+    // Turned off wins over empty: an empty history must not promise rows that are not being saved.
     const status = !view.ok ? t('lt.load_failed', { err: view.error })
-      : view.empty ? t('lt.empty') : (!view.enabled ? t('lt.disabled_note') : '');
+      : !view.enabled ? t('lt.disabled_note') : (view.empty ? t('lt.empty') : '');
     $m('#lt-status').textContent = status;
+    show('#lt-retry', !view.ok);
+    show('#lt-body', view.ok && !view.empty); // before drawing: a hidden canvas has no width
+    canSave(view.ok);
     if (view.ok) {
       $m('#lt-enabled').checked = view.enabled;
       $m('#lt-retention').innerHTML = retentionOptions(view.retention).map((d) =>
@@ -184,6 +202,14 @@
       if (typeof root.drawChart === 'function') root.drawChart(box.querySelector('canvas'), c.values, cssVar(c.color), opts);
     }
     renderDisks(view.disks || []);
+  }
+
+  function show(sel, on) { $m(sel).classList[on ? 'remove' : 'add']('hidden'); }
+
+  /* The switch and the retention show the saved values only after a good read. */
+  function canSave(on) {
+    $m('#lt-enabled').disabled = !on;
+    $m('#lt-retention').disabled = !on;
   }
 
   /* One chart per disk; the boxes are rebuilt only when the set of disks changes. */
@@ -213,17 +239,28 @@
   async function load(next) {
     range = validRange(next || range);
     const request = ++generation;
+    lastResult = null; // the charts of another range are not this range's
     texts();
     $m('#lt-status').textContent = tr()('lt.loading');
+    $m('#lt-sub').textContent = '';
+    show('#lt-retry', false);
+    show('#lt-body', false);
+    canSave(false);
+    const paint = (result) => {
+      if (request !== generation || !isOpen()) return;
+      lastResult = result || { ok: false };
+      render();
+    };
+    // After 10 s it stops looking like loading; a good answer that comes later is still painted.
+    const late = typeof setTimeout === 'function' ? setTimeout(() => paint(null), 10000) : null;
     let result;
     try {
       result = await root.rog.historyQuery(range);
     } catch (err) {
       result = { ok: false, err: String((err && err.message) || err) };
     }
-    if (request !== generation || !isOpen()) return;
-    lastResult = result;
-    render();
+    if (late !== null) clearTimeout(late);
+    paint(result);
   }
 
   async function exportCsv() {
@@ -259,7 +296,7 @@
     if (modal.classList.contains('hidden')) returnFocus = trigger || document.activeElement;
     modal.classList.remove('hidden');
     texts();
-    $m('#lt-close').focus();
+    $m('#lt-close').focus({ preventScroll: true }); // the dialog opens at its top
     load(range);
   }
 

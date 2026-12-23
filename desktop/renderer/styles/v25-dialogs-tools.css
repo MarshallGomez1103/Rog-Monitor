@@ -1,1 +1,27 @@
 /* Overlay, Power Center, Diagnostics and Long-term history: what they add to the shared dialog look. */
+
+/* ---------- all four ---------- */
+#overlay-modal, #power-modal, #diag-modal, #lt-history-modal { font-family: Inter, 'Adwaita Sans', Cantarell, system-ui, sans-serif; }
+#overlay-modal button, #power-modal button, #diag-modal button, #lt-history-modal button { font-family: inherit; }
+#overlay-modal .v25-btn, #power-modal .v25-btn, #diag-modal .v25-btn, #lt-history-modal .v25-btn { justify-content: center; font-size: 13px; }
+
+/* A choice: the chosen segment looks like the ones on the pages, in the three themes. */
+#overlay-modal .v25-segs .v25-seg.on, #power-modal .v25-segs .v25-seg.on, #lt-history-modal .v25-segs .v25-seg.on { background: var(--card); color: var(--fg); }
+#overlay-modal:is(html[data-theme="neon"] *) .v25-segs .v25-seg.on,
+#power-modal:is(html[data-theme="neon"] *) .v25-segs .v25-seg.on,
+#lt-history-modal:is(html[data-theme="neon"] *) .v25-segs .v25-seg.on { background: var(--acc); color: var(--accfg); }
+
+/* ---------- Long-term history ---------- */
+#lt-history-modal .lt-toolbar { flex-wrap: wrap; margin-bottom: 12px; }
+#lt-history-modal .v25-segs .hist-seg-btn { min-height: 0; padding: 0 12px; border: 0; background: transparent; color: var(--fg); }
+#lt-history-modal .lt-status { min-height: 0; margin: 0 0 12px; font-size: 14px; color: var(--fg); }
+#lt-history-modal .lt-status:empty { display: none; }
+#lt-history-modal #lt-retry { margin-bottom: 4px; }
+#lt-history-modal .lt-charts .chart { padding: 12px; border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
+#lt-history-modal .chart label { font-size: 13px; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--fg); }
+#lt-history-modal .lt-stats { font: 12px/1.5 Inter, 'Adwaita Sans', Cantarell, system-ui, sans-serif; color: var(--dim); }
+#lt-history-modal .lt-disks-title { margin: 16px 0 8px; font-size: 15px; }
+#lt-history-modal .lt-settings { font-size: 13px; }
+#lt-history-modal .lt-settings .check-row { margin-top: 0; font-size: 13px; color: var(--fg); }
+#lt-history-modal .lt-retention select { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: var(--btn); color: var(--fg); font: inherit; }
+#lt-history-modal .lt-retention select option { background: var(--card); color: var(--fg); }
