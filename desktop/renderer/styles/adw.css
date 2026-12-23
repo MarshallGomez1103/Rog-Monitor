@@ -326,6 +326,8 @@ html[data-theme="dark"] .v25-btn.dang {
   box-shadow: 0 1px 2px rgba(0, 0, 0, .15);
 }
 
+html[data-theme="dark"] .v25-seg.on { background: color-mix(in srgb, var(--fg) 22%, transparent); }
+
 html[data-theme="neon"] .v25-seg.on,
 .th-neon .v25-seg.on {
   background: var(--acc);
