@@ -29,6 +29,7 @@ const Z = require('./renderer/aura-zones-model');
 const B = require('./renderer/aura-beat-model');
 
 const MIN_GAP_MS = 90;
+const LEVELS_GAP_MS = 100; // the live bars: at most 10 per second
 const BRIGHT_GAP_MS = 40;
 const BLOCK_BYTES = 4096; // 2048 samples, ~93 ms at 22050 Hz
 const BEAT_BLOCK_BYTES = 2048; // ~46 ms: beat mode with one zone
@@ -55,13 +56,18 @@ function createMusicEngine(opts) {
   const sampleRate = opts.sampleRate || Z.SAMPLE_RATE;
   const fftSize = opts.fftSize || Z.FFT_SIZE;
 
-  let zoneIds = options.zones ? Z.sanitizeZoneIds(opts.zoneIds) : [];
-  if (zoneIds.length < 2) zoneIds = [];
+  let knownZones = Z.sanitizeZoneIds(opts.zoneIds);
+  let zonesRejected = false;
+  let zoneIds = options.zones && knownZones.length >= 2 ? knownZones : [];
   // Band choice: "peak" (or nothing) is the original music mode, byte for byte.
-  const tracker = options.band === 'peak'
-    ? null
-    : B.createBeatTracker({ band: options.band, sensitivity: options.sensitivity });
+  const range = () => (options.low_hz === undefined ? null : { low_hz: options.low_hz, high_hz: options.high_hz });
+  const createTracker = () => B.createBeatTracker({
+    band: options.band, sensitivity: options.sensitivity, range: range(),
+  });
+  let tracker = options.band === 'peak' && !range() ? null : createTracker();
   let lastStatus = null;
+  const recent = new Float64Array(fftSize); // last samples, for the live bars
+  let lastLevelsTs = -Infinity;
 
   const st = {
     lastBrightness: null,
@@ -82,6 +88,64 @@ function createMusicEngine(opts) {
     colourApplying: false,
     lastColourTs: -Infinity,
   };
+
+  // What was last written to the keyboard no longer says anything about the zones.
+  function resetZones(next) {
+    zoneIds = next;
+    st.written = [];
+    st.edges = null;
+    st.agcMax = null;
+    st.smooth = null;
+    st.hold = null;
+  }
+
+  function applyZones() {
+    const next = options.zones && !zonesRejected && knownZones.length >= 2 ? knownZones : [];
+    if (next.length !== zoneIds.length) resetZones(next);
+  }
+
+  // Changes the running engine. Each value is bounded; what is not a value is ignored.
+  function setOptions(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    if (typeof src.rainbow === 'boolean') options.rainbow = src.rainbow;
+    if (typeof src.zones === 'boolean') {
+      options.zones = src.zones;
+      applyZones();
+    }
+    if (Number.isFinite(src.sensitivity)) {
+      options.sensitivity = Z.normalizeSensitivity(src.sensitivity);
+      if (tracker) tracker.setSensitivity(options.sensitivity);
+    }
+    if (!Number.isFinite(src.low_hz) && !Number.isFinite(src.high_hz)) return;
+    const next = Z.boundRange(
+      Number.isFinite(src.low_hz) ? src.low_hz : options.low_hz ?? Z.LEVEL_LO_HZ,
+      Number.isFinite(src.high_hz) ? src.high_hz : options.high_hz ?? Z.LEVEL_HI_HZ,
+    );
+    if (!next || (next.low_hz === options.low_hz && next.high_hz === options.high_hz)) return;
+    Object.assign(options, next);
+    if (tracker) tracker.setRange(next);
+    else tracker = createTracker();
+    lastStatus = null;
+  }
+
+  // Zone ids read after the start, when zones are switched on later.
+  function setZoneIds(ids) {
+    knownZones = Z.sanitizeZoneIds(ids);
+    applyZones();
+  }
+
+  function reportLevels(samples, ts) {
+    if (samples.length >= recent.length) recent.set(samples.subarray(samples.length - recent.length));
+    else {
+      recent.copyWithin(0, samples.length);
+      recent.set(samples, recent.length - samples.length);
+    }
+    if (ts - lastLevelsTs < LEVELS_GAP_MS) return;
+    lastLevelsTs = ts;
+    try {
+      opts.onLevels({ levels: Z.barLevels(recent), lo_hz: Z.LEVEL_LO_HZ, hi_hz: Z.LEVEL_HI_HZ });
+    } catch (_) { /* never stops the keyboard */ }
+  }
 
   function zoneCount() {
     return zoneIds.length || 1;
@@ -172,6 +236,7 @@ function createMusicEngine(opts) {
     if (!needBrightness && idx < 0) return;
     st.applying = true;
     st.lastApplyTs = ts;
+    const written = st.written; // a late reply must not mark the zones chosen meanwhile
     try {
       if (needBrightness && await opts.writeBrightness(frame.brightness)) {
         st.lastBrightness = frame.brightness;
@@ -180,7 +245,7 @@ function createMusicEngine(opts) {
         const zone = zoneIds.length ? zoneIds[idx] : null;
         const res = await opts.writeColour({ zone, colour: frame.colours[idx], brightness: frame.brightness });
         if (res && res.ok) {
-          st.written[idx] = frame.colours[idx];
+          written[idx] = frame.colours[idx];
           st.lastBrightness = frame.brightness;
         } else if (res && res.zoneFailed && zoneIds.length) {
           // The keyboard rejected --zone: a single zone from now on, no retries.
@@ -193,12 +258,8 @@ function createMusicEngine(opts) {
   }
 
   function disableZones() {
-    zoneIds = [];
-    st.written = [];
-    st.edges = null;
-    st.agcMax = null;
-    st.smooth = null;
-    st.hold = null;
+    zonesRejected = true;
+    resetZones([]);
     if (typeof opts.onZonesDisabled === 'function') opts.onZonesDisabled();
   }
 
@@ -221,11 +282,12 @@ function createMusicEngine(opts) {
       st.colourApplying = true;
       st.lastColourTs = ts;
       const zone = zoneIds.length ? zoneIds[idx] : null;
+      const written = st.written;
       jobs.push((async () => {
         try {
           const res = await opts.writeColour({ zone, colour: frame.colours[idx], brightness: frame.brightness });
           if (res && res.ok) {
-            st.written[idx] = frame.colours[idx];
+            written[idx] = frame.colours[idx];
             // The colour apply also set a (by now old) brightness: write it again next block.
             st.lastBrightness = null;
           } else if (res && res.zoneFailed && zoneIds.length) {
@@ -247,10 +309,13 @@ function createMusicEngine(opts) {
     let beat = null;
     let samples;
     let peak;
-    if (tracker) {
+    if (tracker || opts.onLevels) {
       const all = readPcm(buffer, Infinity);
-      beat = tracker.push(all.samples);
-      reportStatus(beat);
+      if (opts.onLevels) reportLevels(all.samples, ts);
+      if (tracker) {
+        beat = tracker.push(all.samples);
+        reportStatus(beat);
+      }
       samples = all.samples.subarray(0, fftSize);
       peak = all.peak;
     } else {
@@ -270,6 +335,9 @@ function createMusicEngine(opts) {
   return {
     feed,
     computeFrame,
+    setOptions,
+    setZoneIds,
+    get needsZoneIds() { return options.zones && !zonesRejected && knownZones.length < 2; },
     get zoneIds() { return zoneIds.slice(); },
     // Bytes of PCM per block: shorter in beat mode with one zone (lower latency).
     get blockBytes() { return tracker && zoneIds.length < 2 ? BEAT_BLOCK_BYTES : BLOCK_BYTES; },

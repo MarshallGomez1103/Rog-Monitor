@@ -1130,6 +1130,10 @@ async function startMusicMode(baseState, rawOptions) {
     onStatus: (status) => {
       if (win && !win.isDestroyed()) win.webContents.send('music-status', status);
     },
+    // Live bars of the Lighting page.
+    onLevels: (message) => {
+      if (win && !win.isDestroyed()) win.webContents.send('music-levels', message);
+    },
     onFrame: external ? (frame) => external.send(frame) : undefined,
   });
   musicMode = { active: true, baseState: baseState || {}, engine, external };
@@ -1177,6 +1181,18 @@ async function stopMusicMode(restore = true) {
 ipcMain.handle('set-music-mode', async (_e, { enabled, state, options }) => {
   if (!enabled) return stopMusicMode(true);
   return startMusicMode(state, options);
+});
+
+// Changes the running engine; the audio capture is never touched. Values are bounded in the engine.
+ipcMain.handle('set-music-options', async (_e, options) => {
+  const engine = musicMode.active ? musicMode.engine : null;
+  if (!engine) return { ok: true, active: false };
+  engine.setOptions(options);
+  if (engine.needsZoneIds) {
+    const info = await runJsonModule('rog_monitor.aura', ['zones'], 8000);
+    if (musicMode.engine === engine && info?.supported === true) engine.setZoneIds(info.ids);
+  }
+  return { ok: true, active: true };
 });
 
 /* ---------- thermal benchmarks ---------- */

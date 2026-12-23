@@ -152,9 +152,14 @@
   function createBeatTracker(raw) {
     const opts = raw && typeof raw === 'object' ? raw : {};
     const choice = normalizeBand(opts.band);
-    const sensitivity = Z.normalizeSensitivity(opts.sensitivity ?? 1);
-    // Onset threshold: higher sensitivity -> lower threshold.
-    const thrMult = 1 + 0.5 / sensitivity;
+    let sensitivity;
+    let thrMult; // onset threshold: higher sensitivity -> lower threshold
+    function setSensitivity(value) {
+      sensitivity = Z.normalizeSensitivity(value);
+      thrMult = 1 + 0.5 / sensitivity;
+    }
+    setSensitivity(opts.sensitivity ?? 1);
+    let custom = null; // bins of a band chosen by hand; it replaces the named ones
 
     const ring = new Float64Array(FRAME); // last FRAME samples (circular)
     let write = 0; // next write position in the ring
@@ -174,6 +179,20 @@
     let env = 0;
     let gateOpen = false;
 
+    // Nothing of the old band is kept: its tempo would fire beats on sound outside the new one.
+    function setRange(range) {
+      custom = [binRange(range.low_hz, range.high_hz)];
+      bands.custom = newBandState();
+      active = 'custom';
+      clear = false;
+      pending = null;
+      evaluated = false;
+      lastBeat = -Infinity;
+      predicted = 0;
+      env = 0;
+    }
+    if (opts.range) setRange(opts.range);
+
     function processFrame() {
       // Unroll the circular ring, oldest sample first.
       const buf = new Float64Array(FRAME);
@@ -187,11 +206,11 @@
 
       const n = frame;
       const out = {};
-      for (const id of BAND_IDS) {
+      for (const id of custom ? ['custom'] : BAND_IDS) {
         let flux = 0;
         let energy = 0;
         let bins = 0;
-        for (const [a, b] of BAND_BINS[id]) {
+        for (const [a, b] of custom || BAND_BINS[id]) {
           for (let k = a; k <= b; k++) {
             if (lastMag) {
               const d = logMag[k] - lastMag[k];
@@ -249,8 +268,9 @@
       }
 
       let level;
-      if (BANDS[bandId].kind === 'energy' || (choice === 'auto' && !clear && evaluated)) {
-        const src = BANDS[bandId].kind === 'energy' ? bs : bands.bass;
+      const energy = !custom && BANDS[bandId].kind === 'energy'; // a band chosen by hand pulses
+      if (energy || (!custom && choice === 'auto' && !clear && evaluated)) {
+        const src = energy ? bs : bands.bass;
         level = gateOpen ? src.smooth : src.smooth * 0.5;
         env = 0;
       } else {
@@ -264,7 +284,7 @@
 
     function evaluate() {
       evaluated = true;
-      if (choice !== 'auto') {
+      if (custom || choice !== 'auto') {
         const t = estimateTempo(bands[active]);
         bands[active].clarity = t.clarity;
         bands[active].period = t.period;
@@ -328,16 +348,16 @@
 
     function status() {
       const bs = bands[active];
-      const showBand = choice === 'auto' && !clear && evaluated ? 'bass' : active;
+      const showBand = !custom && choice === 'auto' && !clear && evaluated ? 'bass' : active;
       return {
         band: showBand,
-        choice,
+        choice: custom ? 'custom' : choice,
         bpm: clear && bs.period > 0 ? Math.round(60 * FPS / bs.period) : 0,
         clear,
       };
     }
 
-    return { push, status, get choice() { return choice; } };
+    return { push, status, setRange, setSensitivity, get choice() { return custom ? 'custom' : choice; } };
   }
 
   const api = {
