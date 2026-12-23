@@ -15,7 +15,7 @@ for image in "$@"; do
     printf '== %s\n' "$image"
     "$ENGINE" run --rm --memory 3g --security-opt label=disable -v "$WORK:/src:ro" "$image" sh -ec '
         if command -v apt-get >/dev/null; then apt-get update -qq && apt-get install -y -qq curl sudo ca-certificates >/dev/null 2>&1
-        elif command -v dnf >/dev/null; then dnf install -y -q curl sudo >/dev/null 2>&1
+        elif command -v dnf >/dev/null; then dnf install -y -q curl sudo util-linux >/dev/null 2>&1
         else pacman -Sy --noconfirm --needed curl sudo >/dev/null 2>&1; fi
         useradd -m someone; echo "someone ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/someone
         command -v python3 >/dev/null && echo "note: this image already has Python" || echo "no Python here"
