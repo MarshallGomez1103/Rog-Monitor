@@ -371,6 +371,8 @@ let auraDirty = false;
 let auraFocused = false;
 let auraApplying = false;
 let auraReadSeq = 0;
+let auraMusicPicked = false; // the Music segment is the chosen mode
+let auraLitBrightness = 'high'; // what a mode lights the keyboard with after Off
 let benchmarkResult = null; // the last result that worked: it stays exportable after a failed run
 let benchBusy = false;
 let benchRun = { state: 'idle', kind: '', started: 0, total: 0, gpuTools: false };
@@ -971,45 +973,29 @@ function auraEffects() {
 }
 
 
-// Cuadrícula de 9 tiles estilo Armoury Crate.
-// Estados de un tile:
-//   active    — seleccionado actualmente
-//   supported — disponible, no seleccionado
-//   disabled  — modo no soportado por este hardware (con tooltip de razón)
-//   future    — próximamente (gris claro, sin interacción)
+// The segment that is chosen: Off and Music are not effects of the keyboard.
+function auraChosenMode(effect) {
+  if ($('aura-brightness').value === 'off') return 'off';
+  return auraMusicPicked ? 'music' : effect;
+}
+
+// One segment per mode this keyboard has, then Off.
 function renderModeGrid(selectedValue) {
   const host = $('aura-mode-grid');
-  const tiles = auraState?.mode_grid;
-  if (!tiles || !tiles.length) {
+  const tiles = (auraState?.mode_grid || []).filter((tile) => tile.supported && tile.kind !== 'future');
+  if (!tiles.length) {
     host.innerHTML = `<span class="dim">${escapeHtml(t('aura.no_modes'))}</span>`;
     return;
   }
-  // the tiles are rebuilt on every choice; the keyboard stays on the one it was on
+  if (auraState.asus?.brightness_levels?.includes('off') !== false) tiles.push({ id: 'off', kind: 'off', supported: true });
+  // the segments are rebuilt on every choice; the keyboard stays on the one it was on
   const focused = host.contains?.(document.activeElement) ? document.activeElement.dataset.mode : null;
+  const chosen = auraChosenMode(selectedValue);
   host.innerHTML = tiles.map((tile) => {
-    const isActive = tile.id === selectedValue && tile.supported;
-    let stateClass;
-    if (tile.kind === 'future') {
-      stateClass = 'mode-future';
-    } else if (!tile.supported) {
-      stateClass = 'mode-disabled';
-    } else if (isActive) {
-      stateClass = 'mode-active';
-    } else {
-      stateClass = 'mode-idle';
-    }
-    const reason = window.RogCapabilityReasons.reasonText(tile);
-    const label = modeLabel(tile.id, tile.label);
-    const title = escapeHtml(reason || label);
-    const shortKey = tile.kind === 'future' ? 'lights.later'
-      : (tile.kind === 'software' ? 'lights.unavailable' : 'lights.not_on_keyboard');
-    const ariaDisabled = (!tile.supported) ? ' aria-disabled="true"' : '';
+    const isActive = tile.id === chosen && tile.supported;
+    const stateClass = isActive ? 'mode-active' : 'mode-idle';
     // a11y: the active mode also via aria-pressed (not only the .mode-active colour).
-    return `<button type="button" class="mode-tile ${stateClass}" data-mode="${escapeHtml(tile.id)}" data-kind="${escapeHtml(tile.kind)}" title="${title}" aria-pressed="${isActive}"${ariaDisabled}>
-      <span class="mode-icon" aria-hidden="true">${escapeHtml(tile.icon)}</span>
-      <span class="mode-label">${escapeHtml(label)}</span>
-      ${tile.supported ? '' : `<span class="mode-reason">${escapeHtml(t(shortKey))}</span>`}
-    </button>`;
+    return `<button type="button" class="mode-tile ${stateClass}" data-mode="${escapeHtml(tile.id)}" data-kind="${escapeHtml(tile.kind)}" aria-pressed="${isActive}">${escapeHtml(modeLabel(tile.id, tile.label))}</button>`;
   }).join('');
   if (focused) host.querySelector(`[data-mode="${focused}"]`)?.focus();
 }
@@ -1045,8 +1031,33 @@ function currentAuraFormState() {
   };
 }
 
+// Lower edge of each position of the band slider; the band reaches 8/3 above it (60 to 160 Hz).
+const BAND_STEPS = [40, 60, 80, 110, 150, 200, 280, 380, 520, 700, 950, 1300, 1800, 2500, 3400, 4100];
+const BAND_STEP_KEY = 'auraBandStep';
+let auraBandStep = 1;
+let auraAxis = null; // the range of the live bars, as the engine reports it
+
+function bandAt(step) {
+  return { low_hz: BAND_STEPS[step], high_hz: Math.round(BAND_STEPS[step] * 8 / 3) };
+}
+
+// A band chosen on the slider is kept here; the saved draft only knows the presets.
+function storedBandStep() {
+  try {
+    const raw = localStorage.getItem(BAND_STEP_KEY);
+    return raw !== null && BAND_STEPS[Number(raw)] ? Number(raw) : null;
+  } catch (_) { return null; }
+}
+function storeBandStep(step) {
+  try {
+    if (step === null) localStorage.removeItem(BAND_STEP_KEY);
+    else localStorage.setItem(BAND_STEP_KEY, String(step));
+  } catch (_) {}
+}
+
 function currentMusicOptions() {
   return window.RogAuraZones.normalizeMusicOptions({
+    ...($('aura-music-band').value === 'custom' ? bandAt(auraBandStep) : {}),
     zones: $('aura-music-zones').checked,
     rainbow: $('aura-music-rainbow').checked,
     sensitivity: Number($('aura-music-sens').value) || 100,
@@ -1059,7 +1070,7 @@ let lastMusicStatus = null;
 function renderMusicBeat() {
   const el = $('aura-music-beat');
   const band = $('aura-music-band').value;
-  if (!musicModeActive || band === 'peak') {
+  if (!musicModeActive || band === 'peak' || band === 'custom') {
     el.textContent = '';
     el.classList.add('hidden');
     return;
@@ -1092,23 +1103,136 @@ function renderMusicExternal() {
   el.classList.toggle('hidden', !text);
 }
 
-// Square cells of the preview + zone-support note. The colours
-// are the effect's (base or rainbow), not the app chrome's.
-function renderMusicOptions() {
-  const Zm = window.RogAuraZones;
-  const view = Zm.zoneView(auraState?.music?.zones);
-  const zonesBox = $('aura-music-zones');
-  zonesBox.disabled = !view.supported;
-  const zonesOn = zonesBox.checked && view.supported;
-  const cells = Zm.previewCells({
-    view, zonesOn, rainbow: $('aura-music-rainbow').checked, baseColour: normalizeHex($('aura-colour').value),
-  });
+// The strip: what the keyboard is showing. These are the effect's colours, not the app chrome's.
+function renderAuraStrip() {
   const host = $('aura-zone-preview');
-  host.classList.toggle('is-off', !musicModeActive);
+  const effect = auraSelectedEffect || $('aura-effect').value;
+  const off = $('aura-brightness').value === 'off';
+  const rainbow = auraMusicPicked ? $('aura-music-rainbow').checked : /^rainbow/.test(effect);
+  const cells = Array.from({ length: 15 }, (_, i) => {
+    if (off) return '000000';
+    return rainbow ? window.RogAuraZones.hsvToHex(i * 24, 0.88, 0.98) : normalizeHex($('aura-colour').value);
+  });
+  if (host.dataset.cells === cells.join()) return;
+  host.dataset.cells = cells.join();
   host.innerHTML = cells.map((c) => `<span class="zone-cell" style="background:#${escapeHtml(c)}"></span>`).join('');
+}
+
+// Sliders and swatches say what the hidden fields hold; they are what is sent.
+function setSlider(id, index, max, text) {
+  const slider = $(id);
+  if (!slider) return;
+  slider.setAttribute('max', String(max));
+  slider.value = String(Math.max(0, index));
+  slider.setAttribute('aria-valuetext', text);
+}
+
+function selectValues(id) {
+  return [...$(id).options].map((o) => o.value).filter(Boolean);
+}
+
+function hzText(lo, hi) {
+  const kilo = lo >= 1000;
+  const f = (v) => (kilo ? v / 1000 : Math.round(v)).toLocaleString(window.i18n?.get?.() || 'en', { maximumFractionDigits: 1 });
+  return t('lights.range', { lo: f(lo), hi: f(hi), unit: kilo ? 'kHz' : 'Hz' });
+}
+
+// The band that moves the lights: its name, the slider and the bars inside it.
+function renderMusicBand() {
+  const Zm = window.RogAuraZones;
+  const value = $('aura-music-band').value || 'auto';
+  const presets = window.RogAuraBeat?.BANDS || {};
+  let ranges = [];
+  let text = '';
+  let name = '';
+  if (value === 'custom') {
+    const band = bandAt(auraBandStep);
+    ranges = [[band.low_hz, band.high_hz]];
+    text = hzText(band.low_hz, band.high_hz);
+    const centre = Math.sqrt(band.low_hz * band.high_hz);
+    name = t([[130, 'aura.band_kick'], [300, 'aura.band_bass'], [2500, 'aura.band_vocals'], [Infinity, 'lights.treble']]
+      .find(([top]) => centre < top)[1]);
+  } else if (value === 'peak') {
+    text = t('lights.band_peak');
+  } else if (value === 'auto') {
+    const heard = musicModeActive ? lastMusicStatus?.band : null;
+    ranges = presets[heard || 'kick']?.ranges || []; // the automatic mode starts on the kick drum
+    text = t('lights.band_auto');
+    name = heard ? t(`aura.band_${heard}`) : '';
+  } else {
+    ranges = presets[value]?.ranges || [];
+    name = t(`aura.band_${value}`);
+    text = ranges.map(([lo, hi]) => hzText(lo, hi)).join(' + ');
+  }
+  const label = $('light-band-value');
+  if (label) {
+    label.textContent = text;
+    $('light-band-name').textContent = name ? `(${name})` : '';
+  }
+  const step = value === 'custom' || !ranges.length ? auraBandStep
+    : BAND_STEPS.reduce((best, hz, i) => (Math.abs(hz - ranges[0][0]) < Math.abs(BAND_STEPS[best] - ranges[0][0]) ? i : best), 0);
+  setSlider('light-band', step, BAND_STEPS.length - 1, `${text} ${name}`.trim());
+  $('light-bars')?.querySelectorAll('[data-bar]').forEach((bar, i) => {
+    const centre = Math.sqrt(Zm.barHz(i) * Zm.barHz(i + 1));
+    bar.classList.toggle('on', ranges.some(([lo, hi]) => centre >= lo && centre <= hi));
+  });
+  const axis = $('light-axis');
+  if (!axis) return;
+  const { lo, hi } = auraAxis || { lo: Zm.LEVEL_LO_HZ, hi: Zm.LEVEL_HI_HZ };
+  [...axis.children].forEach((node, i) => {
+    const hz = lo * Math.pow(hi / lo, i / (axis.children.length - 1));
+    node.textContent = hz >= 1000
+      ? `${(hz / 1000).toLocaleString(window.i18n?.get?.() || 'en', { maximumFractionDigits: 1 })} kHz`
+      : `${Math.round(hz / 10) * 10} Hz`;
+  });
+}
+
+function renderMusicOptions() {
+  const view = window.RogAuraZones.zoneView(auraState?.music?.zones);
+  $('aura-music-zones').disabled = !view.supported;
+  renderAuraStrip();
   $('aura-zone-note').textContent = view.supported
     ? `${t('aura.zones_count', { n: view.count })} · ${t('aura.music_zones_hint')}`
     : `${t('aura.zones_unsupported')} ${t(view.reasonKey)}`;
+  const colour = `#${normalizeHex($('aura-colour').value)}`;
+  $('aura-block').querySelectorAll('.light-swatch').forEach((node) => {
+    node.setAttribute('aria-pressed', String(node.dataset.colour === colour));
+  });
+  const levels = selectValues('aura-brightness');
+  const level = $('aura-brightness').value;
+  setSlider('light-brightness', levels.indexOf(level), levels.length - 1, auraLevelText(level));
+  const levelText = $('light-brightness-text');
+  if (levelText) levelText.textContent = t('lights.brightness', { b: auraLevelText(level) });
+  const sens = selectValues('aura-music-sens');
+  const percent = `${$('aura-music-sens').value} %`;
+  setSlider('light-sens', sens.indexOf($('aura-music-sens').value), sens.length - 1, percent);
+  const sensText = $('light-sens-value');
+  if (sensText) sensText.textContent = percent;
+  renderMusicBand();
+}
+
+// Changes the running music mode; the audio is not restarted.
+let musicOptionsTimer = null;
+function pushMusicOptions() {
+  clearTimeout(musicOptionsTimer);
+  musicOptionsTimer = null;
+  if (!musicModeActive) return;
+  auraReply(window.rog.setMusicOptions?.({
+    sensitivity: Number($('aura-music-sens').value) || 100,
+    rainbow: $('aura-music-rainbow').checked,
+    zones: $('aura-music-zones').checked,
+    ...($('aura-music-band').value === 'custom' ? bandAt(auraBandStep) : {}),
+  }));
+}
+// a dragged slider sends at most one change every 100 ms
+function pushMusicOptionsSoon() {
+  if (!musicOptionsTimer) musicOptionsTimer = setTimeout(pushMusicOptions, 100);
+}
+
+function drawMusicLevels(levels) {
+  $('light-bars')?.querySelectorAll('[data-bar]').forEach((bar, i) => {
+    bar.style.height = `${Math.max(3, Math.round((levels[i] || 0) * 100))}%`;
+  });
 }
 
 // The line under the keyboard controls. It keeps its key, so a change of language repaints it.
@@ -1132,13 +1256,20 @@ function auraReady() {
 
 function markAuraDirty(dirty) {
   auraDirty = dirty;
-  if (musicModeActive) {
-    setAuraStatus('aura.status_music', 'status-live');
-    return;
-  }
   if (dirty) setAuraStatus('aura.status_dirty', 'status-dirty');
+  else if (musicModeActive) setAuraStatus('aura.status_music', 'status-music');
   else if (auraReady()) setAuraStatus('aura.status_ready', 'status-ok');
   else setAuraStatus('');
+  showAuraApply();
+}
+
+// Apply has nothing to do while the chosen music mode is what is on the keyboard.
+function showAuraApply() {
+  const button = $('aura-apply');
+  button.classList.toggle('hidden', !(auraState?.available && auraState.asus?.available));
+  if (auraApplying) return;
+  if (musicModeActive && auraMusicPicked && !auraDirty) button.setAttribute('aria-disabled', 'true');
+  else button.removeAttribute('aria-disabled');
 }
 
 // The music button says what a click does now.
@@ -1165,6 +1296,11 @@ function setAuraForm(state) {
   if (typeof state.music_band === 'string' && window.RogAuraZones.MUSIC_BANDS.includes(state.music_band)) {
     $('aura-music-band').value = state.music_band;
   }
+  const step = storedBandStep();
+  if (step !== null) {
+    auraBandStep = step;
+    $('aura-music-band').value = 'custom';
+  }
   if (state.music_sensitivity) {
     const sens = String(Math.round(window.RogAuraZones.normalizeSensitivity(state.music_sensitivity) * 100));
     if ([...$('aura-music-sens').options].some((o) => o.value === sens)) $('aura-music-sens').value = sens;
@@ -1180,10 +1316,11 @@ function selectedAuraMeta() {
 }
 
 function syncAuraFields() {
-  const meta = selectedAuraMeta();
+  const meta = auraMusicPicked ? null : selectedAuraMeta();
   $('aura-colour2-wrap').classList.toggle('hidden', !(meta?.colours >= 2));
   $('aura-speed-wrap').classList.toggle('hidden', !meta?.speed);
   $('aura-direction-wrap').classList.toggle('hidden', !meta?.direction);
+  renderMusicOptions();
 }
 
 function auraSignature(aura) {
@@ -1217,13 +1354,14 @@ function renderPeripherals(peripherals) {
   host.classList.remove('hidden');
   const rows = peripherals.map((p) => {
     const status = PERIPH_STATUS.includes(p.status) ? p.status : 'detected';
-    const kind = p.kind === 'mouse' ? t('periph.kind_mouse') : t('periph.kind_keyboard');
+    const kind = t(p.kind === 'mouse' ? 'lights.external_mouse' : 'lights.external_keyboard');
     const link = p.link === 'bluetooth' ? 'Bluetooth' : 'USB';
     const note = t(`periph.${status}`, { name: p.openrgb_name || '', family: p.family || '' });
     return `
     <div class="periph${p.supported ? '' : ' pending'}${status === 'careful' ? ' careful' : ''}">
+      <span class="periph-kind">${escapeHtml(kind)}</span>
       <span class="periph-name">${escapeHtml(p.name)}</span>
-      <span class="periph-link">${escapeHtml(kind)} · ${escapeHtml(link)} · ${escapeHtml(p.vid_pid)}</span>
+      <span class="periph-link">${escapeHtml(link)} · ${escapeHtml(p.vid_pid)}</span>
       <span class="periph-note">${escapeHtml(note)}</span>
     </div>`;
   }).join('');
@@ -1238,9 +1376,18 @@ function renderAuraAccess(failed) {
   const asus = !!(auraState?.available && auraState.asus?.available);
   const audio = !!auraState?.music?.available;
   show('light-kb', asus);
-  show('aura-apply', asus);
-  show('light-music', !!auraState);
-  show('light-music-body', asus && audio);
+  showAuraApply();
+  show('light-colour', asus);
+  show('light-tune', !!auraState);
+  show('light-tune-body', asus && audio);
+  show('light-external', asus && audio);
+  $('aura-music-rainbow').closest?.('label')?.classList.toggle('hidden', !(asus && audio));
+  const laptop = $('light-laptop');
+  if (laptop) {
+    const zones = window.RogAuraZones.zoneView(auraState?.music?.zones);
+    laptop.textContent = !asus ? t('lights.unavailable')
+      : (zones.supported ? `Aura · ${t('lights.zones_n', { n: zones.count })}` : 'Aura');
+  }
   const why = $('light-music-why');
   if (why) {
     const key = asus ? 'lights.no_audio' : 'lights.music_needs_aura';
@@ -1285,9 +1432,6 @@ function renderAuraNote(aura, asus) {
   const parts = [];
   if (!asus) parts.push(t('lights.no_aura'), aura.asus?.hint ? t('lights.install_aura') : '');
   else if (aura.setup?.needsSetup) parts.push(t('lights.setup_needed'));
-  else if (aura.asus.current_brightness) {
-    parts.push(t('lights.brightness_now', { b: auraLevelText(aura.asus.current_brightness) }));
-  }
   const note = $('aura-note');
   note.removeAttribute('data-i18n');
   note.textContent = parts.filter(Boolean).join(' ');
@@ -1316,13 +1460,13 @@ function renderAura(aura, resetForm = false) {
     t('aura.no_effects'),
   );
   auraSelectedEffect = effectSel.value || auraSelectedEffect;
-  renderAuraEffectControls(auraSelectedEffect);
   fillSelect(
     $('aura-brightness'),
     (aura.asus?.brightness_levels || ['off', 'low', 'med', 'high'])
       .map((level) => ({ value: level, label: auraLevelText(level) })),
     $('aura-brightness').value || aura.current?.brightness || 'high',
   );
+  renderAuraEffectControls(auraSelectedEffect);
 
   const profiles = aura.profiles || [];
   const selected = profiles.some((p) => p.name === auraProfileSelection)
@@ -1340,7 +1484,7 @@ function renderAura(aura, resetForm = false) {
   $('aura-startup').checked = !!(aura.apply_on_startup && selected && selected === aura.startup_profile);
 
   // the first fill happens even with the focus inside: it was on Try again, the form was hidden
-  if ((!auraBootstrapped || (resetForm && !auraFocused)) && !auraDirty) {
+  if ((!auraBootstrapped || (resetForm && !auraFocused)) && !auraDirty && !musicModeActive) {
     const draft = loadAuraDraft();
     setAuraForm(draft || aura.current || profiles.find((p) => p.name === selected)?.state || {
       effect: 'static', colour: 'ff5500', colour2: '000000', brightness: 'high', speed: 'med', direction: 'right',
@@ -1359,7 +1503,6 @@ function renderAura(aura, resetForm = false) {
 
   $('aura-apply').disabled = !asus;
   $('aura-music').disabled = !(asus && aura.music?.available);
-  renderMusicOptions();
   renderMusicBeat();
   renderMusicExternal();
   syncAuraFields();
@@ -1458,11 +1601,7 @@ async function applyAuraState(state, successMessage) {
   let res = { ok: true };
   if (musicModeActive) {
     res = await auraReply(window.rog.setMusicMode({ enabled: false, state }));
-    if (res.ok) {
-      musicModeActive = false;
-      setMusicButton();
-      renderMusicOptions();
-    }
+    if (res.ok) musicStopped();
   }
   if (res.ok) res = await auraReply(window.rog.applyAura(state));
   setAuraApplying(false);
@@ -1473,6 +1612,7 @@ async function applyAuraState(state, successMessage) {
     return null;
   }
   // reflect EXACTLY what was applied; never let a stale snapshot undo it
+  auraMusicPicked = false;
   setAuraForm(res.state || state);
   saveAuraDraft(res.state || state);
   markAuraDirty(false);
@@ -2611,6 +2751,15 @@ if (window.rog.onBackendReconnecting) {
 window.rog.onMusicStatus((status) => {
   lastMusicStatus = status && typeof status === 'object' ? status : null;
   renderMusicBeat();
+  renderMusicBand();
+});
+window.rog.onMusicLevels?.((message) => {
+  if (!musicModeActive || !Array.isArray(message?.levels)) return;
+  if (auraAxis?.lo !== message.lo_hz || auraAxis?.hi !== message.hi_hz) {
+    auraAxis = { lo: message.lo_hz, hi: message.hi_hz };
+    renderMusicBand();
+  }
+  drawMusicLevels(message.levels);
 });
 if (window.rog.onMusicExternal) {
   window.rog.onMusicExternal((status) => {
@@ -2619,13 +2768,7 @@ if (window.rog.onMusicExternal) {
   });
 }
 window.rog.onMusicStopped(() => {
-  musicModeActive = false;
-  lastMusicStatus = null;
-  lastExternalStatus = null;
-  renderMusicBeat();
-  renderMusicExternal();
-  setMusicButton();
-  renderMusicOptions();
+  musicStopped();
   markAuraDirty(false);
   refreshAuraState();
 });
@@ -3007,28 +3150,78 @@ renderBenchmarkHistory();
 
 $('aura-effect').addEventListener('change', syncAuraFields);
 
-// Cuadrícula de 9 tiles Armoury-style.
-// Tiles con aria-disabled="true" son visuales (no interactivos).
-// El tile Music no cambia auraSelectedEffect: activa el botón MODO MÚSICA.
-$('aura-mode-grid').addEventListener('click', (e) => {
+$('aura-mode-grid').addEventListener('click', async (e) => {
   const btn = e.target.closest('.mode-tile');
   if (!btn) return;
-  if (btn.getAttribute('aria-disabled') === 'true') return;
   const modeId = btn.dataset.mode;
-  const kind = btn.dataset.kind;
+  const level = $('aura-brightness');
+  if (modeId !== 'off' && level.value === 'off') level.value = auraLitBrightness;
 
-  if (kind === 'software' && modeId === 'music') {
-    // El tile Music activa directamente el modo música (igual que el botón MODO MÚSICA).
-    $('aura-music').click();
+  if (modeId === 'music') {
+    // The Music segment starts the music mode; while it runs it only chooses it back.
+    if (!musicModeActive) { await startMusicFromForm(); return; }
+    const dirty = auraMusicPicked && auraDirty;
+    auraMusicPicked = true;
+    renderAuraEffectControls();
+    syncAuraFields();
+    markAuraDirty(dirty);
     return;
   }
 
-  auraSelectedEffect = modeId;
-  $('aura-effect').value = modeId;
-  renderAuraEffectControls(modeId);
+  if (modeId === 'off') {
+    if (level.value !== 'off') auraLitBrightness = level.value;
+    level.value = 'off';
+  } else {
+    auraSelectedEffect = modeId;
+    $('aura-effect').value = modeId;
+  }
+  auraMusicPicked = false;
+  renderAuraEffectControls();
   syncAuraFields();
   saveAuraDraft(currentAuraFormState());
   markAuraDirty(true);
+  if (musicModeActive) await stopMusic(); // another mode ends the music at once
+});
+function auraColourChosen() {
+  saveAuraDraft(currentAuraFormState());
+  renderMusicOptions();
+  markAuraDirty(true);
+}
+$('aura-block').addEventListener('click', (e) => {
+  const swatch = e.target.closest('.light-swatch');
+  if (!swatch) return;
+  $('aura-colour').value = swatch.dataset.colour;
+  auraColourChosen();
+});
+$('aura-block').addEventListener('input', (e) => {
+  const index = Number(e.target.value);
+  if (e.target.id === 'light-brightness') {
+    const select = $('aura-brightness');
+    const level = selectValues('aura-brightness')[index];
+    if (!level || level === select.value) return;
+    if (level === 'off') {
+      auraLitBrightness = select.value;
+      auraMusicPicked = false;
+    }
+    select.value = level;
+    renderAuraEffectControls();
+    syncAuraFields();
+    saveAuraDraft(currentAuraFormState());
+    markAuraDirty(true);
+  } else if (e.target.id === 'light-band' && BAND_STEPS[index]) {
+    auraBandStep = index;
+    $('aura-music-band').value = 'custom';
+    storeBandStep(index);
+    saveAuraDraft(currentAuraFormState());
+    renderMusicOptions();
+    renderMusicBeat();
+    pushMusicOptionsSoon();
+  } else if (e.target.id === 'light-sens' && selectValues('aura-music-sens')[index]) {
+    $('aura-music-sens').value = selectValues('aura-music-sens')[index];
+    saveAuraDraft(currentAuraFormState());
+    renderMusicOptions();
+    pushMusicOptionsSoon();
+  }
 });
 // Try again is made by the Lighting page, after these handlers are bound
 $('aura-block').addEventListener('click', (e) => {
@@ -3049,11 +3242,7 @@ $('aura-effect').addEventListener('change', () => {
 });
 // Nota: el listener de #aura-extra-effect fue eliminado en v10 (A2).
 // La cuadrícula #aura-mode-grid es el único selector de efectos.
-$('aura-colour').addEventListener('input', () => {
-  saveAuraDraft(currentAuraFormState());
-  renderMusicOptions();
-  markAuraDirty(true);
-});
+$('aura-colour').addEventListener('input', auraColourChosen);
 $('aura-colour2').addEventListener('input', () => {
   saveAuraDraft(currentAuraFormState());
   markAuraDirty(true);
@@ -3094,6 +3283,8 @@ $('aura-setup').addEventListener('click', async () => {
 });
 
 $('aura-apply').addEventListener('click', async () => {
+  // the music is still the chosen mode: it starts again with the new colour
+  if (musicModeActive && auraMusicPicked) { if (auraDirty) await startMusicFromForm(); return; }
   await applyAuraState(currentAuraFormState(), t('aura.applied_ok'));
 });
 
@@ -3141,11 +3332,13 @@ $('aura-profile-list').addEventListener('click', async (e) => {
 
   if (action === 'apply') {
     if (auraApplying) return;
+    auraMusicPicked = false;
     setAuraForm(profile.state);
     markAuraDirty(true);
     await applyAuraState(profile.state, t('aura.profile_applied', { name }));
   } else {
     // click on the row body: load into the form (no apply yet)
+    auraMusicPicked = false;
     setAuraForm(profile.state);
     markAuraDirty(true);
     toast(t('aura.profile_loaded_form', { name }));
@@ -3177,39 +3370,60 @@ async function startMusicFromForm() {
   }));
   if (!res.ok) { toast(t('lights.music_start_failed'), 'err'); return false; }
   musicModeActive = true;
+  auraMusicPicked = true;
   lastMusicStatus = null;
   setMusicButton();
+  renderAuraEffectControls();
+  syncAuraFields();
   markAuraDirty(false);
-  renderMusicOptions();
   renderMusicBeat();
   renderMusicExternal();
   toast(res.zones >= 2 ? t('aura.music_on_zones', { n: res.zones }) : t('toast.music_on'));
   return true;
 }
 
+// The music mode is no longer on the keyboard.
+function musicStopped() {
+  musicModeActive = false;
+  auraMusicPicked = false;
+  lastMusicStatus = null;
+  lastExternalStatus = null;
+  setMusicButton();
+  renderAuraEffectControls();
+  syncAuraFields();
+  renderMusicBeat();
+  renderMusicExternal();
+  drawMusicLevels([]);
+}
+
+async function stopMusic() {
+  const res = await auraReply(window.rog.setMusicMode({ enabled: false, state: currentAuraFormState() }));
+  if (!res.ok) { toast(t('lights.music_stop_failed'), 'err'); return false; }
+  musicStopped();
+  markAuraDirty(auraDirty);
+  return true;
+}
+
 $('aura-music').addEventListener('click', async () => {
-  if (musicModeActive) {
-    const res = await auraReply(window.rog.setMusicMode({ enabled: false, state: currentAuraFormState() }));
-    if (!res.ok) { toast(t('lights.music_stop_failed'), 'err'); return; }
-    musicModeActive = false;
-    lastMusicStatus = null;
-    lastExternalStatus = null;
-    renderMusicBeat();
-    renderMusicExternal();
-    setMusicButton();
-    markAuraDirty(false);
-    renderMusicOptions();
-    toast(t('toast.music_off'));
-    await refreshAuraState();
-    return;
-  }
-  await startMusicFromForm();
+  if (!musicModeActive) { await startMusicFromForm(); return; }
+  if (!(await stopMusic())) return;
+  markAuraDirty(false);
+  toast(t('toast.music_off'));
+  await refreshAuraState();
 });
 
-// Changing zones/rainbow/sensitivity/band: saved in the draft and, if the
-// music is already playing, the engine restarts with the new options.
-['aura-music-zones', 'aura-music-rainbow', 'aura-music-sens', 'aura-music-band', 'aura-music-external'].forEach((id) => {
+// Zones, rainbow and sensitivity change the running music mode; the preset and the
+// external devices restart it.
+['aura-music-zones', 'aura-music-rainbow', 'aura-music-sens'].forEach((id) => {
+  $(id).addEventListener('change', () => {
+    saveAuraDraft(currentAuraFormState());
+    renderMusicOptions();
+    pushMusicOptions();
+  });
+});
+['aura-music-band', 'aura-music-external'].forEach((id) => {
   $(id).addEventListener('change', async () => {
+    if (id === 'aura-music-band') storeBandStep($(id).value === 'custom' ? auraBandStep : null);
     saveAuraDraft(currentAuraFormState());
     renderMusicOptions();
     if (musicModeActive) await startMusicFromForm();
