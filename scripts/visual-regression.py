@@ -75,7 +75,8 @@ PRELOAD_STUB_JS = """
       });
     },
     getThermalGuardian: () =>
-      Promise.resolve({ ok: true, active: true, cpuCeiling: 95, gpuCeiling: 83 }),
+      Promise.resolve({ ok: true, active: true, scriptExists: true, mode: 'protection',
+        cpuCeiling: 95, gpuCeiling: 83 }),
     listAllProcs: () => Promise.resolve({
       ok: true,
       procs: [
@@ -114,8 +115,64 @@ PRELOAD_STUB_JS = """
     // demo replies: servers
     // demo replies: disk usage
     // demo replies: dialogs
-    listDisplays: () =>
-      Promise.resolve({ ok: true, displays: [{ name: 'eDP-1', width: 2560, height: 1600 }] }),
+    listDisplays: () => Promise.resolve({
+      ok: true,
+      displays: [{ index: 0, name: 'eDP-1', width: 2560, height: 1600, primary: true }],
+      active: 0,
+      mode: { session: 'x11', xwayland: false, x11Active: true, compat: false },
+      offsetRange: { x: [-2244, 16], y: [-16, 1368] },
+      placement: { width: 2560, height: 1600, size: { width: 300, height: 216 },
+        base: { x: 2244, y: 16 } },
+    }),
+    getFpsLogging: () => Promise.resolve({ ok: true, enabled: true, mangohud: true }),
+    getGameMode: () =>
+      Promise.resolve({ ok: true, enabled: false, mangohud: true, missing: [] }),
+    getPowerControl: () => {
+      const c = (label, value, min, max, unit, extra) => ({
+        value, min, max, default: value, unit, writable: true, label_en: label, ...extra });
+      return Promise.resolve({ ok: true, available: true, controls: {
+        pl1: c('Sustained limit (PL1)', 80, 45, 140, 'W'),
+        pl2: c('Burst limit (PL2)', 120, 60, 175, 'W'),
+        dynamic_boost: c('Dynamic Boost', 25, 5, 25, 'W', { writable: false }),
+        thermal_target: c('Temperature target', 87, 75, 87, '°C'),
+        base_clock_offset: c('GPU base clock offset', 0, -200, 200, 'MHz',
+          { abs_min: -500, abs_max: 500 }),
+        mem_clock_offset: c('GPU memory clock offset', 0, -500, 1000, 'MHz'),
+      } });
+    },
+    getGamingCap: () => Promise.resolve({ ok: true, rpm: 6000, maxRpm: 6300 }),
+    getDeviceDocs: () => {
+      const d = (vendor, component_class, models, text, title) => ({
+        vendor, component_class, models, safe_range_rules: { text },
+        official_docs: [{ title, url: 'https://example.com' }] });
+      return Promise.resolve({ ok: true, docs: [
+        d('Intel', 'CPU-laptop', ['Core i7-13650HX'],
+          'Never set the limits above the maximum turbo power of your processor.',
+          'Processor specifications'),
+        d('NVIDIA', 'GPU-laptop', ['RTX 4060'],
+          'The laptop maker sets the power range of the graphics card.',
+          'Graphics specifications'),
+        d('ASUS', 'GPU-laptop', ['ROG Strix G16'],
+          'Stay within the range that the laptop reports.', 'Laptop manual'),
+      ] });
+    },
+    historyQuery: () => {
+      const wave = (base, amp, step) => Array.from({ length: 96 },
+        (_, i) => Math.round((base + amp * Math.sin(i / step) + (i % 7)) * 10) / 10);
+      const rows = [['cpu_temp', 58, 14, 9], ['gpu_temp', 50, 11, 11], ['cpu_usage', 28, 20, 6],
+        ['gpu_util', 24, 18, 13], ['ram_used', 34, 6, 17], ['cpu_power', 34, 18, 8],
+        ['gpu_power', 30, 20, 12], ['fan_rpm', 3200, 900, 10]];
+      const series = {}, stats = {};
+      rows.forEach(([metric, base, amp, step]) => {
+        const values = wave(base, amp, step);
+        series[metric + '_avg'] = values;
+        const sum = values.reduce((a, b) => a + b, 0);
+        stats[metric] = { min: Math.min(...values), avg: sum / values.length,
+          max: Math.max(...values) };
+      });
+      return Promise.resolve({ ok: true, bucket_s: 900, rows: 1440, enabled: true,
+        retention_days: 30, series, stats });
+    },
     setOverlay: () => Promise.resolve({ ok: true }),
     zoom: noop,
     zoomTo: noop,
