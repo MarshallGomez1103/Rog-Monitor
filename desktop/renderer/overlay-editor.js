@@ -350,7 +350,7 @@
   // Capture: runs before a question on top of the dialog closes itself on the same Escape.
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('overlay-modal').classList.contains('hidden')
-      && $('confirm-modal').classList.contains('hidden')) closeOverlayModal();
+      && $('confirm-modal').classList.contains('hidden')) { e.preventDefault?.(); closeOverlayModal(); }
   }, true);
   window.rog.onOverlayState(({ enabled }) => { overlayPrefs.enabled = !!enabled; saveOverlayPrefs(); paintOverlayToggle(); });
   $('overlay-enabled').addEventListener('change', (e) => setOverlayEnabled(e.target.checked));

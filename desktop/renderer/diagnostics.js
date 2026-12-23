@@ -68,7 +68,7 @@ if (window.i18n && typeof window.i18n.register === 'function') {
 /* Sentence case for the labels once stored in capitals; no internal names while waiting. */
 if (window.i18n && typeof window.i18n.register === 'function') {
   const rows = {
-    'diag.waiting_backend': ['Aún no hay lecturas. Aparecen aquí cuando llegan las primeras.', 'No readings yet. They appear here when the first ones arrive.', 'Pas encore de mesures. Elles s’affichent ici dès les premières.', 'Ancora nessuna misura. Compaiono qui quando arrivano le prime.', 'Ainda não há leituras. Aparecem aqui quando chegarem as primeiras.', '暂无读数。收到第一批数据后会显示在这里。', 'まだ測定値はありません。最初の値が届くとここに表示されます。', '아직 측정값이 없습니다. 첫 값이 들어오면 여기에 표시됩니다.'],
+    'diag.kb_hint': ['Pulsa cualquier tecla. Las teclas pulsadas se iluminan.', 'Press any key. Pressed keys light up.', 'Appuyez sur une touche. Les touches pressées s’allument.', 'Premi un tasto. I tasti premuti si illuminano.', 'Carregue numa tecla. As teclas premidas iluminam-se.', '按下任意键，按过的键会点亮。', '任意のキーを押してください。押したキーが点灯します。', '아무 키나 누르세요. 누른 키에 불이 들어옵니다.'],
     'diag.kb_reset': ['Reiniciar', 'Reset', 'Réinitialiser', 'Azzera', 'Reiniciar', '重置', 'リセット', '초기화'],
     'diag.kb_activate': ['Probar el teclado', 'Test the keyboard', 'Tester le clavier', 'Prova la tastiera', 'Testar o teclado', '测试键盘', 'キーボードをテスト', '키보드 테스트'],
     'diag.sound_left': ['Izquierda', 'Left', 'Gauche', 'Sinistra', 'Esquerda', '左声道', '左', '왼쪽'],
@@ -509,6 +509,7 @@ function initDiagnostics() {
       if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
         const overlay = _$('diag-display-overlay');
         if (overlay && !overlay.classList.contains('hidden')) return;
+        e.preventDefault?.();
         closeDiag();
       }
     });

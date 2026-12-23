@@ -150,7 +150,7 @@
     $m('#lt-retention').addEventListener('change', saveSettings);
     modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
     document.addEventListener('keydown', (e) => {
-      if (modal && !modal.classList.contains('hidden') && e.key === 'Escape') close();
+      if (modal && !modal.classList.contains('hidden') && e.key === 'Escape') { e.preventDefault?.(); close(); }
     });
     if (typeof root.wireChartHover === 'function') {
       CHARTS.forEach(([metric, , opts]) => root.wireChartHover('lt-chart-' + metric, opts.unit));

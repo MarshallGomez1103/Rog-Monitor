@@ -70,6 +70,21 @@
 #power-modal .power-danger-head { font-size: 13px; letter-spacing: normal; text-transform: none; }
 #power-modal .power-danger-move { font-size: 13px; }
 #power-modal .power-thermal-toggle { display: flex; width: 100%; }
+#power-modal #power-advanced-btn { font-size: 13px; letter-spacing: normal; text-transform: none; }
+#power-modal #power-danger-strip { border-width: 1px; border-radius: 12px; padding: 12px; }
+#power-modal .power-danger-rails { border-top-style: solid; }
+
+/* Advanced: the documentation of the devices */
+#power-modal #power-advanced-panel { border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); padding: 12px 16px; }
+#power-modal .power-advanced-intro, #power-modal .power-advanced-entry, #power-modal .power-advanced-ack { font-size: 13px; }
+#power-modal .power-advanced-fieldlabel, #power-modal .power-advanced-supported-meta, #power-modal .power-advanced-models,
+#power-modal .power-advanced-model-chip, #power-modal .power-advanced-source { font-size: 12px; font-style: normal; letter-spacing: normal; text-transform: none; }
+#power-modal .power-advanced-entry-title, #power-modal .power-advanced-doclabel { font-size: 13px; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--fg); }
+#power-modal .power-advanced-rules strong { color: var(--fg); }
+#power-modal .power-advanced-select { min-height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); color: var(--fg); font-size: 13px; }
+#power-modal .power-advanced-select option { background: var(--card); color: var(--fg); }
+#power-modal .power-advanced-model-chip { border: 0; border-radius: 6px; background: var(--btn); color: var(--fg); }
+#power-modal .power-advanced-links a { color: var(--fg); text-decoration: underline; }
 
 /* ---------- Diagnostics ---------- */
 #diag-modal h3 { font-weight: 700; letter-spacing: normal; text-shadow: none; color: var(--fg); }
