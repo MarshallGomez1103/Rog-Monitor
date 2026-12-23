@@ -5,15 +5,18 @@
 // four dialog scripts, a fake window.rog and a clock that only the test moves. app.js is not loaded.
 //
 // Smallest interface these tests rely on:
-//  - The four scripts keep working with these globals from app.js and no other one:
-//    $, t, toast, closeControlMenus, rogChoiceDialog, lastStats, drawChart, wireChartHover, makeDraggable.
+//  - The four scripts keep working with the globals of app.js they use today: $, t, toast, closeControlMenus,
+//    rogChoiceDialog, rogConfirm, lastStats, drawChart, wireChartHover, makeDraggable.
 //  - Dialog ids stay (#overlay-modal, #power-modal, #diag-modal, #lt-history-modal), and so do the ids of
 //    their controls. New nodes are created by the four scripts (index.html and i18n.js stay as they are).
 //  - A read that failed or has not answered after 10 s shows, visible in the dialog, a sentence such as
 //    "... could not be read / loaded / checked" or "... did not answer", with no error text from the
 //    reply in it, and an enabled button "Try again" that reads again.
-//  - While the Power Center waits, the tab on screen says it is loading (or reading, or checking).
-//  - Choices are .v25-seg buttons inside .v25-segs; Apply is .v25-btn.sug, Factory reset .v25-btn.dang,
+//  - While the Power Center waits, the tab on screen says it is loading (or reading, or checking); a
+//    failure message uses none of those three words.
+//  - The Overlay message names what was not read: the monitors (or screen), or FPS / game mode / MangoHud.
+//  - The control that starts the keyboard test is not stretched over the keys.
+//  - Choices are .v25-seg buttons inside .v25-segs, the chosen one also .on; Apply is .v25-btn.sug, Factory reset .v25-btn.dang,
 //    Try again .v25-btn.
 //  - The colours of the keyboard test (keys and anything laid over them) are written as hex, rgb(), var()
 //    or color-mix(in srgb, ...), so the contrast can be computed here.
@@ -22,7 +25,10 @@
 // Existing tests that stay as they are and limit the solution: history-longterm.test.js runs the history
 // script with no setTimeout at all and expects t('lt.load_failed', { err }) to be asked for (a string
 // registered without {err} shows none of it); renderer-core-ui.test.js expects #power-unavail to be
-// shown with style.display "block" on a computer without power control.
+// shown with style.display "block" on a computer without power control. In history-longterm.test.js,
+// createElement returns the dialog itself (so a new button there belongs in the markup of build()) and
+// classList has no toggle. a11y.test.js knows the range buttons by their first class, hist-seg-btn, and
+// wants any new button in a template to carry its name there (text, data-i18n or aria-label).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -262,6 +268,14 @@ function shown(el) {
   return true;
 }
 
+const zero = (value) => value !== null && parseFloat(value) === 0;
+
+// Visible layers stretched over their box inside the dialog, other than the element and its parents.
+const stretched = (el, dialog) => dialog.querySelectorAll('*').filter((layer) => !layer.contains(el)
+  && ['absolute', 'fixed'].includes(declared(layer, 'position'))
+  && (zero(declared(layer, 'inset')) || ['top', 'left', 'right', 'bottom'].every((s) => zero(declared(layer, s))))
+  && shown(layer));
+
 // Contrast of an element's text as painted, including anything stretched over it inside the dialog.
 function contrastOf(el, dialog) {
   const chain = [];
@@ -279,11 +293,7 @@ function contrastOf(el, dialog) {
   const dim = faded(el);
   const fg = colour(el, inherited(el, 'color', '#000000'));
   let text = over([fg[0], fg[1], fg[2], fg[3] * dim], back);
-  const zero = (v) => v !== null && parseFloat(v) === 0;
-  for (const veil of dialog.querySelectorAll('*')) {
-    if (chain.includes(veil) || !['absolute', 'fixed'].includes(declared(veil, 'position'))) continue;
-    if (!zero(declared(veil, 'inset')) && !['top', 'left', 'right', 'bottom'].every((s) => zero(declared(veil, s)))) continue;
-    if (!shown(veil)) continue;
+  for (const veil of stretched(el, dialog)) {
     const c = background(veil);
     const film = [c[0], c[1], c[2], c[3] * opacity(veil)];
     text = over(film, text);
@@ -585,6 +595,7 @@ function boot(replies = {}) {
     toast() {},
     closeControlMenus() {},
     rogChoiceDialog: () => Promise.resolve({ choice: 'cancel' }),
+    rogConfirm: () => Promise.resolve(false),
     lastStats: null,
     drawChart: (canvas, values) => drawn.push(values),
     wireChartHover() {},
@@ -671,6 +682,10 @@ test('overlay: a read that fails or never answers still opens the dialog, says s
       assert.ok(app.isOpen('overlay-modal'), `${what}: the dialog opens at once ${app.errors}`);
       if (how === 'never answers') await app.wait(10100);
       assertSaysUnread(app, 'overlay-modal', what);
+      const said = app.all(app.el('overlay-modal'))
+        .filter((n) => UNREAD.test(app.text(n)) && !n.children.some((c) => UNREAD.test(app.text(c))))
+        .map((n) => app.text(n)).join(' ');
+      assert.match(said, name === 'listDisplays' ? /monitor|display|screen/i : /fps|game|mangohud/i, `${what}: says what`);
       await turnOverlayOn(app, what);
     }
   }
@@ -747,6 +762,17 @@ test('Escape closes each of the four dialogs', async () => {
   }
 });
 
+test('power center: Escape that answers a question on top of it leaves it open', async () => {
+  const app = boot();
+  await app.open('power-modal');
+  app.el('confirm-modal').classList.remove('hidden');
+  await app.key(app.dom.doc.body, 'keydown', { key: 'Escape' });
+  assert.ok(app.isOpen('power-modal'), 'still open behind the question');
+  app.el('confirm-modal').classList.add('hidden');
+  await app.key(app.dom.doc.body, 'keydown', { key: 'Escape' });
+  assert.equal(app.isOpen('power-modal'), false, 'the next Escape closes it');
+});
+
 test('long-term history: loading, then an error or no answer offers Try again, then the data', async () => {
   for (const [how, reply] of Object.entries(BROKEN)) {
     let broken = true;
@@ -799,6 +825,9 @@ test('diagnostics: the keyboard test keys can be seen in the three themes, at 12
       if (k < 4.5) bad.push(`${theme} ${state} key: contrast ${k.toFixed(2)}`);
     };
     look(keys[0], 'idle');
+    for (const layer of stretched(keys[0], dialog)) {
+      if (layer.textContent.trim()) bad.push(`${theme}: "${layer.textContent.trim()}" is printed over the keys`);
+    }
     await app.press(app.el('diag-kb-activate'));
     await app.key(app.dom.doc.body, 'keydown', { key: 'a', code: 'KeyA' });
     look(keys.find((k) => k.getAttribute('data-kcode') === 'KeyA'), 'pressed');
@@ -855,6 +884,15 @@ test('the choices are segmented controls and the main actions are the new button
   assert.ok(choices.length >= 10, 'sizes, skins, tabs and ranges are there');
   for (const b of choices) {
     assert.ok(b.classes().includes('v25-seg') && b.closest('.v25-segs'), `"${b.textContent}" is a segment of a choice`);
+  }
+  const groups = { 'ov-scale': 'overlay-modal', 'ov-skin': 'overlay-modal', 'power-tabs': 'power-modal', 'lt-range': 'lt-history-modal' };
+  for (const [group, dialog] of Object.entries(groups)) {
+    await app.open(dialog);
+    const segments = () => app.el(group).querySelectorAll('button');
+    const marked = () => segments().filter((b) => b.classes().includes('on'));
+    assert.equal(marked().length, 1, `#${group}: one segment looks chosen`);
+    await app.press(segments().at(-1));
+    assert.deepEqual(marked(), [segments().at(-1)], `#${group}: the mark follows the choice`);
   }
   const has = (id, ...classes) => classes.every((c) => app.el(id).classes().includes(c));
   assert.ok(has('power-apply', 'v25-btn', 'sug'), 'Apply is the main action');
