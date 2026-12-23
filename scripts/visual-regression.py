@@ -114,6 +114,13 @@ PRELOAD_STUB_JS = """
     // demo replies: servers
     // demo replies: disk usage
     // demo replies: dialogs
+    getSettings: () => Promise.resolve({
+      ok: true, notifications: true, close_action: 'quit',
+      alerts: { cpu_temp_warn: 92, gpu_temp_warn: 83, cpu_power_warn: 120,
+        fan_stopped_cpu_temp: 70, cooldown_seconds: 60, throttle_min_ms: 100 },
+      temp_colors: { cpu: [60, 75, 88], gpu: [55, 70, 80] },
+    }),
+    getAutostart: () => Promise.resolve({ ok: true, mode: 'off' }),
     listDisplays: () =>
       Promise.resolve({ ok: true, displays: [{ name: 'eDP-1', width: 2560, height: 1600 }] }),
     setOverlay: () => Promise.resolve({ ok: true }),
