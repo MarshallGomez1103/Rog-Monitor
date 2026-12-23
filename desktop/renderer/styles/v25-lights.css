@@ -1,1 +1,162 @@
-/* Lighting page */
+/* Lighting page. It overrides the look of the block it adopts (lighting.css, style.css, neon.css). */
+
+#page-light .light-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 1200px) {
+  #page-light .light-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+#page-light .light-col,
+#page-light .light-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+#page-light .light-col { gap: 16px; }
+#page-light .v25-card { flex: none; }
+#page-light .light-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+#page-light .light-row:has(> :only-child.hidden) { display: none; }
+#page-light p,
+#page-light .note { margin: 0; font-size: 13px; line-height: 1.45; }
+
+/* ---- fields ---- */
+#page-light .light-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+#page-light .light-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--dim);
+}
+#page-light select,
+#page-light input[type="text"],
+#page-light input[type="color"] {
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 34px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 10px;
+}
+#page-light select option { background: var(--card); color: var(--fg); }
+#page-light input[type="color"] { padding: 4px; cursor: pointer; }
+#page-light .light-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-height: 24px;
+  font-size: 13px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--fg);
+}
+#page-light input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--acc); }
+#page-light input:disabled { opacity: .45; }
+
+/* ---- modes ---- */
+#page-light .aura-mode-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+#page-light .mode-tile {
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 72px;
+  padding: 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  clip-path: none;
+  background: var(--btn);
+  box-shadow: none;
+  color: var(--fg);
+  font: inherit;
+  opacity: 1;
+}
+#page-light .mode-icon,
+#page-light .mode-label,
+#page-light .mode-reason { color: inherit; text-shadow: none; letter-spacing: normal; text-transform: none; }
+#page-light .mode-icon { font-size: 18px; }
+#page-light .mode-label { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+#page-light .mode-reason { max-height: none; opacity: 1; font-size: 12px; font-weight: 400; color: var(--dim); }
+#page-light .mode-idle:hover { border-color: var(--acc); background: var(--hov); box-shadow: none; }
+#page-light .mode-active { border-color: var(--acc); background: var(--acc); color: var(--accfg); box-shadow: none; }
+#page-light .mode-active::before { content: none; }
+#page-light .mode-disabled,
+#page-light .mode-future,
+#page-light .mode-disabled:hover,
+#page-light .mode-future:hover {
+  border-style: solid;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--dim);
+  cursor: default;
+}
+
+/* ---- music ---- */
+#page-light .zone-preview { margin: 0; }
+#page-light .zone-cell { border-radius: 6px; }
+
+/* ---- saved profiles ---- */
+#page-light #aura-profile-name { flex: 1 1 160px; width: auto; }
+#page-light .profile-list { gap: 0; margin: 0; }
+#page-light .profile-list:empty { display: none; }
+#page-light .profile-item {
+  gap: 10px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#page-light .profile-item .pswatch { border-radius: 50%; }
+#page-light .profile-item .pname {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  padding: 0 8px;
+  background: transparent;
+  text-align: left;
+  color: var(--fg);
+}
+#page-light .profile-item .pname:hover { background: var(--hov); }
+#page-light .profile-item.active .pname { background: var(--selb); }
+#page-light .profile-item .ptag { font: inherit; font-size: 12px; text-transform: none; color: var(--dim); }
+#page-light .profile-item .pstar { color: var(--acc); }
+#page-light .profile-item .papply,
+#page-light .profile-item .pdelete { flex: none; border: 0; border-radius: 8px; font: inherit; font-weight: 600; }
+#page-light .profile-item .papply { background: var(--btn); color: var(--fg); }
+#page-light .profile-item .pdelete { background: transparent; color: var(--bad); }
+#page-light .profile-empty { font-size: 13px; color: var(--dim); }
+
+/* ---- external devices ---- */
+#page-light #peripherals { display: flex; flex-direction: column; max-height: none; overflow: visible; }
+#page-light .periph {
+  gap: 2px 10px;
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
+#page-light .periph-link { font-family: inherit; font-size: 12px; color: var(--dim); }
+#page-light .periph-note { font-size: 12px; color: var(--dim); }
+#page-light .periph-hint { padding-top: 8px; }
+#page-light #openrgb-note { overflow-wrap: anywhere; }
+
+#page-light button:focus-visible,
+#page-light input:focus-visible,
+#page-light select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }

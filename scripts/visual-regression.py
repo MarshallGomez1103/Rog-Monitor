@@ -66,7 +66,6 @@ PRELOAD_STUB_JS = """
   const handlers = {
     appInfo: () => Promise.resolve({ appVersion: '0.0.0', coreVersion: '0.0.0', repo: '' }),
     getSettings: () => Promise.resolve({ ok: false }),
-    getAuraState: () => Promise.resolve({ ok: true, aura: { available: false } }),
     getFanConfig: (profile) => {
       const curve = { temps: [50, 58, 65, 72, 79, 86, 93, 100], pwms: [0, 40, 77, 110, 150, 190, 230, 255] };
       return Promise.resolve({
@@ -138,6 +137,46 @@ PRELOAD_STUB_JS = """
       return noop;
     },
     // demo replies: lights
+    getAuraState: () => {
+      const effect = (id, label, extra) => Object.assign({ id, label, colours: 1 }, extra);
+      const tile = (id, label, icon, kind, supported, reason_code) =>
+        ({ id, label, icon, kind, supported, reason: null, reason_code });
+      return Promise.resolve({ ok: true, aura: {
+        available: true,
+        asus: {
+          available: true,
+          effects: [
+            effect('static', 'Static'), effect('breathe', 'Breathe', { colours: 2, speed: true }),
+            effect('pulse', 'Pulse'), effect('rainbow-cycle', 'Color Cycle', { speed: true }),
+            effect('rainbow-wave', 'Rainbow', { speed: true, direction: true }),
+          ],
+          brightness_levels: ['off', 'low', 'med', 'high'], current_brightness: 'med', hint: null,
+        },
+        openrgb: { available: true, sdk_reachable: true, hint: null },
+        music: { available: true, zones: { supported: true, ids: ['1', '2', '3', '4'],
+          reason_code: null } },
+        peripherals: [{ name: 'Demo keyboard', kind: 'keyboard', link: 'usb', vid_pid: '1234:5678',
+          status: 'openrgb_active', openrgb_name: 'Demo keyboard', supported: true,
+            family: 'Demo' }],
+        profiles: [{ name: 'Night', state: { effect: 'static', colour: '2040ff',
+          brightness: 'low' } }],
+        apply_on_startup: true, startup_profile: 'Night',
+        current: { effect: 'static', colour: 'ff5500', colour2: '000000', speed: 'med',
+          direction: 'right',
+          brightness: 'med' },
+        mode_grid: [
+          tile('static', 'Static', '■', 'hardware', true), tile('breathe', 'Breathing', '◎',
+            'hardware', true),
+          tile('pulse', 'Strobing', '⚡', 'hardware', true),
+          tile('rainbow-cycle', 'Color Cycle', '◑', 'hardware', true),
+          tile('rainbow-wave', 'Rainbow', '≋', 'hardware', true), tile('music', 'Music', '♪',
+            'software', true),
+          tile('stars', 'Starry Night', '★', 'hardware', false, 'internal_keyboard_unsupported'),
+          tile('smart', 'Smart', '⊛', 'future', false, 'external_keyboard_required'),
+          tile('adaptive', 'Adaptive', '◈', 'future', false, 'external_keyboard_required'),
+        ],
+      } });
+    },
     // demo replies: bench
     // demo replies: servers
     // demo replies: disk usage
