@@ -10,6 +10,10 @@
 #overlay-modal:is(html[data-theme="neon"] *) .v25-segs .v25-seg.on,
 #power-modal:is(html[data-theme="neon"] *) .v25-segs .v25-seg.on,
 #lt-history-modal:is(html[data-theme="neon"] *) .v25-segs .v25-seg.on { background: var(--acc); color: var(--accfg); }
+/* In dark the card colour is almost the track colour: the chosen segment needs a lighter fill. */
+#overlay-modal:is(html[data-theme="dark"] *) .v25-segs .v25-seg.on,
+#power-modal:is(html[data-theme="dark"] *) .v25-segs .v25-seg.on,
+#lt-history-modal:is(html[data-theme="dark"] *) .v25-segs .v25-seg.on { background: color-mix(in srgb, var(--fg) 22%, transparent); }
 
 /* ---------- Long-term history ---------- */
 #lt-history-modal .lt-toolbar { flex-wrap: wrap; margin-bottom: 12px; }
@@ -52,10 +56,12 @@
 
 /* ---------- Power Center ---------- */
 #power-modal h3, #power-modal .modal-card h3 { font-weight: 700; letter-spacing: normal; text-transform: none; text-shadow: none; color: var(--fg); }
-#power-modal #power-tabs { gap: 2px; }
+#power-modal #power-tabs { gap: 2px; border: 0; clip-path: none; }
 #power-modal #power-tabs button { flex: 1; border: 0; font-size: 13px; letter-spacing: normal; text-transform: none; text-shadow: none; box-shadow: none; }
 #power-modal #power-tabs button:not(.on) { background: transparent; color: var(--fg); }
 #power-modal #power-actions button { text-transform: none; }
+/* Red text on a grey button is too faint in dark: it sits on the view colour, as in the other dialogs. */
+#power-modal #power-actions button.dang { background: var(--view); border: 1px solid var(--line); }
 #power-modal #power-advanced-btn.active { background: var(--selb); color: var(--fg); }
 #power-modal #power-unavail { margin: 0 0 12px; padding: 16px; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); font-size: 14px; color: var(--fg); }
 #power-modal .power-status-note { margin: 0 0 10px; font-size: 14px; color: var(--fg); }
