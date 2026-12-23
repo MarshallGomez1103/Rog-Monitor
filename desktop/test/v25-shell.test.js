@@ -871,3 +871,15 @@ test('visiblePages, thumbnails, and sidebar model adapt dynamically to 1-fan and
   assert.equal(fan4.subtitle, '9999 rpm');
   assert.equal(fan4.value, '100 %');
 });
+
+test('refreshLabels() translates the sidebar headings too', () => {
+  const { doc, win, container } = createFakeDom();
+  let lang = 'en';
+  const words = { 'v25.nav.devices': { en: 'Devices', es: 'Dispositivos' }, 'v25.group.system': { en: 'System', es: 'Sistema' } };
+  const shell = S.createShell({ document: doc, window: win, container, t: (key, fb) => (words[key] ? words[key][lang] : fb) });
+  lang = 'es';
+  shell.refreshLabels();
+  assert.equal(doc.querySelectorAll('.v25-sidebar-title')[0].textContent, 'Dispositivos');
+  assert.ok(doc.getElementById('v25-sidebar').textContent.includes('Sistema'));
+  shell.destroy();
+});
