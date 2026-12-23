@@ -300,6 +300,16 @@ PRELOAD_STUB_JS = """
       } }), 60);
       return Promise.resolve({ ok: true, id: 1, path });
     },
+    // demo replies: power pages
+    // 24 h of battery history with fixed times; only the captured Battery page gets it
+    historyQuery: () => {
+      if (!window.location.search.includes('page=bat')) return Promise.resolve({ ok: false });
+      const t = Array.from({ length: 288 }, (_, i) => 1760000000 + i * 300);
+      const wave = (base, amp) => t.map((_, i) =>
+        Math.round((base + amp * Math.sin(i / 11) + (amp / 2) * Math.sin(i / 3)) * 10) / 10);
+      return Promise.resolve({
+        ok: true, bucket_s: 300, t, battery: { pct: wave(78, 1.2), watts: wave(11, 2.4) } });
+    },
     // demo replies: dialogs
     getSettings: () => Promise.resolve({
       ok: true, ui_prefs_migrated: true, notifications: true, close_action: 'quit',

@@ -613,7 +613,9 @@ test('refreshLabels switches language in place', () => {
 });
 
 test('page follows the existing look: known v25 classes, no pills, no version', () => {
-  const known = read(RENDERER_DIR, 'styles', 'adw.css') + read(RENDERER_DIR, 'v25-graph.js');
+  const sheet = path.join(RENDERER_DIR, 'styles', 'v25-power-pages.css');
+  const known = read(RENDERER_DIR, 'styles', 'adw.css') + read(RENDERER_DIR, 'v25-graph.js')
+    + (fs.existsSync(sheet) ? read(sheet) : '');
   const version = read(ROOT_DIR, 'VERSION').trim();
   for (const snapshot of [snap(), snap({ rapl_available: false })]) {
     const p = mount(snapshot);
