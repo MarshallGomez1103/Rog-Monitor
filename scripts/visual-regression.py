@@ -2,7 +2,7 @@
 """Headless visual regression harness for the v25 renderer UI.
 
 Serves ``desktop/renderer/`` over an ephemeral read-only ``127.0.0.1:0`` HTTP
-server, renders the 61 theme/viewport/page scenarios using Chromium CDP or
+server, renders the 76 theme/viewport/page scenarios using Chromium CDP or
 WebKitGTK, enforces DOM/layout/zero-scroll assertions, and compares PNGs using
 a pure-Python stdlib PNG decoder and pixel differ.
 """
@@ -37,7 +37,8 @@ DEFAULT_BASELINE_ROOT = REPO_ROOT / "tests" / "visual-baselines"
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
 THEMES = ("neon", "dark", "light")
 IMPLEMENTED_PAGES = ("sum", "cpu", "mem", "g0", "g1", "d0", "d1", "wifi", "eth", "ts", "wg", "cred",
-                     "fan1", "thermal", "bat", "energy", "procs", "svc", "info")
+                     "fan1", "thermal", "bat", "energy", "procs", "svc", "info",
+                     "ev", "light", "bench", "srv", "map")
 ZERO_SCROLL_PAGES = ("sum", "cred")
 
 PRELOAD_STUB_JS = """
@@ -107,6 +108,12 @@ PRELOAD_STUB_JS = """
       distro: { name: 'Linux' },
       kernel: { release: '6.12.0' },
     }),
+    // demo replies: events
+    // demo replies: lights
+    // demo replies: bench
+    // demo replies: servers
+    // demo replies: disk usage
+    // demo replies: dialogs
     listDisplays: () =>
       Promise.resolve({ ok: true, displays: [{ name: 'eDP-1', width: 2560, height: 1600 }] }),
     setOverlay: () => Promise.resolve({ ok: true }),
@@ -161,7 +168,7 @@ class EngineUnavailableError(RuntimeError):
 
 
 def build_scenarios() -> list[Scenario]:
-    """Return the 61 v25 scenarios (19 pages x 3 themes + sum 1920x1080 + extreme)."""
+    """Return the 76 v25 scenarios (24 pages x 3 themes + sum 1920x1080 + extreme)."""
     cases: list[Scenario] = []
     for page in IMPLEMENTED_PAGES:
         for theme in THEMES:

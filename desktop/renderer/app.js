@@ -1964,15 +1964,15 @@ function renderHeader(stats) {
   headerView(stats, { now: Date.now(), lastRxAt: lastStatsAt, resumedAt: lastResumeAt, backendDown, backendReconnecting, hidden: document.hidden });
 }
 
-/* Thermal, Battery, Power, Processes, Startup & Services and System Info. */
 const V25_LIVE_PAGES = {
   thermal: 'Thermal', bat: 'Battery', energy: 'Energy', procs: 'Procs', svc: 'Services', info: 'Info',
+  ev: 'Events', light: 'Lights', bench: 'Bench', srv: 'Servers', map: 'DiskUsage',
 };
 const v25LivePages = new Map();
 let v25PageSnap; // undefined before the first snapshot, null once the readings are lost
 let v25SeenStats = null; // the last tick: a repaint passes the same object and must add no graph sample
 
-// Thermal, Battery and Power keep a session graph, so they are fed while hidden too; the other three, which make calls, only on screen.
+// Thermal, Battery and Power keep a session graph, so they are fed while hidden too; the others only on screen.
 function feedV25Pages(snapshot, push) {
   v25PageSnap = snapshot;
   for (const [id, page] of v25LivePages) {
@@ -1981,8 +1981,14 @@ function feedV25Pages(snapshot, push) {
 }
 
 // Called once the page is on screen, so its first read starts with the visit.
+let v25OpenPage = null;
 function showV25Page(id) {
   const page = v25LivePages.get(id);
+  if (v25OpenPage !== page) {
+    if (v25OpenPage && v25OpenPage.leave) v25OpenPage.leave();
+    v25OpenPage = page;
+    if (page && page.enter) page.enter();
+  }
   if (!page) return;
   if (v25PageSnap !== undefined) page.update(v25PageSnap, { push: false });
   // no snapshot yet: these three still start their reads; a graph page would call it lost data
@@ -4316,20 +4322,17 @@ function updateV25Thumbnails(stats) {
     { id: 'settings', labelKey: 'topbar.config', fallback: { en: 'Settings', es: 'Configuración' } },
     { id: 'overlay', labelKey: 'topbar.overlay', fallback: { en: 'Overlay', es: 'Overlay' } },
     { id: 'power', labelKey: 'topbar.power', fallback: { en: 'Power', es: 'Energía' } },
+    { id: 'alerts', labelKey: 'topbar.alerts', fallback: { en: 'Alerts', es: 'Alertas' } },
+    { id: 'longterm', labelKey: 'lt.title', fallback: { en: 'Long-term history', es: 'Historial a largo plazo' } },
     { id: 'diag', labelKey: 'topbar.diag', fallback: { en: 'Diagnostics', es: 'Diagnóstico' } },
     { id: 'lang', labelKey: 'topbar.lang', fallback: { en: 'Language', es: 'Idioma' } },
     { id: 'commands', labelKey: 'topbar.commands', fallback: { en: 'System Commands', es: 'Comandos del sistema' } },
+    { id: 'maintenance', labelKey: 'topbar.maintenance', fallback: { en: 'Maintenance', es: 'Mantenimiento' } },
+    { id: 'report', labelKey: 'topbar.report', fallback: { en: 'Report a problem', es: 'Reportar un error' } },
     { id: 'about', labelKey: 'topbar.about', fallback: { en: 'About', es: 'Acerca de' } },
     { id: 'cred', labelKey: 'v25.page.cred', fallback: { en: 'Credits', es: 'Créditos' } },
     { id: 'quit', labelKey: 'topbar.quit', fallback: { en: 'Quit', es: 'Salir' } },
   ];
-  const LEGACY_BLOCK_MAP = {
-    cpu: 'cpu-block', mem: 'mem-block', g0: 'gpu-block', g1: 'gpu-block',
-    d0: 'disks-block', d1: 'disks-block', wifi: 'net-block', eth: 'net-block',
-    ts: 'net-block', wg: 'net-block', fan1: 'fans-block', fan2: 'fans-block',
-    fan3: 'fans-block',
-    light: 'aura-block', bench: 'bench-block', ev: 'events-block',
-  };
   v25Shell = window.RogV25Shell.createShell({
     container: rootEl,
     t,
@@ -4350,24 +4353,13 @@ function updateV25Thumbnails(stats) {
       const triggerMap = {
         settings: 'config-btn', overlay: 'overlay-btn', power: 'power-btn',
         diag: 'diag-btn', lang: 'lang-btn', commands: 'commands-btn',
-        about: 'about-btn', quit: 'quit-btn',
+        about: 'about-btn', quit: 'quit-btn', alerts: 'alerts-btn', longterm: 'hist-longterm',
+        maintenance: 'maintenance-btn', report: 'report-btn',
       };
       const targetId = triggerMap[actionId];
       if (targetId && $(targetId)) $(targetId).click();
     },
-    onNavigate(pageId, meta) {
-      if (meta.isV25Page) {
-        showV25Page(pageId);
-        return;
-      }
-      const modalTrigger = { srv: 'servers-btn', map: 'disk-usage-btn' }[pageId];
-      if (modalTrigger && $(modalTrigger)) { $(modalTrigger).click(); return; }
-      const blockId = LEGACY_BLOCK_MAP[pageId];
-      const target = blockId ? $(blockId) : null;
-      if (target && typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ block: 'nearest' });
-      }
-    },
+    onNavigate: showV25Page,
     onSidebarRebuild() {
       mountV25Thumbnails();
     },
@@ -4435,7 +4427,10 @@ function updateV25Thumbnails(stats) {
     const api = window[`RogV25Page${name}`];
     if (host && api) v25LivePages.set(id, api[`create${name}Page`]({ container: host, t }));
   }
+  // the first page may already be one of these
+  showV25Page(v25Shell.activePage);
   window.addEventListener('pagehide', () => {
+    if (v25OpenPage && v25OpenPage.leave) v25OpenPage.leave();
     for (const page of v25LivePages.values()) page.destroy();
     v25LivePages.clear();
   });

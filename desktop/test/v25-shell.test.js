@@ -475,7 +475,8 @@ test('createShell() sidebar toggle persists localStorage, updates ARIA/hidden, a
 
 test('createShell() navigate() updates ARIA current, roving tabindex, live region, view containers, and fallback', () => {
   const { doc, win, container, storage } = createFakeDom();
-  const shell = S.createShell({ document: doc, window: win, container, storage });
+  // no page uses the old workspace by default any more
+  const shell = S.createShell({ document: doc, window: win, container, storage, v25Pages: ['sum', 'cpu', 'cred'] });
 
   const sumPage = doc.getElementById('page-sum');
   const cpuPage = doc.getElementById('page-cpu');

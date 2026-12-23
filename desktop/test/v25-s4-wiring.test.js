@@ -418,7 +418,7 @@ for (const id of IDS) {
 }
 
 // Guard: these already hold and must keep holding.
-test('the Power Center stays in the menu, and Servers and Disk Usage keep their dialogs', async () => {
+test('the Power Center stays in the menu, and Servers and Disk Usage are pages', async () => {
   const app = await bootApp();
   const power = clicksOn(app, 'power-btn');
   const servers = clicksOn(app, 'servers-btn');
@@ -427,7 +427,8 @@ test('the Power Center stays in the menu, and Servers and Disk Usage keep their 
   app.menu('power');
   await app.open('srv');
   await app.open('map');
-  assert.deepEqual([power.n, servers.n, disks.n], [1, 1, 1]);
+  assert.deepEqual([power.n, servers.n, disks.n], [1, 0, 0]);
+  assert.equal(app.dom.doc.getElementById('page-map').hidden, false);
 });
 
 test('a page off screen makes no calls, before the first visit and after leaving', async () => {

@@ -777,7 +777,7 @@
     const storage = opts.storage !== undefined ? opts.storage : (win && win.localStorage) || null;
     const translateFn = opts.t || (win && (win.t || (win.RogI18n && win.RogI18n.t))) || null;
     const defaultV25Pages = ['sum', 'cpu', 'mem', 'g0', 'g1', 'd0', 'd1', 'wifi', 'eth', 'ts', 'wg', 'cred',
-      'thermal', 'bat', 'energy', 'procs', 'svc', 'info'];
+      'thermal', 'bat', 'energy', 'procs', 'svc', 'info', 'ev', 'light', 'bench', 'srv', 'map'];
     const v25PageSet = new Set(Array.isArray(opts.v25Pages) && opts.v25Pages.length ? opts.v25Pages : defaultV25Pages);
     const isDynamicV25Id = (id) => /^d\d+$/.test(id)
       || /^fan[1-9]\d*$/.test(id)
