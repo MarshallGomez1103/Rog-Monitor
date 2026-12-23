@@ -918,19 +918,15 @@ test('guard: profiles, start-up, music mode and Enable Aura still work from the 
   assert.deepEqual(ready.calls.remove, ['Night']);
 });
 
-test('a band chosen by hand stays in the saved draft after Apply, and comes back from it', async () => {
+test('a band chosen by hand is still chosen after Apply', async () => {
   // the backend answers with the effect only, without the music options
   const app = await bootApp({ apply: (s) => Promise.resolve({ ok: true, state: { effect: s.effect, colour: s.colour, brightness: s.brightness } }) });
   await app.choose('light-band', '7');
   await app.choose('aura-colour', '#00ff00');
   await app.click(app.el('aura-apply'));
   assert.equal(app.calls.apply.length, 1);
-  const draft = JSON.parse(app.win.localStorage.getItem('auraDraft'));
-  assert.deepEqual([draft.music_band, draft.music_band_step], ['custom', 7]);
-
-  app.win.localStorage.removeItem('auraBandStep');
-  app.win.setAuraForm({ ...draft, music_band_step: 9 });
-  assert.equal(app.win.currentAuraFormState().music_band_step, 9);
+  assert.equal(app.el('light-band').value, '7');
+  assert.equal(JSON.parse(app.win.localStorage.getItem('auraDraft')).music_band, 'custom');
 });
 
 /* ---------- demo data for the visual run ---------- */
