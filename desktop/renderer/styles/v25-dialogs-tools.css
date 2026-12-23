@@ -25,3 +25,20 @@
 #lt-history-modal .lt-settings .check-row { margin-top: 0; font-size: 13px; color: var(--fg); }
 #lt-history-modal .lt-retention select { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: var(--btn); color: var(--fg); font: inherit; }
 #lt-history-modal .lt-retention select option { background: var(--card); color: var(--fg); }
+
+/* ---------- Overlay ---------- */
+#overlay-modal .ov-section { margin: 20px 0 8px; font-size: 15px; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--fg); }
+#overlay-modal .ov-preview { border-radius: 12px; overflow: hidden; }
+#overlay-modal .ov-preview-head { font-size: 13px; font-weight: 700; letter-spacing: normal; text-transform: none; }
+#overlay-modal .ov-unread { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: var(--btn); font-size: 14px; }
+#overlay-modal .check-row { font-size: 14px; color: var(--fg); }
+#overlay-modal .check-row input[type="checkbox"] { width: 16px; min-height: 16px; height: 16px; flex: none; }
+#overlay-modal .ov-grid label { font-size: 13px; }
+#overlay-modal .ov-grid select, #overlay-modal .ov-grid input { min-height: 34px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); color: var(--fg); font: inherit; }
+#overlay-modal .ov-grid select option { background: var(--card); color: var(--fg); }
+#overlay-modal .ov-place-title { font-size: 13px; }
+#overlay-modal .ov-size { font-size: 13px; letter-spacing: normal; text-transform: none; }
+#overlay-modal .ov-seg { border: 0; }
+#overlay-modal .ov-mtag { font-family: inherit; font-size: 12px; letter-spacing: normal; border-radius: 6px; }
+#overlay-modal .ov-moves { gap: 4px; border: 0; }
+#overlay-modal .ov-moves .ov-move { width: 34px; height: 30px; padding: 0; border: 0; }

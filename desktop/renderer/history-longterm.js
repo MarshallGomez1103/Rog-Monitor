@@ -17,7 +17,7 @@
     ['ram_used', '--accent', { max: 100, unit: '%' }, 'lt.ram_used'],
     ['cpu_power', '--accent', { fromZero: true, unit: 'W' }, 'chart.cpu_power'],
     ['gpu_power', '--hot', { fromZero: true, unit: 'W' }, 'chart.gpu_power'],
-    ['fan_rpm', '--ink', { fromZero: true, unit: 'rpm' }, 'lt.fan_rpm'],
+    ['fan_rpm', '--fan', { fromZero: true, unit: 'rpm' }, 'lt.fan_rpm'],
   ];
 
   const tr = (translate) => translate || (root && root.t) || ((key) => key);
