@@ -22,6 +22,7 @@ from .fps import read_fps, read_fps_low1
 from .gpu import GpuReader
 from .history import Series
 from .i18n import Translator
+from .incidents import start as start_incidents
 from .keys import DOWN, ESC, MOUSE, UP, KeyReader, mouse_event
 from .last_shutdown import LastShutdown
 from .osinfo import IS_MAC, IS_WINDOWS
@@ -337,7 +338,7 @@ class App:
             pass
 
     def _start_last_shutdown(self) -> None:
-        """The black box, and one look at how the previous boot ended, in the background."""
+        """The black box; in the background, how the previous boot ended and the programs that crash."""
         config = getattr(self, "config", None)
         if config is None:
             return
@@ -345,7 +346,7 @@ class App:
         self.shutdown_box = LastShutdown(
             {"history": config.get("history"), "lang": self.t.lang},
             log=lambda *args, **kw: self._shutdown_events.put((args, kw)), os_name=_os_name())
-        threading.Thread(target=self.shutdown_box.check, daemon=True).start()
+        self._incidents_stop = start_incidents(self.shutdown_box)
 
     def _drain_last_shutdown(self) -> None:
         events = getattr(self, "_shutdown_events", None)
@@ -354,6 +355,9 @@ class App:
             self.alerts.log(*args, **kw)
 
     def _stop_last_shutdown(self) -> None:
+        stop = getattr(self, "_incidents_stop", None)
+        if stop is not None:
+            stop.set()
         box = getattr(self, "shutdown_box", None)
         if box is not None:
             box.close()
