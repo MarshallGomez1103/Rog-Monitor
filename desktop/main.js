@@ -897,8 +897,9 @@ const diskScan = createDiskScanManager({
 const diskScanRoots = new Set();
 function scanRootOf(target) {
   if (/(^|[\\/])\.\.([\\/]|$)/.test(target)) return null;
+  // the same rule the page uses to build its paths: the root, then "/"
   const holds = (root) => {
-    const base = root.replace(/[\\/]?$/, '/');
+    const base = root === '/' ? '/' : `${root}/`;
     return target.length > base.length && target.startsWith(base);
   };
   return [...diskScanRoots].filter(holds).sort((a, b) => b.length - a.length)[0] || null;
