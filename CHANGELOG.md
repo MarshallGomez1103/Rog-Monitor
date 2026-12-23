@@ -15,6 +15,7 @@ Flatpak, Plasma widget, Tauri shell); see `docs/roadmap.md`.
   `powermetrics`; `ioreg` and `ps` are run by absolute path with no shell.
 
 ### Added
+- One line installs or updates the app on Linux (`get.sh`), also on a computer without Python: it adds what is missing, keeps the previous version if an update fails, and asks before the optional system step. Tested in clean Ubuntu, Debian, Fedora and Arch containers.
 - **Events**, **Lighting**, **Benchmarks**, **Servers** and **Disk usage** open as pages with the design of the rest of the app, no longer as the previous dashboard or as dialogs. Leaving Servers closes its connections; leaving Disk usage cancels a running scan.
 - System Info: each fact takes one line, what cannot be read is named once at the end of its card, "Show sources" tells where each value comes from, and the long device list starts with the main ones.
 - Fans: the temperature and speed of each point of the curve are centered under their titles.

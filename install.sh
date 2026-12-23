@@ -45,13 +45,20 @@ printf '  3) Permitir leer la potencia de la CPU sin root (RAPL).\n'
 printf '  4) Instalar smartmontools (necesario para el panel SMART de discos).\n'
 printf 'NO se instalará ningún cambio automático de perfil ni de GPU.\n'
 printf '────────────────────────────────────────────\n'
-read -r -p '¿Instalar la integración de sistema ahora? [S/n] ' ans
+# Con «curl … | sh» la entrada es el propio script: se pregunta en la terminal, y sin terminal no se instala.
+ans=n
+if { exec 3</dev/tty; } 2>/dev/null; then
+    printf '¿Instalar la integración de sistema ahora? [S/n] '
+    read -r ans <&3 || ans=n
+    exec 3<&-
+fi
 case "${ans:-S}" in
     [nN]*)
         printf '\nSaltada. Puedes instalarla luego con:\n  sudo bash %s/scripts/install-system.sh\n' "$REPO"
         ;;
     *)
-        sudo bash "$REPO/scripts/install-system.sh"
+        sudo bash "$REPO/scripts/install-system.sh" \
+            || printf '\nLa integración de sistema no se completó; la app sí está instalada. Repítela con:\n  sudo bash %s/scripts/install-system.sh\n' "$REPO" >&2
         ;;
 esac
 

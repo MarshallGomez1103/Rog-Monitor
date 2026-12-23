@@ -19,7 +19,7 @@ BIN_DIR="${HOME}/.local/bin"
 APPS_DIR="${HOME}/.local/share/applications"
 AUTOSTART="${HOME}/.config/autostart/rog-monitor.desktop"
 CONFIG_DIR="${HOME}/.config/rog-monitor"
-DATA_DIR="${HOME}/.local/share/rog-monitor"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/rog-monitor"
 PURGE=0
 [[ "${1:-}" == "--purge" ]] && PURGE=1
 SAFE_ARGS=()
