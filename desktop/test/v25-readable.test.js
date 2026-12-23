@@ -56,3 +56,9 @@ test('every text drawn inside an SVG has a theme colour, because its default is 
   }
   assert.deepEqual(missing, []);
 });
+
+test('no text of the new pages is smaller than 12 px', () => {
+  const small = [...css.matchAll(/([^{}]+)\{[^{}]*font-size:\s*([\d.]+)px/g)]
+    .filter((m) => Number(m[2]) < 12).map((m) => `${m[1].trim()}: ${m[2]}px`);
+  assert.deepEqual(small, []);
+});
