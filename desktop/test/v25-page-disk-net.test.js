@@ -332,7 +332,7 @@ test('v25-shell and v25-page-disk handle 1-disk and 3+-disk dynamic layouts end-
 
   const disk2 = PageDisk.createDiskPage({ index: 2, container: pageD2, document: doc, snapshot: threeDiskSnap });
   assert.equal(pageD2.querySelector('[data-v25-disk="title"]').textContent, 'Disk 2');
-  assert.equal(pageD2.querySelector('[data-v25-disk="subtitle"]').textContent, 'sda · Crucial MX500 · /archive');
+  assert.equal(pageD2.querySelector('[data-v25-disk="subtitle"]').textContent, 'Crucial MX500 · /archive');
   assert.equal(pageD2.querySelector('[data-v25-disk="stat-read"]').textContent, '145.2 MB/s');
   assert.equal(pageD2.querySelector('[data-v25-disk="stat-write"]').textContent, '88.4 MB/s');
   assert.equal(pageD2.querySelector('[data-v25-disk="stat-busy"]').textContent, '64 %');

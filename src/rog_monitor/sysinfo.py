@@ -728,7 +728,7 @@ class SysReader:
             disks.append(
                 {
                     "mount": mountpoint,
-                    "label": label[:14],
+                    "label": label,
                     "used_gb": usage.used / 1e9,
                     "total_gb": usage.total / 1e9,
                     "percent": round(usage.used * 100 / usage.total),

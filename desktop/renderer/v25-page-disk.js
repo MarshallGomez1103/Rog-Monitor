@@ -597,7 +597,8 @@
       const noData = tr(translateFn, 'disk.no_data', null, doc);
       if (refs.title) refs.title.textContent = tr(translateFn, 'disk.title_n', { n: idx }, doc);
       if (refs.subtitle) {
-        const parts = [model.dev, model.model, model.mount].filter(Boolean);
+        const name = model.model || model.label;
+        const parts = [name, model.mount === name ? null : model.mount].filter(Boolean);
         refs.subtitle.textContent = parts.length ? parts.join(' · ') : noData;
       }
 
