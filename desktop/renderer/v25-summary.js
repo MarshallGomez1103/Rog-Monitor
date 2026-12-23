@@ -283,6 +283,7 @@
       const diskObj = d && typeof d === 'object' ? d : {};
       const dev = diskObj.block_dev || diskObj.dev || `disk${idx}`;
       const mount = diskObj.mount || diskObj.label || '';
+      const name = diskObj.model || diskObj.label || '';
       const usedGb = numOrNull(diskObj.used_gb);
       const totalGb = numOrNull(diskObj.total_gb);
       const rawPct = numOrNull(diskObj.percent);
@@ -291,6 +292,7 @@
       return {
         id: idx === 0 ? 'd0' : 'd1',
         dev: String(dev),
+        name: String(name),
         mount: String(mount),
         usedGb,
         totalGb,
@@ -571,8 +573,8 @@
             rx_mbps: 4.8,
             tx_mbps: 0.22,
             disks: [
-              { block_dev: 'nvme0n1', mount: '/home', used_gb: 564, total_gb: 1021, percent: 55, temp: 51, read_mbps: 0.0, write_mbps: 0.3 },
-              { block_dev: 'nvme1n1', mount: '/mnt/games', used_gb: 680, total_gb: 983, percent: 69, temp: 56, read_mbps: 0.0, write_mbps: 0.0 },
+              { block_dev: 'nvme0n1', model: 'Samsung SSD 990 PRO 1TB', label: 'home', mount: '/home', used_gb: 564, total_gb: 1021, percent: 55, temp: 51, read_mbps: 0.0, write_mbps: 0.3 },
+              { block_dev: 'nvme1n1', model: 'WD_BLACK SN770 1TB', label: 'games', mount: '/mnt/games', used_gb: 680, total_gb: 983, percent: 69, temp: 56, read_mbps: 0.0, write_mbps: 0.0 },
             ],
           },
         };
@@ -815,7 +817,7 @@
     if (!disks.length) return `<div class="v25-lb">${esc(tr(tFn, 'summary.no_data', null, doc))}</div>`;
     return disks.map((d) => {
       const noData = tr(tFn, 'summary.no_data', null, doc);
-      const title = d.mount ? `${d.dev} · ${d.mount}` : d.dev;
+      const title = [d.name, d.mount === d.name ? '' : d.mount].filter(Boolean).join(' · ') || noData;
       const pair = isNum(d.usedGb) && isNum(d.totalGb)
         ? tr(tFn, 'summary.disk_pair', { used: Math.round(d.usedGb), total: Math.round(d.totalGb) }, doc)
         : noData;
@@ -823,8 +825,9 @@
       const ioText = isNum(d.readMbps) && isNum(d.writeMbps)
         ? tr(tFn, 'summary.disk_io', { read: d.readMbps.toFixed(1), write: d.writeMbps.toFixed(1) }, doc)
         : noData;
+      // A model plus a mount is wider than the card: the name wraps, so the mount is never cut off.
       return `<button type="button" class="v25-sum-row-btn v25-sum-disk-row" data-v25-go="${esc(d.id)}">`
-        + `<span class="v25-sum-disk-top"><span class="v25-sum-disk-name">${esc(title)}</span>`
+        + `<span class="v25-sum-disk-top"><span style="white-space: normal; overflow-wrap: anywhere" class="v25-sum-disk-name">${esc(title)}</span>`
         + `<span class="v25-sum-disk-size">${esc(pair)}</span></span>`
         + `<span class="v25-bar" style="display: block; color: var(--disk)" aria-hidden="true"><span class="v25-bar-fill" style="display: block; width: ${d.percent}%"></span></span>`
         + `<span class="v25-lb v25-sum-disk-bot"><span>${esc(tempText)}</span><span>${esc(ioText)}</span></span>`
@@ -1169,7 +1172,7 @@
       }
 
       if (refs['disks-list']) {
-        const diskSig = model.disks.map((d) => `${d.id}:${d.dev}:${d.mount}`).join(',');
+        const diskSig = model.disks.map((d) => `${d.id}:${d.name}:${d.mount}`).join(',');
         if (diskSig !== lastDiskSig || !refs['disks-list'].children.length) {
           lastDiskSig = diskSig;
           refs['disks-list'].innerHTML = renderDiskRowsHtml(model.disks, translateFn, doc);

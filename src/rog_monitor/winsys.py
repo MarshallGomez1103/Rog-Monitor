@@ -678,7 +678,7 @@ class WinSysReader:
             root = d["root"].upper()
             out.append({
                 "mount": d["root"],
-                "label": (root.rstrip("\\") + (" " + d["label"] if d.get("label") else ""))[:14],
+                "label": root.rstrip("\\") + (" " + d["label"] if d.get("label") else ""),
                 "used_gb": usage.used / 1e9,
                 "total_gb": usage.total / 1e9,
                 "percent": round(usage.used * 100 / usage.total),
