@@ -740,8 +740,11 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             let on_status: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |status| app::send_to_main(&handle, "music-status", status));
             let handle = app.clone();
             let on_external: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |status| app::send_to_main(&handle, "music-external", status));
-            st.music.start(st.ctx.clone(), a0["state"].clone(), a0["options"].clone(), on_stop, on_status, on_external).await
+            let handle = app.clone();
+            let on_levels: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |levels| app::send_to_main(&handle, "music-levels", levels));
+            st.music.start(st.ctx.clone(), a0["state"].clone(), a0["options"].clone(), on_stop, on_status, on_external, on_levels).await
         }
+        "set-music-options" => st.music.set_options(ctx, a0.clone()).await,
         // ---- benchmarks and game sessions ----
         "cpu-benchmark" => run_benchmark(ctx, "cpu", &a0, &arg(&args, 1)).await,
         "gpu-benchmark" => run_benchmark(ctx, "gpu", &a0, &arg(&args, 1)).await,

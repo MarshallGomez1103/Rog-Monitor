@@ -29,6 +29,8 @@ use crate::util::{append_error_log, run_app, run_json_module, sv, which};
 pub const MIN_GAP_MS: f64 = 90.0;
 /// Beat modes: brightness writes at least this far apart (their own lane, see `plan`).
 pub const BRIGHT_GAP_MS: f64 = 40.0;
+/// The live bars of the Lighting page: at most 10 per second.
+pub const LEVELS_GAP_MS: f64 = 100.0;
 /// PCM bytes per block: 2048 samples (~93 ms), or 1024 (~46 ms) in beat mode with one zone.
 pub const BLOCK_BYTES: usize = 4096;
 pub const BEAT_BLOCK_BYTES: usize = 2048;
@@ -111,6 +113,13 @@ pub struct Engine {
     options: MusicOptions,
     base_colour: String,
     zone_ids: Vec<String>,
+    /// What the backend reported, also while the zones are not in use.
+    known_zones: Vec<String>,
+    zones_rejected: bool,
+    /// Last samples, for the live bars.
+    recent: Vec<f64>,
+    last_levels_ts: f64,
+    pending_levels: Option<Value>,
     last_brightness: Option<&'static str>,
     written: Vec<Option<String>>,
     last_apply_ts: f64,
@@ -146,14 +155,17 @@ fn base_colour_of(base: &Value) -> String {
 
 impl Engine {
     pub fn new(options: MusicOptions, base: &Value, zone_ids: &Value) -> Self {
-        let mut ids = if options.zones { z::sanitize_zone_ids(zone_ids) } else { Vec::new() };
-        if ids.len() < 2 {
-            ids.clear();
-        }
-        Engine {
+        let known = z::sanitize_zone_ids(zone_ids);
+        let ids = if options.zones && known.len() >= 2 { known.clone() } else { Vec::new() };
+        let mut engine = Engine {
             options,
             base_colour: base_colour_of(base),
             zone_ids: ids,
+            known_zones: known,
+            zones_rejected: false,
+            recent: vec![0.0; z::FFT_SIZE],
+            last_levels_ts: f64::NEG_INFINITY,
+            pending_levels: None,
             last_brightness: None,
             written: Vec::new(),
             last_apply_ts: f64::NEG_INFINITY,
@@ -170,12 +182,97 @@ impl Engine {
             last_frame_ts: None,
             edges: None,
             bass_edges: None,
-            // Band choice: "peak" is the original music mode, byte for byte.
-            tracker: (options.band != "peak").then(|| BeatTracker::new(options.band, options.sensitivity)),
+            tracker: None,
             last_status: None,
             pending_status: None,
             last_frame: None,
+        };
+        // Band choice: "peak" is the original music mode, byte for byte.
+        if options.band != "peak" || options.range.is_some() {
+            engine.tracker = Some(engine.new_tracker());
         }
+        engine
+    }
+
+    fn new_tracker(&self) -> BeatTracker {
+        let mut tracker = BeatTracker::new(self.options.band, self.options.sensitivity);
+        if let Some((lo, hi)) = self.options.range {
+            tracker.set_range(lo, hi);
+        }
+        tracker
+    }
+
+    /// Changes the running engine (setOptions in JS). Each value is bounded; what is not a value is ignored.
+    pub fn set_options(&mut self, raw: &Value) {
+        let flag = |k: &str| raw.get(k).and_then(Value::as_bool);
+        let number = |k: &str| raw.get(k).and_then(Value::as_f64);
+        if let Some(rainbow) = flag("rainbow") {
+            self.options.rainbow = rainbow;
+        }
+        if let Some(zones) = flag("zones") {
+            self.options.zones = zones;
+            self.apply_zones();
+        }
+        if let Some(sensitivity) = number("sensitivity") {
+            self.options.sensitivity = z::normalize_sensitivity_num(sensitivity);
+            if let Some(t) = self.tracker.as_mut() {
+                t.set_sensitivity(self.options.sensitivity);
+            }
+        }
+        let (low, high) = (number("low_hz"), number("high_hz"));
+        if low.is_none() && high.is_none() {
+            return;
+        }
+        let (lo, hi) = self.options.range.unwrap_or((z::LEVEL_LO_HZ, z::LEVEL_HI_HZ));
+        let Some((lo, hi)) = z::bound_range(low.unwrap_or(lo), high.unwrap_or(hi)) else { return };
+        if self.options.range == Some((lo, hi)) {
+            return;
+        }
+        self.options.range = Some((lo, hi));
+        match self.tracker.as_mut() {
+            Some(t) => t.set_range(lo, hi),
+            None => self.tracker = Some(self.new_tracker()),
+        }
+        self.last_status = None;
+    }
+
+    /// True when zones were switched on but their ids were never read.
+    pub fn needs_zone_ids(&self) -> bool {
+        self.options.zones && !self.zones_rejected && self.known_zones.len() < 2
+    }
+
+    /// Zone ids read after the start.
+    pub fn set_zone_ids(&mut self, ids: &Value) {
+        self.known_zones = z::sanitize_zone_ids(ids);
+        self.apply_zones();
+    }
+
+    fn apply_zones(&mut self) {
+        let wanted = self.options.zones && !self.zones_rejected && self.known_zones.len() >= 2;
+        let next = if wanted { self.known_zones.clone() } else { Vec::new() };
+        if next.len() != self.zone_ids.len() {
+            self.reset_zones(next);
+        }
+    }
+
+    /// Levels of the live bars (music-levels), at most 10 per second.
+    pub fn take_levels(&mut self) -> Option<Value> {
+        self.pending_levels.take()
+    }
+
+    fn report_levels(&mut self, samples: &[f64], ts: f64) {
+        let size = self.recent.len();
+        if samples.len() >= size {
+            self.recent.copy_from_slice(&samples[samples.len() - size..]);
+        } else {
+            self.recent.copy_within(samples.len().., 0);
+            self.recent[size - samples.len()..].copy_from_slice(samples);
+        }
+        if ts - self.last_levels_ts < LEVELS_GAP_MS {
+            return;
+        }
+        self.last_levels_ts = ts;
+        self.pending_levels = Some(json!({"levels": z::bar_levels(&self.recent), "lo_hz": z::LEVEL_LO_HZ, "hi_hz": z::LEVEL_HI_HZ}));
     }
 
     /// Band and tempo for the window (music-status), only when they changed.
@@ -327,16 +424,24 @@ impl Engine {
         }
     }
 
+    /// A late reply must not mark the zones chosen meanwhile.
+    fn mark_written(&mut self, cw: &ColourWrite) {
+        if self.zone_ids.get(cw.idx) != cw.zone.as_ref() {
+            return;
+        }
+        if self.written.len() <= cw.idx {
+            self.written.resize(cw.idx + 1, None);
+        }
+        self.written[cw.idx] = Some(cw.colour.clone());
+    }
+
     /// Beat modes: result of the colour lane. Returns true if the zones were switched off.
     pub fn finish_colour(&mut self, plan: &WritePlan, outcome: Option<ColourOutcome>) -> bool {
         let Some(cw) = &plan.colour else { return false };
         self.colour_applying = false;
         let Some(res) = outcome else { return false };
         if res.ok {
-            if self.written.len() <= cw.idx {
-                self.written.resize(cw.idx + 1, None);
-            }
-            self.written[cw.idx] = Some(cw.colour.clone());
+            self.mark_written(cw);
             // The colour apply also set a (by now old) brightness: write it again next block.
             self.last_brightness = None;
             false
@@ -349,7 +454,13 @@ impl Engine {
     }
 
     fn disable_zones(&mut self) {
-        self.zone_ids.clear();
+        self.zones_rejected = true;
+        self.reset_zones(Vec::new());
+    }
+
+    /// What was last written to the keyboard no longer says anything about the zones.
+    fn reset_zones(&mut self, next: Vec<String>) {
+        self.zone_ids = next;
         self.written.clear();
         self.edges = None;
         self.agc_max = None;
@@ -381,17 +492,16 @@ impl Engine {
 
     /// One mono s16le PCM block: always analysed, a batch only if the cadence allows it.
     pub fn feed(&mut self, pcm: &[u8], ts: f64) -> Option<WritePlan> {
-        let frame = if self.tracker.is_some() {
-            let (all, peak) = read_pcm(pcm, usize::MAX);
-            let beat = self.tracker.as_mut().map(|t| t.push(&all));
-            if let Some(b) = &beat {
-                self.report_status(b);
-            }
-            let head = &all[..all.len().min(z::FFT_SIZE)];
-            self.compute_frame_with(head, peak, ts, beat.as_ref())
-        } else {
-            let (samples, peak) = read_pcm(pcm, z::FFT_SIZE);
-            self.compute_frame(&samples, peak, ts)
+        let (all, peak) = read_pcm(pcm, usize::MAX);
+        self.report_levels(&all, ts);
+        let beat = self.tracker.as_mut().map(|t| t.push(&all));
+        if let Some(b) = &beat {
+            self.report_status(b);
+        }
+        let head = &all[..all.len().min(z::FFT_SIZE)];
+        let frame = match &beat {
+            Some(b) => self.compute_frame_with(head, peak, ts, Some(b)),
+            None => self.compute_frame(head, peak, ts),
         };
         let plan = self.plan(&frame, ts);
         self.last_frame = Some(frame);
@@ -415,10 +525,7 @@ impl Engine {
         }
         let (Some(cw), Some(res)) = (&plan.colour, colour) else { return false };
         if res.ok {
-            if self.written.len() <= cw.idx {
-                self.written.resize(cw.idx + 1, None);
-            }
-            self.written[cw.idx] = Some(cw.colour.clone());
+            self.mark_written(cw);
             self.last_brightness = Some(plan.brightness);
             false
         } else if res.zone_failed && !self.zone_ids.is_empty() {
@@ -547,6 +654,7 @@ impl Music {
         on_stop: Arc<dyn Fn() + Send + Sync>,
         on_status: Arc<dyn Fn(Value) + Send + Sync>,
         on_external: Arc<dyn Fn(Value) + Send + Sync>,
+        on_levels: Arc<dyn Fn(Value) + Send + Sync>,
     ) -> Value {
         self.stop(&ctx, false).await;
         let base = if base.is_null() { json!({}) } else { base };
@@ -610,12 +718,12 @@ impl Music {
                             s.active && s.generation == generation
                         };
                         let ts = started.elapsed().as_secs_f64() * 1000.0;
-                        let (plan, status, frame) = if current {
+                        let (plan, status, levels, frame) = if current {
                             let mut e = engine.lock().unwrap();
                             let plan = e.feed(&buf, ts);
-                            (plan, e.take_status(), e.take_frame())
+                            (plan, e.take_status(), e.take_levels(), e.take_frame())
                         } else {
-                            (None, None, None)
+                            (None, None, None, None)
                         };
                         buf.clear();
                         if let (Some(x), Some(f)) = (external.as_ref(), frame.as_ref()) {
@@ -623,6 +731,9 @@ impl Music {
                         }
                         if let Some(status) = status {
                             on_status(status);
+                        }
+                        if let Some(levels) = levels {
+                            on_levels(levels);
                         }
                         if let Some(plan) = plan {
                             let task = me.clone().run_plan(ctx.clone(), engine.clone(), base.clone(), plan, raw_zones.clone());
@@ -649,6 +760,31 @@ impl Music {
             }
         });
         reply
+    }
+
+    /// Changes the running engine; the audio capture is never touched. Values are bounded in the engine.
+    pub async fn set_options(&self, ctx: &Ctx, raw: Value) -> Value {
+        let engine = {
+            let s = self.st.lock().unwrap();
+            if s.active {
+                s.engine.clone()
+            } else {
+                None
+            }
+        };
+        let Some(engine) = engine else { return json!({"ok": true, "active": false}) };
+        let needs_zones = {
+            let mut e = engine.lock().unwrap();
+            e.set_options(&raw);
+            e.needs_zone_ids()
+        };
+        if needs_zones {
+            let info = run_json_module(ctx, "rog_monitor.aura", &sv(&["zones"]), 8000).await;
+            if info.get("supported").and_then(Value::as_bool) == Some(true) {
+                engine.lock().unwrap().set_zone_ids(&info["ids"]);
+            }
+        }
+        json!({"ok": true, "active": true})
     }
 
     pub async fn stop(&self, ctx: &Ctx, restore: bool) -> Value {
@@ -1174,7 +1310,7 @@ mod tests {
     #[test]
     fn defaults_and_sensitivity_like_js() {
         let mut e = Engine::new(z::normalize_music_options(&Value::Null), &json!({}), &Value::Null);
-        assert_eq!(e.options(), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
+        assert_eq!(e.options(), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
         assert_eq!(e.compute_frame(&[0.0; 2048], 0.0, 0.0).colours, ["ff5500"]);
         let mut low = Engine::new(z::normalize_music_options(&json!({"sensitivity": 50})), &base(), &Value::Null);
         let mut high = Engine::new(z::normalize_music_options(&json!({"sensitivity": 200})), &base(), &Value::Null);
@@ -1199,6 +1335,94 @@ mod tests {
         let f2 = e.compute_frame(&[0.0; 2048], 0.0, 10000.0);
         assert!(e.phase > 0.0);
         assert_ne!(f2.colours, f1.colours);
+    }
+
+    // ---- live options and bars: mirror of desktop/test/music-live-options.test.js ----
+
+    #[test]
+    fn live_bars_follow_the_pitch_at_most_ten_a_second() {
+        let mut e = Engine::new(z::normalize_music_options(&Value::Null), &base(), &Value::Null);
+        let loudest = |levels: &Value| {
+            let all: Vec<f64> = levels["levels"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+            assert_eq!(all.len(), 20);
+            assert!(all.iter().all(|v| (0.0..=1.0).contains(v)), "{all:?}");
+            all.iter().enumerate().fold(0, |best, (i, v)| if *v > all[best] { i } else { best })
+        };
+        e.feed(&pcm(&[100.0], 0.8), 1000.0);
+        let low = e.take_levels().expect("the first block already draws");
+        assert_eq!((low["lo_hz"].as_f64(), low["hi_hz"].as_f64()), (Some(40.0), Some(11025.0)));
+        e.feed(&pcm(&[5000.0], 0.8), 1050.0);
+        assert!(e.take_levels().is_none(), "less than 100 ms later");
+        e.feed(&pcm(&[5000.0], 0.8), 1100.0);
+        assert!(loudest(&low) < loudest(&e.take_levels().unwrap()));
+    }
+
+    /// A tone that swells and fades inside the block: no clicks, which would reach every band.
+    fn swell(freq: f64, amp: f64) -> Vec<u8> {
+        (0..2048)
+            .flat_map(|i| {
+                let fade = (std::f64::consts::PI * i as f64 / 2047.0).sin().powi(2);
+                let v = amp * fade * (2.0 * std::f64::consts::PI * freq * i as f64 / 22050.0).sin();
+                (z::js_round(v * 32767.0) as i16).to_le_bytes()
+            })
+            .collect()
+    }
+
+    /// Whether a tone every other block, after 2 s of silence, takes the keyboard to full brightness.
+    fn reaches_full(e: &mut Engine, clock: &mut f64, freq: f64) -> bool {
+        let mut full = false;
+        for i in 0..60 {
+            let amp = if i >= 20 && i % 2 == 0 { 0.8 } else { 0.0 };
+            if let Some(plan) = e.feed(&swell(freq, amp), *clock) {
+                full |= i >= 20 && plan.write_brightness && plan.brightness == "high";
+                let outcome = plan.colour.as_ref().map(|_| OK);
+                e.finish(&plan, true, outcome);
+            }
+            *clock += 93.0;
+        }
+        full
+    }
+
+    #[test]
+    fn the_chosen_band_is_what_moves_the_lights_in_the_running_engine() {
+        let mut e = Engine::new(z::normalize_music_options(&json!({"band": "auto"})), &base(), &json!([]));
+        let mut clock = 1000.0;
+        e.set_options(&json!({"low_hz": 4000, "high_hz": 8000}));
+        assert!(!reaches_full(&mut e, &mut clock, 100.0), "a bass tone does not move a 4-8 kHz band");
+        assert!(reaches_full(&mut e, &mut clock, 5000.0));
+        e.set_options(&json!({"low_hz": 60, "high_hz": 160}));
+        assert!(!reaches_full(&mut e, &mut clock, 5000.0), "now the band is the bass");
+        assert!(reaches_full(&mut e, &mut clock, 100.0));
+    }
+
+    #[test]
+    fn live_options_are_bounded_and_start_beat_mode_from_peak() {
+        let mut e = Engine::new(z::normalize_music_options(&Value::Null), &base(), &Value::Null);
+        for bad in [json!(null), json!({"low_hz": "x", "sensitivity": "9", "rainbow": "yes", "zones": 7}), json!({"low_hz": 8000, "high_hz": 100})] {
+            e.set_options(&bad);
+        }
+        assert_eq!(e.options(), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
+        assert!(!e.split_lanes());
+        e.set_options(&json!({"low_hz": -500, "high_hz": 1e9, "sensitivity": 1e9, "rainbow": true}));
+        assert_eq!(e.options(), MusicOptions { zones: false, rainbow: true, sensitivity: 2.0, band: "peak", range: Some((20.0, 11025.0)) });
+        assert!(e.split_lanes());
+    }
+
+    #[test]
+    fn zones_switch_on_later_and_a_late_reply_marks_nothing() {
+        let mut e = Engine::new(z::normalize_music_options(&Value::Null), &base(), &json!([]));
+        let plan = e.feed(&pcm(&[90.0], 0.8), 1000.0).unwrap();
+        e.set_options(&json!({"zones": true}));
+        assert!(e.needs_zone_ids());
+        e.set_zone_ids(&json!(["1", "2", "3", "4"]));
+        assert_eq!(e.zone_ids(), ["1", "2", "3", "4"]);
+        assert!(!e.needs_zone_ids());
+        e.finish(&plan, true, Some(OK));
+        assert!(e.written.is_empty(), "written before the zones: it says nothing about them");
+        e.set_options(&json!({"zones": false}));
+        assert!(e.zone_ids().is_empty());
+        e.set_options(&json!({"zones": true}));
+        assert_eq!(e.zone_ids().len(), 4, "the ids are kept");
     }
 
     #[test]

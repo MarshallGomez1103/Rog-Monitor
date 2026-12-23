@@ -15,6 +15,10 @@ pub const BAND_MAX_HZ: f64 = 8000.0;
 pub const SENSITIVITY_MIN: f64 = 0.5;
 pub const SENSITIVITY_MAX: f64 = 2.0;
 pub const MAX_ZONES: usize = 4;
+/// The live bars of the Lighting page: what is captured, nothing above half the sample rate.
+pub const LEVEL_BARS: usize = 20;
+pub const LEVEL_LO_HZ: f64 = 40.0;
+pub const LEVEL_HI_HZ: f64 = SAMPLE_RATE / 2.0;
 
 /// JS Math.round (halves go up towards +∞, negatives too).
 pub fn js_round(x: f64) -> f64 {
@@ -236,6 +240,22 @@ pub fn band_amplitudes(mags: &[f64], edges: &[(usize, usize)]) -> Vec<f64> {
     edges.iter().map(|&(lo, hi)| mags.iter().take(hi).skip(lo).fold(0.0, |p, &m| if m > p { m } else { p })).collect()
 }
 
+/// One level per bar, 0..1 on a shared scale (-60 dB..0 dB), so the shape of the sound shows.
+pub fn bar_levels(samples: &[f64]) -> Vec<f64> {
+    let mags = fft_magnitudes(samples, FFT_SIZE);
+    let edges = log_band_edges(LEVEL_BARS, FFT_SIZE / 2, SAMPLE_RATE, LEVEL_LO_HZ, LEVEL_HI_HZ);
+    band_amplitudes(&mags, &edges).iter().map(|a| clamp01((20.0 * (a + 1e-9).log10() + 60.0) / 60.0)).collect()
+}
+
+/// A chosen band bounded to what is captured, or None when it is not a band.
+pub fn bound_range(low: f64, high: f64) -> Option<(f64, f64)> {
+    if !low.is_finite() || !high.is_finite() {
+        return None;
+    }
+    let bound = |v: f64| v.clamp(20.0, LEVEL_HI_HZ);
+    (bound(low) < bound(high)).then(|| (bound(low), bound(high)))
+}
+
 // ---------- dynamics ----------
 
 pub fn normalize_sensitivity(value: &Value) -> f64 {
@@ -434,6 +454,8 @@ pub struct MusicOptions {
     pub sensitivity: f64,
     /// Band choice (aura-beat-model.js); "peak" is the original music mode.
     pub band: &'static str,
+    /// (low_hz, high_hz) only when a band was chosen by hand; it overrides `band`.
+    pub range: Option<(f64, f64)>,
 }
 
 pub fn normalize_music_options(raw: &Value) -> MusicOptions {
@@ -447,6 +469,7 @@ pub fn normalize_music_options(raw: &Value) -> MusicOptions {
         rainbow: get("rainbow").and_then(Value::as_bool) == Some(true),
         sensitivity: normalize_sensitivity(&sens),
         band: crate::music_beat::normalize_band(get("band").unwrap_or(&Value::Null)),
+        range: get("low_hz").and_then(Value::as_f64).zip(get("high_hz").and_then(Value::as_f64)).and_then(|(lo, hi)| bound_range(lo, hi)),
     }
 }
 
@@ -752,6 +775,28 @@ mod tests {
         assert_eq!(brightness_for_level(0.15), "high");
     }
 
+    // Expected values computed with node from desktop/renderer/aura-zones-model.js.
+    #[test]
+    fn live_bars_and_chosen_band_match_js_model() {
+        let at = |freq: f64, amp: f64| bar_levels(&tone(freq, amp));
+        let high = at(1000.0, 0.5);
+        assert_eq!(high.len(), LEVEL_BARS);
+        assert!(close(high[11], 0.8982375301612682) && high.iter().filter(|v| **v > 0.0).count() == 1, "{high:?}");
+        let low = at(90.0, 0.8);
+        let want = [0.1591553455207291, 0.4434803680157874, 0.9554854679984222, 0.9282651400832643, 0.3882454280947324];
+        assert!(low.iter().zip(want).all(|(a, b)| close(*a, b)) && low[5..].iter().all(|v| *v == 0.0), "{low:?}");
+        assert!(bar_levels(&[0.0; FFT_SIZE]).iter().all(|v| *v == 0.0));
+
+        assert_eq!(bound_range(-500.0, 1e9), Some((20.0, 11025.0)));
+        assert_eq!(bound_range(60.0, 160.0), Some((60.0, 160.0)));
+        assert_eq!(bound_range(8000.0, 100.0), None);
+        assert_eq!(bound_range(12000.0, 13000.0), None, "nothing is captured up there");
+        assert_eq!(bound_range(f64::NAN, 100.0), None);
+        assert_eq!(normalize_music_options(&json!({"low_hz": 60, "high_hz": 160})).range, Some((60.0, 160.0)));
+        assert_eq!(normalize_music_options(&json!({"low_hz": "60", "high_hz": 160})).range, None);
+        assert_eq!(normalize_music_options(&json!({"low_hz": 60})).range, None);
+    }
+
     #[test]
     fn picking_and_options_match_js_model() {
         assert_eq!(pick_zone_write(&["ff0000".to_string(), "00ff00".to_string()], &[]), Some(0));
@@ -772,31 +817,31 @@ mod tests {
         assert_eq!(sanitize_zone_ids(&json!(null)), Vec::<String>::new());
         assert_eq!(sanitize_zone_ids(&json!(["0", "5", " 1", "1 ", "01"])), Vec::<String>::new());
         assert_eq!(sanitize_zone_ids(&json!(["1", "2", "3", "4", "1"])), ["1", "2", "3", "4"].iter().map(|s: &&str| s.to_string()).collect::<Vec<_>>());
-        assert_eq!(normalize_music_options(&json!(null)), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"zones":true})), MusicOptions { zones: true, rainbow: false, sensitivity: 1.0, band: "peak" });
+        assert_eq!(normalize_music_options(&json!(null)), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"zones":true})), MusicOptions { zones: true, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
         assert_eq!(
             normalize_music_options(&json!({"zones":"true","rainbow":1})),
-            MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" }
+            MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None }
         );
         assert_eq!(
             normalize_music_options(&json!({"rainbow":true,"sensitivity":150})),
-            MusicOptions { zones: false, rainbow: true, sensitivity: 1.5, band: "peak" }
+            MusicOptions { zones: false, rainbow: true, sensitivity: 1.5, band: "peak", range: None }
         );
-        assert_eq!(normalize_music_options(&json!({"sensitivity":"75"})), MusicOptions { zones: false, rainbow: false, sensitivity: 0.75, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":0.1})), MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":9})), MusicOptions { zones: false, rainbow: false, sensitivity: 2.0, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":11})), MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":"abc"})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":null})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":""})), MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":true})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":[1.5]})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.5, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":"0x10"})), MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":"Infinity"})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
-        assert_eq!(normalize_music_options(&json!({"sensitivity":"inf"})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
-        assert_eq!(normalize_music_options(&json!([1, 2])), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
-        assert_eq!(normalize_music_options(&json!("zones")), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak" });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":"75"})), MusicOptions { zones: false, rainbow: false, sensitivity: 0.75, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":0.1})), MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":9})), MusicOptions { zones: false, rainbow: false, sensitivity: 2.0, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":11})), MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":"abc"})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":null})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":""})), MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":true})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":[1.5]})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.5, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":"0x10"})), MusicOptions { zones: false, rainbow: false, sensitivity: 0.5, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":"Infinity"})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!({"sensitivity":"inf"})), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!([1, 2])), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
+        assert_eq!(normalize_music_options(&json!("zones")), MusicOptions { zones: false, rainbow: false, sensitivity: 1.0, band: "peak", range: None });
         assert_eq!(normalize_music_options(&json!({"band":"Auto"})).band, "auto");
         assert_eq!(normalize_music_options(&json!({"band":"drums"})).band, "peak");
     }
