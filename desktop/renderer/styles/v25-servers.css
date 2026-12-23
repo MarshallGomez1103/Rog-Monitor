@@ -48,3 +48,5 @@
 #page-srv .fleet-table,
 #page-srv .fleet-card.open .fleet-metrics { max-width: 640px; }
 #page-srv .fleet-table td:first-child { text-align: left; }
+/* the accent ring drawn inside an accent button cannot be seen: draw it outside */
+#page-srv .v25-btn.sug:focus-visible { outline-offset: 2px !important; } /* a11y.css forces -2px */

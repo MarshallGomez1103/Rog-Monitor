@@ -71,3 +71,5 @@ html[data-theme="neon"] #page-map .du-view.on { background: var(--acc); color: v
 #page-map .du-map .du-blk.du-file[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 52%, var(--panel)); }
 #page-map .du-map .du-blk.du-file.du-sh-0[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 44%, var(--panel)); }
 #page-map .du-map .du-blk.du-file.du-sh-2[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 58%, var(--panel)); }
+/* the accent ring drawn inside an accent button cannot be seen: draw it outside */
+#page-map .v25-btn.sug:focus-visible { outline-offset: 2px !important; } /* a11y.css forces -2px */
