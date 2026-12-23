@@ -349,6 +349,16 @@
       `</li>`;
   }
 
+  /* the row that shows the same event after a redraw */
+  function _sameRow(old) {
+    const rows = [...document.querySelectorAll('#events .event-item')];
+    const id = old.getAttribute('data-id');
+    const alert = old.getAttribute('data-alert');
+    /* a repeated alert comes back with a new time and count: follow it by its alert key */
+    return (id && rows.find((li) => li.getAttribute('data-id') === id))
+      || (alert && rows.find((li) => li.getAttribute('data-alert') === alert)) || null;
+  }
+
   function _renderList(events) {
     if (!events) return;
     _lastEvents = events;
@@ -368,9 +378,7 @@
 
     /* a new event redraws the list: the keyboard stays on the event it was on */
     const focused = document.activeElement;
-    const was = (name) => (focused && focused.getAttribute ? focused.getAttribute(name) : null);
-    const keepId = was('data-id');
-    const keepAlert = was('data-alert');
+    const keep = focused && focused.getAttribute && focused.getAttribute('data-id') ? focused : null;
     const shown = moreBtn ? _paged.visible(_pager, filtered) : filtered;
     ul.innerHTML = shown.map(_rowHtml).join('');
 
@@ -383,13 +391,8 @@
         }
       });
     });
-    if (keepId) {
-      const rows = [...ul.querySelectorAll('.event-item')];
-      /* a repeated alert comes back with a new time and count: follow it by its alert key */
-      const same = rows.find((li) => li.getAttribute('data-id') === keepId)
-        || (keepAlert && rows.find((li) => li.getAttribute('data-alert') === keepAlert));
-      if (same) same.focus({ preventScroll: true });
-    }
+    const same = keep && _sameRow(keep);
+    if (same) same.focus({ preventScroll: true });
   }
 
   /* ------------------------------------------------------------------ modal */
@@ -437,8 +440,9 @@
     const modal = document.getElementById('event-detail-modal');
     if (!modal || modal.classList.contains('hidden')) return;
     modal.classList.add('hidden');
-    const target = _modalReturnFocus && _modalReturnFocus.isConnected
-      ? _modalReturnFocus : document.getElementById('events');
+    /* a reading may have redrawn the list while the dialog was open */
+    const target = (_modalReturnFocus && (_modalReturnFocus.isConnected ? _modalReturnFocus : _sameRow(_modalReturnFocus)))
+      || document.getElementById('events');
     if (target) {
       if (target.id === 'events') target.setAttribute('tabindex', '-1');
       target.focus();

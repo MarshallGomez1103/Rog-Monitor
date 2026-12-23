@@ -16,7 +16,7 @@ function fixture(staticShell = true, paged = false) {
   const translations = {};
   let lang = 'es';
   const doc = { activeElement: null, getElementById: (id) => ids.get(id) || null,
-    querySelectorAll: () => [], querySelector: () => null };
+    querySelectorAll: (s) => (s === '#events .event-item' ? ids.get('events').children : []), querySelector: () => null };
   function element() {
     const listeners = {};
     const attrs = {};
@@ -105,9 +105,29 @@ test('foco al cierre: vuelve a la fila o al listado si llegó una actualización
   assert.equal(f.doc.activeElement, f.get('close'));
   f.get('close').dispatch('click');
   assert.equal(f.doc.activeElement, row);
-  f.open(); f.render(); f.win.dispatch('keydown', { key: 'Escape' });
-  assert.equal(f.doc.activeElement, f.ul);
+  /* the event left the list: the list itself takes the focus */
+  f.open(); f.render([['10:00:01', 'info', 'Nuevo evento']]); f.win.dispatch('keydown', { key: 'Escape' });
+  assert.ok(f.doc.activeElement === f.ul);
   assert.equal(f.ul.getAttribute('tabindex'), '-1');
+});
+
+test('closing the detail returns the focus to the same event when the list was redrawn meanwhile', () => {
+  const f = fixture();
+  const alert = (time, msg, key) => [time, 'warn', msg, 'thermal', { key }];
+  const other = alert('10:00:02', 'CPU hot', 'cpu');
+  const first = alert('10:00:01', 'RAM at 91 %', 'ram');
+  for (const [name, ...redraws] of [
+    ['a new event', [alert('10:00:03', 'Disk full', 'disk'), other, first]],
+    ['the alert repeated twice', [alert('10:00:04', 'RAM at 92 % ×2', 'ram'), other], [other, alert('10:00:05', 'RAM at 93 % ×3', 'ram')]],
+  ]) {
+    f.render([first, other]);
+    const opened = f.open();
+    redraws.forEach((events) => f.render(events));
+    f.win.dispatch('keydown', { key: 'Escape' });
+    assert.equal(opened.isConnected, false, name);
+    assert.equal(f.doc.activeElement.getAttribute('data-alert'), 'ram', name);
+    assert.equal(f.doc.activeElement.isConnected, true, name);
+  }
 });
 
 test('filas accesibles: Enter y Espacio abren; otra tecla no abre', () => {
