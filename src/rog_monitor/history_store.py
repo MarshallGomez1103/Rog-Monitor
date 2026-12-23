@@ -180,7 +180,8 @@ _UPSERT_DISK = ("INSERT INTO disk_minutes (ts, disk, model, n, temp_avg, temp_ma
                 "n = disk_minutes.n + excluded.n, model = excluded.model")
 
 _CREATE_BATTERY = ("CREATE TABLE IF NOT EXISTS battery_minutes (ts INTEGER PRIMARY KEY, "
-                   "pct_n INTEGER NOT NULL, pct_avg REAL, watts_n INTEGER NOT NULL, watts_avg REAL)")
+                   "pct_n INTEGER NOT NULL, pct_avg REAL, "
+                   "watts_n INTEGER NOT NULL, watts_avg REAL)")
 # a side without readings has a NULL average and a count of 0: it adds nothing to the merge
 _UPSERT_BATTERY = (
     "INSERT INTO battery_minutes (ts, pct_n, pct_avg, watts_n, watts_avg) VALUES (?, ?, ?, ?, ?) "
