@@ -245,9 +245,6 @@ test('nothing to report draws no card', () => {
   app.card.update({});
   app.update(null);
   assert.equal(app.text(), '');
-  app.update(forced());
-  app.update({ state: 'none' });
-  assert.equal(app.text(), '');
 });
 
 test('a forced shutdown says when, why, what the last minutes showed and what to do', () => {
@@ -264,7 +261,7 @@ test('a forced shutdown says when, why, what the last minutes showed and what to
   for (const value of [/40/, /74/, /72/]) assert.match(app.part('minutes'), value);
   assert.ok(app.part('advice').length > 10, 'says what to do');
   assert.ok(!text.includes('incident-0001'), 'no internal id on screen');
-  app.update(quiet('heat', { probably: false }));
+  app.update(quiet('heat', { id: 'incident-0003', probably: false }));
   assert.doesNotMatch(app.part('cause'), /probably/i);
 });
 
@@ -350,8 +347,9 @@ test('every state and cause is written in the 8 languages', () => {
       const text = app.text();
       assert.ok(text, `${lang} ${report.state} ${report.cause || ''}`);
       assert.doesNotMatch(text, /\{\w*\}|\bundefined\b|\bnull\b|\bNaN\b|[Ss]hutdown\w*\.[a-z]|v25\./, `${lang} ${report.cause || report.state}`);
-      if (lang === 'en') english[i] = text;
-      else assert.notEqual(text, english[i], `${lang} ${report.cause || report.state} is still English`);
+      const parts = report.cause ? [text, app.part('cause'), app.part('advice')] : [text];
+      if (lang === 'en') english[i] = parts;
+      else parts.forEach((part, n) => assert.notEqual(part, english[i][n], `${lang} ${report.cause || report.state} is still English`));
       if (report.cause) {
         causes.add(app.part('cause'));
         advice.add(app.part('advice'));

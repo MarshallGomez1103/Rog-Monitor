@@ -14,7 +14,7 @@ Module attributes, looked up when used (not copied into defaults), so they can b
 LastShutdown(config, log=None, os_name="linux", clock=time.time)
     add(state)      one App.sample() state. At most one line each 5 s. Never raises and never waits for the
                     disk. Lines reach the disk (os.fsync or os.fdatasync) without close() being called.
-    close()         waits until everything added is on disk.
+    close()         waits until everything added is on disk. The object can still be used afterwards.
     check()         blocking: looks at the previous boot; the app runs it in the background. The journal is
                     read once per boot, also across restarts of the app. When the state is "forced" it
                     calls log(message, level, key, ...) (the signature of AlertEngine.log) once per object,
@@ -317,6 +317,8 @@ class Diagnosis(Base):
                 entries.sort(key=lambda e: e["_us"])
                 report = self.diagnose(rows, entries=entries)
                 self.assertEqual((report["state"], report["cause"]), ("forced", cause))
+                if line and "Kernel panic" in line["MESSAGE"]:
+                    self.assertIs(report["probably"], False)  # the kernel said so itself
 
     def test_without_evidence_the_cause_is_not_recorded(self):
         throttled = "CPU3: Core temperature above threshold, cpu clock throttled (total events = 12)"
@@ -357,6 +359,12 @@ class Diagnosis(Base):
         after = self.make("cccccccc-1111-4222-8333-444444444444")  # the next boot ended well
         after.check()
         self.assertEqual((after.report(), self.events), ({"state": "none"}, []))
+        self.forget()
+        self.session(BOOT_B, flat())
+        self.journal_boot = BOOT_B
+        other = self.make("cccccccc-1111-4222-8333-444444444444")  # or it was cut too: another incident
+        other.check()
+        self.assertNotEqual(other.report()["id"], first["id"])
         for os_name in ("windows", "macos"):
             with self.subTest(os_name):
                 self.forget()
