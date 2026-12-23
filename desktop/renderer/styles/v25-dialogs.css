@@ -105,7 +105,8 @@
 }
 .modal .ghost:hover { background: linear-gradient(var(--hov), var(--hov)), var(--btn); }
 .modal .ghost.aura-primary, .modal .ghost.active, .modal .ghost[aria-pressed="true"] { background: var(--acc); color: var(--accfg); }
-.modal .ghost.danger { color: var(--bad); }
+/* on the darker surface: the red of the dark theme is too weak on the button grey */
+.modal .ghost.danger { color: var(--bad); background: var(--view); border: 1px solid var(--line); }
 .modal .ghost:disabled { opacity: .45; cursor: default; }
 
 .modal .segment {

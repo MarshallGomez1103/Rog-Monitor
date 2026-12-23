@@ -2593,7 +2593,7 @@ function renderAbout() {
   $('about-version').textContent = aboutInfo
     ? t('about.version', { app: aboutInfo.appVersion, core: aboutInfo.coreVersion })
     : (aboutFailed ? t('dlg.about_failed') : '—');
-  $('about-folder').textContent = aboutInfo ? t('about.folder', { repo: aboutInfo.repo }) : '';
+  $('about-folder').textContent = aboutInfo ? t('about.folder', { repo: aboutInfo.repo || '—' }) : '';
   $('about-retry')?.classList.toggle('hidden', !aboutFailed);
 }
 async function loadAbout() {
