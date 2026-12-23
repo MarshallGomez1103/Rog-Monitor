@@ -259,7 +259,7 @@
 #roadmap-modal .roadmap-item.done .roadmap-item-title { color: var(--fg); }
 
 /* Monospace is for commands and paths only: process tables, their filter and count use the dialog font. */
-.modal .proc-table, .modal .proc-table td, .modal #allprocs-filter, .modal .allprocs-count {
+.modal .proc-table, .modal .proc-table td, .modal #ram-procs td, .modal #vram-procs td, .modal #allprocs-filter, .modal .allprocs-count {
   font-family: inherit;
   font-variant-numeric: tabular-nums;
   letter-spacing: normal;
@@ -272,3 +272,4 @@
 .modal .curve-table, .modal .curve-table span, .modal .curve-table input, .modal .fan-cap-kicker { font-family: inherit; }
 .modal .curve-table span { font-size: 12px; }
 .modal .fan-curve-dba { color: var(--fg) !important; }
+.modal #vram-retry { margin-bottom: 8px; }
