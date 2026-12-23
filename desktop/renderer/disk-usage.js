@@ -469,6 +469,8 @@
     const intro = $('#du-intro');
     intro.textContent = text('intro') + ' ' + text('scope');
     intro.hidden = Boolean(state.result) || busy();
+    // with a result on screen the choice is a plain row, not a card of its own
+    $('.du-start').className = state.result && !busy() && !state.message ? 'du-start' : 'v25-card du-start';
     const actions = $('.du-actions');
     actions.textContent = '';
     if (busy()) {
@@ -588,7 +590,10 @@
     if (state.selected && !state.selected.path.startsWith(currentPath === '/' ? '/' : currentPath + '/')) state.selected = null;
     drawMap(map, current, names);
     map.addEventListener('mouseleave', () => showInfo(state.selected || state.folderItem));
-    map.addEventListener('focusout', (e) => { if (!map.contains(e.relatedTarget)) showInfo(state.selected || state.folderItem); });
+    // the info bar is where the focus goes next: rebuilding it then would drop the button
+    map.addEventListener('focusout', (e) => {
+      if (!map.contains(e.relatedTarget) && !info.contains(e.relatedTarget)) showInfo(state.selected || state.folderItem);
+    });
     showInfo(state.selected || folderItem);
     if (resizeObserver) { resizeObserver.disconnect(); resizeObserver.observe(map); }
     renderSide(side, res, currentPath);

@@ -44,3 +44,6 @@
 #page-srv .fleet-empty { margin: 0; font-size: 13px; color: inherit; }
 #page-srv .fleet-cmd { margin: 0; background: var(--btn); border: 0; border-radius: 8px; padding: 12px 14px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 #page-srv .fleet-note { margin: 0; font-size: 12px; color: var(--dim); }
+/* the detail of an open server reads as two short tables, not as columns across the window */
+#page-srv .fleet-table { max-width: 640px; }
+#page-srv .fleet-table td:first-child { text-align: left; }

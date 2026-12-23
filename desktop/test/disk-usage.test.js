@@ -449,6 +449,15 @@ test('UI: the trash is offered only for what the scan says is yours', async () =
   assert.equal(m.q('.du-info-note').textContent, 'T:du.trash_mixed');
 });
 
+test('UI: tabbing from the map to the info bar keeps the button being focused', async () => {
+  const b = await scanned({ diskUsageReveal: async () => ({ ok: true }) });
+  const iso = b.qa('.du-map button')[1];
+  await iso.dispatch('focus');
+  const reveal = b.q('.du-reveal');
+  await b.q('.du-map').dispatch('focusout', { relatedTarget: reveal });
+  assert.equal(b.q('.du-reveal'), reveal);
+});
+
 test('UI: types view groups by file type and keeps its own list', async () => {
   const b = await scanned({}, { extensions: [{ ext: 'mkv', bytes: 600, count: 2 }, { ext: 'jpg', bytes: 300, count: 9 }] });
   const views = b.qa('.du-view');
