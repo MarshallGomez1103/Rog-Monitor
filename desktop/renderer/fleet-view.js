@@ -161,6 +161,15 @@
 
   function paint() {
     if (!active) return;
+    const at = view.host.contains(view.doc.activeElement) ? view.doc.activeElement : null;
+    draw();
+    // what had the focus may be gone or hidden now: it stays on the page
+    if (!at || (at.isConnected && !(view.message.hidden && view.message.contains(at)))
+      || view.body.contains(view.doc.activeElement)) return;
+    const next = view.again.hidden ? view.body.querySelector('.fleet-card') || view.body : view.again;
+    next.focus({ preventScroll: true });
+  }
+  function draw() {
     const model = latest ? viewModel(latest, root.t) : null;
     view.sub.textContent = model && model.cards.length ? model.summary : '';
     view.sub.hidden = !view.sub.textContent;
@@ -180,7 +189,9 @@
     view.body.innerHTML = next;
     if (alias !== undefined) {
       Array.from(view.body.querySelectorAll('[data-alias]'))
-        .find((n) => n.dataset.alias === alias && n.dataset.cmd === cmd)?.focus({ preventScroll: true });
+        .filter((n) => n.dataset.alias === alias)
+        // "Try again" goes away once the server is connecting: then its card has the focus
+        .sort((a, b) => (b.dataset.cmd === cmd) - (a.dataset.cmd === cmd))[0]?.focus({ preventScroll: true });
     }
   }
   function fail(kind) {
@@ -191,6 +202,8 @@
   function onFrame(frame) {
     if (!active) return;
     root.clearTimeout(deadline);
+    // a frame comes every 2 s: without one the values on screen are no longer live
+    deadline = root.setTimeout(() => { if (active) fail('stopped'); }, 3 * SILENCE_MS);
     latest = frame; failure = null; commandFailed = false;
     paint();
     view.body.querySelectorAll('[data-cmd][aria-disabled]').forEach((b) => b.removeAttribute('aria-disabled'));
@@ -249,7 +262,7 @@
       message: make('div', { class: 'v25-card fleet-message' }),
       status: make('p', { id: 'fleet-status', role: 'status', tabindex: '-1' }),
       again: make('button', { id: 'fleet-again', type: 'button', class: 'v25-btn sug' }),
-      body: make('div', { id: 'fleet-body' }),
+      body: make('div', { id: 'fleet-body', tabindex: '-1' }),
       note: make('p', { id: 'fleet-note', class: 'fleet-note' }),
     };
     view.message.append(view.status, view.again);
