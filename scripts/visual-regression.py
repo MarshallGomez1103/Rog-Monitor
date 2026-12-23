@@ -248,11 +248,16 @@ PRELOAD_STUB_JS = """
           alarms: ['disk 93%'], limits: { cpu: 95, ram: 90, disk: 90 } },
         { alias: 'lab-box', host: '192.0.2.11', state: 'unreachable' },
         { alias: 'pi-garage', host: '192.0.2.40', state: 'host_key_unknown' },
+        { alias: 'ci-runner', host: '192.0.2.51', state: 'online', mode: 'full',
+          card: { cpu: 54, ram: 58 }, alarms: [], limits: { cpu: 95, ram: 90 } },
+        { alias: 'media', host: '192.0.2.52', state: 'online', mode: 'full',
+          card: { cpu: 22, ram: 52 }, alarms: [], limits: { cpu: 95, ram: 90 } },
       ] }), 30);
       return Promise.resolve({ ok: true });
     },
     fleetStop: () => Promise.resolve({ ok: true }),
     fleetCommand: () => Promise.resolve({ ok: true }),
+    fleetAdd: () => Promise.resolve({ ok: true }),
     // demo replies: disk usage
     onDiskUsageProgress: (cb) => { handlers.duProgress = cb; return noop; },
     onDiskUsageDone: (cb) => { handlers.duDone = cb; return noop; },
