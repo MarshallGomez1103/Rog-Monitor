@@ -932,7 +932,7 @@ describe('diagnostics.js', () => {
     env.window.openDiag();
     assert.equal(modal.classList.contains('hidden'), false);
     env.window.diagUpdateInfo(null);
-    assert.match(grid.innerHTML, /Waiting for backend data/);
+    assert.match(grid.innerHTML, /Waiting for the readings/);
 
     // Sparse stats -> "no data"
     env.window.diagUpdateInfo({});

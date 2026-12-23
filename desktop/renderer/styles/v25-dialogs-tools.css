@@ -22,6 +22,8 @@
 #lt-history-modal .lt-stats { font: 12px/1.5 Inter, 'Adwaita Sans', Cantarell, system-ui, sans-serif; color: var(--dim); }
 #lt-history-modal .lt-disks-title { margin: 16px 0 8px; font-size: 15px; }
 #lt-history-modal .lt-settings { font-size: 13px; }
+/* Until the saved choices are read there is nothing true to show in them. */
+#lt-history-modal .lt-settings:has(:disabled) { display: none; }
 #lt-history-modal .lt-settings .check-row { margin-top: 0; font-size: 13px; color: var(--fg); }
 #lt-history-modal .lt-retention select { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: var(--btn); color: var(--fg); font: inherit; }
 #lt-history-modal .lt-retention select option { background: var(--card); color: var(--fg); }
@@ -33,7 +35,12 @@
 #overlay-modal .ov-unread { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: var(--btn); font-size: 14px; }
 #overlay-modal .check-row { font-size: 14px; color: var(--fg); }
 #overlay-modal .check-row input[type="checkbox"] { width: 16px; min-height: 16px; height: 16px; flex: none; }
+/* The monitor names are long: its column is the wider one. Short labels stay on one line. */
+#overlay-modal .ov-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 #overlay-modal .ov-grid label { font-size: 13px; }
+#overlay-modal #overlay-offset-reset { flex: none; white-space: nowrap; }
+#overlay-modal .ov-mchecks { gap: 4px 12px; }
+#overlay-modal .ov-mrow .check-row { font-size: 13px; white-space: nowrap; }
 #overlay-modal .ov-grid select, #overlay-modal .ov-grid input { min-height: 34px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--btn); color: var(--fg); font: inherit; }
 #overlay-modal .ov-grid select option { background: var(--card); color: var(--fg); }
 #overlay-modal .ov-place-title { font-size: 13px; }
@@ -44,7 +51,7 @@
 #overlay-modal .ov-moves .ov-move { width: 34px; height: 30px; padding: 0; border: 0; }
 
 /* ---------- Power Center ---------- */
-#power-modal h3 { font-weight: 700; letter-spacing: normal; text-transform: none; text-shadow: none; color: var(--fg); }
+#power-modal h3, #power-modal .modal-card h3 { font-weight: 700; letter-spacing: normal; text-transform: none; text-shadow: none; color: var(--fg); }
 #power-modal #power-tabs { gap: 2px; }
 #power-modal #power-tabs button { flex: 1; border: 0; font-size: 13px; letter-spacing: normal; text-transform: none; text-shadow: none; box-shadow: none; }
 #power-modal #power-tabs button:not(.on) { background: transparent; color: var(--fg); }
@@ -60,9 +67,15 @@
 #power-modal .power-range-note, #power-modal .power-advanced-toggle, #power-modal #power-pl-warn, #power-modal .power-danger-consequence,
 #power-modal .power-danger-beyond, #power-modal .power-danger-rails { font-size: 12px; font-style: normal; letter-spacing: normal; }
 #power-modal .power-control.locked .power-control-reason { font-size: 12px; border: 0; border-radius: 8px; background: var(--btn); }
-#power-modal .power-default-tick { font-size: 12px; bottom: -18px; color: var(--dim); }
+#power-modal .power-default-tick { font-size: 12px; color: var(--dim); }
 #power-modal .power-control-row { margin-bottom: 8px; }
-#power-modal .power-numbox { border-radius: 8px; border-color: var(--line); background: var(--btn); color: var(--fg); font-size: 13px; }
+/* The slider fills its row, so the factory mark under it sits on the same scale. The unit stays by its name. */
+#power-modal .power-slider-wrap .power-slider { width: 100%; margin: 0; }
+#power-modal .power-default-tick { text-align: center; line-height: 1; white-space: pre; bottom: -26px; }
+#power-modal .power-control-header { justify-content: flex-start; }
+#power-modal .power-control-default, #power-modal .power-thermal-status { margin-left: auto; }
+#power-modal .power-advanced-field:has(.power-advanced-search) { flex-basis: 100%; }
+#power-modal .power-numbox { font-family: inherit; border-radius: 8px; border-color: var(--line); background: var(--btn); color: var(--fg); font-size: 13px; }
 #power-modal .power-slider::-webkit-slider-thumb { border-radius: 50%; clip-path: none; }
 #power-modal .power-control.power-offset { border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
 #power-modal .power-thermal-status { padding: 0; border: 0; background: transparent; font-size: 12px; letter-spacing: normal; text-transform: none; color: var(--dim); }
@@ -77,6 +90,7 @@
 /* Advanced: the documentation of the devices */
 #power-modal #power-advanced-panel { border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); padding: 12px 16px; }
 #power-modal .power-advanced-intro, #power-modal .power-advanced-entry, #power-modal .power-advanced-ack { font-size: 13px; }
+#power-modal .power-advanced-ack { color: var(--fg); text-transform: none; letter-spacing: normal; }
 #power-modal .power-advanced-fieldlabel, #power-modal .power-advanced-supported-meta, #power-modal .power-advanced-models,
 #power-modal .power-advanced-model-chip, #power-modal .power-advanced-source { font-size: 12px; font-style: normal; letter-spacing: normal; text-transform: none; }
 #power-modal .power-advanced-entry-title, #power-modal .power-advanced-doclabel { font-size: 13px; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--fg); }
@@ -90,6 +104,7 @@
 #diag-modal h3 { font-weight: 700; letter-spacing: normal; text-shadow: none; color: var(--fg); }
 #diag-modal .v25-card { flex: none; margin-top: 12px; }
 #diag-modal .v25-btn { align-self: flex-start; }
+#diag-modal #diag-retry { margin-top: 8px; }
 #diag-modal .v25-kv-val { overflow-wrap: anywhere; }
 #diag-modal .diag-sub { color: var(--dim); font-weight: 400; }
 #diag-modal .diag-empty, #diag-modal .diag-hint { margin: 0; font-size: 13px; color: var(--dim); }

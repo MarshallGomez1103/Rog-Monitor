@@ -21,6 +21,8 @@
 
   if (window.i18n && typeof window.i18n.register === 'function') {
     window.i18n.register({
+      'overlay.monitors_reading': { es: 'Leyendo monitores…', en: 'Reading monitors…', fr: 'Lecture des écrans…', it: 'Lettura dei monitor…', pt: 'Lendo os monitores…', zh: '正在读取显示器…', ja: 'モニターを読み込み中…', ko: '모니터를 읽는 중…' },
+      'overlay.monitors_none': { es: 'No se encontró ningún monitor', en: 'No monitor found', fr: 'Aucun écran trouvé', it: 'Nessun monitor trovato', pt: 'Nenhum monitor encontrado', zh: '未找到显示器', ja: 'モニターが見つかりません', ko: '모니터를 찾을 수 없습니다' },
       'overlay.unread_monitors': { es: 'No se pudo leer la lista de monitores.', en: 'The list of monitors could not be read.', fr: 'Impossible de lire la liste des écrans.', it: 'Impossibile leggere l’elenco dei monitor.', pt: 'Não foi possível ler a lista de monitores.', zh: '无法读取显示器列表。', ja: 'モニターの一覧を読み込めませんでした。', ko: '모니터 목록을 읽을 수 없습니다.' },
       'overlay.unread_fps': { es: 'No se pudo comprobar el registro de FPS.', en: 'FPS logging could not be checked.', fr: 'Impossible de vérifier l’enregistrement des FPS.', it: 'Impossibile controllare la registrazione degli FPS.', pt: 'Não foi possível verificar o registo de FPS.', zh: '无法检查 FPS 记录。', ja: 'FPS の記録を確認できませんでした。', ko: 'FPS 기록을 확인할 수 없습니다.' },
       'overlay.unread_game': { es: 'No se pudo comprobar el modo juego (MangoHud).', en: 'Game mode (MangoHud) could not be checked.', fr: 'Impossible de vérifier le mode jeu (MangoHud).', it: 'Impossibile controllare la modalità gioco (MangoHud).', pt: 'Não foi possível verificar o modo de jogo (MangoHud).', zh: '无法检查游戏模式 (MangoHud)。', ja: 'ゲームモード (MangoHud) を確認できませんでした。', ko: '게임 모드(MangoHud)를 확인할 수 없습니다.' },
@@ -100,12 +102,19 @@
     } };
   }
 
+  // The monitor list never looks blank: it says it is being read, that there is none, or "—".
+  function monitorPlaceholder(text) {
+    $('overlay-display').replaceChildren(new Option(text, ''));
+  }
+
   async function refreshOverlayModal() {
+    if (!$('overlay-display').value) monitorPlaceholder(t('overlay.monitors_reading'));
     const res = await read(() => window.rog.listDisplays());
     monitorsNote.show(!res);
-    $('overlay-display').disabled = !res;
-    if (!res) return;
-    $('overlay-display').replaceChildren(...OV.monitorOptions(res.displays, t).map((o) => new Option(o.label, o.value)));
+    $('overlay-display').disabled = !res || !res.displays?.length;
+    if (!res) { monitorPlaceholder('—'); return; }
+    if (!res.displays?.length) monitorPlaceholder(t('overlay.monitors_none'));
+    else $('overlay-display').replaceChildren(...OV.monitorOptions(res.displays, t).map((o) => new Option(o.label, o.value)));
     if (res.active != null) $('overlay-display').value = String(res.active);
     const v = OV.noticeView(res, t);
     $('overlay-notice').classList.toggle('hidden', !v.text);

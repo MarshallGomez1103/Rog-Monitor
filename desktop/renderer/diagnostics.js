@@ -24,17 +24,17 @@ if (window.i18n && typeof window.i18n.register === 'function') {
     'diag.test_section':  { es: 'Tests interactivos', en: 'Interactive Tests', fr: 'Tests interactifs', it: 'Test interattivi', pt: 'Testes interativos', zh: '交互测试', ja: 'インタラクティブテスト', ko: '인터랙티브 테스트' },
 
     /* --- info card labels --- */
-    'diag.cpu_model':     { es: 'Modelo CPU', en: 'CPU Model', fr: 'Modèle CPU', it: 'Modello CPU', pt: 'Modelo CPU', zh: 'CPU 型号', ja: 'CPUモデル', ko: 'CPU 모델' },
-    'diag.cpu_temp':      { es: 'Temp. CPU', en: 'CPU Temp', fr: 'Temp. CPU', it: 'Temp. CPU', pt: 'Temp. CPU', zh: 'CPU 温度', ja: 'CPU温度', ko: 'CPU 온도' },
-    'diag.cpu_freq':      { es: 'Frec. CPU', en: 'CPU Freq', fr: 'Fréq. CPU', it: 'Freq. CPU', pt: 'Freq. CPU', zh: 'CPU 频率', ja: 'CPU周波数', ko: 'CPU 주파수' },
+    'diag.cpu_model':     { es: 'Modelo CPU', en: 'CPU model', fr: 'Modèle CPU', it: 'Modello CPU', pt: 'Modelo CPU', zh: 'CPU 型号', ja: 'CPUモデル', ko: 'CPU 모델' },
+    'diag.cpu_temp':      { es: 'Temp. CPU', en: 'CPU temperature', fr: 'Temp. CPU', it: 'Temp. CPU', pt: 'Temp. CPU', zh: 'CPU 温度', ja: 'CPU温度', ko: 'CPU 온도' },
+    'diag.cpu_freq':      { es: 'Frec. CPU', en: 'CPU frequency', fr: 'Fréq. CPU', it: 'Freq. CPU', pt: 'Freq. CPU', zh: 'CPU 频率', ja: 'CPU周波数', ko: 'CPU 주파수' },
     'diag.gpu_name':      { es: 'GPU (dGPU)', en: 'GPU (dGPU)', fr: 'GPU (dGPU)', it: 'GPU (dGPU)', pt: 'GPU (dGPU)', zh: 'GPU（独显）', ja: 'GPU（dGPU）', ko: 'GPU (dGPU)' },
-    'diag.gpu_temp':      { es: 'Temp. GPU', en: 'GPU Temp', fr: 'Temp. GPU', it: 'Temp. GPU', pt: 'Temp. GPU', zh: 'GPU 温度', ja: 'GPU温度', ko: 'GPU 온도' },
-    'diag.gpu_util':      { es: 'Uso GPU', en: 'GPU Usage', fr: 'Util. GPU', it: 'Uso GPU', pt: 'Uso GPU', zh: 'GPU 使用率', ja: 'GPU使用率', ko: 'GPU 사용률' },
-    'diag.igpu_mode':     { es: 'Modo gráfico', en: 'GPU Mode', fr: 'Mode graphique', it: 'Modalità grafica', pt: 'Modo gráfico', zh: '显卡模式', ja: 'グラフィックモード', ko: '그래픽 모드' },
+    'diag.gpu_temp':      { es: 'Temp. GPU', en: 'GPU temperature', fr: 'Temp. GPU', it: 'Temp. GPU', pt: 'Temp. GPU', zh: 'GPU 温度', ja: 'GPU温度', ko: 'GPU 온도' },
+    'diag.gpu_util':      { es: 'Uso GPU', en: 'GPU usage', fr: 'Util. GPU', it: 'Uso GPU', pt: 'Uso GPU', zh: 'GPU 使用率', ja: 'GPU使用率', ko: 'GPU 사용률' },
+    'diag.igpu_mode':     { es: 'Modo gráfico', en: 'GPU mode', fr: 'Mode graphique', it: 'Modalità grafica', pt: 'Modo gráfico', zh: '显卡模式', ja: 'グラフィックモード', ko: '그래픽 모드' },
     'diag.battery':       { es: 'Batería', en: 'Battery', fr: 'Batterie', it: 'Batteria', pt: 'Bateria', zh: '电池', ja: 'バッテリー', ko: '배터리' },
     'diag.fans':          { es: 'Ventiladores', en: 'Fans', fr: 'Ventilateurs', it: 'Ventilatori', pt: 'Ventoinhas', zh: '风扇', ja: 'ファン', ko: '팬' },
-    'diag.mb_vendor':     { es: 'Fabricante placa', en: 'Board Vendor', fr: 'Fabricant carte', it: 'Produttore scheda', pt: 'Fabricante placa', zh: '主板厂商', ja: 'マザーボードメーカー', ko: '보드 제조사' },
-    'diag.mb_name':       { es: 'Modelo placa', en: 'Board Model', fr: 'Modèle carte', it: 'Modello scheda', pt: 'Modelo placa', zh: '主板型号', ja: 'マザーボードモデル', ko: '보드 모델' },
+    'diag.mb_vendor':     { es: 'Fabricante placa', en: 'Board maker', fr: 'Fabricant carte', it: 'Produttore scheda', pt: 'Fabricante placa', zh: '主板厂商', ja: 'マザーボードメーカー', ko: '보드 제조사' },
+    'diag.mb_name':       { es: 'Modelo placa', en: 'Board model', fr: 'Modèle carte', it: 'Modello scheda', pt: 'Modelo placa', zh: '主板型号', ja: 'マザーボードモデル', ko: '보드 모델' },
     'diag.bios':          { es: 'BIOS', en: 'BIOS', fr: 'BIOS', it: 'BIOS', pt: 'BIOS', zh: 'BIOS', ja: 'BIOS', ko: 'BIOS' },
     'diag.no_data':       { es: 'sin datos', en: 'no data', fr: 'pas de données', it: 'nessun dato', pt: 'sem dados', zh: '无数据', ja: 'データなし', ko: '데이터 없음' },
     'diag.waiting_backend': { es: 'Esperando datos del backend…', en: 'Waiting for backend data…', fr: 'En attente des données du backend…', it: 'In attesa dei dati del backend…', pt: 'A aguardar dados do backend…', zh: '正在等待后端数据…', ja: 'バックエンドのデータを待機中…', ko: '백엔드 데이터 대기 중…' },
@@ -68,6 +68,13 @@ if (window.i18n && typeof window.i18n.register === 'function') {
 /* Sentence case for the labels once stored in capitals; no internal names while waiting. */
 if (window.i18n && typeof window.i18n.register === 'function') {
   const rows = {
+    'diag.title': ['Diagnóstico del hardware', 'Hardware diagnostics', 'Diagnostic matériel', 'Diagnostica hardware', 'Diagnóstico de hardware', '硬件诊断', 'ハードウェア診断', '하드웨어 진단'],
+    'diag.info_section': ['Información del sistema', 'System information', 'Informations système', 'Informazioni di sistema', 'Informações do sistema', '系统信息', 'システム情報', '시스템 정보'],
+    'diag.kb_title': ['Prueba de teclado', 'Keyboard test', 'Test du clavier', 'Test della tastiera', 'Teste de teclado', '键盘测试', 'キーボードテスト', '키보드 테스트'],
+    'diag.sound_title': ['Prueba de sonido', 'Sound test', 'Test audio', 'Test audio', 'Teste de som', '声音测试', 'サウンドテスト', '사운드 테스트'],
+    'diag.display_title': ['Prueba de pantalla', 'Display test', 'Test d’écran', 'Test dello schermo', 'Teste de ecrã', '屏幕测试', 'ディスプレイテスト', '디스플레이 테스트'],
+    'diag.waiting_backend': ['Esperando las lecturas…', 'Waiting for the readings…', 'En attente des mesures…', 'In attesa delle letture…', 'A aguardar as leituras…', '正在等待读数…', '測定値を待っています…', '측정값을 기다리는 중…'],
+    'diag.unread': ['No se pudieron leer los datos del equipo.', 'The system information could not be read.', 'Impossible de lire les informations système.', 'Impossibile leggere le informazioni di sistema.', 'Não foi possível ler as informações do sistema.', '无法读取系统信息。', 'システム情報を読み込めませんでした。', '시스템 정보를 읽을 수 없습니다.'],
     'diag.kb_hint': ['Pulsa cualquier tecla. Las teclas pulsadas se iluminan.', 'Press any key. Pressed keys light up.', 'Appuyez sur une touche. Les touches pressées s’allument.', 'Premi un tasto. I tasti premuti si illuminano.', 'Carregue numa tecla. As teclas premidas iluminam-se.', '按下任意键，按过的键会点亮。', '任意のキーを押してください。押したキーが点灯します。', '아무 키나 누르세요. 누른 키에 불이 들어옵니다.'],
     'diag.kb_reset': ['Reiniciar', 'Reset', 'Réinitialiser', 'Azzera', 'Reiniciar', '重置', 'リセット', '초기화'],
     'diag.kb_activate': ['Probar el teclado', 'Test the keyboard', 'Tester le clavier', 'Prova la tastiera', 'Testar o teclado', '测试键盘', 'キーボードをテスト', '키보드 테스트'],
@@ -121,7 +128,7 @@ function _buildInfoCards(stats) {
 
   const cards = [
     { label: _dt('diag.cpu_model'),  value: cpu.model  || _dt('diag.no_data') },
-    { label: _dt('diag.cpu_temp'),   value: _diagFmt(cpu.avg, 1), sub: cpu.package != null ? `pkg ${cpu.package.toFixed(0)}°C` : '' },
+    { label: _dt('diag.cpu_temp'),   value: _diagFmt(cpu.avg, 1), sub: [cpu.avg != null ? '°C' : '', cpu.package != null ? `pkg ${cpu.package.toFixed(0)} °C` : ''].filter(Boolean).join(' · ') },
     { label: _dt('diag.cpu_freq'),   value: _diagFmt(cpu.freq_ghz, 2), sub: 'GHz' },
     { label: _dt('diag.gpu_name'),   value: active.name || _dt('diag.no_data') },
     { label: _dt('diag.gpu_temp'),   value: _diagFmt(active.temp, 1), sub: active.temp != null ? '°C' : '' },
@@ -421,13 +428,30 @@ function _resetKbTest() {
 /* ============================================================
    UPDATE INFO CARDS (called from app.js update hook)
    ============================================================ */
+let _diagWait = null;   // running while the first reading has not arrived
+
+function _diagNoReadings() {
+  const grid = _$('diag-info-grid');
+  if (!grid) return;
+  grid.innerHTML = `<p class="diag-empty" role="status" data-i18n="diag.unread">${_dt('diag.unread')}</p>`
+    + `<button type="button" class="v25-btn" id="diag-retry" data-i18n="config.retry">${_dt('config.retry')}</button>`;
+  const retry = _$('diag-retry');
+  if (retry) retry.addEventListener('click', () => {
+    _$('diag-close')?.focus?.();
+    _diagWait = null;
+    diagUpdateInfo(typeof lastStats !== 'undefined' ? lastStats : null);
+  });
+}
+
 function diagUpdateInfo(stats) {
   const grid = _$('diag-info-grid');
   if (!grid) return;
   // Only repaint if modal is visible (avoid unnecessary DOM work)
   const modal = _$('diag-modal');
   if (!modal || modal.classList.contains('hidden')) return;
+  clearTimeout(_diagWait);
   grid.innerHTML = _buildInfoCards(stats);
+  if (!stats) _diagWait = setTimeout(_diagNoReadings, 10000);
   if (window.i18n && window.i18n.apply) window.i18n.apply(grid);
 }
 
@@ -484,6 +508,7 @@ function openDiag() {
 function closeDiag() {
   const modal = _$('diag-modal');
   if (modal) modal.classList.add('hidden');
+  clearTimeout(_diagWait);
   _deactivateKb();
 }
 

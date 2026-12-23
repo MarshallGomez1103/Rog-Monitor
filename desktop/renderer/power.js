@@ -181,7 +181,7 @@
       'power.guardian.fanCap': { es: 'Límite de ventiladores', en: 'Fan limit', fr: 'Plafond des ventilateurs', it: 'Limite ventole', pt: 'Limite de ventoinhas', zh: '风扇上限', ja: 'ファン上限', ko: '팬 상한' },
       'power.guardian.fanCapBody': { es: 'El guardián usa el límite que ya fijaste en Ventiladores. Bájalo si quieres menos ruido; súbelo si quieres más protección térmica.', en: 'The guardian uses the limit already set in Fans. Lower it for less noise; raise it for more thermal protection.', fr: 'Le gardien utilise le plafond global déjà configuré dans Ventilateurs. Baissez-le pour moins de bruit ; montez-le pour plus de protection thermique.', it: 'Il guardiano usa il limite globale già configurato in Ventole. Abbassalo per meno rumore; alzalo per più protezione termica.', pt: 'O guardião usa o limite global já configurado em Ventoinhas. Reduza esse limite para menos ruído; aumente para mais proteção térmica.', zh: '守护模式使用已在“风扇”中配置的全局上限。降低可减少噪声；提高可增强热保护。', ja: 'ガーディアンは「ファン」で設定済みのグローバル上限を使います。静音には下げ、熱保護には上げてください。', ko: '가디언은 팬에서 이미 설정한 전역 상한을 사용합니다. 소음을 줄이려면 낮추고, 열 보호를 강화하려면 올리세요.' },
       'power.guardian.cost': { es: 'Costo estimado', en: 'Estimated cost', fr: 'Coût estimé', it: 'Costo stimato', pt: 'Custo estimado', zh: '估算成本', ja: '推定コスト', ko: '예상 비용' },
-      'power.guardian.costBody': { es: 'Con los watts actuales del stream, una hora costaría aprox. {cost}. Edita el precio por kWh si tu tarifa es distinta.', en: 'Using the current watts in the stream, one hour would cost about {cost}. Edit the kWh price if your tariff is different.', fr: 'Avec les watts actuels du flux, une heure coûterait environ {cost}. Modifiez le prix du kWh si votre tarif diffère.', it: 'Con i watt attuali dello stream, un’ora costerebbe circa {cost}. Modifica il prezzo per kWh se la tua tariffa è diversa.', pt: 'Com os watts atuais do stream, uma hora custaria cerca de {cost}. Edite o preço por kWh se a sua tarifa for diferente.', zh: '按当前数据流中的功耗，一小时约需 {cost}。如果电价不同，请编辑每 kWh 价格。', ja: '現在のストリームのワット数では、1時間あたり約 {cost} です。料金が異なる場合は kWh 単価を編集してください。', ko: '현재 스트림의 와트 기준으로 1시간 비용은 약 {cost}입니다. 요금이 다르면 kWh 가격을 수정하세요.' },
+      'power.guardian.costBody': { es: 'Con el consumo actual, una hora costaría aprox. {cost}. Edita el precio por kWh si tu tarifa es distinta.', en: 'At the current power draw, one hour would cost about {cost}. Edit the kWh price if your tariff is different.', fr: 'Avec la consommation actuelle, une heure coûterait environ {cost}. Modifiez le prix du kWh si votre tarif diffère.', it: 'Con il consumo attuale, un’ora costerebbe circa {cost}. Modifica il prezzo per kWh se la tua tariffa è diversa.', pt: 'Com o consumo atual, uma hora custaria cerca de {cost}. Edite o preço por kWh se a sua tarifa for diferente.', zh: '按当前功耗，一小时约需 {cost}。如果电价不同，请编辑每 kWh 价格。', ja: '現在の消費電力では、1時間あたり約 {cost} です。料金が異なる場合は kWh 単価を編集してください。', ko: '현재 소비 전력 기준으로 1시간 비용은 약 {cost}입니다. 요금이 다르면 kWh 가격을 수정하세요.' },
       // --- reset / errores / acciones (fallbacks; pueden ya existir en CORE) ---
       'power.reset.title': { es: 'RESET A FÁBRICA', en: 'FACTORY RESET' },
       'power.reset.body': {
@@ -415,9 +415,9 @@
         const tickPct = ((ctrl.default - ctrl.min) / (ctrl.max - ctrl.min)) * 100;
         const tick = document.createElement('span');
         tick.className = 'power-default-tick';
-        tick.style.left = `${tickPct}%`;
+        tick.style.left = `calc(${tickPct}% + ${8 - tickPct * 0.16}px)`;
         tick.title = t('power.factory_value', { v: ctrl.default, u: ctrl.unit || '' });
-        tick.textContent = `▲${ctrl.default}`;
+        tick.textContent = `▲\n${ctrl.default}`;
         sliderWrap.appendChild(slider);
         sliderWrap.appendChild(tick);
         rowEl.appendChild(sliderWrap);
@@ -1236,7 +1236,7 @@
     const body = document.createElement('span');
     body.className = 'power-control-tooltip';
     body.textContent = tf('power.guardian.costBody',
-      'Con los watts actuales del stream, una hora costaría aprox. {cost}. Edita el precio por kWh si tu tarifa es distinta.',
+      'Con el consumo actual, una hora costaría aprox. {cost}. Edita el precio por kWh si tu tarifa es distinta.',
       { cost: `$${hourly.toFixed(3)}/h` });
     row.appendChild(body);
 
