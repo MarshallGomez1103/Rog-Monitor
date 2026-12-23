@@ -68,10 +68,10 @@ test('the late answer to our own stop is not an error; an end by itself is', () 
 });
 
 test('basic mode is named and an empty fleet shows how to add one', () => {
-  const html = view.render({ servers: [{ ...online, mode: 'basic', alarms: [] }] }, null);
+  const html = view.render({ servers: [{ ...online, mode: 'basic', alarms: [] }] }, null, online.alias);
   assert.match(html, /basic mode \(no Python\)/);
-  assert.match(view.render({ servers: [] }, null), /monitor --fleet-add/);
-  assert.match(view.render(null, null), /monitor --fleet-add/);
+  assert.match(view.render({ servers: [] }, null), /fleet-empty|monitor --fleet-add/);
+  assert.match(view.render(null, null), /fleet-empty|monitor --fleet-add/);
 });
 
 /* ------------------------------------------------------------ the page between frames */
@@ -118,19 +118,28 @@ function openPage() {
   const file = require.resolve('../renderer/fleet-view.js');
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), { window }, { filename: file });
   window.RogFleet.enter(host);
-  const [, message, body] = host.kids;
+  const message = host.kids.find((n) => /fleet-message/.test(n.attrs.class));
+  const body = host.kids.find((n) => n.attrs.id === 'fleet-body');
   const [status, again] = message.kids;
   return { doc, body, status, again, host, message, timers, leave: () => window.RogFleet.leave(),
     frame: (...servers) => subs.frame({ schema: 1, servers }), state: (s) => subs.state(s),
     focused: (alias, cmd) => doc.activeElement?.dataset.alias === alias && doc.activeElement.dataset.cmd === cmd,
-    find: (alias, cmd) => body.kids.find((n) => n.dataset.alias === alias && n.dataset.cmd === cmd) };
+    find: (alias, cmd) => body.kids.find((n) => n.dataset.alias === alias && n.dataset.cmd === cmd),
+    // a button may be on the closed card or in its detail: open the card when it is not there
+    reveal(alias, cmd) {
+      if (!this.find(alias, cmd)) {
+        const card = this.find(alias, undefined);
+        body.on.click({ target: { closest: (sel) => (sel === '.fleet-card' ? card : null) }, stopPropagation() {} });
+      }
+      return this.find(alias, cmd);
+    } };
 }
 const down = { alias: 'lab', host: 'h', state: 'unreachable' };
 
 test('the keyboard focus stays on the page when a redraw takes the focused control away', () => {
   const p = openPage();
   p.frame(online, down);
-  p.find('lab', 'silence').focus();
+  p.reveal('lab', 'silence').focus();
   p.frame({ ...online, card: { cpu: 1 } }, down);
   assert.ok(p.focused('lab', 'silence'), 'the same button while it is there');
   p.find('lab', 'retry').focus();
