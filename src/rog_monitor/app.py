@@ -335,14 +335,15 @@ class App:
         except OSError:
             pass
 
-    def _record_history(self, cpu, active, sysd, fans, watts) -> None:
+    def _record_history(self, cpu, active, sysd, fans, watts, battery=None) -> None:
         """Per-tick hook: only accumulates in memory (the store writes one row per minute)."""
         store = getattr(self, "history", None)
         if store is None:
             return
         try:
             store.add(history_store.tick_values(cpu, active, sysd, fans, watts), now=time.time(),
-                      disks=history_store.disk_tick(sysd.get("disk_io")))
+                      disks=history_store.disk_tick(sysd.get("disk_io")),
+                      battery=history_store.battery_tick(battery))
         except Exception:
             # A history failure never takes down the tick: it is logged once and turned off.
             self.history = None
@@ -390,7 +391,8 @@ class App:
         self.series["swap_gb"].push(_gib(sysd.get("swap_used_gb")) if sysd.get("swap_total_gb") else None)
         self.series["gpu_util"].push(active.get("util"))
 
-        self._record_history(cpu, active, sysd, fans, watts)
+        battery = safe("battery", self.battery.read, None)
+        self._record_history(cpu, active, sysd, fans, watts, battery)
         safe("alerts", lambda: self.alerts.check(cpu, gpu, fans, watts, sysd), None)
         safe("gpu_results", self._drain_gpu_results, None)
         safe("profile_results", self._drain_profile_results, None)
@@ -410,7 +412,7 @@ class App:
             "ppd_profile": safe("ppd_profile", ppd_profile, None) if linux else None,
             # Generic platform_profile (any vendor), read-only: choices and whether asus-wmi is present.
             "platform_profile": safe("platform_profile", self.platform_profile.read, None) if linux else None,
-            "battery": safe("battery", self.battery.read, None),
+            "battery": battery,
             "sensors": safe("sensors", self.sensors.read, list) if linux else [],
             "sys": sysd,
             "procs": safe("procs", lambda: self.procs.read(top=PROCS_TOP), list),

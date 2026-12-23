@@ -25,8 +25,12 @@ Per-disk temperature: a second table (``disk_minutes``: minute, kernel disk name
 max °C) filled the same way from the live sensors only (NVMe hwmon, SATA ``drivetemp``; never the
 SMART cache, which can be hours old). At most ``MAX_DISKS`` disks per minute.
 
+Battery: a third table (``battery_minutes``: minute, average charge % and average charge or
+discharge W), each with its own sample count, so a missing reading is a gap and never a zero.
+
 Read side: :func:`query` (24 h / 7 d / 30 d, downsampled to <= ~300 buckets; ``disks`` holds the
-per-disk series),
+per-disk series and
+``battery`` the charge and power ones),
 :func:`export_csv` and :func:`summary` (TUI). CLI for the desktop app::
 
     python -m rog_monitor.history_store query --range 24h
@@ -132,6 +136,16 @@ def disk_tick(disk_io) -> dict:
     return out
 
 
+def battery_tick(battery) -> tuple:
+    """(charge %, W) of the battery this tick; None for what was not read. Cheap: no I/O."""
+    out = []
+    for key, top in (("capacity", 100), ("watts", 10000)):
+        v = battery.get(key) if isinstance(battery, dict) else None
+        ok = isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= top
+        out.append(float(v) if ok else None)
+    return tuple(out)
+
+
 _COLUMNS = [f"{m}_{k}" for m in METRICS for k in ("avg", "max")]
 _CREATE = ("CREATE TABLE IF NOT EXISTS minutes (ts INTEGER PRIMARY KEY, n INTEGER NOT NULL, "
            + ", ".join(f"{c} REAL" for c in _COLUMNS) + ")")
@@ -164,6 +178,18 @@ _UPSERT_DISK = ("INSERT INTO disk_minutes (ts, disk, model, n, temp_avg, temp_ma
                 "/ (disk_minutes.n + excluded.n), "
                 "temp_max = MAX(disk_minutes.temp_max, excluded.temp_max), "
                 "n = disk_minutes.n + excluded.n, model = excluded.model")
+
+_CREATE_BATTERY = ("CREATE TABLE IF NOT EXISTS battery_minutes (ts INTEGER PRIMARY KEY, "
+                   "pct_n INTEGER NOT NULL, pct_avg REAL, watts_n INTEGER NOT NULL, watts_avg REAL)")
+# a side without readings has a NULL average and a count of 0: it adds nothing to the merge
+_UPSERT_BATTERY = (
+    "INSERT INTO battery_minutes (ts, pct_n, pct_avg, watts_n, watts_avg) VALUES (?, ?, ?, ?, ?) "
+    "ON CONFLICT(ts) DO UPDATE SET " + ", ".join(
+        f"{m}_avg = (COALESCE(battery_minutes.{m}_avg * battery_minutes.{m}_n, 0) "
+        f"+ COALESCE(excluded.{m}_avg * excluded.{m}_n, 0)) "
+        f"/ NULLIF(battery_minutes.{m}_n + excluded.{m}_n, 0), "
+        f"{m}_n = battery_minutes.{m}_n + excluded.{m}_n"
+        for m in ("pct", "watts")))
 
 
 def _is_corrupt(exc: BaseException) -> bool:
@@ -198,10 +224,12 @@ class HistoryStore:
         self._cnt = [0] * n
         self._max = [None] * n
         self._disks = {}  # name -> [model, n, sum, max]
+        self._battery = [[0, 0.0], [0, 0.0]]  # [n, sum] of charge % and of W
 
-    def add(self, values, now: float | None = None, disks: dict | None = None) -> None:
-        """Accumulates one tick (values in METRICS order; disks from disk_tick()). Writes only
-        when the minute changes."""
+    def add(self, values, now: float | None = None, disks: dict | None = None,
+            battery: tuple | None = None) -> None:
+        """Accumulates one tick (values in METRICS order; disks from disk_tick(), battery from
+        battery_tick()). Writes only when the minute changes."""
         if self.disabled:
             return
         now = time.time() if now is None else now
@@ -231,6 +259,10 @@ class HistoryStore:
             acc[2] += temp
             if acc[3] is None or temp > acc[3]:
                 acc[3] = temp
+        for acc, v in zip(self._battery, battery or ()):
+            if v is not None:
+                acc[0] += 1
+                acc[1] += v
 
     # ---------------------------------------------------------------- once per minute
 
@@ -246,6 +278,10 @@ class HistoryStore:
             row.append(round(self._max[i], 2) if self._max[i] is not None else None)
         disk_rows = [(self._minute, name, model or None, n, round(total / n, 2), round(hi, 2))
                      for name, (model, n, total, hi) in self._disks.items() if n]
+        battery_row = [self._minute]
+        for n, total in self._battery:
+            battery_row += [n, round(total / n, 2) if n else None]
+        read_battery = any(n for n, _ in self._battery)
         self._reset()
         if not self._ensure_writer():
             return False
@@ -255,6 +291,9 @@ class HistoryStore:
                     self._db.execute(_UPSERT, row)
                     if disk_rows:
                         self._db.executemany(_UPSERT_DISK, disk_rows)
+                    if read_battery:  # a computer without a battery never gets the table
+                        self._db.execute(_CREATE_BATTERY)
+                        self._db.execute(_UPSERT_BATTERY, battery_row)
                 break
             except sqlite3.Error as exc:
                 if attempt == 1 and _is_corrupt(exc):
@@ -429,20 +468,25 @@ def prune(db: sqlite3.Connection, now: float, retention_days: int) -> int:
         removed += db.execute(
             "DELETE FROM minutes WHERE ts <= (SELECT ts FROM minutes ORDER BY ts DESC "
             "LIMIT 1 OFFSET ?)", (MAX_ROWS,)).rowcount
-        if _has_disk_table(db):
+        if _has_table(db, "disk_minutes"):
             removed += db.execute("DELETE FROM disk_minutes WHERE ts < ?", (cutoff,)).rowcount
             removed += db.execute(
                 "DELETE FROM disk_minutes WHERE ts <= (SELECT ts FROM disk_minutes ORDER BY ts DESC "
                 "LIMIT 1 OFFSET ?)", (MAX_ROWS * MAX_DISKS,)).rowcount
+        if _has_table(db, "battery_minutes"):
+            removed += db.execute("DELETE FROM battery_minutes WHERE ts < ?", (cutoff,)).rowcount
+            removed += db.execute(
+                "DELETE FROM battery_minutes WHERE ts <= (SELECT ts FROM battery_minutes "
+                "ORDER BY ts DESC LIMIT 1 OFFSET ?)", (MAX_ROWS,)).rowcount
     if removed:
         db.execute("PRAGMA incremental_vacuum")
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     return removed
 
 
-def _has_disk_table(db: sqlite3.Connection) -> bool:
-    return db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'disk_minutes'"
-                      ).fetchone() is not None
+def _has_table(db: sqlite3.Connection, name: str) -> bool:
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                      (name,)).fetchone() is not None
 
 
 # ==================================================================== read side
@@ -481,7 +525,7 @@ def bucket_seconds(range_s: int, max_points: int = MAX_POINTS) -> int:
 
 
 def _query_disks(db: sqlite3.Connection, step: int, start: int, end_hi: int) -> tuple[list, dict]:
-    if not _has_disk_table(db):
+    if not _has_table(db, "disk_minutes"):
         return [], {}
     disk_rows = db.execute(
         "SELECT disk, (ts / ?) * ?, SUM(temp_avg * n), "
@@ -505,6 +549,22 @@ def _query_disks(db: sqlite3.Connection, step: int, start: int, end_hi: int) -> 
     return disk_rows, disk_models
 
 
+def _query_battery(db: sqlite3.Connection, step: int, start: int, end_hi: int,
+                   battery: dict) -> None:
+    """Fills the battery series in place; a database written before them leaves them empty."""
+    if not _has_table(db, "battery_minutes"):
+        return
+    rows = db.execute(
+        "SELECT ts / ?, SUM(pct_avg * pct_n) / NULLIF(SUM(pct_n), 0), "
+        "SUM(watts_avg * watts_n) / NULLIF(SUM(watts_n), 0) "
+        "FROM battery_minutes WHERE ts >= ? AND ts < ? GROUP BY 1", (step, start, end_hi))
+    for bucket, *values in rows:
+        i = bucket - start // step
+        for key, v in zip(("pct", "watts"), values):
+            if v is not None and 0 <= i < len(battery[key]):
+                battery[key][i] = round(v, 1)
+
+
 def query(range_key: str = "24h", path: Path | None = None, now: float | None = None,
           max_points: int = MAX_POINTS) -> dict:
     """Downsampled, dense series (gaps = None) for 24h / 7d / 30d.
@@ -525,7 +585,8 @@ def query(range_key: str = "24h", path: Path | None = None, now: float | None = 
     stats = {m: {"min": None, "avg": None, "max": None} for m in METRICS}
     out = {"ok": True, "range": range_key, "bucket_s": step, "start": start, "t": t,
            "series": series, "stats": stats, "rows": 0, "units": UNITS,
-           "metrics": list(METRICS), "disks": []}
+           "metrics": list(METRICS), "disks": [],
+           "battery": {"pct": [None] * len(t), "watts": [None] * len(t)}}
     db = _connect_ro(path)
     if db is None:
         return out
@@ -609,6 +670,7 @@ def query(range_key: str = "24h", path: Path | None = None, now: float | None = 
             if isinstance(res_disk, BaseException):
                 raise res_disk if isinstance(res_disk, sqlite3.Error) else sqlite3.OperationalError(str(res_disk))
             disk_rows, disk_models = res_disk
+        _query_battery(db, step, start, end + step, out["battery"])
     except sqlite3.Error as exc:
         return {**out, "ok": False, "err": str(exc)}
     finally:
