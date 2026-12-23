@@ -343,6 +343,8 @@
         load,
         bootHours,
         bootDenied: provFields.some((f) => f && f.id === 'boot_count' && f.note === 'journal_no_access'),
+        // the log is read in the background: its figures join the snapshot about a minute in
+        bootPending: provFields.length > 0 && !provFields.some((f) => f && f.id === 'boot_count'),
       },
       // the system readings arrived, so a count that is missing has no source on this computer
       read: isNum(sys.ram_total_gb) || isNum(sys.uptime_s),
@@ -704,7 +706,7 @@
         threads: s.threads === null,
         fds: s.fds === null,
         thermal_ceiling: sp.thermalCeiling === null,
-        boot_hours: sp.bootHours === null && !sp.bootDenied,
+        boot_hours: sp.bootHours === null && !sp.bootDenied && !sp.bootPending,
       };
       for (const [id, missing] of Object.entries(gone)) {
         if (rows[id]) rows[id].hidden = model.read && missing;

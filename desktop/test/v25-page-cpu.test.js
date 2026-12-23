@@ -469,3 +469,16 @@ test('Zero AI slop, accessible headings/buttons, and 8-language refreshLabels()'
 
   page.destroy();
 });
+
+test('power-on hours keep their row while the boot log is still being read', () => {
+  const fields = (...ids) => ({ sys: { uptime_s: 60 }, provenance: { fields: ids.map((id) => ({ id })) } });
+  const { doc, container } = createFakeDom('en');
+  const page = PageCpu.createCpuPage({ container, document: doc });
+  const hidden = () => container.querySelector('[data-v25-cpu-row="boot_hours"]').hidden;
+  page.update(fields('uptime'));
+  assert.equal(hidden(), false, 'the log has not answered yet');
+  page.update(fields('uptime', 'boot_count'));
+  assert.equal(hidden(), true, 'it answered and has no total');
+  page.update({ sys: { uptime_s: 60 } });
+  assert.equal(hidden(), true, 'a system with no such log');
+});

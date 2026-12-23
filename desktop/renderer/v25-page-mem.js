@@ -263,6 +263,8 @@
         sharedGb: numOrNull(sys.shared_gb),
         bootHours: bootField && isNum(bootField.value) ? bootField.value : null,
         bootDenied,
+        // the log is read in the background: its figures join the snapshot about a minute in
+        bootPending: provFields.length > 0 && !provFields.some((f) => f && f.id === 'boot_count'),
         spdDate,
         speedRated: rated,
         unread: sys.mem_dmi_failed === true,
@@ -523,7 +525,7 @@
         form_factor: firmware(sp.formFactor),
         hw_reserved: firmware(sp.hwReservedMb),
         shared: sp.sharedGb === null,
-        boot_hours: sp.bootHours === null && !sp.bootDenied,
+        boot_hours: sp.bootHours === null && !sp.bootDenied && !sp.bootPending,
         spd_date: !sp.spdDate,
       };
       for (const [id, missing] of Object.entries(gone)) {
