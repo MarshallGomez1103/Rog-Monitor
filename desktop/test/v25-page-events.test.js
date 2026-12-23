@@ -341,7 +341,7 @@ const lines = (el) => {
 };
 const words = (el) => lines(el).join(' ').replace(/\s+/g, ' ');
 
-async function bootApp({ storage = new Map() } = {}) {
+async function bootApp({ storage = new Map(), rog = {} } = {}) {
   const exported = [];
   const env = createEnv({
     rogDefault: { ok: true },
@@ -352,6 +352,7 @@ async function bootApp({ storage = new Map() } = {}) {
       getFans: () => Promise.resolve({ available: false, fans: [] }),
       getAlerts: () => Promise.resolve({}),
       exportEvents: (content) => { exported.push(content); return Promise.resolve({ ok: true, path: 'events.txt' }); },
+      ...rog,
     },
   });
   const win = env.window;
@@ -613,6 +614,9 @@ test('waiting for the first reading does not look like loading for ever', async 
   await app.wait(11000);
   assert.notEqual(app.text(), waiting, 'after 10 s the page says something else than while it waited');
   assert.doesNotMatch(app.text(), /\bno events\b/i);
+  assert.ok(app.button(/^try again$/i), 'and offers "Try again"');
+  await app.tick(EVENTS);
+  assert.ok(!app.button(/^try again$/i), 'until the readings arrive');
 });
 
 test('with no events it says "No events yet" and what will appear, until one arrives', async () => {
@@ -672,4 +676,59 @@ test('the empty state and the lost-readings notice are translated, with no raw k
     for (const line of english.lost) assert.ok(!lost.includes(line), `${lang}: "${line}" is left in English`);
     assert.doesNotMatch(lost, RAW_KEY, lang);
   }
+});
+
+/* ---------- closes that arrive while the page stays open ---------- */
+
+const closeOf = (id, program, ago, over) => ({
+  id, kind: 'app_crash', ts: Date.parse('2026-01-01T12:00:00Z') / 1000 - ago, program, reason: 'signal',
+  reason_text: 'SIGSEGV', confidence: 'certain', samples: [], saved: true, ...over,
+});
+async function withCloses(first) {
+  const seen = { list: first, reads: 0 };
+  const app = await withEvents(EVENTS, { rog: {
+    getIncidents: () => { seen.reads += 1; return seen.answer || Promise.resolve({ ok: true, incidents: seen.list, partial: [] }); },
+    getIncidentLog: () => Promise.resolve({ ok: true, lines: ['kernel: segfault'] }),
+  } });
+  const minute = async () => { for (let i = 0; i < 61; i += 1) await app.tick(EVENTS); };
+  const find = (name) => app.page().querySelectorAll(`[data-v25-ev="${name}"]`).find(shown);
+  return { app, seen, minute, find };
+}
+
+test('a close that happens while the page stays open is listed within a minute, without a "reading" notice', async () => {
+  const { app, seen, minute, find } = await withCloses([closeOf('old', 'mapeditor', 7000)]);
+  const before = seen.reads;
+  seen.list = [closeOf('new', 'Voidrunner.exe', 5), ...seen.list];
+  for (let i = 0; i < 30; i += 1) await app.tick(EVENTS);
+  assert.equal(seen.reads, before, 'not on every reading');
+  await minute();
+  assert.equal(seen.reads, before + 1, 'once a minute');
+  assert.ok(app.rows().some((li) => /Voidrunner/.test(words(li))), 'in the list');
+  assert.match(words(find('incident')), /Voidrunner/, 'the newest close has the card');
+  assert.match(words(find('saved')), /Voidrunner/, 'in the saved closes');
+
+  seen.answer = new Promise(() => {});
+  for (let i = 0; i < 61 && seen.reads === before + 1; i += 1) await app.tick(EVENTS);
+  assert.equal(seen.reads, before + 2, 'it looks again');
+  assert.ok(app.page().querySelector('.evp-closes').hidden, 'and says nothing until it answers');
+});
+
+test('an open log stays open, with its focus, when a newer close arrives or its own close changes', async () => {
+  const { app, seen, minute, find } = await withCloses([closeOf('old', 'mapeditor', 7000, { saved: false })]);
+  await app.click(find('incident').querySelector('[data-act="log"]'));
+  const log = find('log');
+  assert.ok(log);
+  const focus = app.dom.root.activeElement;
+  assert.ok(log.contains(focus));
+
+  seen.list = [closeOf('new', 'Voidrunner.exe', 5), closeOf('old', 'mapeditor', 7000)];
+  await minute();
+  assert.ok(app.rows().some((li) => /Voidrunner/.test(words(li))), 'the new close is listed');
+  assert.ok(find('log') === log, 'the log being read is not replaced');
+  assert.ok(app.dom.root.activeElement === focus, 'the focus stays');
+  assert.match(words(find('incident')), /mapeditor/);
+
+  await app.press(focus, 'Escape');
+  assert.ok(!find('log'));
+  assert.ok(app.dom.root.activeElement === find('incident').querySelector('[data-act="log"]'), 'the focus returns to "View log"');
 });
