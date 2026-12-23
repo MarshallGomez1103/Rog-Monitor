@@ -4,7 +4,9 @@ import getpass
 import json
 import os
 import socket
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from rog_monitor import incidents
@@ -68,6 +70,22 @@ class LogText(unittest.TestCase):
             {"MESSAGE": "own", "SYSLOG_IDENTIFIER": "a-very-long-pro", "PRIORITY": "6"},
             {"MESSAGE": "typed", "_TRANSPORT": "audit", "_PID": "1"})
         self.assertEqual([line.split(": ", 1)[1] for line in lines], ["warning", "own"])
+
+
+class Store(unittest.TestCase):
+    def test_many_crashes_never_push_out_an_older_power_off(self):
+        items = [{"id": f"crash-{i}", "kind": "app_crash", "ts": 100.0 + i} for i in reversed(range(60))]  # newest first, as gathered
+        kept = incidents._newest(items + [{"id": "shutdown-1", "kind": "shutdown", "ts": 1.0}])
+        self.assertEqual(len(kept), incidents.LIMIT)
+        self.assertEqual((kept[0]["id"], kept[-1]["id"]), ("crash-59", "shutdown-1"))
+
+    def test_an_export_that_cannot_replace_its_target_leaves_no_half_file(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(incidents, "_files",
+                                                                     lambda _item: [("a.txt", b"a", "")]):
+            (Path(tmp) / "taken.zip").mkdir()  # a folder cannot be replaced by the zip
+            reply = incidents._export({}, str(Path(tmp) / "taken.zip"))
+            self.assertEqual(reply, {"ok": False, "code": "write_failed"})
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["taken.zip"])
 
 
 if __name__ == "__main__":
