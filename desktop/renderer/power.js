@@ -1221,9 +1221,8 @@
     const defaultPrice = 0.18;
     let price = Number(localStorage.getItem(priceKey));
     if (!Number.isFinite(price) || price <= 0) price = defaultPrice;
-    const cpuW = Number(latestStats?.cpu_watts || 0);
-    const gpuW = Number(latestStats?.gpu?.active?.power || 0);
-    const totalW = Math.max(0, cpuW + gpuW);
+    const watts = [latestStats?.cpu_watts, latestStats?.gpu?.active?.power].filter(Number.isFinite);
+    const totalW = Math.max(0, watts.reduce((sum, w) => sum + w, 0));
     const hourly = (totalW / 1000) * price;
 
     const label = document.createElement('span');
@@ -1237,7 +1236,7 @@
     body.className = 'power-control-tooltip';
     body.textContent = tf('power.guardian.costBody',
       'Con el consumo actual, una hora costaría aprox. {cost}. Edita el precio por kWh si tu tarifa es distinta.',
-      { cost: `$${hourly.toFixed(3)}/h` });
+      { cost: watts.length ? `$${hourly.toFixed(3)}/h` : '—' });
     row.appendChild(body);
 
     const input = document.createElement('input');

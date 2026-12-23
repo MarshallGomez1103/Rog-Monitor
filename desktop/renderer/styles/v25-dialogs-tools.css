@@ -78,6 +78,7 @@
 #power-modal .power-control.locked .power-control-reason { font-size: 12px; border: 0; border-radius: 8px; background: var(--btn); }
 #power-modal .power-default-tick { font-size: 12px; color: var(--dim); }
 #power-modal .power-control-row { margin-bottom: 8px; }
+#power-modal .power-control-row:has(.power-default-tick) { margin-bottom: 30px; }
 /* The slider fills its row, so the factory mark under it sits on the same scale. The unit stays by its name. */
 #power-modal .power-slider-wrap .power-slider { width: 100%; margin: 0; }
 #power-modal .power-default-tick { text-align: center; line-height: 1; white-space: pre; bottom: -26px; }

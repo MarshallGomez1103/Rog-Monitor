@@ -68,6 +68,8 @@ if (window.i18n && typeof window.i18n.register === 'function') {
 /* Sentence case for the labels once stored in capitals; no internal names while waiting. */
 if (window.i18n && typeof window.i18n.register === 'function') {
   const rows = {
+    'diag.display_hint': ['Pasa por colores lisos para ver píxeles muertos. Clic o Intro para avanzar, Esc para salir.', 'Cycles solid colors to detect dead pixels. Click or press Enter to advance, Esc to exit.', 'Affiche des couleurs unies pour repérer les pixels morts. Clic ou Entrée pour avancer, Échap pour quitter.', 'Mostra colori pieni per trovare pixel morti. Clic o Invio per avanzare, Esc per uscire.', 'Mostra cores lisas para detetar píxeis mortos. Clique ou Enter para avançar, Esc para sair.', '循环纯色检测坏点。点击或按回车前进，Esc 退出。', '単色を順に表示して不良ピクセルを探します。クリックか Enter で次へ、Esc で終了。', '단색을 차례로 보여 불량 화소를 찾습니다. 클릭 또는 Enter로 다음, Esc로 종료.'],
+    'diag.display_click': ['Clic o Intro para avanzar · Esc para salir', 'Click or Enter to advance · Esc to exit', 'Clic ou Entrée pour avancer · Échap pour quitter', 'Clic o Invio per avanzare · Esc per uscire', 'Clique ou Enter para avançar · Esc para sair', '点击或回车继续 · Esc 退出', 'クリックか Enter で次へ · Esc で終了', '클릭 또는 Enter로 다음 · Esc로 종료'],
     'diag.title': ['Diagnóstico del hardware', 'Hardware diagnostics', 'Diagnostic matériel', 'Diagnostica hardware', 'Diagnóstico de hardware', '硬件诊断', 'ハードウェア診断', '하드웨어 진단'],
     'diag.info_section': ['Información del sistema', 'System information', 'Informations système', 'Informazioni di sistema', 'Informações do sistema', '系统信息', 'システム情報', '시스템 정보'],
     'diag.kb_title': ['Prueba de teclado', 'Keyboard test', 'Test du clavier', 'Test della tastiera', 'Teste de teclado', '键盘测试', 'キーボードテスト', '키보드 테스트'],
@@ -346,6 +348,8 @@ function _closeDisplayTest() {
 
 function _onDisplayKey(e) {
   if (e.key === 'Escape') { _closeDisplayTest(); return; }
+  // the focus is still on "Start test": without this, Enter would start over instead of advancing
+  if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); _advanceDisplayColor(); }
 }
 
 function _startDisplayTest() {
@@ -373,11 +377,14 @@ function _activateKb() {
   const hint = _$('diag-kb-exit-hint'); if (hint) hint.style.display = '';
 }
 function _deactivateKb() {
+  const wasActive = _diagKbActive;
   _diagKbActive = false;
   _diagKbPressed.clear();
   document.querySelectorAll('.diag-key.pressed').forEach((el) => el.classList.remove('pressed'));
   const wrap = _$('diag-kb-wrap'); if (wrap) wrap.classList.remove('kb-on');
   const start = _$('diag-kb-activate'); if (start) start.disabled = false;
+  // starting the test disabled the focused button: give the focus back to it
+  if (wasActive && !_$('diag-modal')?.classList.contains('hidden')) start?.focus?.();
   const hint = _$('diag-kb-exit-hint'); if (hint) hint.style.display = 'none';
 }
 
