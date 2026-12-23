@@ -65,6 +65,34 @@
     'gpu.no_data': { en: '—', es: '—' },
   };
 
+  // one row per text: en, es, fr, it, pt, zh, ja, ko
+  const LANGS = ['en', 'es', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
+  const WORDS = {
+    stat_shared: ['Shared memory in use', 'Memoria compartida en uso', 'Mémoire partagée utilisée', 'Memoria condivisa in uso', 'Memória partilhada em uso', '已用共享内存', '使用中の共有メモリ', '사용 중인 공유 메모리'],
+    temp_package: ['CPU package temperature', 'Temperatura del procesador', 'Température du processeur', 'Temperatura del processore', 'Temperatura do processador', 'CPU 封装温度', 'CPU パッケージ温度', 'CPU 패키지 온도'],
+    engine_3d: ['3D engine', 'Motor 3D', 'Moteur 3D', 'Motore 3D', 'Motor 3D', '3D 引擎', '3D エンジン', '3D 엔진'],
+    engine_video: ['Video engine', 'Motor de video', 'Moteur vidéo', 'Motore video', 'Motor de vídeo', '视频引擎', '映像エンジン', '비디오 엔진'],
+    own_note: ['Shared memory and engines count only your own programs.', 'La memoria compartida y los motores cuentan solo tus programas.', 'La mémoire partagée et les moteurs ne comptent que vos programmes.', 'Memoria condivisa e motori contano solo i tuoi programmi.', 'A memória partilhada e os motores contam apenas os seus programas.', '共享内存和引擎仅统计您自己的程序。', '共有メモリとエンジンは自分のプログラムのみを数えます。', '공유 메모리와 엔진은 내 프로그램만 집계합니다.'],
+    spec_vbios: ['Video BIOS', 'BIOS de video', 'BIOS vidéo', 'BIOS video', 'BIOS de vídeo', '显卡 BIOS', 'ビデオ BIOS', '비디오 BIOS'],
+    spec_link: ['PCI Express link', 'Enlace PCI Express', 'Liaison PCI Express', 'Collegamento PCI Express', 'Ligação PCI Express', 'PCI Express 链路', 'PCI Express リンク', 'PCI Express 링크'],
+    spec_max_clock: ['Maximum clock', 'Reloj máximo', 'Fréquence maximale', 'Frequenza massima', 'Relógio máximo', '最高频率', '最大クロック', '최대 클럭'],
+    spec_max_power: ['Maximum power', 'Potencia máxima', 'Puissance maximale', 'Potenza massima', 'Potência máxima', '最大功率', '最大電力', '최대 전력'],
+    clock_mem: ['{core} · memory {mem}', '{core} · memoria {mem}', '{core} · mémoire {mem}', '{core} · memoria {mem}', '{core} · memória {mem}', '{core} · 显存 {mem}', '{core} · メモリ {mem}', '{core} · 메모리 {mem}'],
+    mode_auto: ['Sleeps when idle', 'Duerme en reposo', 'Veille si inactive', 'Si sospende a riposo', 'Suspende em repouso', '空闲时休眠', 'アイドル時にスリープ', '유휴 시 절전'],
+    mode_on: ['Always on', 'Siempre encendida', 'Toujours active', 'Sempre attiva', 'Sempre ativa', '始终开启', '常時オン', '항상 켜짐'],
+    awake: ['Awake · {state}', 'Despierta · {state}', 'Éveillée · {state}', 'Attiva · {state}', 'Ativa · {state}', '已唤醒 · {state}', '稼働中 · {state}', '활성 · {state}'],
+    asleep: ['Asleep · {state}', 'Dormida · {state}', 'En veille · {state}', 'In sospensione · {state}', 'Em repouso · {state}', '休眠 · {state}', 'スリープ中 · {state}', '절전 · {state}'],
+    ver_asleep: ['Read when the card wakes', 'Se lee cuando despierte', 'Lu au réveil de la carte', 'Si legge al risveglio', 'Lido quando acordar', '显卡唤醒后读取', 'カード起動時に読み取り', '카드가 깨면 읽음'],
+    ver_asleep_other: ['Read when the dedicated card wakes', 'Se lee cuando despierte la dedicada', 'Lu au réveil de la carte dédiée', 'Si legge al risveglio della dedicata', 'Lido quando a dedicada acordar', '独立显卡唤醒后读取', '専用カード起動時に読み取り', '외장 카드가 깨면 읽음'],
+    ver_no_tool: ['{tool} is not installed', 'Falta instalar {tool}', '{tool} n’est pas installé', '{tool} non è installato', '{tool} não está instalado', '未安装 {tool}', '{tool} がありません', '{tool} 미설치'],
+    ver_failed: ['Could not be read', 'No se pudo leer', 'Lecture impossible', 'Lettura non riuscita', 'Não foi possível ler', '无法读取', '読み取れません', '읽을 수 없음'],
+    hours: ['{h} h in the last {d} days', '{h} h en los últimos {d} días', '{h} h sur les {d} derniers jours', '{h} h negli ultimi {d} giorni', '{h} h nos últimos {d} dias', '最近 {d} 天内 {h} 小时', '過去 {d} 日間で {h} 時間', '최근 {d}일 중 {h}시간'],
+  };
+  const TEXT = Object.fromEntries(Object.entries(WORDS).map(([key, values]) => (
+    [`gpupage.${key}`, Object.fromEntries(LANGS.map((lang, i) => [lang, values[i]]))])));
+
+  if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
+
   function isNum(v) {
     return typeof v === 'number' && Number.isFinite(v);
   }
@@ -121,7 +149,7 @@
     if (i18nStrings && i18nStrings[lang] && i18nStrings[lang][key]) {
       return formatVars(i18nStrings[lang][key], vars);
     }
-    const entry = I18N_FALLBACKS[key];
+    const entry = I18N_FALLBACKS[key] || TEXT[key];
     const fb = typeof entry === 'string' ? entry : ((entry && (entry[lang] || entry.en)) || '');
     return fb ? formatVars(fb, vars) : key;
   }
@@ -307,7 +335,7 @@
     return null;
   }
 
-  function extractGpuModel(snapshot, index = 0) {
+  function extractGpuModel(snapshot, index = 0, facts = null) {
     const idx = index === 1 ? 1 : 0;
     const snap = unwrapSnapshot(snapshot);
     const resolved = resolveGpuEntry(snap, idx);
@@ -325,6 +353,18 @@
     const kind = resolved.kind;
     const vendor = inferVendor(g);
     const useGpuInfo = idx === 1 || (vendor === 'nvidia' && kind === 'dedicated');
+
+    const infoNum = (key) => (useGpuInfo ? numOrNull(readInfoVal(gpuInfo[key])) : null);
+    const infoStr = (key) => (useGpuInfo ? strOrNull(readInfoVal(gpuInfo[key])) : null);
+    const infoPci = (useGpuInfo && gpuInfo.pci) || {};
+    const slot = strOrNull(g.pcie_bus || g.pci_slot || infoPci.pci_slot);
+    const card = (facts && facts.cards && facts.cards[slot]) || {};
+    const ownTemp = !sleeping ? numOrNull(g.temp) : null;
+    // an integrated chip without a sensor of its own sits in the processor package
+    const packageTemp = !sleeping && resolved.gpu && kind === 'integrated' && ownTemp === null && snap && snap.cpu
+      ? numOrNull(snap.cpu.package) : null;
+    // the history keeps the use of the dedicated card only
+    const load = kind !== 'integrated' && (resolved.gpu || slot) && facts && facts.load;
 
     const vramUsedMib = !sleeping ? numOrNull(g.vram_used) : null;
     const vramTotalMib = numOrNull(g.vram_total);
@@ -349,7 +389,13 @@
       isDedicatedNvidia,
       util: !sleeping ? numOrNull(g.util) : null,
       utilIsAwake: g.util_source === 'awake',
-      temp: !sleeping ? numOrNull(g.temp) : null,
+      temp: ownTemp ?? packageTemp,
+      tempIsPackage: packageTemp !== null,
+      present: Boolean(resolved.gpu),
+      cardAsleep: sleeping || strOrNull(readInfoVal(gpuInfo.reason_code)) === 'dgpu_asleep',
+      sharedUsedMib: !sleeping && sharedMemory ? numOrNull(g.shared_used_mib) : null,
+      engine3d: !sleeping ? numOrNull(g.engine_3d) : null,
+      engineVideo: !sleeping ? numOrNull(g.engine_video) : null,
       hotspot: !sleeping ? numOrNull(g.hotspot ?? g.temp_hotspot ?? g.junction_temp) : null,
       power: !sleeping ? numOrNull(g.power) : null,
       powerLimitW: numOrNull(g.power_limit_w) ?? (useGpuInfo ? numOrNull(readInfoVal(gpuInfo.power_limit_w)) : null),
@@ -365,18 +411,31 @@
       decodeUtil: !sleeping
         ? (numOrNull(g.decode_util ?? g.decoder_util) ?? (useGpuInfo ? numOrNull(readInfoVal(gpuInfo.decoder)) : null))
         : null,
-      fanPercent: !sleeping ? numOrNull(g.fan_percent) : null,
+      fanPercent: !sleeping ? (numOrNull(g.fan_percent) ?? infoNum('fan_percent')) : null,
+      fanRpm: !sleeping ? numOrNull(g.fan_rpm) : null,
       specs: {
         driver: strOrNull(g.driver) || (useGpuInfo ? strOrNull(readInfoVal(gpuInfo.driver)) : null),
-        vulkan: extractApiVersion(apis.vulkan, g.vulkan, kind),
-        opengl: extractApiVersion(apis.opengl, g.opengl, kind),
+        vulkan: strOrNull(card.vulkan) || extractApiVersion(apis.vulkan, g.vulkan, kind),
+        opengl: strOrNull(card.opengl) || extractApiVersion(apis.opengl, g.opengl, kind),
+        vulkanReason: card.vulkan_reason || null,
+        openglReason: card.opengl_reason || null,
+        vbios: infoStr('vbios'),
+        linkGen: infoNum('pcie_gen_max'),
+        linkWidth: infoNum('pcie_width_max'),
+        maxClockMhz: numOrNull(g.max_clock_mhz) ?? infoNum('clock_max_mhz'),
+        maxVramClockMhz: infoNum('vram_clock_max_mhz'),
+        maxPowerW: infoNum('power_max_w'),
+        runtimeControl: strOrNull(g.runtime_control || infoPci.runtime_control),
+        powerState: strOrNull(g.power_state || infoPci.power_state),
+        loadMinutes: load ? numOrNull(load.minutes) : null,
+        loadDays: load ? numOrNull(load.days) : null,
         cuda: vendor === 'nvidia' ? (strOrNull(g.cuda) || (useGpuInfo ? strOrNull(readInfoVal(gpuInfo.cuda)) : null)) : null,
         computeUnits: vendor === 'amd' ? numOrNull(g.compute_units ?? g.cu) : null,
         executionUnits: vendor === 'intel' ? numOrNull(g.execution_units ?? g.eu) : null,
-        arch: strOrNull(g.arch),
-        pci: strOrNull(g.pcie_bus || g.pci_slot),
+        arch: strOrNull(g.arch) || infoStr('arch') || strOrNull(card.arch),
+        pci: slot,
         mode: strOrNull(gpuWrap.mode),
-        pstate: !sleeping ? strOrNull(g.pstate) : null,
+        pstate: !sleeping ? (strOrNull(g.pstate) || infoStr('pstate')) : null,
         slowdownLimit,
         bootHours: bootField && isNum(bootField.value) ? bootField.value : null,
         gpuHours: numOrNull(g.gpu_hours),
@@ -398,6 +457,11 @@
     return `${Math.round(mhz)} MHz`;
   }
 
+  function fmtMib(mib) {
+    if (!isNum(mib)) return null;
+    return mib >= 1024 ? `${(mib / 1024).toFixed(1)} GiB` : `${group3(mib)} MiB`;
+  }
+
   function fmtMibPair(usedMib, totalMib) {
     if (!isNum(usedMib) || !isNum(totalMib) || totalMib <= 0) return null;
     if (totalMib >= 1024) {
@@ -416,6 +480,8 @@
     ['temp', 'gpu.stat_temp'],
     ['power', 'gpu.stat_power'],
     ['fan', 'gpu.stat_fan'],
+    ['engine_3d', 'gpupage.engine_3d'],
+    ['engine_video', 'gpupage.engine_video'],
   ];
 
   const SPEC_KEYS = [
@@ -427,6 +493,10 @@
     ['pci', 'gpu.spec_pci'],
     ['mode', 'gpu.spec_mode'],
     ['pstate', 'gpu.spec_pstate'],
+    ['max_clock', 'gpupage.spec_max_clock'],
+    ['max_power', 'gpupage.spec_max_power'],
+    ['link', 'gpupage.spec_link'],
+    ['vbios', 'gpupage.spec_vbios'],
     ['slowdown', 'gpu.spec_slowdown'],
     ['boot_hours', 'gpu.spec_boot_hours'],
     ['gpu_hours', 'gpu.spec_gpu_hours'],
@@ -434,7 +504,7 @@
 
   function renderPageSkeleton(idx, tFn, doc, shellApi) {
     const statCells = STAT_KEYS.map(([id, key]) => (
-      '<div class="v25-stat-cell">'
+      `<div class="v25-stat-cell" data-v25-gpu-cell="${id}">`
       + `<span class="v25-lb" data-v25-gpu-lbl="${key}" data-v25-gpu="lbl-${id}">${esc(tr(tFn, key, null, doc))}</span>`
       + `<span class="v25-stat-val" data-v25-gpu="stat-${id}">—</span>`
       + '</div>'
@@ -463,7 +533,7 @@
       + '<div data-v25-gpu-graph="vram"></div>'
       + '<div>'
       + '<div data-v25-gpu-graph="codec"></div>'
-      + `<div class="v25-gpu-legend" data-v25-gpu-lbl="gpu.codec_legend">${esc(tr(tFn, 'gpu.codec_legend', null, doc))}</div>`
+      + `<div class="v25-gpu-legend" data-v25-gpu="codec-legend" data-v25-gpu-lbl="gpu.codec_legend">${esc(tr(tFn, 'gpu.codec_legend', null, doc))}</div>`
       + '</div>'
       + '<div data-v25-gpu-graph="temp"></div>'
       + '<div class="v25-gpu-wide" data-v25-gpu-graph="power"></div>'
@@ -474,6 +544,7 @@
       + '<section class="v25-card">'
       + `<h2 class="v25-ch" data-v25-gpu-lbl="gpu.stats_title">${esc(tr(tFn, 'gpu.stats_title', null, doc))}</h2>`
       + `<div class="v25-stat-grid">${statCells}</div>`
+      + `<p class="v25-gpu-legend" data-v25-gpu="own-note" data-v25-gpu-lbl="gpupage.own_note" hidden>${esc(tr(tFn, 'gpupage.own_note', null, doc))}</p>`
       + '</section>'
       + '<section class="v25-card">'
       + `<h2 class="v25-ch" data-v25-gpu-lbl="gpu.specs_title">${esc(tr(tFn, 'gpu.specs_title', null, doc))}</h2>`
@@ -496,6 +567,12 @@
     const translateFn = opts.t || (win && (win.t || (win.RogI18n && win.RogI18n.t))) || null;
 
     let lastSnapshot = opts.snapshot || null;
+    const rog = opts.rog || (win && win.rog) || null;
+    let facts = null; // versions and history hours, asked while the page is on screen
+    let asked = null; // the card state they were asked in
+    let failed = false;
+    let fanSeen = false;
+    let destroyed = false;
     const powerFloor = idx === 0 ? 30 : 115;
 
     const buffers = {
@@ -511,12 +588,16 @@
 
     const refs = {};
     const rowRefs = {};
+    const cellRefs = {};
     if (typeof container.querySelectorAll === 'function') {
       for (const el of container.querySelectorAll('[data-v25-gpu]')) {
         refs[el.getAttribute('data-v25-gpu')] = el;
       }
       for (const el of container.querySelectorAll('[data-v25-gpu-row]')) {
         rowRefs[el.getAttribute('data-v25-gpu-row')] = el;
+      }
+      for (const el of container.querySelectorAll('[data-v25-gpu-cell]')) {
+        cellRefs[el.getAttribute('data-v25-gpu-cell')] = el;
       }
     }
 
@@ -569,6 +650,29 @@
       }),
     };
 
+    function setLabel(ref, key) {
+      if (!ref) return;
+      ref.setAttribute('data-v25-gpu-lbl', key);
+      ref.textContent = tr(translateFn, key, null, doc);
+    }
+
+    function hideCell(id, hidden) {
+      if (cellRefs[id]) cellRefs[id].hidden = hidden;
+    }
+
+    // a fact this card does not have leaves the list; one that could not be read says why
+    function spec(id, text) {
+      if (rowRefs[id]) rowRefs[id].hidden = !text;
+      if (refs[`spec-${id}`]) refs[`spec-${id}`].textContent = text || tr(translateFn, 'gpu.no_data', null, doc);
+    }
+
+    function missingVersion(model, reason, tool) {
+      if (model.sleeping) return tr(translateFn, 'gpupage.ver_asleep', null, doc);
+      if (reason === 'asleep') return tr(translateFn, 'gpupage.ver_asleep_other', null, doc);
+      if (reason === 'no_tool') return tr(translateFn, 'gpupage.ver_no_tool', { tool }, doc);
+      return reason || failed ? tr(translateFn, 'gpupage.ver_failed', null, doc) : null;
+    }
+
     function renderModel(model) {
       const noData = tr(translateFn, 'gpu.no_data', null, doc);
       if (refs.title) refs.title.textContent = tr(translateFn, 'gpu.title_n', { n: idx }, doc);
@@ -595,9 +699,12 @@
       ctrls.util.setLabels({ tl: tr(translateFn, model.utilIsAwake ? usageKey : 'gpu.graph_util', null, doc) });
       if (refs['stat-usage']) refs['stat-usage'].textContent = isNum(model.util) ? `${Math.round(model.util)} %` : noData;
       if (refs['stat-clock']) refs['stat-clock'].textContent = fmtClock(model.clockMhz) || noData;
+      const shared = fmtMib(model.sharedUsedMib);
+      setLabel(refs['lbl-vram'], shared ? 'gpupage.stat_shared' : 'gpu.stat_vram');
+      setLabel(refs['lbl-temp'], model.tempIsPackage ? 'gpupage.temp_package' : 'gpu.stat_temp');
       if (refs['stat-vram']) {
         if (model.sharedMemory) {
-          refs['stat-vram'].textContent = tr(translateFn, 'gpu.shared_mem', null, doc);
+          refs['stat-vram'].textContent = shared || tr(translateFn, 'gpu.shared_mem', null, doc);
         } else {
           refs['stat-vram'].textContent = fmtMibPair(model.vramUsedMib, model.vramTotalMib) || noData;
         }
@@ -626,33 +733,47 @@
           refs['stat-power'].textContent = noData;
         }
       }
-      if (refs['stat-fan']) {
-        refs['stat-fan'].textContent = isNum(model.fanPercent) ? `${Math.round(model.fanPercent)} %` : noData;
+      const fan = isNum(model.fanPercent) ? `${Math.round(model.fanPercent)} %`
+        : (isNum(model.fanRpm) ? `${group3(model.fanRpm)} RPM` : null);
+      fanSeen = fanSeen || Boolean(fan);
+      if (refs['stat-fan']) refs['stat-fan'].textContent = fan || noData;
+      // with no card read yet every reading keeps its place; a card that lacks one drops it
+      hideCell('fan', model.sleeping ? !fanSeen : model.present && !fan);
+      hideCell('vram_clock', (model.sharedMemory || (model.present && !model.sleeping)) && !isNum(model.vramClockMhz));
+      for (const [id, value] of [['engine_3d', model.engine3d], ['engine_video', model.engineVideo]]) {
+        hideCell(id, !isNum(value));
+        if (refs[`stat-${id}`]) refs[`stat-${id}`].textContent = isNum(value) ? `${Math.round(value)} %` : noData;
+      }
+      if (refs['own-note']) {
+        refs['own-note'].hidden = !shared && !isNum(model.engine3d) && !isNum(model.engineVideo);
       }
 
       const sp = model.specs;
-      if (refs['spec-driver']) refs['spec-driver'].textContent = sp.driver || noData;
-      if (refs['spec-vulkan']) refs['spec-vulkan'].textContent = sp.vulkan || noData;
-      if (refs['spec-opengl']) refs['spec-opengl'].textContent = sp.opengl || noData;
+      spec('driver', sp.driver || (model.sleeping ? tr(translateFn, 'gpupage.ver_asleep', null, doc) : noData));
+      spec('vulkan', sp.vulkan || missingVersion(model, sp.vulkanReason, 'vulkaninfo') || noData);
+      spec('opengl', sp.opengl || missingVersion(model, sp.openglReason, 'eglinfo') || noData);
 
       const computeKey = model.vendor === 'amd'
         ? 'gpu.spec_cu'
         : (model.vendor === 'intel' ? 'gpu.spec_eu' : 'gpu.spec_cuda');
-      if (refs['lbl-compute']) {
-        refs['lbl-compute'].setAttribute('data-v25-gpu-lbl', computeKey);
-        refs['lbl-compute'].textContent = tr(translateFn, computeKey, null, doc);
-      }
-      if (refs['spec-compute']) {
-        if (model.vendor === 'nvidia') refs['spec-compute'].textContent = sp.cuda || noData;
-        else if (model.vendor === 'amd') refs['spec-compute'].textContent = isNum(sp.computeUnits) ? String(sp.computeUnits) : noData;
-        else if (model.vendor === 'intel') refs['spec-compute'].textContent = isNum(sp.executionUnits) ? String(sp.executionUnits) : noData;
-        else refs['spec-compute'].textContent = noData;
-      }
+      setLabel(refs['lbl-compute'], computeKey);
+      const units = model.vendor === 'amd' ? sp.computeUnits : sp.executionUnits;
+      spec('compute', model.vendor === 'nvidia' ? sp.cuda : (isNum(units) ? String(units) : null));
 
-      if (refs['spec-arch']) refs['spec-arch'].textContent = sp.arch || noData;
-      if (refs['spec-pci']) refs['spec-pci'].textContent = sp.pci || noData;
-      if (refs['spec-mode']) refs['spec-mode'].textContent = sp.mode || noData;
-      if (refs['spec-pstate']) refs['spec-pstate'].textContent = sp.pstate || noData;
+      spec('arch', sp.arch);
+      spec('pci', sp.pci);
+      const control = { auto: 'gpupage.mode_auto', on: 'gpupage.mode_on' }[sp.runtimeControl];
+      spec('mode', sp.mode || (control ? tr(translateFn, control, null, doc) : null));
+      const state = sp.powerState && tr(translateFn, model.sleeping ? 'gpupage.asleep' : 'gpupage.awake',
+        { state: sp.powerState }, doc);
+      spec('pstate', sp.pstate ? [sp.pstate, sp.powerState].filter(Boolean).join(' · ') : state);
+
+      const core = fmtClock(sp.maxClockMhz);
+      const mem = fmtClock(sp.maxVramClockMhz);
+      spec('max_clock', core && mem ? tr(translateFn, 'gpupage.clock_mem', { core, mem }, doc) : core);
+      spec('max_power', isNum(sp.maxPowerW) ? `${Math.round(sp.maxPowerW)} W` : null);
+      spec('link', sp.linkGen && sp.linkWidth ? `PCIe ${sp.linkGen}.0 ×${sp.linkWidth}` : null);
+      spec('vbios', sp.vbios);
 
       if (rowRefs.slowdown) rowRefs.slowdown.hidden = !model.isDedicatedNvidia;
       if (refs['spec-slowdown']) {
@@ -667,6 +788,7 @@
           ? tr(translateFn, 'gpu.boot_hours_val', { h: group3(sp.bootHours) }, doc)
           : noData).split(' · ');
         refs['spec-boot_hours'].textContent = hours;
+        if (rowRefs.boot_hours) rowRefs.boot_hours.hidden = !isNum(sp.bootHours);
         if (source) {
           const hidden = doc.createElement('span');
           hidden.hidden = true;
@@ -674,13 +796,13 @@
           refs['spec-boot_hours'].appendChild(hidden);
         }
       }
-      if (refs['spec-gpu_hours']) {
-        if (isNum(sp.gpuHours)) {
-          const hTxt = Number.isInteger(sp.gpuHours) ? group3(sp.gpuHours) : sp.gpuHours.toFixed(1);
-          refs['spec-gpu_hours'].textContent = tr(translateFn, 'gpu.gpu_hours_val', { h: hTxt }, doc);
-        } else {
-          refs['spec-gpu_hours'].textContent = noData;
-        }
+      if (isNum(sp.gpuHours)) {
+        const hTxt = Number.isInteger(sp.gpuHours) ? group3(sp.gpuHours) : sp.gpuHours.toFixed(1);
+        spec('gpu_hours', tr(translateFn, 'gpu.gpu_hours_val', { h: hTxt }, doc));
+      } else {
+        spec('gpu_hours', isNum(sp.loadMinutes) && isNum(sp.loadDays)
+          ? tr(translateFn, 'gpupage.hours', { h: (sp.loadMinutes / 60).toFixed(1), d: sp.loadDays }, doc)
+          : null);
       }
     }
 
@@ -688,7 +810,14 @@
       const noData = tr(translateFn, 'gpu.no_data', null, doc);
       ctrls.util.update(buffers.util.slice(HIST_CAPACITY));
 
-      if (model.sharedMemory || !isNum(model.vramTotalGib)) {
+      const shared = model.sharedMemory && isNum(model.sharedUsedMib);
+      ctrls.vram.setLabels({ tl: tr(translateFn, shared ? 'gpupage.stat_shared' : 'gpu.graph_vram', null, doc) });
+      if (shared) {
+        const samples = buffers.vram.slice(HIST_CAPACITY);
+        const top = Math.max(1, Math.ceil(Math.max(0, ...samples.filter(isNum))));
+        ctrls.vram.setLabels({ tr: `${top} GiB` });
+        ctrls.vram.update(samples, null, { max: top });
+      } else if (model.sharedMemory || !isNum(model.vramTotalGib)) {
         ctrls.vram.setLabels({ tr: model.sharedMemory ? tr(translateFn, 'gpu.shared_mem', null, doc) : noData });
         ctrls.vram.update(buffers.vram.slice(HIST_CAPACITY), null, { max: 1 });
       } else {
@@ -697,7 +826,11 @@
         ctrls.vram.update(buffers.vram.slice(HIST_CAPACITY), null, { max: model.vramTotalGib });
       }
 
+      const videoEngine = model.sharedMemory && isNum(model.engineVideo);
+      ctrls.codec.setLabels({ tl: tr(translateFn, videoEngine ? 'gpupage.engine_video' : 'gpu.graph_codec', null, doc) });
+      if (refs['codec-legend']) refs['codec-legend'].hidden = videoEngine;
       ctrls.codec.update(buffers.encode.slice(HIST_CAPACITY), buffers.decode.slice(HIST_CAPACITY));
+      ctrls.temp.setLabels({ tl: tr(translateFn, model.tempIsPackage ? 'gpupage.temp_package' : 'gpu.graph_temp', null, doc) });
       ctrls.temp.update(buffers.temp.slice(HIST_CAPACITY));
 
       const pSamples = buffers.power.slice(HIST_CAPACITY);
@@ -707,20 +840,49 @@
       ctrls.power.update(pSamples, null, { max: pCeil });
     }
 
+    function redraw() {
+      const model = extractGpuModel(lastSnapshot, idx, facts);
+      renderModel(model);
+      renderGraphs(model);
+    }
+
+    // Once on screen, and once more if a card was asleep then and is awake now.
+    function askFacts(model) {
+      if (container.hidden) {
+        if (failed) { failed = false; asked = null; }
+        return;
+      }
+      if (!rog || typeof rog.getGpuApis !== 'function' || !(model.present || model.sleeping)) return;
+      const state = model.cardAsleep ? 'asleep' : 'awake';
+      if (asked === 'awake' || asked === state) return;
+      asked = state;
+      Promise.resolve(rog.getGpuApis()).then((reply) => {
+        if (!reply || reply.ok === false || !reply.cards) throw new Error('unreadable');
+        facts = reply;
+        failed = false;
+      }).catch(() => {
+        failed = true;
+      }).then(() => {
+        if (!destroyed) redraw();
+      });
+    }
+
     function update(snapshot, updateOpts) {
       lastSnapshot = snapshot || null;
-      const model = extractGpuModel(lastSnapshot, idx);
+      const model = extractGpuModel(lastSnapshot, idx, facts);
       const shouldPush = !updateOpts || updateOpts.push !== false;
       if (shouldPush) {
         buffers.util.push(model.util);
-        buffers.vram.push(!model.sharedMemory && isNum(model.vramUsedGib) ? model.vramUsedGib : null);
-        buffers.encode.push(model.encodeUtil);
+        const sharedGib = isNum(model.sharedUsedMib) ? model.sharedUsedMib / 1024 : null;
+        buffers.vram.push(model.sharedMemory ? sharedGib : model.vramUsedGib);
+        buffers.encode.push(model.sharedMemory ? (model.engineVideo ?? model.encodeUtil) : model.encodeUtil);
         buffers.decode.push(model.decodeUtil);
         buffers.temp.push(model.temp);
         buffers.power.push(model.power);
       }
       renderModel(model);
       renderGraphs(model);
+      askFacts(model);
       return model;
     }
 
@@ -741,9 +903,7 @@
       ctrls.codec.setLabels({ tl: tr(translateFn, 'gpu.graph_codec', null, doc) });
       ctrls.temp.setLabels({ tl: tr(translateFn, 'gpu.graph_temp', null, doc) });
       ctrls.power.setLabels({ tl: tr(translateFn, 'gpu.graph_power', null, doc) });
-      const model = extractGpuModel(lastSnapshot, idx);
-      renderModel(model);
-      renderGraphs(model);
+      redraw();
     }
 
     if (opts.snapshot) {
@@ -759,6 +919,7 @@
       update,
       refreshLabels,
       destroy() {
+        destroyed = true;
         for (const ctrl of Object.values(ctrls)) ctrl.destroy();
         if (typeof container.replaceChildren === 'function') container.replaceChildren();
         else if ('innerHTML' in container) container.innerHTML = '';
@@ -772,6 +933,7 @@
 
   const api = {
     I18N_FALLBACKS,
+    TEXT,
     resolveGpuEntry,
     extractGpuModel,
     createGpuPage,
