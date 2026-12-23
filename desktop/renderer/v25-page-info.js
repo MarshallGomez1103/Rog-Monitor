@@ -1,6 +1,8 @@
 /*
  * v25 System info page: machine, age, usage and battery facts from snapshot.provenance (the same
  * view model as "My system"), the app version, the drivers and the displays. Read only.
+ * One fact takes one line; where it comes from, facts without a value and the less used devices
+ * wait behind the two buttons.
  * Classic IIFE exposing window.RogV25PageInfo and CommonJS module.exports.
  */
 (function (root) {
@@ -117,6 +119,31 @@
       en: 'Try again', es: 'Volver a intentar', fr: 'Réessayer', it: 'Riprova',
       pt: 'Tentar de novo', zh: '重试', ja: '再試行', ko: '다시 시도',
     },
+    'info.show_sources': {
+      en: 'Show sources', es: 'Ver fuentes', fr: 'Afficher les sources', it: 'Mostra le fonti',
+      pt: 'Mostrar fontes', zh: '显示来源', ja: '取得元を表示', ko: '출처 보기',
+    },
+    'info.hide_sources': {
+      en: 'Hide sources', es: 'Ocultar fuentes', fr: 'Masquer les sources', it: 'Nascondi le fonti',
+      pt: 'Ocultar fontes', zh: '隐藏来源', ja: '取得元を隠す', ko: '출처 숨기기',
+    },
+    'info.all_devices': {
+      en: 'Show all devices ({n})', es: 'Ver todos los dispositivos ({n})', fr: 'Afficher tous les appareils ({n})',
+      it: 'Mostra tutti i dispositivi ({n})', pt: 'Mostrar todos os dispositivos ({n})', zh: '显示全部设备（{n}）',
+      ja: 'すべてのデバイスを表示（{n}）', ko: '모든 장치 보기 ({n})',
+    },
+    'info.main_devices': {
+      en: 'Show main devices only', es: 'Ver solo los dispositivos principales', fr: 'Afficher les appareils principaux',
+      it: 'Mostra solo i dispositivi principali', pt: 'Mostrar só os dispositivos principais', zh: '仅显示主要设备',
+      ja: '主なデバイスのみ表示', ko: '주요 장치만 보기',
+    },
+    'info.not_available': {
+      en: 'Not available: {list}', es: 'No disponible: {list}', fr: 'Non disponible : {list}', it: 'Non disponibile: {list}',
+      pt: 'Não disponível: {list}', zh: '不可用：{list}', ja: '利用不可：{list}', ko: '사용할 수 없음: {list}',
+    },
+    'info.sep': {
+      en: ', ', es: ', ', fr: ', ', it: ', ', pt: ', ', zh: '、', ja: '、', ko: ', ',
+    },
     'info.reading': {
       en: 'Reading…', es: 'Leyendo…', fr: 'Lecture…', it: 'Lettura…',
       pt: 'Lendo…', zh: '正在读取…', ja: '読み込み中…', ko: '읽는 중…',
@@ -144,14 +171,16 @@
   // provenance groups by column, each with the fact this app cannot give, if any
   const GROUP_NEVER = { machine: 'secure_boot', age: 'memory_date', usage: 'gpu_load_hours', battery: null };
 
-  const WRAP = 'overflow-wrap:anywhere';
-  // label, reason and source stack on the left; the value keeps the right side and wraps
-  const ROW = `<dt class="v25-kv-key" style="flex:1 1 0;flex-direction:column;align-items:flex-start;gap:2px;${WRAP}">`
-    + '<span data-v25-info-label></span>'
-    + '<span class="v25-lb" data-v25-info-note></span>'
-    + '<span class="v25-lb" data-v25-info-meta></span>'
-    + '</dt>'
-    + `<dd class="v25-kv-val" data-v25-info-value style="white-space:normal;max-width:55%;${WRAP}"></dd>`;
+  // name (and how old an old reading is), value, and underneath what "Show sources" adds
+  const ROW = '<dt class="v25-kv-key"><span class="v25-kv-name" data-v25-info-label></span>'
+    + '<span class="v25-lb" data-v25-info-age></span></dt>'
+    + '<dd class="v25-kv-val" data-v25-info-value></dd>'
+    + '<dd class="v25-kv-more v25-lb"><div data-v25-info-note></div><div data-v25-info-meta></div></dd>';
+
+  // the devices a person looks for; bridges, ports and the rest wait behind "Show all devices"
+  const MAIN_DEVICES = ['gpu', 'wifi', 'ethernet', 'bluetooth', 'audio', 'storage'];
+  // company words after the maker's first words, as the PCI id list writes them
+  const MAKER = /^((?:[\w.&-]+ ){0,2}?[\w.&-]+?),?(?: (?:Corporation|Corp\.?|Incorporated|Inc\.?|Co\.?|Ltd\.?|Limited|LLC\.?|PLC|Electronics|Semiconductor|Technology|Technologies|Company|and subsidiaries),?)+(?= |$)/i;
 
   function sysInfo() {
     return (root && root.RogSysInfo) || require('./sysinfo-view.js');
@@ -164,6 +193,14 @@
   function extractInfoModel(snapshot, translate) {
     const { empty, groups } = sysInfo().viewModel(snapshot, translate);
     return { empty, groups, version: strOrNull(snapshot && snapshot.version) };
+  }
+
+  /* "NVIDIA Corporation AD107M [GeForce RTX 4060]" -> "NVIDIA GeForce RTX 4060" */
+  function shortName(device) {
+    const name = device.replace(/Advanced Micro Devices, Inc\.?(?: \[AMD(?:\/ATI)?\])?/, 'AMD').replace(MAKER, '$1');
+    const model = /\[((?:GeForce|Quadro|RTX|Radeon|Arc|Iris|UHD)\b[^\]]*)\]/.exec(name);
+    if (model) return `${name.split(' ')[0]} ${model[1]}`;
+    return name.replace(/\s*\[[^\]]*\]/g, '').trim() || device;
   }
 
   // rewriting the same text on every tick would drop the reader's selection
@@ -181,6 +218,8 @@
 
     let lastSnapshot = opts.snapshot || null;
     let asked = false;
+    let showSources = false;
+    let allDevices = false;
     let destroyed = false;
     const sources = {
       drivers: { call: 'getDrivers', card: 'software', data: null, failed: false, busy: false, retrying: false },
@@ -194,17 +233,19 @@
       + (source ? `<div hidden><button type="button" class="v25-btn" data-v25-info-retry="${source}">${t('info.retry')}</button></div>` : '')
       + `<dl class="v25-kv-list" data-v25-info="list-${name}"></dl>`
       + extra
+      + (name in GROUP_NEVER ? `<div class="v25-lb" data-v25-info="missing-${name}"></div>` : '')
       + '</section>';
     const column = (cards) => `<div class="v25-split-main" style="flex-basis:340px">${cards}</div>`;
 
     // every text is written with textContent by render(), so the markup holds no strings
     container.innerHTML = '<header class="v25-page-head">'
       + '<h1 class="v25-page-title" data-v25-info="title"></h1>'
-      + '<span class="v25-page-sub" data-v25-info="sub"></span>'
+      + '<button type="button" class="v25-btn" data-v25-info="sources" aria-pressed="false"></button>'
       + '</header>'
       // the app turns text selection off; serials and versions are there to be copied
       + '<div class="v25-split" style="user-select:text">'
-      + column(card('machine') + card('software', 'drivers')
+      + column(card('machine')
+        + card('software', 'drivers', '<div hidden><button type="button" class="v25-btn" data-v25-info="all" aria-expanded="false"></button></div>')
         + card('displays', 'displays', '<div class="v25-lb" data-v25-info="scaled"></div>'))
       + column(card('age') + card('usage') + card('battery'))
       + '</div>';
@@ -223,6 +264,15 @@
       });
     }
 
+    refs.sources.addEventListener('click', () => {
+      showSources = !showSources;
+      render();
+    });
+    refs.all.addEventListener('click', () => {
+      allDevices = !allDevices;
+      render();
+    });
+
     const nodes = new Map(); // list name -> (row key -> element)
 
     /* Rows keep their element from one render to the next; only what changed is touched. */
@@ -237,17 +287,20 @@
         let row = before.get(key);
         if (!row) {
           row = doc.createElement('div');
-          row.className = 'v25-kv-row';
+          row.className = 'v25-kv-row v25-kv-line';
           row.setAttribute('data-v25-info-row', item.id);
           row.innerHTML = ROW;
         }
         after.set(key, row);
-        for (const part of ['label', 'note', 'meta', 'value']) {
+        for (const part of ['label', 'age', 'note', 'meta', 'value']) {
           const el = row.querySelector(`[data-v25-info-${part}]`);
           const text = item[part] || '';
           write(el, text);
           el.hidden = !text;
         }
+        row.querySelector('[data-v25-info-label]').title = item.title || '';
+        row.querySelector('.v25-kv-more').hidden = !showSources;
+        row.hidden = Boolean(item.missing) && !showSources;
         if (list.children[i] !== row) list.insertBefore(row, list.children[i] || null);
       });
       for (const [key, row] of before) if (!after.has(key)) row.remove();
@@ -258,21 +311,28 @@
       const note = fact.id === 'system_boot_hours' ? t('prov.note.journal_retained_includes_sleep') : fact.note;
       const meta = [
         fact.confLabel,
-        fact.ago,
-        fact.stale ? t('prov.stale') : '',
+        fact.stale ? t('prov.stale') : fact.ago,
         fact.source ? t('prov.source', { source: fact.source }) : '',
       ].filter(Boolean).join(' · ');
-      return { id: fact.id, device: fact.device, label: fact.label, value: fact.value, note, meta };
+      // an old reading says so on its own line, without asking for the sources
+      const age = fact.stale ? fact.ago || t('prov.stale') : '';
+      return {
+        id: fact.id, device: fact.device, label: fact.label, value: fact.value, age, note, meta,
+        missing: !fact.value || fact.value === DASH,
+      };
     }
 
-    function driverRows() {
-      const data = sources.drivers.data || {};
-      return (data.drivers || []).filter(Boolean).map((d) => {
+    function driverRows(devices, running) {
+      return devices.map((d) => {
         const driver = strOrNull(d.driver);
+        const device = strOrNull(d.device);
+        // a version equal to the kernel's is already said by the kernel row
+        const version = strOrNull(d.version) === running ? null : strOrNull(d.version);
         return {
           id: 'driver',
-          label: strOrNull(d.device) || DASH,
-          value: driver ? [driver, strOrNull(d.version)].filter(Boolean).join(' ') : t('info.no_driver'),
+          label: device ? shortName(device) : DASH,
+          title: device,
+          value: driver ? [driver, version].filter(Boolean).join(' ') : t('info.no_driver'),
         };
       });
     }
@@ -294,7 +354,8 @@
     function render() {
       const model = extractInfoModel(lastSnapshot, t);
       write(refs.title, t('v25.page.info'));
-      write(refs.sub, t('v25.page.info_sub'));
+      write(refs.sources, t(showSources ? 'info.hide_sources' : 'info.show_sources'));
+      refs.sources.setAttribute('aria-pressed', String(showSources));
 
       for (const [group, never] of Object.entries(GROUP_NEVER)) {
         const found = model.groups.find((g) => g.id === group);
@@ -305,23 +366,39 @@
             label: t(`info.${never}`),
             value: t('prov.conf.not_exposed'),
             note: t(`info.${never}_why`),
+            missing: true,
           });
         }
         write(refs[`head-${group}`], t(`prov.group.${group}`));
         refs[`card-${group}`].hidden = !items.length;
         syncRows(group, items);
+
+        // one closing line names what has no value; with the sources on, each has its row
+        const gone = showSources ? [] : items.filter((item) => item.missing).map((item) => item.label);
+        const closing = refs[`missing-${group}`];
+        let line = gone.length ? t('info.not_available', { list: gone.join(t('info.sep')) }) : '';
+        if (!lastSnapshot) line = t('info.reading');
+        write(closing, line);
+        closing.hidden = !line;
       }
 
       const inventory = sources.drivers.data || {};
       const distro = inventory.distro || {};
       const kernel = inventory.kernel || {};
+      const devices = (inventory.drivers || []).filter(Boolean);
+      const main = devices.filter((d) => MAIN_DEVICES.includes(d.category) && strOrNull(d.driver));
       write(refs['head-software'], t('info.software'));
       syncRows('software', [
         { id: 'version', label: t('info.version'), value: model.version || DASH },
         { id: 'distro', label: t('info.distro'), value: strOrNull(distro.name) || strOrNull(distro.id) || DASH },
         { id: 'kernel', label: t('info.kernel'), value: strOrNull(kernel.release) || DASH },
-        ...driverRows(),
+        ...driverRows(allDevices ? devices : main, strOrNull(kernel.release)),
       ]);
+      // names are cut to keep one line until someone asks to read everything
+      refs['list-software'].className = showSources || allDevices ? 'v25-kv-list v25-kv-full' : 'v25-kv-list';
+      refs.all.parentNode.hidden = main.length === devices.length;
+      refs.all.setAttribute('aria-expanded', String(allDevices));
+      write(refs.all, allDevices ? t('info.main_devices') : t('info.all_devices', { n: devices.length }));
 
       write(refs['head-displays'], t('info.displays'));
       write(refs.scaled, t('info.scaled'));
