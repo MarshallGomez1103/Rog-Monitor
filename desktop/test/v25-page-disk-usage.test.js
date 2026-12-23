@@ -596,3 +596,131 @@ test('the visual run can show a demo scan result', async () => {
   await app.wait(5000);
   assert.ok(app.find('map', '.du-pick'), 'the demo scan lists its largest files');
 });
+
+/* ---------- two disks: what changes outside the app, and a disk that cannot be read ---------- */
+
+const G = 1073741824;
+const DISKS = [
+  { mount: '/data/alpha', label: 'home', block_dev: 'nvme0n1', percent: 55, used_gb: 564, total_gb: 1021 },
+  { mount: '/data/beta', label: 'vault', block_dev: 'nvme1n1', percent: 69, used_gb: 680, total_gb: 983 },
+];
+const [A, B] = DISKS.map((d) => d.mount);
+
+// One folder with three files of the user, 300 GiB, plus two files of 100 GiB together.
+function diskResult(root) {
+  const node = (name, gb) => ({ name, size: gb * G, mine: gb * G, kind: 'file' });
+  const box = { name: `box${root.slice(-4)}`, size: 300 * G, mine: 300 * G, kind: 'dir', files: 3, dirs: 0, children: [node('big.mkv', 200), node('mid.mkv', 60), node('end.mkv', 40)] };
+  return {
+    root, total_bytes: 400 * G, mine_bytes: 400 * G, files: 5, dirs: 1, elapsed_s: 1, partial: false, errors: {}, skipped: {},
+    top_files: [{ path: `${root}/${box.name}/big.mkv`, size: 200 * G, mine: true }], extensions: [],
+    tree: { name: root, size: 400 * G, mine: 400 * G, kind: 'dir', files: 5, dirs: 1, children: [box, node('rest.iso', 60), node('old\uFFFD.iso', 40)] },
+  };
+}
+
+async function twoDisks(options) {
+  const f = scanner(options);
+  f.gone = [];
+  f.checked = [];
+  f.rog.diskUsageCheck = (paths) => { f.checked.push(...paths); return Promise.resolve({ ok: true, missing: paths.filter((p) => f.gone.includes(p)) }); };
+  const app = await bootApp(f.rog);
+  await app.stats({ sys: { disks: DISKS } });
+  await app.open('map');
+  await app.click(app.find('map', '#du-all'), 'the button that scans every disk');
+  return { app, f, read: (root) => f.done({ ok: true, result: diskResult(root) }) };
+}
+
+const folderRow = (app, name) => app.page('map').querySelectorAll('.du-folder').find((r) => r.textContent.includes(name)) || null;
+const status = (app) => { const s = app.find('map', '#du-status'); return s ? app.dom.textOf(s) : ''; };
+const shows = (app, selector) => app.dom.textOf(app.find('map', selector));
+
+test('a chosen folder that lost something inside is asked about, moved and counted with its new size', async () => {
+  for (const when of ['before the question', 'with the question open']) {
+    const { app, f, read } = await twoDisks();
+    await read(A);
+    await read(B);
+    await app.click(folderRow(app, 'boxlpha'), 'the folder');
+    assert.match(shows(app, '#du-info'), /300 GiB/);
+    const ask = () => app.click(app.find('map', '#du-info .du-trash'), 'the trash button');
+    if (when === 'with the question open') await ask();
+    f.gone.push(`${A}/boxlpha/big.mkv`);
+    await app.wait(5000);
+    assert.match(shows(app, '#du-info'), /100 GiB/, `${when}: the bar`);
+    if (when === 'before the question') await ask();
+    assert.match(shows(app, '.du-confirm'), /100 GiB/, `${when}: the size`);
+    assert.match(shows(app, '.du-confirm-files'), /^2 /, `${when}: the number of files`);
+    assert.equal(app.page('map').querySelectorAll('.du-confirm').length, 1, 'one question');
+    await app.click(app.find('map', '#du-confirm-yes'), 'the confirmation');
+    assert.equal(f.log.trash.join(), `${A}/boxlpha`);
+    assert.match(status(app), /100 GiB/, `${when}: the message`);
+    // 800 GiB and 10 files, less the file that left and the folder that was moved
+    assert.match(shows(app, '.du-figures'), /500 GiB\s*Files\s*7\s*Time/, `${when}: the totals`);
+  }
+});
+
+test('a move that ends after a new scan without the item takes nothing off twice', async () => {
+  let moved;
+  const { app, f, read } = await twoDisks({ trash: () => new Promise((resolve) => { moved = resolve; }) });
+  await read(A);
+  await read(B);
+  await app.click(folderRow(app, 'boxlpha'), 'the folder');
+  await app.click(app.find('map', '#du-info .du-trash'), 'the trash button');
+  await app.click(app.find('map', '#du-confirm-yes'), 'the confirmation');
+  await app.click(app.find('map', '#du-all'), 'the new scan');
+  const after = diskResult(A);
+  after.tree.children.shift();
+  Object.assign(after.tree, { size: 100 * G, mine: 100 * G, files: 2, dirs: 0 });
+  Object.assign(after, { total_bytes: 100 * G, mine_bytes: 100 * G, files: 2, dirs: 0, top_files: [] });
+  await f.done({ ok: true, result: after });
+  await read(B);
+  moved({ ok: true });
+  await app.wait(0);
+  assert.match(shows(app, '.du-figures'), /500 GiB\s*Files\s*7\s*Time/);
+});
+
+test('a name that is not valid text is never looked for, so it stays on the page', async () => {
+  const { app, f, read } = await twoDisks();
+  await read(A);
+  await read(B);
+  await app.wait(5000);
+  assert.ok(f.checked.includes(`${A}/rest.iso`));
+  assert.equal(f.checked.filter((p) => p.includes('\uFFFD')).length, 0);
+});
+
+test('a disk that cannot be read does not stop the others, and is named at the end with Try again', async () => {
+  const missing = () => Promise.resolve({ ok: false, reason: 'missing' });
+  const ok = (n, p) => Promise.resolve({ ok: true, id: n, path: p });
+  const cases = {
+    'the start is refused': { start: (n, p) => (n === 1 ? missing() : ok(n, p)) },
+    'the start never answers': { start: (n, p) => (n === 1 ? new Promise(() => {}) : ok(n, p)), wait: 10000 },
+    'the scan crashes': { done: { ok: false, reason: 'crashed' } },
+    'the scan runs out of time': { done: { ok: false, reason: 'cancelled' } },
+  };
+  for (const [what, { start, wait, done }] of Object.entries(cases)) {
+    const { app, f, read } = await twoDisks({ start });
+    if (wait) await app.wait(wait);
+    if (done) await f.done(done);
+    assert.equal(f.log.starts.join(), `${A},${B}`, `${what}: the next disk is scanned`);
+    await read(B);
+    assert.ok(folderRow(app, 'boxbeta'), `${what}: its map is shown`);
+    assert.match(status(app), /^nvme0n1 · home: /, `${what}: the message names the disk`);
+    if (what === 'the scan runs out of time') continue;
+    await app.click(app.button('map', 'Try again'), '"Try again"');
+    assert.equal(f.log.starts.join(), `${A},${B},${A}`, `${what}: only that disk is scanned again`);
+    await read(A);
+    assert.ok(folderRow(app, 'boxlpha') && folderRow(app, 'boxbeta'), `${what}: both maps`);
+    assert.equal(status(app), '');
+    assert.equal(app.button('map', 'Try again'), null);
+  }
+
+  // two that fail are both named, and both are tried again; cancelling forgets them
+  const { app, f, read } = await twoDisks({ start: (n, p) => (n < 3 ? missing() : ok(n, p)) });
+  assert.match(status(app), /nvme0n1 · home: .*nvme1n1 · vault: /);
+  await app.click(app.button('map', 'Try again'), '"Try again"');
+  await read(A);
+  assert.equal(f.log.starts.join(), `${A},${B},${A},${B}`);
+  await app.click(app.find('map', '#du-cancel'), 'Cancel');
+  await f.done({ ok: false, reason: 'cancelled' });
+  assert.doesNotMatch(status(app), /nvme/);
+  assert.equal(app.button('map', 'Try again'), null);
+  assert.equal(f.log.starts.length, 4);
+});

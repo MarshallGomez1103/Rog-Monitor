@@ -1,60 +1,146 @@
 /* Disk usage page (disk-usage.js). Overrides the sheet of the old dialog; page tokens only. */
-#page-map .du-root { --ink: var(--fg); --panel: var(--card); --hair: color-mix(in srgb, var(--dim) 22%, var(--card)); --hot: var(--warn); }
+#page-map .du-root { --ink: var(--fg); --panel: var(--card); --hair: color-mix(in srgb, var(--dim) 22%, var(--card)); --hot: var(--warn); display: flex; flex-direction: column; gap: 16px; }
 #page-map .v25-card { flex: none; }
-#page-map .du-start { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; align-items: flex-start; }
+#page-map [hidden] { display: none; }
+#page-map .du-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-left: auto; }
+#page-map .v25-page-head { align-items: center; }
+
+#page-map .du-start { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 #page-map .du-intro { margin: 0; font-size: 13px; color: var(--dim); max-width: 120ch; text-wrap: balance; }
+#page-map .du-cancel-row:empty { display: none; }
 #page-map .du-actions { margin: 0; gap: 8px; }
 #page-map .du-disks { gap: 8px; }
 #page-map .du-disks-label { font-size: 13px; color: var(--dim); margin-left: 8px; }
 #page-map .du-disk { align-items: center; padding: 0 12px; }
 #page-map .du-disk small { font-family: inherit; font-size: 12px; font-weight: 400; color: var(--dim); }
-#page-map .du-status { margin: 0; font-family: inherit; font-size: 13px; color: inherit; white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+#page-map .du-status { margin: 0; min-height: 0; font-family: inherit; font-size: 13px; color: inherit; white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 #page-map .du-progress { align-self: stretch; height: 4px; border-radius: 2px; background: var(--btn); overflow: hidden; }
 #page-map .du-progress::after { content: ''; display: block; width: 35%; height: 100%; background: var(--acc); animation: du-run 1.4s linear infinite; }
-#page-map [hidden] { display: none; }
 @keyframes du-run { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 @media (prefers-reduced-motion: reduce) { #page-map .du-progress::after { animation: none; } }
-#page-map #du-body { overflow: visible; }
-#page-map .du-notes { background: var(--card); box-shadow: var(--shadow); border-radius: 12px; padding: 12px 16px; margin: 0 0 12px; font-size: 13px; color: var(--dim); }
-#page-map .du-notes li:first-child { font-family: inherit; font-weight: 700; color: var(--fg); }
-#page-map .du-notes .du-warn { color: var(--fg); }
+#page-map #du-body { flex: none; overflow: visible; gap: 16px; }
+
+/* four figures */
+#page-map .du-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1100px) { #page-map .du-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#page-map .du-figure { gap: 2px; min-width: 0; }
+#page-map .du-figure-label { font-size: 12px; color: var(--dim); }
+#page-map .du-figure-value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* one card and one map per disk, side by side */
+#page-map .du-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 16px; align-items: stretch; }
+#page-map .du-disk-card { gap: 10px; min-width: 0; }
+#page-map .du-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#page-map .du-card-head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#page-map .du-card-used { flex: none; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+#page-map .du-map { flex: none; height: 196px; min-height: 0; border: 0; background: transparent; }
+#page-map .du-single .du-map { height: 360px; }
+#page-map .du-wait { margin: 0; height: 196px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--dim); }
+#page-map .du-map > .du-empty { background: var(--btn); border-radius: 6px; }
+
+/* tiles: a faint fill with an edge of the same colour, name on top, size at the bottom */
+#page-map .du-map .du-fc-0 { --du-line: var(--mem); --du-fill: var(--memf); }
+#page-map .du-map .du-fc-1 { --du-line: var(--net); --du-fill: var(--netf); }
+#page-map .du-map .du-fc-2 { --du-line: var(--cpu); --du-fill: var(--cpuf); }
+#page-map .du-map .du-fc-3 { --du-line: var(--tmp); --du-fill: var(--tmpf); }
+#page-map .du-map .du-fc-4 { --du-line: var(--gpu); --du-fill: var(--gpuf); }
+#page-map .du-map .du-fc-5 { --du-line: var(--fan); --du-fill: var(--fanf); }
+#page-map .du-map .du-fc-6 { --du-line: var(--disk); --du-fill: var(--diskf); }
+#page-map .du-map .du-fc-7 { --du-line: var(--mem); --du-fill: var(--memf); }
+#page-map .du-map .du-fc-8 { --du-line: var(--net); --du-fill: var(--netf); }
+#page-map .du-map .du-fc-9 { --du-line: var(--cpu); --du-fill: var(--cpuf); }
+#page-map .du-map .du-fc-10 { --du-line: var(--tmp); --du-fill: var(--tmpf); }
+#page-map .du-map .du-fc-11 { --du-line: var(--gpu); --du-fill: var(--gpuf); }
+#page-map .du-map .du-blk[class*="du-fc-"] { border: 1px solid var(--du-line); border-radius: 6px; background-color: var(--du-fill); }
+#page-map .du-blk:hover { outline: 1px solid var(--fg); outline-offset: -2px; }
+#page-map .du-blk.du-selected { outline: 2px solid var(--fg); outline-offset: -3px; }
+#page-map .du-blk:focus-visible { outline: 2px solid var(--acc); outline-offset: -3px; }
+#page-map .du-blk[aria-disabled] { cursor: default; }
+#page-map .du-lab { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 8px 10px; font-size: 13px; font-weight: 700; line-height: 17px; }
+#page-map .du-lab small { font-family: inherit; font-size: 12px; font-weight: 400; color: color-mix(in srgb, var(--fg) 80%, transparent); }
+#page-map .du-t { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#page-map .du-lab.du-narrow { padding-left: 4px; padding-right: 4px; }
+#page-map .du-blk:not(.du-has-head) > .du-lab { height: 100%; box-sizing: border-box; }
+#page-map .du-blk:not(.du-has-head) > .du-lab small { overflow: hidden; text-overflow: ellipsis; }
+#page-map .du-compact .du-blk.du-own-sys, #page-map .du-compact .du-blk.du-own-mixed { background-color: var(--du-fill); }
+/* a small tile: less padding, so the name is still read */
+#page-map .du-blk .du-lab:not(:has(small)) { padding-top: 4px; padding-bottom: 4px; }
+/* the folders inside a big map */
+#page-map .du-has-head > .du-lab { display: block; padding: 2px 6px; font-size: 12px; line-height: 15px; }
+#page-map .du-has-head > .du-lab .du-t { display: inline; }
+#page-map .du-has-head > .du-lab small { display: inline; }
+/* big map only: files by type, fills dark enough for their labels in the three themes */
+#page-map .du-map:not(.du-compact) .du-blk.du-file[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 34%, var(--panel)); }
+#page-map .du-types .du-blk[class*="du-cat-"] { border-radius: 0; }
+#page-map .du-types .du-blk.du-file[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 46%, var(--panel)); }
+#page-map .du-map:not(.du-compact) .du-blk.du-file[class*="du-cat-"] small { color: var(--fg); }
+
+#page-map .du-notes { margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--dim); }
+#page-map .du-notes li { font-family: inherit; font-weight: 400; color: var(--dim); }
+#page-map .du-notes li.du-warn { color: var(--fg); }
 #page-map .du-notes .du-warn::before { content: '⚠ '; color: var(--warn); }
-#page-map .du-views { align-self: flex-start; margin: 0 0 12px; border: 0; }
-#page-map .du-view { font-size: 13px; border: 0; border-radius: 7px; height: 30px; padding: 0 12px; }
-#page-map .du-view:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
-#page-map .du-view.on { background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .35); color: var(--fg); }
-html[data-theme="neon"] #page-map .du-view.on { background: var(--acc); color: var(--accfg); }
-#page-map .du-crumbs { font-family: inherit; font-size: 13px; margin-bottom: 10px; }
+#page-map .du-legend { flex-wrap: wrap; margin: 0; font-size: 12px; color: var(--dim); }
+#page-map .du-crumbs { margin: 0; font-family: inherit; font-size: 13px; }
 #page-map .du-crumb { border-radius: 6px; color: var(--dim); padding: 4px 8px; }
 #page-map .du-crumb[aria-current] { color: var(--fg); font-weight: 700; }
 #page-map .du-crumb:focus-visible { outline: 2px solid var(--acc); }
 #page-map .du-sep { color: var(--dim); }
 #page-map .du-up { font-family: inherit; padding: 0 12px; }
-#page-map .du-layout { flex: none; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
-@media (max-width: 1199px) { #page-map .du-layout { grid-template-columns: minmax(0, 1fr); } }
-#page-map .du-map-wrap,
-#page-map .du-side { background: var(--card); box-shadow: var(--shadow); border-radius: 12px; padding: 16px; min-width: 0; }
-#page-map .du-side { overflow: visible; }
-#page-map .du-map { flex: none; height: clamp(300px, calc(100vh - 380px), 620px); min-height: 0; border-color: var(--hair); }
-#page-map .du-lab { font-size: 12px; line-height: 15px; }
-#page-map .du-lab small { font-family: inherit; font-size: 12px; color: var(--fg); }
-#page-map .du-blk:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
-#page-map .du-info { border: 0; border-radius: 8px; background: var(--btn); margin-top: 10px; padding: 8px 12px; font-size: 13px; }
-#page-map .du-info-path { font-family: inherit; font-weight: 600; color: var(--fg); }
-#page-map .du-info-meta { font-family: inherit; color: var(--dim); }
-#page-map .du-info-note { font-size: 12px; color: var(--dim); }
-#page-map .du-legend { flex-wrap: wrap; font-size: 12px; color: var(--dim); margin-top: 8px; }
-#page-map .du-hint { font-size: 12px; color: var(--dim); margin-top: 8px; }
+
+/* largest folders */
+#page-map .du-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
+#page-map .du-table th { text-align: left; padding: 6px 10px; font-size: 12px; font-weight: 700; color: var(--dim); }
+#page-map .du-table th:first-child { width: 46%; }
+#page-map .du-table td { padding: 6px 10px; border-top: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#page-map .du-folder { cursor: pointer; }
+#page-map .du-folder:hover { background: var(--hov); }
+#page-map .du-folder.du-selected { background: var(--selb); }
+#page-map .du-folder.du-selected td:first-child { font-weight: 700; }
+#page-map .du-folder:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+
+/* largest files and extensions, closed until asked for */
+#page-map .du-extra { display: block; }
+#page-map .du-extra > summary { cursor: pointer; font-size: 15px; font-weight: 700; border-radius: 6px; }
+#page-map .du-extra > summary:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+#page-map .du-extra > .du-notes { margin-top: 12px; }
+#page-map .du-extra .du-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px 24px; margin-top: 12px; overflow: visible; }
+#page-map .du-side { overflow: visible; min-width: 0; }
 #page-map .du-side h4 { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--fg); }
-#page-map .du-side h4:not(:first-child) { margin-top: 18px; }
 #page-map .du-list { font-size: 13px; }
-#page-map .du-list li { border-bottom-color: color-mix(in srgb, var(--dim) 16%, transparent); padding: 6px 4px; }
+#page-map .du-list li { border-bottom-color: var(--line); padding: 6px 4px; }
 #page-map .du-num { font-family: inherit; color: var(--dim); }
 #page-map .du-bar { height: 4px; border-radius: 2px; background: var(--btn); overflow: hidden; }
 #page-map .du-list .du-pick { border-radius: 6px; }
 #page-map .du-list .du-pick:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
 #page-map .du-list .du-pick.du-selected { background: var(--selb); }
-#page-map .du-empty { font-size: 13px; }
+#page-map .du-empty { font-size: 13px; margin: 0; }
+
+/* file types view */
+#page-map .du-layout { flex: none; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+@media (max-width: 1199px) { #page-map .du-layout { grid-template-columns: minmax(0, 1fr); } }
+#page-map .du-types-card .du-map { height: 360px; }
+
+#page-map .du-foot { display: flex; flex-direction: column; gap: 8px; }
+#page-map .du-hint { margin: 0; font-size: 12px; color: var(--dim); }
+#page-map .du-views { margin: 0; border: 0; }
+#page-map .du-view { font-size: 13px; border: 0; border-radius: 7px; height: 30px; padding: 0 12px; }
+#page-map .du-view:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+#page-map .du-view.on { background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .35); color: var(--fg); }
+html[data-theme="neon"] #page-map .du-view.on { background: var(--acc); color: var(--accfg); }
+
+/* what is chosen: a low bar that stays at the bottom of the window */
+#page-map .du-info:not([hidden]) {
+  position: sticky; bottom: 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-columns: auto;
+  align-items: center; gap: 2px 12px; margin: 0; padding: 10px 16px; border: 0; border-radius: 12px; background: var(--card);
+  box-shadow: 0 0 0 1px var(--hair), 0 4px 16px rgba(0, 0, 0, .35); font-size: 13px;
+}
+#page-map .du-info-path { grid-area: 1 / 1; font-family: inherit; font-weight: 700; color: var(--fg); }
+#page-map .du-info-meta { grid-area: 2 / 1; font-family: inherit; color: var(--dim); }
+#page-map .du-enter { grid-area: 1 / 2 / span 2; }
+#page-map .du-reveal { grid-area: 1 / 3 / span 2; }
+#page-map .du-trash { grid-area: 1 / 4 / span 2; }
+#page-map .du-info-note { grid-area: 3 / 1 / auto / -1; max-width: none; font-size: 12px; color: var(--dim); }
+
 #page-map .du-confirm {
   position: fixed; z-index: 40; background: var(--card); color: var(--fg); border: 0; border-radius: 12px; padding: 20px;
   box-shadow: 0 0 0 1px var(--hair), 0 0 0 100vmax rgba(0, 0, 0, .55);
@@ -62,14 +148,11 @@ html[data-theme="neon"] #page-map .du-view.on { background: var(--acc); color: v
 /* while the question is open nothing behind it takes a click */
 #page-map .du-confirm::before { content: ''; position: absolute; inset: -100vmax; z-index: -1; }
 #page-map .du-confirm h4 { font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: 0; }
-#page-map .du-confirm-path { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+#page-map .du-confirm-path { margin-bottom: 2px; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+#page-map .du-confirm-files { margin: 0 0 10px; font-size: 13px; }
 #page-map .du-confirm .sub { font-size: 13px; color: var(--dim); text-wrap: balance; }
-#page-map .du-confirm .du-actions { margin-top: 16px; }
+#page-map .du-confirm .du-actions { margin-top: 16px; justify-content: flex-end; }
 /* red on the grey button fill is under 4.5:1 in dark and light: card fill with a red edge */
 #page-map .v25-btn.dang { background: var(--card); box-shadow: inset 0 0 0 1px var(--bad); }
-/* file fills dark enough for their labels in the three themes */
-#page-map .du-map .du-blk.du-file[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 52%, var(--panel)); }
-#page-map .du-map .du-blk.du-file.du-sh-0[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 44%, var(--panel)); }
-#page-map .du-map .du-blk.du-file.du-sh-2[class*="du-cat-"] { background-color: color-mix(in srgb, var(--du-cat) 58%, var(--panel)); }
 /* the accent ring drawn inside an accent button cannot be seen: draw it outside */
 #page-map .v25-btn.sug:focus-visible { outline-offset: 2px !important; } /* a11y.css forces -2px */
