@@ -70,6 +70,8 @@ MODULE_LAYERS: dict[str, str] = {
     # Isolated persistence and root-helper socket/pkexec boundary
     "helper_client": "storage_helper",
     "history_store": "storage_helper",
+    "incidents": "storage_helper",
+    "last_shutdown": "storage_helper",
     # Pure view/presenter renderers
     "bench_view": "ui_views",
     "cpu_info_view": "ui_views",

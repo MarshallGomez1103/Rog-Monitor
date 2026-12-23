@@ -385,6 +385,16 @@ fn history_range(v: &Value) -> &'static str {
     }
 }
 
+/// The reply of an incident export. A run that failed carries its command line, chosen file included,
+/// in the error: only a code goes back to the page.
+fn export_reply(res: &Value) -> Value {
+    if res["ok"] == true {
+        json!({"ok": true, "path_name": res["path_name"]})
+    } else {
+        json!({"ok": false, "code": res["code"].as_str().unwrap_or("failed")})
+    }
+}
+
 /// `configs` of export-config: `JSON.parse(readFileSync(file, 'utf-8'))` of each file that
 /// exists and parses, read exactly (js::parse_exact). `true` when one is nested past
 /// js::MAX_DEPTH (Electron reads it and JSON.stringify then throws).
@@ -856,6 +866,20 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 Ok(()) => json!({"ok": true, "path": path.to_string_lossy()}),
                 Err(e) => err(e),
             }
+        }
+        // ---- closes for the Events page (rog_monitor.incidents, same contract as main.js) ----
+        "incidents-list" => run_json_module(ctx, "rog_monitor.incidents", &sv(&["list"]), 40000).await,
+        "incidents-collect" => run_json_module(ctx, "rog_monitor.incidents", &sv(&["collect"]), 40000).await,
+        "incidents-log" => run_json_module(ctx, "rog_monitor.incidents", &sv(&["log", "--id", &s(&a0)]), 40000).await,
+        "incidents-preview" => run_json_module(ctx, "rog_monitor.incidents", &sv(&["preview", "--id", &s(&a0)]), 40000).await,
+        "incidents-export" => {
+            let default = ctx.documents_dir().join(format!("rog-monitor-incident-{}.zip", stamp_date()));
+            let Some(path) = app::save_dialog(&app, "ROG Monitor", default, ("Zip", &["zip"])).await else {
+                return json!({"ok": false, "code": "cancelled"});
+            };
+            let out = path.to_string_lossy().into_owned();
+            let res = run_json_module(ctx, "rog_monitor.incidents", &sv(&["export", "--id", &s(&a0), "--out", &out]), 40000).await;
+            export_reply(&res)
         }
         "app-info" => json!({"appVersion": ctx.version, "coreVersion": ctx.version, "repo": ctx.repo.to_string_lossy(), "shell": "tauri"}),
         // ---- autostart and maintenance ----
@@ -1401,6 +1425,16 @@ mod tests {
         let (args, timeout) = benchmark_args("gpu", &json!(30), &json!({}));
         assert!(!args.iter().any(|a| a == "--split-seconds"));
         assert_eq!(timeout, (47 + 25) * 1000);
+    }
+
+    #[test]
+    fn a_failed_incident_export_returns_no_folder() {
+        let failed = json!({"ok": false, "err": "Command failed: --out /home/someone/picked.zip"});
+        assert_eq!(export_reply(&failed), json!({"ok": false, "code": "failed"}));
+        let full = json!({"ok": false, "code": "write_failed"});
+        assert_eq!(export_reply(&full), full);
+        let saved = json!({"ok": true, "path_name": "picked.zip"});
+        assert_eq!(export_reply(&saved), saved);
     }
 
     #[test]

@@ -22,7 +22,9 @@ from .fps import read_fps, read_fps_low1
 from .gpu import GpuReader
 from .history import Series
 from .i18n import Translator
+from .incidents import start as start_incidents
 from .keys import DOWN, ESC, MOUSE, UP, KeyReader, mouse_event
+from .last_shutdown import LastShutdown
 from .osinfo import IS_MAC, IS_WINDOWS
 from .power import BatteryReader, RaplReader, asus_profile, ppd_profile
 from .power_control import PowerControl
@@ -335,6 +337,31 @@ class App:
         except OSError:
             pass
 
+    def _start_last_shutdown(self) -> None:
+        """The black box; in the background, how the previous boot ended and the programs that crash."""
+        config = getattr(self, "config", None)
+        if config is None:
+            return
+        self._shutdown_events = queue.SimpleQueue()  # the alert list is only touched on the tick
+        self.shutdown_box = LastShutdown(
+            {"history": config.get("history"), "lang": self.t.lang},
+            log=lambda *args, **kw: self._shutdown_events.put((args, kw)), os_name=_os_name())
+        self._incidents_stop = start_incidents(self.shutdown_box)
+
+    def _drain_last_shutdown(self) -> None:
+        events = getattr(self, "_shutdown_events", None)
+        while events is not None and not events.empty():
+            args, kw = events.get()
+            self.alerts.log(*args, **kw)
+
+    def _stop_last_shutdown(self) -> None:
+        stop = getattr(self, "_incidents_stop", None)
+        if stop is not None:
+            stop.set()
+        box = getattr(self, "shutdown_box", None)
+        if box is not None:
+            box.close()
+
     def _record_history(self, cpu, active, sysd, fans, watts, battery=None) -> None:
         """Per-tick hook: only accumulates in memory (the store writes one row per minute)."""
         store = getattr(self, "history", None)
@@ -397,6 +424,7 @@ class App:
         safe("gpu_results", self._drain_gpu_results, None)
         safe("profile_results", self._drain_profile_results, None)
         safe("settings_results", self._drain_settings_results, None)
+        safe("last_shutdown_event", self._drain_last_shutdown, None)
         if time.monotonic() > self._message_until:
             self.message = ""
 
@@ -441,6 +469,10 @@ class App:
             "events_filter": self.events_filter,
             "message": self.message,
         }
+        box = getattr(self, "shutdown_box", None)
+        if box is not None:
+            box.add(state)
+            state["last_shutdown"] = box.report()
         if state["detail_view"] == "history":
             state["long_history"] = self.long_history()
         return state
@@ -863,6 +895,7 @@ class App:
         time.sleep(0.5)
         next_tick = time.monotonic()
         self._start_history()
+        self._start_last_shutdown()
         try:
             while True:
                 try:
@@ -883,6 +916,7 @@ class App:
             pass
         finally:
             self._stop_history()
+            self._stop_last_shutdown()
 
     def run(self) -> None:
         console = Console()
