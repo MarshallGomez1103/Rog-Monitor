@@ -73,6 +73,8 @@
       'GPU テストは完了しなかったため、何も保存されていません。C コンパイラーと Vulkan ドライバー、または glmark2 や vkmark などのグラフィックテストが必要です。確認してからもう一度お試しください。',
       'GPU 테스트가 끝나지 않아 저장된 내용이 없습니다. C 컴파일러와 Vulkan 드라이버, 또는 glmark2나 vkmark 같은 그래픽 테스트가 필요합니다. 확인한 뒤 다시 시도하세요.',
     ],
+    'benchpage.package': ['paquete', 'package', 'package', 'package', 'pacote', '封装', 'パッケージ', '패키지'],
+    'benchpage.throttle': ['throttling', 'throttle', 'throttling', 'throttling', 'throttling', '降频', 'スロットル', '스로틀'],
     'benchpage.history': ['Historial', 'History', 'Historique', 'Cronologia', 'Histórico', '历史记录', '履歴', '기록'],
     'benchpage.clear_all': [
       'Borrar historial', 'Clear history', 'Effacer l’historique', 'Cancella cronologia', 'Limpar histórico',

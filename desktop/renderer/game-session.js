@@ -1274,7 +1274,7 @@
     if (!vis.length) series.forEach((se) => se.values.forEach((v) => { if (v != null) vis.push(v); }));
 
     const big = opts.big;
-    const padL = big ? 52 : 34, padR = big ? 14 : 8, padT = big ? 14 : 8, padB = big ? 26 : 18;
+    const padL = big ? 56 : 48, padR = big ? 14 : 8, padT = big ? 14 : 8, padB = big ? 26 : 18;
     const plotW = cssW - padL - padR;
     const plotH = cssH - padT - padB;
 

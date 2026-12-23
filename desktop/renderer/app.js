@@ -256,7 +256,7 @@ if (window.i18n && window.i18n.register) {
     'bench.card.cap': { es: 'Tope: {caps}', en: 'Cap: {caps}', fr: 'Limite : {caps}', it: 'Limite: {caps}', pt: 'Limite: {caps}', zh: '上限：{caps}', ja: '上限：{caps}', ko: '상한: {caps}' },
     'bench.summary_cap': { es: 'Tope RPM: {caps} → {result}', en: 'RPM cap: {caps} → {result}', fr: 'Limite RPM : {caps} → {result}', it: 'Limite RPM: {caps} → {result}', pt: 'Cap RPM: {caps} → {result}', zh: 'RPM 上限：{caps} → {result}', ja: 'RPM 上限：{caps} → {result}', ko: 'RPM 상한: {caps} → {result}' },
     'bench.cap_respected': { es: 'respetado ✓', en: 'respected ✓', fr: 'respecté ✓', it: 'rispettato ✓', pt: 'respeitado ✓', zh: '已遵守 ✓', ja: '遵守 ✓', ko: '준수됨 ✓' },
-    'bench.cap_exceeded': { es: 'EXCEDIDO ✗', en: 'EXCEEDED ✗', fr: 'DÉPASSÉ ✗', it: 'SUPERATO ✗', pt: 'EXCEDIDO ✗', zh: '已超出 ✗', ja: '超過 ✗', ko: '초과됨 ✗' },
+    'bench.cap_exceeded': { es: 'excedido ✗', en: 'exceeded ✗', fr: 'dépassé ✗', it: 'superato ✗', pt: 'excedido ✗', zh: '已超出 ✗', ja: '超過 ✗', ko: '초과됨 ✗' },
     'bench.inline_empty': { es: 'Sin benchmarks en esta sesión.', en: 'No benchmarks in this session.', fr: 'Aucun benchmark dans cette session.', it: 'Nessun benchmark in questa sessione.', pt: 'Sem benchmarks nesta sessão.', zh: '本次会话没有基准测试。', ja: 'このセッションにベンチマークはありません。', ko: '이 세션에 벤치마크가 없습니다.' },
     'bench.inline_cpu': { es: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', en: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', fr: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', it: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', pt: 'CPU {temp}°C · {watts} W · throttle {events} — {when}', zh: 'CPU {temp}°C · {watts} W · 降频 {events} — {when}', ja: 'CPU {temp}°C · {watts} W · スロットル {events} — {when}', ko: 'CPU {temp}°C · {watts} W · 스로틀 {events} — {when}' },
     'bench.inline_gpu': { es: 'GPU {temp}°C · {watts} W — {when}', en: 'GPU {temp}°C · {watts} W — {when}', fr: 'GPU {temp}°C · {watts} W — {when}', it: 'GPU {temp}°C · {watts} W — {when}', pt: 'GPU {temp}°C · {watts} W — {when}', zh: 'GPU {temp}°C · {watts} W — {when}', ja: 'GPU {temp}°C · {watts} W — {when}', ko: 'GPU {temp}°C · {watts} W — {when}' },
@@ -1413,7 +1413,7 @@ function benchmarkSummaryText(result) {
       `${k.replace('_fan', '').toUpperCase()} ${c.max ?? '--'}/${c.cap}`).join(' · ');
     lines.push(t('bench.summary_cap', { caps: capText, result: s.cap_respected ? t('bench.cap_respected') : t('bench.cap_exceeded') }));
   }
-  return lines.join('\n');
+  return lines.join('\n').replace(/--/g, '—'); // a missing reading is a dash, as on every page
 }
 
 
@@ -1505,14 +1505,14 @@ function _benchStatLine(item, s, isCpu, label) {
   if (tMax != null) {
     parts.push(`<b class="bench-stat-main ${_tempLvl(tMax)}">${fmt(tMax, 1)}°C</b><span class="bench-stat-unit">${escapeHtml(t('bench.card.max'))}</span>`);
   }
-  if (isCpu && s.cpu_package_max != null) parts.push(val(fmt(s.cpu_package_max, 1), '°C pkg'));
+  if (isCpu && s.cpu_package_max != null) parts.push(val(fmt(s.cpu_package_max, 1), `°C ${escapeHtml(t('benchpage.package'))}`));
   if (!isCpu && s.gpu_util_max != null) parts.push(val(fmt(s.gpu_util_max, 0), t('bench.card.util')));
   const w = isCpu ? s.cpu_watts_max : s.gpu_watts_max;
   if (w != null) parts.push(val(fmt(w, 1), 'W'));
   const thr = s.throttle_events;
   if (thr != null) {
     const cls = thr > 10 ? 'lvl-hot' : thr > 0 ? 'lvl-warn' : 'lvl-ok';
-    parts.push(val(thr, 'throttle', cls));
+    parts.push(val(thr, escapeHtml(t('benchpage.throttle')), cls));
   }
   if (item.seconds != null) parts.push(val(item.seconds, 's'));
   if (!parts.length) parts.push(`<span>${escapeHtml(item._legacyText || label)}</span>`);
@@ -1784,10 +1784,12 @@ function deleteBenchmarkItem(id, byKeyboard) {
 
 async function clearAllBenchmarkHistory() {
   if (!benchmarkHistory.length) return;
-  if (!(await confirmT('confirm.bench_clear_all'))) return;
+  const opener = document.activeElement;
+  if (!(await confirmT('confirm.bench_clear_all'))) { opener?.focus?.(); return; }
   benchmarkHistory = [];
   _saveBenchmarkHistory();
   renderBenchmarkHistory();
+  $('bench-cpu')?.focus?.(); // the button that opened the question is gone with the history
   toast(t('toast.bench_hist_cleared'));
 }
 

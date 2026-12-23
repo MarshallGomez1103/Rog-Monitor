@@ -199,3 +199,15 @@
 #bench-detail-modal .bench-detail-cell b { font-family: inherit; }
 #bench-detail-modal .benchd-table td:nth-child(5),
 #bench-detail-modal .benchd-table th:nth-child(5) { text-shadow: none; }
+/* the verdict word is stored in capitals */
+#bench-detail-modal .benchd-verdict-v {
+  display: inline-block;
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+#bench-detail-modal .benchd-verdict-v::first-letter { text-transform: uppercase; }
+#bench-detail-modal .benchd-verdict-k,
+#bench-detail-modal .benchd-verdict-x,
+#bench-detail-modal .benchd-verdict-r,
+#bench-detail-modal .benchd-score * { font-size: 12px; letter-spacing: 0; text-transform: none; }
