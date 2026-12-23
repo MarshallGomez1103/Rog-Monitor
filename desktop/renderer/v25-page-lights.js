@@ -400,14 +400,12 @@
       el('div', 'light-swatches', ...swatches, custom),
       slider('light-brightness', 3, withId(el('span', 'v25-lb'), 'light-brightness-text')), brightness);
 
-    // Devices: the laptop keyboard, whatever is plugged in and whether it follows the music.
+    // Devices: the laptop keyboard and whatever is plugged in.
     const noDevices = withId(label(el('p', 'v25-lb hidden'), 'lights.no_devices'), 'light-no-devices');
     const devices = card('light-devices', heading('lights.card_devices'),
       el('div', 'light-dev', label(el('span', 'light-dev-key'), 'lights.laptop_keyboard'),
         withId(el('span', 'light-dev-value'), 'light-laptop')),
-      byId('peripherals'), noDevices, byId('openrgb-note'),
-      part('light-external', 'light-stack hidden',
-        wrapper('aura-music-external', 'check-row', 'light-check'), byId('aura-music-external-note')));
+      byId('peripherals'), noDevices, byId('openrgb-note'));
 
     // Tune: the live bars, the band and the sensitivity.
     const bars = part('light-bars', 'light-bars', ...Array.from({ length: BARS }, () => {
@@ -437,6 +435,7 @@
         label(el('p', 'v25-lb'), 'lights.tune_hint'),
         byId('aura-music-beat'),
         el('div', 'light-row', preset, wrapper('aura-music-zones', 'check-row', 'light-check'), byId('aura-zone-note')),
+        el('div', 'light-row', wrapper('aura-music-external', 'check-row', 'light-check'), byId('aura-music-external-note')),
         sens));
 
     const profiles = card('light-profiles', heading('lights.card_profiles'),

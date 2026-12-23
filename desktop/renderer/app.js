@@ -1128,7 +1128,7 @@ function setSlider(id, index, max, text) {
 }
 
 function selectValues(id) {
-  return [...$(id).options].map((o) => o.value).filter(Boolean);
+  return Array.from($(id).options || [], (o) => o.value).filter(Boolean);
 }
 
 function hzText(lo, hi) {
@@ -1380,7 +1380,6 @@ function renderAuraAccess(failed) {
   show('light-colour', asus);
   show('light-tune', !!auraState);
   show('light-tune-body', asus && audio);
-  show('light-external', asus && audio);
   $('aura-music-rainbow').closest?.('label')?.classList.toggle('hidden', !(asus && audio));
   const laptop = $('light-laptop');
   if (laptop) {

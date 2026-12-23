@@ -104,7 +104,7 @@
 }
 #page-light .mode-idle:hover { background: var(--hov); box-shadow: none; }
 #page-light .mode-active { background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .15); }
-html[data-theme="neon"] #page-light .mode-active { background: var(--acc); color: var(--accfg); }
+#page-light:where(html[data-theme="neon"] *) .mode-active { background: var(--acc); color: var(--accfg); }
 #page-light .mode-active::before { content: none; }
 
 /* ---- the strip ---- */
@@ -131,6 +131,7 @@ html[data-theme="neon"] #page-light .mode-active { background: var(--acc); color
   cursor: pointer;
 }
 #page-light .light-switch.hidden { display: none; }
+#page-light .light-switch input { order: 1; }
 #page-light .light-switch input {
   appearance: none;
   flex: none;
@@ -170,7 +171,7 @@ html[data-theme="neon"] #page-light .mode-active { background: var(--acc); color
   cursor: pointer;
 }
 #page-light .light-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--fg); }
-#page-light .light-custom { overflow: hidden; background: transparent; }
+#page-light .light-swatches input.light-custom { flex: none; width: 34px; height: 34px; min-height: 34px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: transparent; }
 #page-light .light-custom::-webkit-color-swatch-wrapper { padding: 0; }
 #page-light .light-custom::-webkit-color-swatch { border: 0; border-radius: 50%; }
 
@@ -210,7 +211,7 @@ html[data-theme="neon"] #page-light .mode-active { background: var(--acc); color
   box-shadow: inset 0 0 0 1px var(--line);
 }
 #page-light .light-bar.on { background: var(--acc); box-shadow: none; }
-html[data-theme="neon"] #page-light .light-bar { box-shadow: 0 0 6px color-mix(in srgb, var(--acc) 55%, transparent); }
+#page-light:where(html[data-theme="neon"] *) .light-bar { box-shadow: 0 0 6px color-mix(in srgb, var(--acc) 55%, transparent); }
 #page-light .light-range-text b { font-weight: 700; }
 #page-light .light-preset { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; font-size: 13px; letter-spacing: normal; text-transform: none; color: var(--fg); }
 #page-light .light-preset select { width: auto; }
