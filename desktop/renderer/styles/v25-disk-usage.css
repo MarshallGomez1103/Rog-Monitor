@@ -2,7 +2,7 @@
 #page-map .du-root { --ink: var(--fg); --panel: var(--card); --hair: color-mix(in srgb, var(--dim) 22%, var(--card)); --hot: var(--warn); }
 #page-map .v25-card { flex: none; }
 #page-map .du-start { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; align-items: flex-start; }
-#page-map .du-intro { margin: 0; font-size: 13px; color: var(--dim); max-width: 75ch; }
+#page-map .du-intro { margin: 0; font-size: 13px; color: var(--dim); max-width: 120ch; text-wrap: balance; }
 #page-map .du-actions { margin: 0; gap: 8px; }
 #page-map .du-disks { gap: 8px; }
 #page-map .du-disks-label { font-size: 13px; color: var(--dim); margin-left: 8px; }
@@ -63,7 +63,7 @@ html[data-theme="neon"] #page-map .du-view.on { background: var(--acc); color: v
 #page-map .du-confirm::before { content: ''; position: absolute; inset: -100vmax; z-index: -1; }
 #page-map .du-confirm h4 { font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: 0; }
 #page-map .du-confirm-path { font-family: var(--mono); font-size: 12px; color: var(--dim); }
-#page-map .du-confirm .sub { font-size: 13px; color: var(--dim); }
+#page-map .du-confirm .sub { font-size: 13px; color: var(--dim); text-wrap: balance; }
 /* red on the grey button fill is under 4.5:1 in dark and light: card fill with a red edge */
 #page-map .v25-btn.dang { background: var(--card); box-shadow: inset 0 0 0 1px var(--bad); }
 /* file fills dark enough for their labels in the three themes */

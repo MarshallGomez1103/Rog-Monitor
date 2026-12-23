@@ -32,7 +32,6 @@
     'basic': ["modo básico (sin Python)", "basic mode (no Python)", "mode simple (sans Python)", "modalità base (senza Python)", "modo básico (sem Python)", "基础模式（无 Python）", "基本モード（Python なし）", "기본 모드 (Python 없음)"],
     'alarms': ["Alarmas", "Alarms", "Alarmes", "Allarmi", "Alarmes", "警报", "アラーム", "알람"],
     'silenced': ["silenciado hasta las {t}", "silenced until {t}", "silencieux jusqu’à {t}", "silenziato fino alle {t}", "silenciado até às {t}", "静音至 {t}", "{t} まで消音", "{t}까지 무음"],
-    'retry': ["Reintentar", "Retry", "Réessayer", "Riprova", "Tentar de novo", "重试", "再試行", "다시 시도"],
     'silence': ["Silenciar", "Silence", "Silence", "Silenzia", "Silenciar", "静音", "消音", "무음"],
     'disks': ["Discos", "Disks", "Disques", "Dischi", "Discos", "磁盘", "ディスク", "디스크"],
     'procs': ["Procesos", "Processes", "Processus", "Processi", "Processos", "进程", "プロセス", "프로세스"],
@@ -136,7 +135,7 @@
       if (c.alarms.length) html += `<p class="fleet-alarm">⚠ ${esc(text('fleet.alarms', translate))}: ${esc(c.alarms.join(' · '))}</p>`;
       if (c.silenced) html += `<small class="fleet-meta">${esc(c.silenced)}</small>`;
       html += '<div class="fleet-actions">' +
-        (c.canRetry ? `<button class="v25-btn" type="button" data-cmd="retry" data-alias="${esc(c.alias)}">${esc(text('fleet.retry', translate))}</button>` : '') +
+        (c.canRetry ? `<button class="v25-btn" type="button" data-cmd="retry" data-alias="${esc(c.alias)}">${esc(text('fleet.again', translate))}</button>` : '') +
         `<button class="v25-btn" type="button" data-cmd="silence" data-alias="${esc(c.alias)}">${esc(text('fleet.silence', translate))}</button></div>`;
       if (open && c.online) {
         html += `<h3>${esc(text('fleet.disks', translate))}</h3><table class="fleet-table"><tbody>` +
