@@ -56,8 +56,8 @@
       pt: 'Provavelmente: {what}.', zh: '可能原因：{what}。', ja: '考えられる原因：{what}。', ko: '추정 원인: {what}.',
     },
     'lastoff.cause.memory': {
-      en: 'the memory filled up', es: 'la memoria se llenó', fr: 'la mémoire s’est remplie', it: 'la memoria si è riempita',
-      pt: 'a memória ficou cheia', zh: '内存已占满', ja: 'メモリがいっぱいになった', ko: '메모리가 가득 참',
+      en: 'the memory was filling up', es: 'la memoria se estaba llenando', fr: 'la mémoire se remplissait', it: 'la memoria si stava riempiendo',
+      pt: 'a memória estava a encher', zh: '内存正在被占满', ja: 'メモリがいっぱいになりつつあった', ko: '메모리가 차오르고 있었음',
     },
     'lastoff.cause.heat': {
       en: 'it got too hot', es: 'se calentó demasiado', fr: 'il a trop chauffé', it: 'si è surriscaldato',
@@ -148,6 +148,16 @@
       ja: '次回原因を確認できるよう、アプリを開いたままにしてください。直近の数分間が保存されます。',
       ko: '다음에 원인을 알 수 있도록 앱을 열어 두세요. 마지막 몇 분이 저장됩니다.',
     },
+    'lastoff.advice.unrecorded_normal': {
+      en: 'The readings that were kept do not point to a cause. Update the system, and note what was running if it happens again.',
+      es: 'Las lecturas guardadas no señalan una causa. Actualiza el sistema y, si vuelve a pasar, anota qué estaba abierto.',
+      fr: 'Les mesures conservées n’indiquent aucune cause. Mettez le système à jour et, si cela recommence, notez ce qui tournait.',
+      it: 'Le letture salvate non indicano una causa. Aggiorna il sistema e, se succede ancora, annota cosa era aperto.',
+      pt: 'As leituras guardadas não apontam uma causa. Atualize o sistema e, se voltar a acontecer, anote o que estava aberto.',
+      zh: '保留的读数未显示原因。请更新系统；如果再次发生，请记下当时正在运行的内容。',
+      ja: '保存された測定値からは原因が分かりません。システムを更新し、再発した場合は実行していたものを控えてください。',
+      ko: '저장된 측정값으로는 원인을 알 수 없습니다. 시스템을 업데이트하고, 다시 발생하면 실행 중이던 것을 기록해 두세요.',
+    },
     'lastoff.minutes': {
       en: 'The last minutes before it stopped', es: 'Los últimos minutos antes de apagarse', fr: 'Les dernières minutes avant l’arrêt',
       it: 'Gli ultimi minuti prima dell’arresto', pt: 'Os últimos minutos antes de parar', zh: '停止前的最后几分钟',
@@ -180,6 +190,7 @@
   const COLUMNS = [['ram', '%', true], ['cpu_temp', '°C', true], ['gpu_temp', '°C', false], ['battery', '%', false]];
 
   const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+  const hasReading = (s) => Boolean(s) && COLUMNS.some(([key]) => isNumber(s[key]));
 
   function pickRows(samples, at) {
     const rows = [];
@@ -228,7 +239,7 @@
     }
 
     function table(samples, at) {
-      const known = samples.filter((s) => s && COLUMNS.some(([key]) => isNumber(s[key])));
+      const known = samples.filter(hasReading);
       if (!known.length) return make('p', 'v25-ls-dim', t('lastoff.no_readings'));
       const columns = COLUMNS.filter(([key, , always]) => always || known.some((s) => isNumber(s[key])));
       const el = make('table', 'v25-ls-table');
@@ -264,6 +275,9 @@
       }
       if (report.program) sentences.push(t('lastoff.program', { name: report.program }));
 
+      const samples = Array.isArray(report.samples) ? report.samples : [];
+      const advice = cause === 'unrecorded' && samples.some(hasReading) ? 'unrecorded_normal' : cause;
+
       const section = make('section', 'v25-card');
       const head = make('div', 'v25-ls-head');
       const title = make('h2', 'v25-ch', t('lastoff.title'));
@@ -277,11 +291,11 @@
       }).format(report.at * 1000) : DASH;
 
       const minutes = part('minutes', 'div', 'v25-ls-minutes');
-      minutes.append(make('h3', 'v25-ls-sub', t('lastoff.minutes')), table(Array.isArray(report.samples) ? report.samples : [], report.at));
+      minutes.append(make('h3', 'v25-ls-sub', t('lastoff.minutes')), table(samples, report.at));
 
       section.append(head, make('p', 'v25-ls-dim', when),
         part('cause', 'p', 'v25-ls-cause', sentences.join(' ')),
-        part('advice', 'p', 'v25-ls-advice', t(`lastoff.advice.${cause}`)),
+        part('advice', 'p', 'v25-ls-advice', t(`lastoff.advice.${advice}`)),
         minutes);
       return section;
     }
