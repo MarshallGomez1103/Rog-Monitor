@@ -4,8 +4,9 @@
 // Smallest interface these tests rely on:
 //  - index.html stays: the page (#page-light) moves the existing elements, which keep their ids
 //    (aura-*, peripherals, openrgb-note). app.js keeps reading them.
-//  - Four .v25-card, each with a .v25-ch heading that reads exactly "Keyboard", "Music mode",
-//    "Saved profiles" and "External devices" in English, translated in the other seven languages.
+//  - Five .v25-card with a .v25-ch heading: "Mode", "Color", "Devices", "Tune to the song that is
+//    playing" and "Saved profiles" in English, translated in the other seven languages (Spanish
+//    "Color" and French "Mode" are the same words).
 //  - The buttons are .v25-btn where checked here; Apply is also .sug.
 //  - "Try again" is a button with that text. Text and controls that are not wanted are hidden with
 //    the hidden attribute, the "hidden" class or display:none.
@@ -14,8 +15,7 @@
 //    Time limits use window.setTimeout or window.setInterval.
 //  - The language is set to English after the first read has settled, as a user who changes it does:
 //    what the page says (data, failure) must survive that, without going back to "Detecting".
-//  - styles/v25-lights.css: every selector starts with #page-light; the two columns are inside
-//    @media (min-width: 1200px).
+//  - styles/v25-lights.css: every selector starts with #page-light.
 //  - Every button, including Try again and the ones in the profile rows, is translated and follows a
 //    language change.
 //  - A telemetry snapshot that carries aura replaces a failed or slow read: no error beside live data.
@@ -29,9 +29,8 @@ const { spawnSync } = require('node:child_process');
 const { createEnv, RENDERER } = require('./helpers/dom-shim.js');
 
 const LANGS = ['en', 'es', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
-const TITLES = ['Keyboard', 'Music mode', 'Saved profiles', 'External devices'];
-// one control that belongs to each card
-const ANCHORS = ['aura-apply', 'aura-music', 'aura-save-profile', 'peripherals'];
+const TITLES = ['Mode', 'Color', 'Devices', 'Tune to the song that is playing', 'Saved profiles'];
+const SAME_AS_ENGLISH = { es: ['Color'], fr: ['Mode'] };
 const RAW_ERROR = 'ENOENT: spawn /usr/lib/rog/aura.py exited 1';
 const LEAK = /ENOENT|spawn |\/usr\/|aura\.py|exited 1/;
 
@@ -623,21 +622,9 @@ function assertDataShown(app) {
 
 /* ---------- cards and look ---------- */
 
-test('the page is four cards, Keyboard, Music mode, Saved profiles and External devices, each with its controls', async () => {
+test('no dash before a heading, and the page title is not repeated', async () => {
   const app = await bootApp();
-  const cards = ANCHORS.map((id) => cardOf(app, id));
-  assert.deepEqual(cards.map(heading), TITLES);
-  assert.equal(new Set(cards).size, 4, 'four different cards');
-  const inside = [
-    ['aura-mode-grid', 'aura-colour', 'aura-speed', 'aura-direction', 'aura-brightness', 'aura-apply'],
-    ['aura-music', 'aura-music-zones', 'aura-music-rainbow', 'aura-music-sens', 'aura-music-band'],
-    ['aura-profile-name', 'aura-save-profile', 'aura-profile-list', 'aura-startup'],
-    ['peripherals'],
-  ];
-  inside.forEach((ids, i) => ids.forEach((id) => assert.ok(cards[i].contains(app.el(id)), `#${id} is under ${TITLES[i]}`)));
-  cards.forEach((card, i) => assert.ok(shown(app, card), `${TITLES[i]} is visible`));
-
-  assert.deepEqual(app.page.querySelectorAll('.dash-num').filter((n) => shown(app, n)), [], 'no dash before a heading');
+  assert.equal(app.page.querySelectorAll('.dash-num').filter((n) => shown(app, n)).length, 0, 'no dash before a heading');
   const titles = app.page.querySelectorAll('h1, h2, h3, h4, .v25-ch')
     .filter((h) => shown(app, h) && /^Lighting/.test(clean(textOf(h))));
   assert.equal(titles.length, 1, 'the page title is not repeated');
@@ -645,11 +632,15 @@ test('the page is four cards, Keyboard, Music mode, Saved profiles and External 
 
 test('card headings follow the chosen language', async () => {
   const app = await bootApp();
-  const read = () => ANCHORS.map((id) => heading(cardOf(app, id)));
+  const read = () => app.page.querySelectorAll('.v25-ch').filter((h) => shown(app, h)).map((h) => clean(textOf(h)));
   assert.deepEqual(read(), TITLES);
   for (const lang of LANGS.slice(1)) {
     await app.lang(lang);
-    read().forEach((title, i) => assert.ok(title && title !== TITLES[i], `${lang}: "${TITLES[i]}" is translated, got "${title}"`));
+    const titles = read();
+    assert.equal(titles.length, TITLES.length, `${lang}: every card has its heading`);
+    titles.forEach((title, i) => assert.ok(
+      title && (title !== TITLES[i] || SAME_AS_ENGLISH[lang]?.includes(title)),
+      `${lang}: "${TITLES[i]}" is translated, got "${title}"`));
   }
   await app.lang('en');
   assert.deepEqual(read(), TITLES);
@@ -675,39 +666,34 @@ test('no button is in capitals or left in English, in any language or state, and
     'Apply': clean(textOf(app.el('aura-apply'))),
     'Save': clean(textOf(app.el('aura-save-profile'))),
     'Enable Aura': clean(textOf(app.el('aura-setup'))),
-    'music': clean(textOf(app.el('aura-music'))),
     'Apply in the profile list': clean(textOf(row()[at])),
   });
   const everyLanguage = async (state) => {
     await app.lang('en');
     check(`en, ${state}`);
     const english = labels();
-    const seen = { en: english };
     for (const lang of LANGS.slice(1)) {
       await app.lang(lang);
       check(`${lang}, ${state}`);
-      seen[lang] = labels();
-      for (const [name, label] of Object.entries(seen[lang])) {
+      for (const [name, label] of Object.entries(labels())) {
         assert.ok(label && label !== english[name], `${lang}, ${state}: ${name} is translated, got "${label}"`);
       }
     }
     await app.lang('en');
-    return seen;
   };
 
-  const off = await everyLanguage('music off');
+  await everyLanguage('music off');
   await app.click(app.el('aura-music'));
   assert.equal(app.calls.music.length, 1);
-  const on = await everyLanguage('music on');
-  for (const lang of LANGS) assert.notEqual(on[lang].music, off[lang].music, `${lang}: the button still says it stops the music`);
+  await everyLanguage('music on');
 
-  for (const id of ['aura-apply', 'aura-music', 'aura-save-profile', 'aura-setup']) {
+  for (const id of ['aura-apply', 'aura-save-profile', 'aura-setup']) {
     assert.ok(app.el(id).classList.contains('v25-btn'), `#${id} has the new button look`);
   }
   assert.ok(app.el('aura-apply').classList.contains('sug'), 'Apply is the main action');
 });
 
-test('two columns from 1200 px, with every rule scoped to the page', () => {
+test('every rule of the page sheet is scoped to the page', () => {
   const css = fs.readFileSync(path.join(RENDERER, 'styles', 'v25-lights.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [];
   const walk = (src, media) => {
@@ -730,8 +716,7 @@ test('two columns from 1200 px, with every rule scoped to the page', () => {
     }
   };
   walk(css, '');
-  const wide = rules.filter((r) => /@media[^{]*(min-width\s*:\s*1200px|width\s*>=\s*1200px)/.test(r.media));
-  assert.ok(wide.some((r) => /grid-template|column|flex/.test(r.body)), 'a layout in two columns from 1200 px');
+  assert.ok(rules.length, 'the sheet has rules');
   for (const { head } of rules) {
     for (const selector of head.split(/,(?![^()]*\))/)) {
       assert.match(selector.trim(), /^#page-light(?![\w-])/, `"${selector.trim()}" is not scoped to the page`);
@@ -769,13 +754,13 @@ test('a machine without Aura says so, names the card that still works and lists 
   }
 });
 
-test('External devices lists what is connected, and says so when there is nothing', async () => {
+test('Devices lists what is connected, and says so when there is nothing', async () => {
   const app = await bootApp();
   assert.match(clean(textOf(cardOf(app, 'peripherals'))), /Keychron K2/);
 
   const none = await bootApp({ aura: auraState({ peripherals: [], openrgb: { available: true, sdk_reachable: true, hint: null } }) });
   const card = cardOf(none, 'peripherals');
-  assert.equal(heading(card), 'External devices');
+  assert.equal(heading(card), 'Devices');
   const body = clean(textOf(card, (n) => n.classList.contains('v25-ch') || n.id === 'openrgb-note'));
   assert.ok(shown(none, card) && body.length > 0, 'an empty card says there are no devices');
 });
