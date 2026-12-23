@@ -75,6 +75,7 @@ function rogChoiceDialog({
   altLabel,
   alt2Label,
   rememberLabel,
+  danger,
 } = {}) {
   if (activeConfirmResolve) {
     return Promise.resolve({ choice: 'cancel', remember: false });
@@ -95,6 +96,7 @@ function rogChoiceDialog({
     titleEl.textContent = title || dialogText('confirm.title', 'Confirmar');
     messageEl.textContent = message || '';
     okBtn.textContent = okLabel || dialogText('common.ok', 'Aceptar');
+    okBtn.classList.toggle('danger', Boolean(danger)); // shared button: set on every question
     cancelBtn.textContent = cancelLabel || t('common.cancel');
     if (altLabel) {
       altBtn.textContent = altLabel;
@@ -2536,7 +2538,7 @@ $('maint-uninstall')?.addEventListener('click', async () => {
   const msg = purge
     ? t('confirm.uninstall_purge')
     : t('confirm.uninstall_keep');
-  const options = { title: t('maint.uninstall_title'), okLabel: t('dlg.maint_uninstall') };
+  const options = { title: t('maint.uninstall_title'), okLabel: t('dlg.maint_uninstall'), danger: true };
   if (!(await rogConfirm(msg + t('confirm.uninstall_pw_note'), options))) return;
   maintStatus(t('maint.status_uninstalling'));
   let res = null;

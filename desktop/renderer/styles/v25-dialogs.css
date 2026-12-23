@@ -273,3 +273,31 @@
 .modal .curve-table span { font-size: 12px; }
 .modal .fan-curve-dba { color: var(--fg) !important; }
 .modal #vram-retry { margin-bottom: 8px; }
+
+/* Fan curves: round cards, numbers centred on their boxes (no spinner taking room), main action last. */
+.modal .fan-cap-panel, .modal .curve-fan { clip-path: none; border-radius: 10px; }
+.modal .curve-table span { text-align: center; }
+.modal .curve-table input { appearance: textfield; }
+.modal .curve-table input::-webkit-inner-spin-button, .modal .curve-table input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+#fan-modal .mode-row { justify-content: flex-end; }
+#fan-modal #fan-close { order: 1; }
+#fan-modal .ghost#fan-save { order: 2; background: var(--acc); color: var(--accfg); }
+
+/* Roadmap: the card scrolls, like every dialog; the current version is a heading, not a pill. */
+#roadmap-modal .roadmap-card { display: block; overflow-y: auto; }
+#roadmap-modal .roadmap-scroll { overflow: visible; padding-right: 0; }
+#roadmap-modal .roadmap-scroll h3 { position: sticky; top: 0; z-index: 2; background: var(--card); }
+#roadmap-modal .roadmap-status-pill { padding: 0; border: 0; background: none; font-size: 13px; }
+
+.modal #allprocs-filter {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--view);
+  color: var(--fg);
+  box-shadow: none;
+}
+
+/* No glow: it smears on a light background. */
+.modal td, .modal th, .modal h3 span { text-shadow: none; }
+#diag-modal #diag-title { color: var(--fg); text-shadow: none; }
