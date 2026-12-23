@@ -7,19 +7,18 @@
   'use strict';
 
   const TEXT = {
-    'lights.card_keyboard': { en: 'Keyboard', es: 'Teclado', fr: 'Clavier', it: 'Tastiera', pt: 'Teclado', zh: '键盘', ja: 'キーボード', ko: '키보드' },
-    'lights.card_music': {
-      en: 'Music mode', es: 'Modo música', fr: 'Mode musique', it: 'Modalità musica', pt: 'Modo música',
-      zh: '音乐模式', ja: 'ミュージックモード', ko: '뮤직 모드',
+    'lights.card_mode': { en: 'Mode', es: 'Modo', fr: 'Mode', it: 'Modalità', pt: 'Modo', zh: '模式', ja: 'モード', ko: '모드' },
+    'lights.card_colour': { en: 'Color', es: 'Color', fr: 'Couleur', it: 'Colore', pt: 'Cor', zh: '颜色', ja: '色', ko: '색상' },
+    'lights.card_tune': {
+      en: 'Tune to the song that is playing', es: 'Calibrar con la canción que suena', fr: 'Régler sur le morceau en cours',
+      it: 'Regola sul brano in riproduzione', pt: 'Afinar pela música que está a tocar', zh: '按正在播放的歌曲调节',
+      ja: '再生中の曲に合わせて調整', ko: '재생 중인 곡에 맞춰 조정',
     },
     'lights.card_profiles': {
       en: 'Saved profiles', es: 'Perfiles guardados', fr: 'Profils enregistrés', it: 'Profili salvati',
       pt: 'Perfis guardados', zh: '已保存的配置', ja: '保存済みプロファイル', ko: '저장된 프로필',
     },
-    'lights.card_devices': {
-      en: 'External devices', es: 'Dispositivos externos', fr: 'Appareils externes', it: 'Dispositivi esterni',
-      pt: 'Dispositivos externos', zh: '外接设备', ja: '外付けデバイス', ko: '외부 장치',
-    },
+    'lights.card_devices': { en: 'Devices', es: 'Dispositivos', fr: 'Appareils', it: 'Dispositivi', pt: 'Dispositivos', zh: '设备', ja: 'デバイス', ko: '장치' },
     'lights.apply': { en: 'Apply', es: 'Aplicar', fr: 'Appliquer', it: 'Applica', pt: 'Aplicar', zh: '应用', ja: '適用', ko: '적용' },
     'lights.save': { en: 'Save', es: 'Guardar', fr: 'Enregistrer', it: 'Salva', pt: 'Guardar', zh: '保存', ja: '保存', ko: '저장' },
     'lights.enable': {
@@ -78,10 +77,6 @@
       zh: '如果是 ASUS 笔记本，请安装 asusctl 以控制 Aura。',
       ja: 'ASUS ノートパソコンでは、asusctl をインストールすると Aura を操作できます。',
       ko: 'ASUS 노트북이라면 asusctl을 설치해 Aura를 제어하세요.',
-    },
-    'lights.brightness_now': {
-      en: 'Current brightness: {b}', es: 'Brillo actual: {b}', fr: 'Luminosité actuelle : {b}', it: 'Luminosità attuale: {b}',
-      pt: 'Brilho atual: {b}', zh: '当前亮度：{b}', ja: '現在の明るさ：{b}', ko: '현재 밝기: {b}',
     },
     'lights.setup_needed': {
       en: 'Aura has to be turned on once before anything can be applied. Use “Enable Aura”; it asks for your password.',
@@ -212,11 +207,6 @@
       fr: 'Charger dans le formulaire sans appliquer', it: 'Carica nel modulo senza applicare',
       pt: 'Carregar no formulário sem aplicar', zh: '载入表单但不应用', ja: '適用せずにフォームへ読み込む', ko: '적용하지 않고 양식에 불러오기',
     },
-    'lights.not_on_keyboard': {
-      en: 'Not on this keyboard', es: 'No en este teclado', fr: 'Pas sur ce clavier', it: 'Non su questa tastiera',
-      pt: 'Não neste teclado', zh: '此键盘不支持', ja: 'このキーボードは非対応', ko: '이 키보드에서 지원 안 함',
-    },
-    'lights.later': { en: 'Coming later', es: 'Próximamente', fr: 'Bientôt', it: 'In arrivo', pt: 'Em breve', zh: '即将推出', ja: '今後対応予定', ko: '추후 지원' },
     'lights.unavailable': { en: 'Not available', es: 'No disponible', fr: 'Indisponible', it: 'Non disponibile', pt: 'Indisponível', zh: '不可用', ja: '利用できません', ko: '사용할 수 없음' },
     'lights.mode.static': { en: 'Static', es: 'Fijo', fr: 'Fixe', it: 'Fisso', pt: 'Fixo', zh: '常亮', ja: '常時点灯', ko: '고정' },
     'lights.mode.breathe': { en: 'Breathing', es: 'Respiración', fr: 'Respiration', it: 'Respiro', pt: 'Respiração', zh: '呼吸', ja: 'ブリージング', ko: '숨쉬기' },
@@ -227,6 +217,78 @@
     'lights.mode.stars': { en: 'Starry Night', es: 'Noche estrellada', fr: 'Nuit étoilée', it: 'Notte stellata', pt: 'Noite estrelada', zh: '星空', ja: '星空', ko: '별이 빛나는 밤' },
     'lights.mode.smart': { en: 'Smart', es: 'Inteligente', fr: 'Intelligent', it: 'Intelligente', pt: 'Inteligente', zh: '智能', ja: 'スマート', ko: '스마트' },
     'lights.mode.adaptive': { en: 'Adaptive', es: 'Adaptativo', fr: 'Adaptatif', it: 'Adattivo', pt: 'Adaptativo', zh: '自适应', ja: 'アダプティブ', ko: '적응형' },
+    'lights.mode.off': { en: 'Off', es: 'Apagado', fr: 'Éteint', it: 'Spento', pt: 'Desligado', zh: '关闭', ja: 'オフ', ko: '끄기' },
+    'lights.rainbow_switch': {
+      en: 'Rainbow that follows the music', es: 'Arcoíris que sigue el ritmo de la música', fr: 'Arc-en-ciel qui suit la musique',
+      it: 'Arcobaleno che segue la musica', pt: 'Arco-íris que segue a música', zh: '跟随音乐节奏的彩虹',
+      ja: '音楽のリズムに合わせる虹色', ko: '음악을 따라가는 무지개',
+    },
+    'lights.custom_colour': {
+      en: 'Custom color', es: 'Color personalizado', fr: 'Couleur personnalisée', it: 'Colore personalizzato',
+      pt: 'Cor personalizada', zh: '自定义颜色', ja: 'カスタムカラー', ko: '사용자 지정 색상',
+    },
+    'lights.colour.magenta': { en: 'Magenta', es: 'Magenta', fr: 'Magenta', it: 'Magenta', pt: 'Magenta', zh: '洋红', ja: 'マゼンタ', ko: '자홍색' },
+    'lights.colour.cyan': { en: 'Cyan', es: 'Cian', fr: 'Cyan', it: 'Ciano', pt: 'Ciano', zh: '青色', ja: 'シアン', ko: '청록색' },
+    'lights.colour.green': { en: 'Green', es: 'Verde', fr: 'Vert', it: 'Verde', pt: 'Verde', zh: '绿色', ja: '緑', ko: '초록색' },
+    'lights.colour.yellow': { en: 'Yellow', es: 'Amarillo', fr: 'Jaune', it: 'Giallo', pt: 'Amarelo', zh: '黄色', ja: '黄色', ko: '노란색' },
+    'lights.colour.orange': { en: 'Orange', es: 'Naranja', fr: 'Orange', it: 'Arancione', pt: 'Laranja', zh: '橙色', ja: 'オレンジ', ko: '주황색' },
+    'lights.colour.white': { en: 'White', es: 'Blanco', fr: 'Blanc', it: 'Bianco', pt: 'Branco', zh: '白色', ja: '白', ko: '흰색' },
+    'lights.brightness': {
+      en: 'Brightness: {b}', es: 'Brillo: {b}', fr: 'Luminosité : {b}', it: 'Luminosità: {b}', pt: 'Brilho: {b}',
+      zh: '亮度：{b}', ja: '明るさ：{b}', ko: '밝기: {b}',
+    },
+    'lights.laptop_keyboard': {
+      en: 'Laptop keyboard', es: 'Teclado del portátil', fr: 'Clavier du portable', it: 'Tastiera del portatile',
+      pt: 'Teclado do portátil', zh: '笔记本键盘', ja: 'ノートPCのキーボード', ko: '노트북 키보드',
+    },
+    'lights.external_keyboard': {
+      en: 'External keyboard', es: 'Teclado externo', fr: 'Clavier externe', it: 'Tastiera esterna',
+      pt: 'Teclado externo', zh: '外接键盘', ja: '外付けキーボード', ko: '외장 키보드',
+    },
+    'lights.external_mouse': {
+      en: 'External mouse', es: 'Mouse externo', fr: 'Souris externe', it: 'Mouse esterno',
+      pt: 'Rato externo', zh: '外接鼠标', ja: '外付けマウス', ko: '외장 마우스',
+    },
+    'lights.zones_n': { en: '{n} zones', es: '{n} zonas', fr: '{n} zones', it: '{n} zone', pt: '{n} zonas', zh: '{n} 个分区', ja: '{n} ゾーン', ko: '{n}개 영역' },
+    'lights.bars_label': {
+      en: 'Live levels by frequency', es: 'Niveles en vivo por frecuencia', fr: 'Niveaux en direct par fréquence',
+      it: 'Livelli in tempo reale per frequenza', pt: 'Níveis em direto por frequência', zh: '各频率的实时电平',
+      ja: '周波数ごとのライブレベル', ko: '주파수별 실시간 레벨',
+    },
+    'lights.band_label': {
+      en: 'Frequency that moves the lights:', es: 'Frecuencia que mueve las luces:', fr: 'Fréquence qui anime les lumières :',
+      it: 'Frequenza che muove le luci:', pt: 'Frequência que move as luzes:', zh: '带动灯光的频率：',
+      ja: '照明を動かす周波数：', ko: '조명을 움직이는 주파수:',
+    },
+    'lights.range': {
+      en: '{lo} to {hi} {unit}', es: '{lo} a {hi} {unit}', fr: '{lo} à {hi} {unit}', it: 'da {lo} a {hi} {unit}',
+      pt: '{lo} a {hi} {unit}', zh: '{lo}–{hi} {unit}', ja: '{lo}～{hi} {unit}', ko: '{lo}~{hi} {unit}',
+    },
+    'lights.band_auto': { en: 'Automatic', es: 'Automática', fr: 'Automatique', it: 'Automatica', pt: 'Automática', zh: '自动', ja: '自動', ko: '자동' },
+    'lights.band_peak': {
+      en: 'The whole volume', es: 'Todo el volumen', fr: 'Tout le volume', it: 'Tutto il volume', pt: 'Todo o volume',
+      zh: '整体音量', ja: '全体の音量', ko: '전체 음량',
+    },
+    'lights.band_custom': {
+      en: 'Chosen on the slider', es: 'Elegida en el control', fr: 'Choisie avec le curseur', it: 'Scelta con il cursore',
+      pt: 'Escolhida no controlo', zh: '滑块指定', ja: 'スライダーで指定', ko: '슬라이더로 선택',
+    },
+    'lights.treble': { en: 'Treble', es: 'Agudos', fr: 'Aigus', it: 'Acuti', pt: 'Agudos', zh: '高音', ja: '高音', ko: '고음' },
+    'lights.sensitivity': {
+      en: 'Sensitivity:', es: 'Sensibilidad:', fr: 'Sensibilité :', it: 'Sensibilità:', pt: 'Sensibilidade:',
+      zh: '灵敏度：', ja: '感度：', ko: '감도:',
+    },
+    'lights.preset': { en: 'Preset', es: 'Ajuste', fr: 'Préréglage', it: 'Preimpostazione', pt: 'Predefinição', zh: '预设', ja: 'プリセット', ko: '프리셋' },
+    'lights.tune_hint': {
+      en: 'Choose Music and play a song to see it here. Move the band; the lights change at once.',
+      es: 'Elige Música y pon una canción para verla aquí. Mueve la banda; las luces cambian al instante.',
+      fr: 'Choisissez Musique et lancez un morceau pour le voir ici. Déplacez la bande : les lumières changent aussitôt.',
+      it: 'Scegli Musica e avvia un brano per vederlo qui. Sposta la banda: le luci cambiano subito.',
+      pt: 'Escolha Música e ponha uma música a tocar para a ver aqui. Mova a banda; as luzes mudam na hora.',
+      zh: '选择“音乐”并播放歌曲，即可在此看到电平。移动频段，灯光会立即变化。',
+      ja: '「ミュージック」を選んで曲を再生すると、ここに表示されます。帯域を動かすと、照明がすぐに変わります。',
+      ko: '음악 모드를 선택하고 곡을 재생하면 여기에 표시됩니다. 대역을 옮기면 조명이 바로 바뀝니다.',
+    },
     'lights.level_off': { en: 'Off', es: 'Apagado', fr: 'Éteint', it: 'Spento', pt: 'Desligado', zh: '关闭', ja: 'オフ', ko: '끔' },
     'lights.level_low': { en: 'Low', es: 'Bajo', fr: 'Faible', it: 'Bassa', pt: 'Baixo', zh: '低', ja: '低', ko: '낮음' },
     'lights.level_med': { en: 'Medium', es: 'Medio', fr: 'Moyenne', it: 'Media', pt: 'Médio', zh: '中', ja: '中', ko: '보통' },
@@ -242,7 +304,12 @@
 
   if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
 
-  // Four cards around the existing controls. Until app.js has lighting to show, only the message is on screen.
+  // Ready-made colours; anything else goes through the custom one.
+  const SWATCHES = [['magenta', '#ff2fd6'], ['cyan', '#00e5ff'], ['green', '#39ff14'],
+    ['yellow', '#ffe600'], ['orange', '#ff5c33'], ['white', '#ffffff']];
+  const BARS = 20;
+
+  // The designed cards around the existing controls. Until app.js has lighting to show, only the message is on screen.
   function layout(doc, block, t) {
     const byId = (id) => doc.getElementById(id);
     const el = (tag, className, ...children) => {
@@ -251,21 +318,24 @@
       node.append(...children);
       return node;
     };
+    const withId = (node, id) => {
+      node.id = id;
+      return node;
+    };
     const label = (node, key) => {
       node.setAttribute('data-i18n', key);
       node.textContent = t(key);
       return node;
     };
-    const part = (id, className, ...children) => {
-      const node = el('div', className, ...children);
-      node.id = id;
+    const named = (node, key) => {
+      node.setAttribute('data-i18n-attr', `aria-label:${key},title:${key}`);
+      node.setAttribute('aria-label', t(key));
+      node.setAttribute('title', t(key));
       return node;
     };
-    const card = (id, key, ...children) => {
-      const node = el('section', 'v25-card', label(el('h2', 'v25-ch'), key), ...children);
-      node.id = id;
-      return node;
-    };
+    const part = (id, className, ...children) => withId(el('div', className, ...children), id);
+    const card = (id, head, ...children) => withId(el('section', 'v25-card', head, ...children), id);
+    const heading = (key) => label(el('h2', 'v25-ch'), key);
     const button = (id, key, extra) => {
       const node = byId(id);
       node.classList.remove('ghost', 'aura-primary');
@@ -273,61 +343,111 @@
       node.setAttribute('type', 'button');
       return label(node, key);
     };
-    const field = (id) => byId(id).closest('label');
-    const check = (id) => {
-      const node = field(id);
-      node.classList.remove('check-row');
-      node.classList.add('light-check');
+    const wrapper = (id, was, now) => {
+      const node = byId(id).closest('label');
+      node.classList.remove(was);
+      node.classList.add(now);
       return node;
+    };
+    const slider = (id, max, ...text) => {
+      const input = withId(el('input', 'light-slider'), id);
+      for (const [name, value] of [['type', 'range'], ['min', 0], ['max', max], ['step', 1]]) input.setAttribute(name, value);
+      return el('label', 'light-range', el('span', 'light-range-text', ...text), input);
     };
 
     for (const [id, prefix] of [['aura-speed', 'lights.speed_'], ['aura-direction', 'lights.dir_']]) {
       for (const option of byId(id).querySelectorAll('option')) label(option, prefix + option.value);
     }
-    for (const id of ['aura-music-sens', 'aura-music-band']) field(id).classList.remove('aura-music-sens');
 
     const note = label(byId('aura-note'), 'lights.reading');
     note.setAttribute('role', 'status');
     byId('aura-status').setAttribute('role', 'status');
     label(byId('aura-profile-empty'), 'lights.no_profiles');
-    const retry = label(el('button', 'v25-btn hidden'), 'lights.retry');
-    retry.id = 'aura-retry';
+    const retry = withId(label(el('button', 'v25-btn hidden'), 'lights.retry'), 'aura-retry');
     retry.setAttribute('type', 'button');
+    const musicButton = button('aura-music', 'lights.music_start');
+    musicButton.classList.add('hidden'); // the Music segment starts it, another segment stops it
 
-    const why = el('p', 'v25-lb hidden');
-    why.id = 'light-music-why';
-    const noDevices = label(el('p', 'v25-lb hidden'), 'lights.no_devices');
-    noDevices.id = 'light-no-devices';
-
-    const keyboard = card('light-keyboard', 'lights.card_keyboard',
+    // Mode: the segments, what the keyboard shows and the music rainbow.
+    byId('aura-music-rainbow').setAttribute('role', 'switch');
+    const rainbowRow = wrapper('aura-music-rainbow', 'check-row', 'light-switch');
+    label(rainbowRow.querySelector('span'), 'lights.rainbow_switch');
+    const modeGrid = byId('aura-mode-grid');
+    modeGrid.classList.add('v25-segs');
+    const actions = el('div', 'light-actions', byId('aura-status'),
+      button('aura-setup', 'lights.enable'), button('aura-apply', 'lights.apply', 'sug'));
+    const mode = card('light-mode', el('div', 'light-head', heading('lights.card_mode'), actions),
       el('div', 'light-row', note, retry),
-      part('light-kb', 'light-stack hidden',
-        byId('aura-mode-grid'), byId('aura-effect'),
-        el('div', 'light-fields',
-          field('aura-colour'), byId('aura-colour2-wrap'), byId('aura-speed-wrap'),
-          byId('aura-direction-wrap'), field('aura-brightness'))),
-      el('div', 'light-row', button('aura-apply', 'lights.apply', 'sug'), button('aura-setup', 'lights.enable')),
-      byId('aura-status'));
-    const music = card('light-music', 'lights.card_music', why,
-      part('light-music-body', 'light-stack',
-        el('div', 'light-row', check('aura-music-zones'), check('aura-music-rainbow')),
-        el('div', 'light-fields', field('aura-music-sens'), field('aura-music-band')),
-        check('aura-music-external'),
-        byId('aura-music-beat'), byId('aura-music-external-note'),
-        byId('aura-zone-preview'), byId('aura-zone-note'),
-        el('div', 'light-row', button('aura-music', 'lights.music_start'))));
-    const profiles = card('light-profiles', 'lights.card_profiles',
+      part('light-kb', 'light-stack hidden', modeGrid, byId('aura-zone-preview'), rainbowRow,
+        el('div', 'light-fields', byId('aura-colour2-wrap'), byId('aura-speed-wrap'), byId('aura-direction-wrap')),
+        byId('aura-effect')),
+      musicButton);
+
+    // Color: swatches, a custom one and the brightness.
+    const swatches = SWATCHES.map(([name, hex]) => {
+      const node = named(el('button', 'light-swatch'), `lights.colour.${name}`);
+      node.setAttribute('type', 'button');
+      node.setAttribute('data-colour', hex);
+      node.setAttribute('aria-pressed', 'false');
+      node.style.background = hex;
+      return node;
+    });
+    const custom = named(byId('aura-colour'), 'lights.custom_colour');
+    custom.classList.add('light-custom');
+    const brightness = byId('aura-brightness'); // still what is sent; the slider drives it
+    brightness.classList.add('hidden');
+    const colour = card('light-colour', heading('lights.card_colour'),
+      el('div', 'light-swatches', ...swatches, custom),
+      slider('light-brightness', 3, withId(el('span', 'v25-lb'), 'light-brightness-text')), brightness);
+
+    // Devices: the laptop keyboard and whatever is plugged in.
+    const noDevices = withId(label(el('p', 'v25-lb hidden'), 'lights.no_devices'), 'light-no-devices');
+    const devices = card('light-devices', heading('lights.card_devices'),
+      el('div', 'light-dev', label(el('span', 'light-dev-key'), 'lights.laptop_keyboard'),
+        withId(el('span', 'light-dev-value'), 'light-laptop')),
+      byId('peripherals'), noDevices, byId('openrgb-note'));
+
+    // Tune: the live bars, the band and the sensitivity.
+    const bars = part('light-bars', 'light-bars', ...Array.from({ length: BARS }, () => {
+      const bar = el('span', 'light-bar');
+      bar.setAttribute('data-bar', '');
+      bar.style.height = '3%';
+      return bar;
+    }));
+    bars.setAttribute('role', 'img');
+    bars.setAttribute('data-i18n-attr', 'aria-label:lights.bars_label');
+    bars.setAttribute('aria-label', t('lights.bars_label'));
+    const axis = part('light-axis', 'v25-gl', ...Array.from({ length: 4 }, () => el('span', '')));
+    const customBand = label(el('option', ''), 'lights.band_custom');
+    customBand.setAttribute('value', 'custom');
+    byId('aura-music-band').appendChild(customBand);
+    const preset = wrapper('aura-music-band', 'aura-music-sens', 'light-preset');
+    label(preset.querySelector('span'), 'lights.preset');
+    const sens = byId('aura-music-sens'); // still what is sent; the slider drives it
+    sens.classList.add('hidden');
+    const tune = card('light-tune', heading('lights.card_tune'),
+      withId(el('p', 'v25-lb hidden'), 'light-music-why'),
+      part('light-tune-body', 'light-stack',
+        bars, axis,
+        slider('light-band', 15, label(el('span', ''), 'lights.band_label'), ' ',
+          withId(el('b', ''), 'light-band-value'), ' ', withId(el('span', ''), 'light-band-name')),
+        slider('light-sens', 5, label(el('span', ''), 'lights.sensitivity'), ' ', withId(el('b', ''), 'light-sens-value')),
+        label(el('p', 'v25-lb'), 'lights.tune_hint'),
+        byId('aura-music-beat'),
+        el('div', 'light-row', preset, wrapper('aura-music-zones', 'check-row', 'light-check'), byId('aura-zone-note')),
+        el('div', 'light-row', wrapper('aura-music-external', 'check-row', 'light-check'), byId('aura-music-external-note')),
+        sens));
+
+    const profiles = card('light-profiles', heading('lights.card_profiles'),
       part('light-save-row', 'light-row', byId('aura-profile-name'), button('aura-save-profile', 'lights.save')),
       byId('aura-profile-select'), byId('aura-profile-list'), byId('aura-profile-empty'),
-      check('aura-startup'));
-    const devices = card('light-devices', 'lights.card_devices',
-      byId('peripherals'), noDevices, byId('openrgb-note'));
-    for (const node of [music, profiles, devices]) node.classList.add('hidden');
+      wrapper('aura-startup', 'check-row', 'light-check'));
+    for (const node of [colour, devices, tune, profiles]) node.classList.add('hidden');
 
     block.removeAttribute('data-block'); // dashboard.js puts every [data-block] back in the old columns
     block.className = 'light-grid';
     block.setAttribute('tabindex', '-1');
-    block.replaceChildren(el('div', 'light-col', keyboard, music), el('div', 'light-col', profiles, devices));
+    block.replaceChildren(mode, el('div', 'light-pair', colour, devices), tune, profiles);
   }
 
   function createLightsPage({ container, t }) {

@@ -24,6 +24,10 @@
   const SENSITIVITY_MIN = 0.5;
   const SENSITIVITY_MAX = 2;
   const MAX_ZONES = 4;
+  // The live bars of the Lighting page: what is captured, nothing above half the sample rate.
+  const LEVEL_BARS = 20;
+  const LEVEL_LO_HZ = 40;
+  const LEVEL_HI_HZ = SAMPLE_RATE / 2;
 
   function clamp01(x) {
     const n = Number(x);
@@ -171,6 +175,25 @@
       for (let i = lo; i < hi && i < mags.length; i++) if (mags[i] > peak) peak = mags[i];
       return peak;
     });
+  }
+
+  // Bar edges in Hz (LEVEL_BARS + 1 values, logarithmic).
+  function barHz(i) {
+    return LEVEL_LO_HZ * Math.pow(LEVEL_HI_HZ / LEVEL_LO_HZ, i / LEVEL_BARS);
+  }
+
+  // One level per bar, 0..1 on a shared scale (-60 dB..0 dB), so the shape of the sound shows.
+  function barLevels(samples) {
+    const mags = fftMagnitudes(samples, FFT_SIZE);
+    const edges = logBandEdges(LEVEL_BARS, FFT_SIZE / 2, SAMPLE_RATE, LEVEL_LO_HZ, LEVEL_HI_HZ);
+    return bandAmplitudes(mags, edges).map((a) => clamp01((20 * Math.log10(a + 1e-9) + 60) / 60));
+  }
+
+  // A chosen band bounded to what is captured, or null when it is not a band.
+  function boundRange(low, high) {
+    if (!Number.isFinite(low) || !Number.isFinite(high)) return null;
+    const bound = (v) => Math.min(LEVEL_HI_HZ, Math.max(20, v));
+    return bound(low) < bound(high) ? { low_hz: bound(low), high_hz: bound(high) } : null;
   }
 
   /* ---------- dynamics ---------- */
@@ -339,6 +362,8 @@
       rainbow: src.rainbow === true,
       sensitivity: normalizeSensitivity(src.sensitivity ?? 1),
       band: normalizeBand(src.band),
+      // only when a band was chosen by hand; it overrides `band`
+      ...boundRange(src.low_hz, src.high_hz),
     };
   }
 
@@ -378,6 +403,7 @@
     normalizeSensitivity, applyAgc, smoothLevels, peakHold, quantize, detectBeat, advancePhase,
     rainbowHues, quantizeHue, brightnessForLevel, singleZoneFrame, zoneBaseColour, zoneColours,
     pickZoneWrite, sanitizeZoneIds, MUSIC_BANDS, normalizeBand, normalizeMusicOptions, zoneView, previewCells,
+    LEVEL_BARS, LEVEL_LO_HZ, LEVEL_HI_HZ, barHz, barLevels, boundRange,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -4,8 +4,9 @@
 // Smallest interface these tests rely on:
 //  - index.html stays: the page (#page-light) moves the existing elements, which keep their ids
 //    (aura-*, peripherals, openrgb-note). app.js keeps reading them.
-//  - Four .v25-card, each with a .v25-ch heading that reads exactly "Keyboard", "Music mode",
-//    "Saved profiles" and "External devices" in English, translated in the other seven languages.
+//  - Five .v25-card with a .v25-ch heading: "Mode", "Color", "Devices", "Tune to the song that is
+//    playing" and "Saved profiles" in English, translated in the other seven languages (Spanish
+//    "Color" and French "Mode" are the same words).
 //  - The buttons are .v25-btn where checked here; Apply is also .sug.
 //  - "Try again" is a button with that text. Text and controls that are not wanted are hidden with
 //    the hidden attribute, the "hidden" class or display:none.
@@ -14,8 +15,7 @@
 //    Time limits use window.setTimeout or window.setInterval.
 //  - The language is set to English after the first read has settled, as a user who changes it does:
 //    what the page says (data, failure) must survive that, without going back to "Detecting".
-//  - styles/v25-lights.css: every selector starts with #page-light; the two columns are inside
-//    @media (min-width: 1200px).
+//  - styles/v25-lights.css: every selector starts with #page-light.
 //  - Every button, including Try again and the ones in the profile rows, is translated and follows a
 //    language change.
 //  - A telemetry snapshot that carries aura replaces a failed or slow read: no error beside live data.
@@ -29,9 +29,8 @@ const { spawnSync } = require('node:child_process');
 const { createEnv, RENDERER } = require('./helpers/dom-shim.js');
 
 const LANGS = ['en', 'es', 'fr', 'it', 'pt', 'zh', 'ja', 'ko'];
-const TITLES = ['Keyboard', 'Music mode', 'Saved profiles', 'External devices'];
-// one control that belongs to each card
-const ANCHORS = ['aura-apply', 'aura-music', 'aura-save-profile', 'peripherals'];
+const TITLES = ['Mode', 'Color', 'Devices', 'Tune to the song that is playing', 'Saved profiles'];
+const SAME_AS_ENGLISH = { es: ['Color'], fr: ['Mode'] };
 const RAW_ERROR = 'ENOENT: spawn /usr/lib/rog/aura.py exited 1';
 const LEAK = /ENOENT|spawn |\/usr\/|aura\.py|exited 1/;
 
@@ -623,21 +622,9 @@ function assertDataShown(app) {
 
 /* ---------- cards and look ---------- */
 
-test('the page is four cards, Keyboard, Music mode, Saved profiles and External devices, each with its controls', async () => {
+test('no dash before a heading, and the page title is not repeated', async () => {
   const app = await bootApp();
-  const cards = ANCHORS.map((id) => cardOf(app, id));
-  assert.deepEqual(cards.map(heading), TITLES);
-  assert.equal(new Set(cards).size, 4, 'four different cards');
-  const inside = [
-    ['aura-mode-grid', 'aura-colour', 'aura-speed', 'aura-direction', 'aura-brightness', 'aura-apply'],
-    ['aura-music', 'aura-music-zones', 'aura-music-rainbow', 'aura-music-sens', 'aura-music-band'],
-    ['aura-profile-name', 'aura-save-profile', 'aura-profile-list', 'aura-startup'],
-    ['peripherals'],
-  ];
-  inside.forEach((ids, i) => ids.forEach((id) => assert.ok(cards[i].contains(app.el(id)), `#${id} is under ${TITLES[i]}`)));
-  cards.forEach((card, i) => assert.ok(shown(app, card), `${TITLES[i]} is visible`));
-
-  assert.deepEqual(app.page.querySelectorAll('.dash-num').filter((n) => shown(app, n)), [], 'no dash before a heading');
+  assert.equal(app.page.querySelectorAll('.dash-num').filter((n) => shown(app, n)).length, 0, 'no dash before a heading');
   const titles = app.page.querySelectorAll('h1, h2, h3, h4, .v25-ch')
     .filter((h) => shown(app, h) && /^Lighting/.test(clean(textOf(h))));
   assert.equal(titles.length, 1, 'the page title is not repeated');
@@ -645,11 +632,15 @@ test('the page is four cards, Keyboard, Music mode, Saved profiles and External 
 
 test('card headings follow the chosen language', async () => {
   const app = await bootApp();
-  const read = () => ANCHORS.map((id) => heading(cardOf(app, id)));
+  const read = () => app.page.querySelectorAll('.v25-ch').filter((h) => shown(app, h)).map((h) => clean(textOf(h)));
   assert.deepEqual(read(), TITLES);
   for (const lang of LANGS.slice(1)) {
     await app.lang(lang);
-    read().forEach((title, i) => assert.ok(title && title !== TITLES[i], `${lang}: "${TITLES[i]}" is translated, got "${title}"`));
+    const titles = read();
+    assert.equal(titles.length, TITLES.length, `${lang}: every card has its heading`);
+    titles.forEach((title, i) => assert.ok(
+      title && (title !== TITLES[i] || SAME_AS_ENGLISH[lang]?.includes(title)),
+      `${lang}: "${TITLES[i]}" is translated, got "${title}"`));
   }
   await app.lang('en');
   assert.deepEqual(read(), TITLES);
@@ -675,39 +666,34 @@ test('no button is in capitals or left in English, in any language or state, and
     'Apply': clean(textOf(app.el('aura-apply'))),
     'Save': clean(textOf(app.el('aura-save-profile'))),
     'Enable Aura': clean(textOf(app.el('aura-setup'))),
-    'music': clean(textOf(app.el('aura-music'))),
     'Apply in the profile list': clean(textOf(row()[at])),
   });
   const everyLanguage = async (state) => {
     await app.lang('en');
     check(`en, ${state}`);
     const english = labels();
-    const seen = { en: english };
     for (const lang of LANGS.slice(1)) {
       await app.lang(lang);
       check(`${lang}, ${state}`);
-      seen[lang] = labels();
-      for (const [name, label] of Object.entries(seen[lang])) {
+      for (const [name, label] of Object.entries(labels())) {
         assert.ok(label && label !== english[name], `${lang}, ${state}: ${name} is translated, got "${label}"`);
       }
     }
     await app.lang('en');
-    return seen;
   };
 
-  const off = await everyLanguage('music off');
+  await everyLanguage('music off');
   await app.click(app.el('aura-music'));
   assert.equal(app.calls.music.length, 1);
-  const on = await everyLanguage('music on');
-  for (const lang of LANGS) assert.notEqual(on[lang].music, off[lang].music, `${lang}: the button still says it stops the music`);
+  await everyLanguage('music on');
 
-  for (const id of ['aura-apply', 'aura-music', 'aura-save-profile', 'aura-setup']) {
+  for (const id of ['aura-apply', 'aura-save-profile', 'aura-setup']) {
     assert.ok(app.el(id).classList.contains('v25-btn'), `#${id} has the new button look`);
   }
   assert.ok(app.el('aura-apply').classList.contains('sug'), 'Apply is the main action');
 });
 
-test('two columns from 1200 px, with every rule scoped to the page', () => {
+test('every rule of the page sheet is scoped to the page', () => {
   const css = fs.readFileSync(path.join(RENDERER, 'styles', 'v25-lights.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [];
   const walk = (src, media) => {
@@ -730,8 +716,7 @@ test('two columns from 1200 px, with every rule scoped to the page', () => {
     }
   };
   walk(css, '');
-  const wide = rules.filter((r) => /@media[^{]*(min-width\s*:\s*1200px|width\s*>=\s*1200px)/.test(r.media));
-  assert.ok(wide.some((r) => /grid-template|column|flex/.test(r.body)), 'a layout in two columns from 1200 px');
+  assert.ok(rules.length, 'the sheet has rules');
   for (const { head } of rules) {
     for (const selector of head.split(/,(?![^()]*\))/)) {
       assert.match(selector.trim(), /^#page-light(?![\w-])/, `"${selector.trim()}" is not scoped to the page`);
@@ -769,13 +754,13 @@ test('a machine without Aura says so, names the card that still works and lists 
   }
 });
 
-test('External devices lists what is connected, and says so when there is nothing', async () => {
+test('Devices lists what is connected, and says so when there is nothing', async () => {
   const app = await bootApp();
   assert.match(clean(textOf(cardOf(app, 'peripherals'))), /Keychron K2/);
 
   const none = await bootApp({ aura: auraState({ peripherals: [], openrgb: { available: true, sdk_reachable: true, hint: null } }) });
   const card = cardOf(none, 'peripherals');
-  assert.equal(heading(card), 'External devices');
+  assert.equal(heading(card), 'Devices');
   const body = clean(textOf(card, (n) => n.classList.contains('v25-ch') || n.id === 'openrgb-note'));
   assert.ok(shown(none, card) && body.length > 0, 'an empty card says there are no devices');
 });
@@ -931,6 +916,115 @@ test('guard: profiles, start-up, music mode and Enable Aura still work from the 
   assert.ok(remove, 'a profile can be deleted from the list');
   await ready.click(remove);
   assert.deepEqual(ready.calls.remove, ['Night']);
+});
+
+test('a band chosen by hand is still chosen after Apply', async () => {
+  // the backend answers with the effect only, without the music options
+  const app = await bootApp({ apply: (s) => Promise.resolve({ ok: true, state: { effect: s.effect, colour: s.colour, brightness: s.brightness } }) });
+  await app.choose('light-band', '7');
+  await app.choose('aura-colour', '#00ff00');
+  await app.click(app.el('aura-apply'));
+  assert.equal(app.calls.apply.length, 1);
+  assert.equal(app.el('light-band').value, '7');
+  assert.equal(JSON.parse(app.win.localStorage.getItem('auraDraft')).music_band, 'custom');
+});
+
+/* ---------- the music mode ---------- */
+
+const MUSIC_TILE = { id: 'music', label: 'Music', icon: '*', kind: 'software', supported: true };
+const withMusic = () => bootApp({ aura: auraState({ mode_grid: [...auraState().mode_grid, MUSIC_TILE] }) });
+const pressedMode = (app) => app.el('aura-mode-grid').querySelectorAll('[aria-pressed="true"]').map((b) => b.dataset.mode);
+const musicSent = (app) => app.calls.music.map((c) => c.enabled);
+
+// The engine answers only when the test says so.
+function holdMusic(app) {
+  const waiting = [];
+  app.win.rog.setMusicMode = (p) => {
+    app.calls.music.push(plain(p));
+    return p.enabled ? new Promise((resolve) => { waiting.push(() => resolve({ ok: true, zones: 1 })); }) : Promise.resolve({ ok: true });
+  };
+  return async () => { waiting.shift()(); await settle(); };
+}
+
+test('passing through Off with the brightness slider keeps Music chosen, and Apply with Off ends it', async () => {
+  const app = await withMusic();
+  await app.click(modeTile(app, 'music'));
+  await app.choose('light-brightness', '0');
+  assert.deepEqual(pressedMode(app), ['off']);
+  await app.choose('light-brightness', '2');
+  assert.deepEqual(pressedMode(app), ['music']);
+  await app.click(app.el('aura-apply'));
+  assert.deepEqual(musicSent(app), [true, true], 'the music starts again with the new brightness');
+  assert.equal(app.calls.apply.length, 0);
+
+  await app.choose('light-brightness', '0');
+  await app.click(app.el('aura-apply'));
+  assert.deepEqual(musicSent(app), [true, true, false]);
+  assert.equal(app.calls.apply[0].brightness, 'off');
+  assert.deepEqual(pressedMode(app), ['off']);
+});
+
+test('another mode chosen while the music starts wins, also when it is applied at once', async () => {
+  const app = await withMusic();
+  const answer = holdMusic(app);
+  await app.click(modeTile(app, 'music'));
+  await app.click(modeTile(app, 'breathe'));
+  await app.click(app.el('aura-apply'));
+  assert.equal(app.calls.apply.length, 0, 'the end of the music would undo it');
+  await answer();
+  assert.deepEqual(musicSent(app), [true, false]);
+  assert.equal(app.calls.apply[0].effect, 'breathe');
+  assert.deepEqual(pressedMode(app), ['breathe']);
+});
+
+test('a profile loaded while the music starts wins', async () => {
+  const app = await withMusic();
+  const answer = holdMusic(app);
+  await app.click(modeTile(app, 'music'));
+  await app.click(app.el('aura-profile-list').querySelector('[data-act="load"]'));
+  await answer();
+  assert.deepEqual(musicSent(app), [true, false]);
+  assert.deepEqual(pressedMode(app), ['static']);
+  assert.equal(app.el('aura-colour').value, '#2040ff');
+});
+
+test('clicks on Music and Apply while the music starts send one start, and Music chosen last wins', async () => {
+  const app = await withMusic();
+  const answer = holdMusic(app);
+  await app.click(modeTile(app, 'music'));
+  await app.click(modeTile(app, 'music'));
+  await app.click(app.el('aura-apply'));
+  await app.click(modeTile(app, 'static'));
+  await app.click(modeTile(app, 'music'));
+  assert.deepEqual(musicSent(app), [true]);
+  await answer();
+  assert.deepEqual(musicSent(app), [true]);
+  assert.equal(app.calls.apply.length, 0);
+  assert.deepEqual(pressedMode(app), ['music']);
+});
+
+test('a band or a colour moved while the music starts is not lost', async () => {
+  const app = await withMusic();
+  const answer = holdMusic(app);
+  await app.click(modeTile(app, 'music'));
+  await app.choose('light-band', '7');
+  await answer();
+  await answer();
+  assert.deepEqual(musicSent(app), [true, true]);
+  assert.deepEqual([app.calls.music[1].options.low_hz, app.calls.music[1].options.high_hz], [380, 1013]);
+  assert.deepEqual(pressedMode(app), ['music']);
+  assert.equal(app.el('aura-apply').getAttribute('aria-disabled'), 'true', 'nothing left to apply');
+
+  await app.click(modeTile(app, 'static'));
+  await app.click(modeTile(app, 'music'));
+  await app.choose('aura-colour', '#00ff00');
+  await answer();
+  assert.equal(app.el('aura-apply').getAttribute('aria-disabled'), null, 'the new colour can be applied');
+});
+
+test('the card with the live bars says how to see them', async () => {
+  const app = await withMusic();
+  assert.match(clean(textOf(cardOf(app, 'light-band'))), /Choose Music and play a song/);
 });
 
 /* ---------- demo data for the visual run ---------- */

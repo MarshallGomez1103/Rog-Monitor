@@ -23,6 +23,8 @@ const FLUX_DECAY: f64 = 0.999;
 const FLUX_FLOOR: f64 = 0.1;
 const FLUX_FLOOR_MIN: f64 = 0.0005;
 const MIN_ONSETS: u32 = 6;
+/// Slot of a band chosen by hand, after the named ones.
+const CUSTOM: usize = 5;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
@@ -182,6 +184,8 @@ pub struct BeatTracker {
     predicted: u32,
     env: f64,
     gate_open: bool,
+    /// A band chosen by hand replaces the named ones.
+    custom: bool,
 }
 
 impl BeatTracker {
@@ -209,6 +213,37 @@ impl BeatTracker {
             predicted: 0,
             env: 0.0,
             gate_open: false,
+            custom: false,
+        }
+    }
+
+    /// `sensitivity` is bounded here; the onset threshold falls as it grows.
+    pub fn set_sensitivity(&mut self, sensitivity: f64) {
+        self.sensitivity = z::normalize_sensitivity_num(sensitivity);
+        self.thr_mult = 1.0 + 0.5 / self.sensitivity;
+    }
+
+    /// Nothing of the old band is kept: its tempo would fire beats on sound outside the new one.
+    pub fn set_range(&mut self, lo: f64, hi: f64) {
+        self.bins.truncate(CUSTOM);
+        self.bins.push(vec![bin_range(lo, hi)]);
+        self.bands.truncate(CUSTOM);
+        self.bands.push(BandState::new());
+        self.custom = true;
+        self.active = CUSTOM;
+        self.clear = false;
+        self.pending = None;
+        self.evaluated = false;
+        self.last_beat = f64::NEG_INFINITY;
+        self.predicted = 0;
+        self.env = 0.0;
+    }
+
+    fn choice_name(&self) -> &'static str {
+        if self.custom {
+            "custom"
+        } else {
+            self.choice
         }
     }
 
@@ -223,8 +258,9 @@ impl BeatTracker {
         let log_mag: Vec<f64> = mags.iter().map(|m| (10.0 * m).ln_1p()).collect();
 
         let n = self.frame as f64;
-        let mut onsets = [false; 5];
-        for (id, onset_out) in onsets.iter_mut().enumerate() {
+        let mut onsets = [false; CUSTOM + 1];
+        let wanted = if self.custom { CUSTOM..CUSTOM + 1 } else { 0..CUSTOM };
+        for id in wanted {
             let mut flux = 0.0;
             let mut energy = 0.0;
             let mut bins = 0usize;
@@ -263,7 +299,7 @@ impl BeatTracker {
             bs.agc_max = energy.max(bs.agc_max * 0.995).max(0.002);
             let lvl = (energy / bs.agc_max * self.sensitivity).min(1.0);
             bs.smooth = if lvl > bs.smooth { bs.smooth + (lvl - bs.smooth) * 0.7 } else { bs.smooth - (bs.smooth - lvl) * 0.15 };
-            *onset_out = onset;
+            onsets[id] = onset;
         }
         self.last_mag = Some(log_mag);
 
@@ -288,9 +324,10 @@ impl BeatTracker {
         }
 
         let level;
-        let fallback = self.choice == "auto" && !self.clear && self.evaluated;
-        if BAND_KINDS[band] == Kind::Energy || fallback {
-            let src = if BAND_KINDS[band] == Kind::Energy { band } else { BASS };
+        let energy = !self.custom && BAND_KINDS[band] == Kind::Energy; // a band chosen by hand pulses
+        let fallback = !self.custom && self.choice == "auto" && !self.clear && self.evaluated;
+        if energy || fallback {
+            let src = if energy { band } else { BASS };
             let s = self.bands[src].smooth;
             level = if self.gate_open { s } else { s * 0.5 };
             self.env = 0.0;
@@ -305,7 +342,7 @@ impl BeatTracker {
 
     fn evaluate(&mut self) {
         self.evaluated = true;
-        if self.choice != "auto" {
+        if self.custom || self.choice != "auto" {
             let (clarity, period) = estimate_tempo(&self.bands[self.active]);
             let bs = &mut self.bands[self.active];
             bs.clarity = clarity;
@@ -374,12 +411,16 @@ impl BeatTracker {
             }
         }
         let (band, bpm, clear) = self.status();
-        BeatOut { level: if frames > 0 { level } else { self.env }, beat, band, choice: self.choice, bpm, clear }
+        BeatOut { level: if frames > 0 { level } else { self.env }, beat, band, choice: self.choice_name(), bpm, clear }
     }
 
     fn status(&self) -> (&'static str, i64, bool) {
         let bs = &self.bands[self.active];
-        let band = if self.choice == "auto" && !self.clear && self.evaluated { "bass" } else { BAND_IDS[self.active] };
+        let band = if !self.custom && self.choice == "auto" && !self.clear && self.evaluated {
+            "bass"
+        } else {
+            BAND_IDS.get(self.active).copied().unwrap_or("custom")
+        };
         let bpm = if self.clear && bs.period > 0.0 { z::js_round(60.0 * FPS / bs.period) as i64 } else { 0 };
         (band, bpm, self.clear)
     }
@@ -460,6 +501,28 @@ mod tests {
             last = Some(r);
         }
         (beats, last.unwrap(), sum)
+    }
+
+    #[test]
+    fn a_chosen_range_replaces_the_named_bands() {
+        let sig = track(12.0, 120.0, "kick", None, 0.0);
+        let mut low = BeatTracker::new("auto", 1.0);
+        low.set_range(40.0, 160.0);
+        let mut high = BeatTracker::new("kick", 1.0);
+        high.set_range(4000.0, 8000.0);
+        let (mut low_beats, mut high_beats) = (0, 0);
+        let mut last = None;
+        for chunk in sig.chunks(2048) {
+            let r = low.push(chunk);
+            low_beats += usize::from(r.beat);
+            high_beats += usize::from(high.push(chunk).beat);
+            last = Some(r);
+        }
+        let last = last.unwrap();
+        assert_eq!((last.choice, last.band), ("custom", "custom"));
+        assert!(low_beats > 10 && high_beats < low_beats, "{low_beats} vs {high_beats}");
+        low.set_range(4000.0, 8000.0);
+        assert!(!low.push(&[0.0; 2048]).clear, "the old tempo is forgotten");
     }
 
     #[test]

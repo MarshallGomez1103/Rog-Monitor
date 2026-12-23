@@ -196,6 +196,16 @@ PRELOAD_STUB_JS = """
       { name: 'summary.txt', bytes: 512, what: 'What happened, in words' } ] }),
     exportIncident: () => Promise.resolve({ ok: false, code: 'cancelled' }),
     // demo replies: lights
+    onMusicLevels: (cb) => { handlers.musicLevels = cb; return noop; },
+    setMusicMode: (p) => {
+      if (p.enabled) setTimeout(() => handlers.musicLevels && handlers.musicLevels({
+        levels: [8, 14, 22, 38, 64, 88, 92, 70, 52, 40, 31, 26, 20, 15, 11, 8, 6, 5, 4, 3]
+          .map((v) => v / 100),
+        lo_hz: 40, hi_hz: 11025,
+      }), 50);
+      return Promise.resolve({ ok: true, zones: 1 });
+    },
+    setMusicOptions: () => Promise.resolve({ ok: true }),
     getAuraState: () => {
       const effect = (id, label, extra) => Object.assign({ id, label, colours: 1 }, extra);
       const tile = (id, label, icon, kind, supported, reason_code) =>
