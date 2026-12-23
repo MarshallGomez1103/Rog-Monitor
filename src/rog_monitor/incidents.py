@@ -54,6 +54,11 @@ _CUT = re.compile(
     r"|(?:token|secret|passw|api[_-]?key)[\w-]*\s*[=:])"
     r").*")
 _MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b")
+_IP = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"
+                 r"|(?<![\w:])(?:(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|[0-9A-Fa-f:]*::[0-9A-Fa-f:]+)(?![\w:])")
+# the names of the person's networks and the serial numbers of their devices
+_NETWORK = re.compile(r"""\b((?:e?ssid|network|connection)[=: ]+)(?:'.*'|".*"|“.*”)""", re.IGNORECASE)
+_SERIAL = re.compile(r"\b(e?ssid[=:]|serial ?(?:number)?[=:])\s*[^\s'\"“]\S*", re.IGNORECASE)
 
 # What each file of the export holds.
 TEXT = {
@@ -102,7 +107,8 @@ def _scrub(text: str) -> str:
 
 
 def _clean(line: str) -> str:
-    return _scrub(_MAC.sub("…", _CUT.sub("…", line)))[:300]
+    line = _SERIAL.sub(r"\1 …", _NETWORK.sub(r"\1…", line))
+    return _scrub(_IP.sub("…", _MAC.sub("…", _CUT.sub("…", line))))[:300]
 
 
 def _program(value):
@@ -179,7 +185,8 @@ def _kept(folder: Path) -> dict:
             item = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if isinstance(item, dict) and isinstance(item.get("id"), str) and ls._num(item.get("ts")) is not None:
+        if (isinstance(item, dict) and isinstance(item.get("id"), str) and item.get("kind") in tuple(KEPT)
+                and ls._num(item.get("ts")) is not None):
             items[item["id"]] = item
     return items
 

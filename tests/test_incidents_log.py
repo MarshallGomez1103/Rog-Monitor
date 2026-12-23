@@ -39,6 +39,13 @@ class LogText(unittest.TestCase):
             ("wlan0: associate with 0a:1B:2c:3d:4E:5f", "wlan0: associate with …"),
             ("SecretUser on EXAMPLE-HOST, then example-host.lan", "user on host, then host"),
             ("session of sam: same sample", "session of user: same sample"),
+            ("Trying to associate with SSID 'Ana's house 5G'", "Trying to associate with SSID …"),
+            ("ssid=AnaHouse freq=5180", "ssid= … freq=5180"),
+            ("starting connection 'Ana house' (up)", "starting connection … (up)"),
+            ("Connected to wireless network \"Ana house\".", "Connected to wireless network …."),
+            ("address 192.168.1.23 and 10.0.0.1", "address … and …"),
+            ("route via fe80::1c2:3ff on wlan0", "route via … on wlan0"),
+            ("usb 1-2: SerialNumber: 60A44C426589", "usb 1-2: SerialNumber: …"),
         ):
             self.assertEqual(incidents._clean(line), kept)
 
@@ -47,6 +54,7 @@ class LogText(unittest.TestCase):
                      "NVRM: Xid (PCI:0000:01:00): 79, GPU has fallen off the bus.",
                      "nvme0n1: I/O error, x86-64 status -5", "Process 4242 (game.bin) dumped core.",
                      "var-home.mount: Deactivated successfully.",
+                     "pcieport 0000:00:1c.0: AER: 12:34:56 driver 580.65.06", "terminate called: std::bad_alloc",
                      "WARNING: CPU: 3 PID: 9 at kernel/sched/core.c:123 name+0x1/0x2", "#0 0x0 n/a (game.bin + 0x1)"):
             self.assertEqual(incidents._clean(line), line)
 
@@ -101,6 +109,15 @@ class LogText(unittest.TestCase):
 
 
 class Store(unittest.TestCase):
+    def test_a_kept_file_that_makes_no_sense_does_not_hide_the_others(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / incidents.FOLDER
+            folder.mkdir()
+            for name, item in (("a", {"id": "a", "ts": 1.0}), ("b", {"id": "b", "ts": 1.0, "kind": ["x"]}),
+                               ("c", {"id": "c", "ts": 1.0, "kind": "manual"})):
+                (folder / f"{name}.json").write_text(json.dumps(item), encoding="utf-8")
+            self.assertEqual(list(incidents._kept(Path(tmp))), ["c"])
+
     def test_many_crashes_never_push_out_an_older_power_off(self):
         items = [{"id": f"crash-{i}", "kind": "app_crash", "ts": 100.0 + i} for i in reversed(range(60))]  # newest first, as gathered
         kept = incidents._newest(items + [{"id": "shutdown-1", "kind": "shutdown", "ts": 1.0}])
