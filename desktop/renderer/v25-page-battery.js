@@ -66,11 +66,15 @@
       en: 'Limit', es: 'Límite', fr: 'Limite', it: 'Limite',
       pt: 'Limite', zh: '上限', ja: '上限', ko: '제한',
     },
-    'batpage.cycles_note': {
-      en: 'The firmware reports 0: not reliable', es: 'El firmware reporta 0: no es confiable',
-      fr: 'Le micrologiciel indique 0 : non fiable', it: 'Il firmware riporta 0: non affidabile',
-      pt: 'O firmware informa 0: não é confiável', zh: '固件报告 0：不可靠',
-      ja: 'ファームウェアの報告は 0：信頼できません', ko: '펌웨어가 0을 보고함: 신뢰할 수 없음',
+    'batpage.cycles_unreported': {
+      en: 'Not reported by this battery', es: 'Esta batería no los informa',
+      fr: 'Non indiqué par cette batterie', it: 'Non indicati da questa batteria',
+      pt: 'Esta bateria não informa', zh: '此电池未提供', ja: 'このバッテリーは非対応',
+      ko: '이 배터리는 알려주지 않음',
+    },
+    'batpage.not_charging': {
+      en: '0 W · not charging', es: '0 W · sin cargar', fr: '0 W · pas en charge', it: '0 W · non in carica',
+      pt: '0 W · sem carregar', zh: '0 W · 未在充电', ja: '0 W · 充電停止中', ko: '0 W · 충전 안 함',
     },
     'batpage.graph_hours': {
       en: 'Charge in the last {n} h', es: 'Carga en las últimas {n} h', fr: 'Charge sur les {n} dernières h',
@@ -329,11 +333,7 @@
       + '</div>'
       + '<div class="v25-pw-side">'
       + `<dl class="v25-pw-figures">${FIGURES.map(figure).join('')}</dl>`
-      + `<dl class="v25-pw-facts">${ROWS.map(([slot]) => fact(slot)).join('')}`
-      + '<div class="v25-pw-fact" data-v25-battery="cycles-row" hidden>'
-      + '<dt class="v25-lb" data-v25-battery="lbl-cycles-note"></dt>'
-      + '<dd data-v25-battery="cycles-note"></dd>'
-      + '</div></dl>'
+      + `<dl class="v25-pw-facts">${ROWS.map(([slot]) => fact(slot)).join('')}</dl>`
       + '</div>'
       + '</div>';
 
@@ -403,21 +403,24 @@
       const state = stateKey(m);
       setText(refs.state, state ? t(state) : DASH);
       setText(refs.health, m.health === null ? DASH : `${m.health} %`);
-      let cycles = DASH;
-      if (m.cycles !== null) cycles = String(m.cycles);
-      else if (m.zeroCycles) cycles = '0';
+      let cycles = m.cycles === null ? DASH : String(m.cycles);
+      if (m.zeroCycles) cycles = t('batpage.cycles_unreported');
       setText(refs.cycles, cycles);
-      setText(refs.power, m.watts === null ? DASH : `${Math.round(m.watts * 10) / 10} W`);
+      // a sentence is not a figure: it is written small, like the other notes
+      const size = m.zeroCycles ? 'v25-lb' : 'v25-pw-big';
+      if (refs.cycles.className !== size) refs.cycles.className = size;
+      let power = DASH;
+      if (m.watts !== null) {
+        const watts = Math.round(m.watts * 10) / 10;
+        power = watts === 0 && m.status === 'Not charging' ? t('batpage.not_charging') : `${watts} W`;
+      }
+      setText(refs.power, power);
       setText(refs.limit, m.chargeLimit === null ? DASH : `${m.chargeLimit} %`);
 
       for (const [slot, key, unit] of ROWS) {
         setText(refs[`lbl-${slot}`], t(`batpage.${slot.replace('-', '_')}`));
         setText(refs[slot], m[key] === null ? DASH : `${m[key]}${unit}`);
       }
-      setHidden(refs['cycles-row'], !m.zeroCycles);
-      setText(refs['lbl-cycles-note'], t('batpage.cycles'));
-      setText(refs['cycles-note'], m.zeroCycles ? t('batpage.cycles_note') : '');
-
       setText(refs['lbl-limit-title'], t('batpage.limit'));
       const offered = m.chargeLimit !== null && canSet();
       const limited = m.chargeLimit !== null && m.chargeLimit < LIMIT_MAX;

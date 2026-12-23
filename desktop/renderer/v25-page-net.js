@@ -61,6 +61,14 @@
     'net.no_data': { en: '—', es: '—' },
   };
 
+  const TEXT = {
+    'net.not_read': {
+      en: 'Could not be read', es: 'No se pudo leer', fr: 'Lecture impossible', it: 'Non leggibile',
+      pt: 'Não foi possível ler', zh: '无法读取', ja: '読み取れません', ko: '읽을 수 없음',
+    },
+  };
+  if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
+
   function isNum(v) {
     return typeof v === 'number' && Number.isFinite(v);
   }
@@ -120,7 +128,7 @@
     if (i18nStrings && i18nStrings[lang] && i18nStrings[lang][key]) {
       return formatVars(i18nStrings[lang][key], vars);
     }
-    const entry = I18N_FALLBACKS[key];
+    const entry = I18N_FALLBACKS[key] || TEXT[key];
     const fb = typeof entry === 'string' ? entry : ((entry && (entry[lang] || entry.en)) || '');
     return fb ? formatVars(fb, vars) : key;
   }
@@ -306,6 +314,7 @@
       mac: strOrNull(entry.mac),
       driver: strOrNull(entry.driver),
       signalDbm: numOrNull(entry.signal_dbm),
+      linkUnread: entry.link_read === false,
       tailscale: tsMeta,
     };
   }
@@ -414,7 +423,7 @@
     )).join('');
 
     const specRows = SPEC_KEYS.map(([id, key]) => (
-      '<div class="v25-kv-row">'
+      `<div class="v25-kv-row" data-v25-net-row="${id}">`
       + `<dt class="v25-kv-key"><span data-v25-net-lbl="${key}">${esc(tr(tFn, key, null, doc))}</span></dt>`
       + `<dd class="v25-kv-val" data-v25-net="spec-${id}">—</dd>`
       + '</div>'
@@ -479,7 +488,11 @@
 
     const refs = {};
     const statCells = {};
+    const specRowEls = {};
     if (typeof container.querySelectorAll === 'function') {
+      for (const el of container.querySelectorAll('[data-v25-net-row]')) {
+        specRowEls[el.getAttribute('data-v25-net-row')] = el;
+      }
       for (const el of container.querySelectorAll('[data-v25-net]')) {
         refs[el.getAttribute('data-v25-net')] = el;
       }
@@ -517,12 +530,13 @@
         else if (model.linkUp === false) refs['stat-state'].textContent = tr(translateFn, 'net.state_down', null, doc);
         else refs['stat-state'].textContent = noData;
       }
-      if (refs['stat-speed']) refs['stat-speed'].textContent = fmtLinkSpeed(model.speedMbps, noData);
+      const unread = model.linkUnread ? tr(translateFn, 'net.not_read', null, doc) : noData;
+      if (refs['stat-speed']) refs['stat-speed'].textContent = fmtLinkSpeed(model.speedMbps, unread);
 
       const showSignal = model.kind === 'wifi' || isNum(model.signalDbm);
       if (statCells.signal) statCells.signal.hidden = !showSignal;
       if (refs['stat-signal']) {
-        refs['stat-signal'].textContent = isNum(model.signalDbm) ? `${model.signalDbm} dBm` : noData;
+        refs['stat-signal'].textContent = isNum(model.signalDbm) ? `${model.signalDbm} dBm` : unread;
       }
 
       if (refs['stat-rx_total']) refs['stat-rx_total'].textContent = fmtBytes(model.rxBytes, noData);
@@ -536,6 +550,13 @@
       if (refs['spec-operstate']) {
         refs['spec-operstate'].textContent = sanitizeStatusText(model.operstate, translateFn, doc) || noData;
       }
+
+      // a tunnel has no hardware: no MAC address, driver or link speed to show
+      const tunnel = model.vpnKind === 'tailscale' || model.vpnKind === 'wireguard';
+      const absent = (value) => tunnel || (model.kind === 'vpn' && value === null);
+      if (statCells.speed) statCells.speed.hidden = absent(model.speedMbps);
+      if (specRowEls.driver) specRowEls.driver.hidden = absent(model.driver);
+      if (specRowEls.mac) specRowEls.mac.hidden = absent(model.mac);
 
       if (refs['ts-card']) refs['ts-card'].hidden = !model.tailscale;
       if (model.tailscale) {

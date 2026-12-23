@@ -57,6 +57,30 @@
     'mem.no_data': { en: '—', es: '—' },
   };
 
+  const TEXT = {
+    'mem.spec_speed_rated': {
+      en: 'Module ratings', es: 'Máximo de cada módulo', fr: 'Vitesses des barrettes', it: 'Velocità dei moduli',
+      pt: 'Máximo dos módulos', zh: '内存条标称', ja: 'モジュール定格', ko: '모듈 정격',
+    },
+    'mem.modules_title': {
+      en: 'Memory modules', es: 'Módulos de memoria', fr: 'Barrettes mémoire', it: 'Moduli di memoria',
+      pt: 'Módulos de memória', zh: '内存条', ja: 'メモリモジュール', ko: '메모리 모듈',
+    },
+    'mem.module_n': {
+      en: 'Module {n}', es: 'Módulo {n}', fr: 'Barrette {n}', it: 'Modulo {n}',
+      pt: 'Módulo {n}', zh: '内存条 {n}', ja: 'モジュール {n}', ko: '모듈 {n}',
+    },
+    'mem.not_read': {
+      en: 'Could not be read', es: 'No se pudo leer', fr: 'Lecture impossible', it: 'Non leggibile',
+      pt: 'Não foi possível ler', zh: '无法读取', ja: '読み取れません', ko: '읽을 수 없음',
+    },
+    'mem.log_denied': {
+      en: 'Log not readable', es: 'Registro sin acceso', fr: 'Journal inaccessible', it: 'Registro inaccessibile',
+      pt: 'Registro sem acesso', zh: '无法读取日志', ja: 'ログを読めません', ko: '로그를 읽을 수 없음',
+    },
+  };
+  if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
+
   function isNum(v) {
     return typeof v === 'number' && Number.isFinite(v);
   }
@@ -120,7 +144,7 @@
     if (i18nStrings && i18nStrings[lang] && i18nStrings[lang][key]) {
       return formatVars(i18nStrings[lang][key], vars);
     }
-    const entry = I18N_FALLBACKS[key];
+    const entry = I18N_FALLBACKS[key] || TEXT[key];
     const fb = typeof entry === 'string' ? entry : ((entry && (entry[lang] || entry.en)) || '');
     return fb ? formatVars(fb, vars) : key;
   }
@@ -200,6 +224,10 @@
     const swapUsedGb = numOrNull(sys.swap_used_gb);
     const bootField = provFields.find((f) => f && f.id === 'system_boot_hours');
     const spdField = provFields.find((f) => f && f.id === 'ram_spd_date');
+    const bootDenied = provFields.some((f) => f && f.id === 'boot_count' && f.note === 'journal_no_access');
+    const rated = Array.isArray(sys.mem_speed_rated_mts) ? sys.mem_speed_rated_mts.filter(isNum) : [];
+    const modules = (Array.isArray(sys.mem_modules) ? sys.mem_modules : [])
+      .filter((m) => m && isNum(m.size_gb));
     const spdDate = (spdField && strOrNull(String(spdField.value ?? '')))
       || strOrNull(sys.spd_date)
       || strOrNull(sys.ram_spd_date);
@@ -234,8 +262,12 @@
         hwReservedMb: numOrNull(sys.hw_reserved_mb),
         sharedGb: numOrNull(sys.shared_gb),
         bootHours: bootField && isNum(bootField.value) ? bootField.value : null,
+        bootDenied,
         spdDate,
+        speedRated: rated,
+        unread: sys.mem_dmi_failed === true,
       },
+      modules,
     };
   }
 
@@ -250,6 +282,7 @@
 
   const SPEC_KEYS = [
     ['speed', 'mem.spec_speed'],
+    ['speed_rated', 'mem.spec_speed_rated'],
     ['slots', 'mem.spec_slots'],
     ['type', 'mem.spec_type'],
     ['form_factor', 'mem.spec_form_factor'],
@@ -262,7 +295,7 @@
 
   function renderPageSkeleton(tFn, doc, shellApi) {
     const statCells = STAT_KEYS.map(([id, key]) => (
-      '<div class="v25-stat-cell">'
+      `<div class="v25-stat-cell" data-v25-mem-row="${id}">`
       + `<span class="v25-lb" data-v25-mem-lbl="${key}">${esc(tr(tFn, key, null, doc))}</span>`
       + `<span class="v25-stat-val" data-v25-mem="stat-${id}">—</span>`
       + '</div>'
@@ -273,7 +306,7 @@
 
     const specRows = SPEC_KEYS.map(([id, key]) => {
       const tipHtml = id === 'boot_hours' ? ` ${infoBtn}` : '';
-      return '<div class="v25-kv-row">'
+      return `<div class="v25-kv-row" data-v25-mem-row="${id}"${id === 'speed_rated' ? ' hidden' : ''}>`
         + `<dt class="v25-kv-key"><span data-v25-mem-lbl="${key}">${esc(tr(tFn, key, null, doc))}</span>${tipHtml}</dt>`
         + `<dd class="v25-kv-val" data-v25-mem="spec-${id}">—</dd>`
         + '</div>';
@@ -302,6 +335,10 @@
       + `<span class="v25-mem-legend-item"><span class="v25-mem-swatch" aria-hidden="true"></span><span data-v25-mem-lbl="mem.comp_free">${esc(tr(tFn, 'mem.comp_free', null, doc))}</span></span>`
       + '</div>'
       + '<div data-v25-mem-graph="swap"></div>'
+      + '</section>'
+      + '<section class="v25-card" data-v25-mem-row="modules" hidden>'
+      + `<h2 class="v25-ch" data-v25-mem-lbl="mem.modules_title">${esc(tr(tFn, 'mem.modules_title', null, doc))}</h2>`
+      + '<dl class="v25-kv-list" data-v25-mem="modules"></dl>'
       + '</section>'
       + '</div>'
       + '<aside class="v25-split-side">'
@@ -342,6 +379,14 @@
         refs[el.getAttribute('data-v25-mem')] = el;
       }
     }
+
+    const rows = {};
+    if (typeof container.querySelectorAll === 'function') {
+      for (const el of container.querySelectorAll('[data-v25-mem-row]')) {
+        rows[el.getAttribute('data-v25-mem-row')] = el;
+      }
+    }
+    let modulesHtml = '';
 
     const usageHost = container.querySelector('[data-v25-mem-graph="usage"]');
     const swapHost = container.querySelector('[data-v25-mem-graph="swap"]');
@@ -440,6 +485,52 @@
         }
       }
       if (refs['spec-spd_date']) refs['spec-spd_date'].textContent = sp.spdDate || noData;
+      if (refs['spec-speed_rated']) {
+        refs['spec-speed_rated'].textContent = sp.speedRated.length
+          ? `${sp.speedRated.map(group3).join(' · ')} MT/s` : noData;
+      }
+      if (sp.unread) {
+        const why = tr(translateFn, 'mem.not_read', null, doc);
+        for (const id of ['speed', 'slots', 'type', 'form_factor', 'hw_reserved']) {
+          if (refs[`spec-${id}`]) refs[`spec-${id}`].textContent = why;
+        }
+      }
+      if (sp.bootHours === null && sp.bootDenied && refs['spec-boot_hours']) {
+        refs['spec-boot_hours'].textContent = tr(translateFn, 'mem.log_denied', null, doc);
+      }
+
+      const html = model.modules.map((m, i) => {
+        const name = [m.maker, m.part].filter((v) => strOrNull(v)).join(' · ')
+          || tr(translateFn, 'mem.module_n', { n: i + 1 }, doc);
+        const facts = [`${fmtTotalGib(m.size_gb)} GiB`, isNum(m.speed_mts) ? `${group3(m.speed_mts)} MT/s` : null];
+        return `<div class="v25-kv-row"><dt class="v25-kv-key">${esc(name)}</dt>`
+          + `<dd class="v25-kv-val">${esc(facts.filter(Boolean).join(' · '))}</dd></div>`;
+      }).join('');
+      // rewritten only when it changes, not on every tick
+      if (refs.modules && html !== modulesHtml) {
+        modulesHtml = html;
+        refs.modules.innerHTML = html;
+      }
+
+      // a row this computer has nothing for leaves; while nothing was read at all, every row stays
+      const firmware = (value) => value === null && !sp.unread;
+      const gone = {
+        committed: model.committedGb === null,
+        zram: model.zramUsedGb === null && !model.zramActive,
+        speed: firmware(sp.speedMts),
+        slots: firmware(sp.slotsUsed),
+        type: firmware(sp.type),
+        form_factor: firmware(sp.formFactor),
+        hw_reserved: firmware(sp.hwReservedMb),
+        shared: sp.sharedGb === null,
+        boot_hours: sp.bootHours === null && !sp.bootDenied,
+        spd_date: !sp.spdDate,
+      };
+      for (const [id, missing] of Object.entries(gone)) {
+        if (rows[id]) rows[id].hidden = model.hasTotal && missing;
+      }
+      if (rows.speed_rated) rows.speed_rated.hidden = sp.speedRated.length < 2;
+      if (rows.modules) rows.modules.hidden = !model.modules.length;
     }
 
     function renderGraphs(model) {
