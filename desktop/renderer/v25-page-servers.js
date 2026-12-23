@@ -39,9 +39,10 @@
     }
     function setBusy(on) {
       busy = on;
-      const submit = find('button[type="submit"]');
-      submit.dataset.i18n = on ? 'fleet.adding' : 'fleet.confirm';
-      if (on) submit.setAttribute('aria-disabled', 'true'); else submit.removeAttribute('aria-disabled');
+      find('button[type="submit"]').dataset.i18n = on ? 'fleet.adding' : 'fleet.confirm';
+      dialog.querySelectorAll('button').forEach((b) => {
+        if (on) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+      });
       translate();
     }
     function complain(key, name) {
@@ -74,7 +75,7 @@
       dialog = doc.createElement('div');
       dialog.id = 'fleet-add-dialog';
       dialog.className = 'hidden';
-      for (const [name, value] of [['role', 'dialog'], ['aria-modal', 'true'], ['aria-labelledby', 'fleet-add-title']]) {
+      for (const [name, value] of [['role', 'dialog'], ['aria-modal', 'true'], ['aria-labelledby', 'fleet-add-title'], ['tabindex', '-1']]) {
         dialog.setAttribute(name, value);
       }
       dialog.innerHTML = DIALOG;

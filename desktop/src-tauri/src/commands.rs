@@ -833,7 +833,10 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
         "fleet-stop" => st.fleet.stop(),
         "fleet-command" => st.fleet.send(&a0),
         "fleet-add" => match fleet_add_args(&a0) {
-            Some(args) => json!({"ok": crate::util::run_python_module(ctx, "rog_monitor", &args, 10000).await.ok}),
+            Some(args) => {
+                let ok = crate::util::run_python_module(ctx, "rog_monitor", &args, 10000).await.ok;
+                json!({"ok": ok})
+            }
             None => json!({"ok": false}),
         },
         "disk-usage-trash" => match crate::disk_usage::trash_args(&a0, st.disk_scan.last_root().as_deref()) {
