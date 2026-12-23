@@ -265,13 +265,13 @@
 
   const _today = () => new Date().setHours(0, 0, 0, 0) / 1000;
 
-  /* hour and minute; an entry from another day says which */
+  /* hour and minute; an entry from another day says which, under it */
   function _when(e) {
-    const time = String(e[0]).slice(0, 5);
+    const time = _esc(String(e[0]).slice(0, 5));
     const at = _epoch(e);
     if (at >= _today()) return time;
     const day = new Intl.DateTimeFormat((window.i18n.get && window.i18n.get()) || 'en', { day: 'numeric', month: 'short' });
-    return `${day.format(at * 1000)} ${time}`;
+    return `${time} <span class="evp-day">${_esc(day.format(at * 1000))}</span>`;
   }
 
   function _rowHtml(e) {
@@ -286,7 +286,7 @@
     const severity = _esc(_t(`event.filter.sev.${sev}`));
     return `<li class="event-item evp-${sev}${chosen ? ' evp-chosen' : ''}" role="button" tabindex="0" data-id="${_esc(_eventId(e))}" data-alert="${_esc((ctx && ctx.key) || '')}" data-key="${_esc(key)}" data-source="${_esc(source)}" data-type="${_esc(type)}"` +
       (close ? ` data-close="${_esc(close)}"${chosen ? ' aria-current="true"' : ''}>` : ` title="${_esc(_t(`event.explain.${key}.title`))}">`) +
-      `<time>${_esc(_when(e))}</time> ` +
+      `<time>${_when(e)}</time> ` +
       `<span class="evp-text"><span class="evp-sev" role="img" aria-label="${severity}" title="${severity}">${SEV_ICONS[sev]}</span> ` +
       `<span class="evp-msg">${_esc(msg)}</span></span> ` +
       `<span class="evp-src">${_esc(_t(`evpage.tab_${_kind(e)}`))}</span>` +
@@ -335,7 +335,6 @@
     const focused = document.activeElement;
     const keep = focused && focused.getAttribute && focused.getAttribute('data-id') ? focused : null;
     const shown = moreBtn ? _paged.visible(_pager, filtered) : filtered;
-    ul.classList[shown.some((e) => _epoch(e) < _today()) ? 'add' : 'remove']('evp-dated');
     ul.innerHTML = shown.map(_rowHtml).join('');
 
     ul.querySelectorAll('.event-item').forEach((li) => {

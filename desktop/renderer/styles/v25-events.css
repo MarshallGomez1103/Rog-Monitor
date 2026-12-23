@@ -14,11 +14,19 @@
   display: none;
 }
 
+/* the tabs, and the export of the whole list at the other end */
+#page-ev .evp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
 #page-ev .evp-tabs {
-  align-self: flex-start;
   flex-wrap: wrap;
   max-width: 100%;
-  margin-bottom: 16px;
 }
 
 #page-ev .evp-dim,
@@ -57,7 +65,7 @@
 
 #page-ev #events li {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
   padding: 9px 4px;
@@ -69,9 +77,10 @@
   cursor: pointer;
 }
 
-/* room for the day when an entry is not from today */
-#page-ev #events.evp-dated li {
-  grid-template-columns: 104px minmax(0, 1fr) auto;
+/* the day of an entry that is not from today */
+#page-ev .evp-day {
+  display: block;
+  white-space: nowrap;
 }
 
 #page-ev #events li:hover,
@@ -99,8 +108,9 @@
   color: var(--warn);
 }
 
+/* the plain red is under 4.5:1 on the chosen row */
 #page-ev .evp-crit .evp-sev {
-  color: var(--bad);
+  color: color-mix(in srgb, var(--bad) 65%, var(--fg));
 }
 
 #page-ev .evp-msg {
@@ -133,19 +143,13 @@
   font-size: 15px;
 }
 
-#page-ev .evp-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+#page-ev #events-more {
+  align-self: flex-start;
 }
 
 #page-ev #events-more,
 #page-ev #export-events {
   margin: 0;
-}
-
-#page-ev #export-events {
-  margin-left: auto;
 }
 
 #page-ev .evp-retry {

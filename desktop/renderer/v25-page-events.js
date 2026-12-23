@@ -893,16 +893,15 @@
       tab.setAttribute('data-tab', key);
       tabs.appendChild(tab);
     }
-    block.before(noteHost, tabs);
-
-    // one title: the block's own heading goes; its Export, already wired, stays under the list
+    // one title: the block's own heading goes; its Export, already wired, moves beside the tabs
     const exportList = doc.getElementById('export-events');
     exportList.className = 'v25-btn';
     label(exportList, 'evpage.export_list');
     const more = doc.getElementById('events-more');
     more.className = 'v25-btn';
-    const foot = make('div', 'evp-foot');
-    foot.append(more, exportList);
+    const bar = make('div', 'evp-bar');
+    bar.append(tabs, exportList);
+    block.before(noteHost, bar);
     block.querySelector('h2')?.remove();
     doc.getElementById('events-help')?.remove();
 
@@ -921,7 +920,6 @@
     list.replaceChildren(waiting);
     const retry = button('v25-btn evp-retry', 'evpage.retry', () => root.location.reload());
     retry.hidden = true;
-    block.append(retry, foot);
     const timer = root.setTimeout(() => {
       if (!waiting.isConnected) return;
       label(waiting, 'evpage.nothing');
