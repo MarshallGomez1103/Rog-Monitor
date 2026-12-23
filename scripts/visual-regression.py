@@ -83,8 +83,6 @@ PRELOAD_STUB_JS = """
   if (window.rog) return;
   const noop = () => {};
   const handlers = {
-    appInfo: () => Promise.resolve({ appVersion: '0.0.0', coreVersion: '0.0.0', repo: '' }),
-    getSettings: () => Promise.resolve({ ok: false }),
     getFanConfig: (profile) => {
       const curve = { temps: [50, 58, 65, 72, 79, 86, 93, 100], pwms: [0, 40, 77, 110, 150, 190, 230, 255] };
       return Promise.resolve({

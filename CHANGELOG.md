@@ -15,6 +15,7 @@ Flatpak, Plasma widget, Tauri shell); see `docs/roadmap.md`.
   `powermetrics`; `ioreg` and `ps` are run by absolute path with no shell.
 
 ### Added
+- **Events** lists alerts, programs that closed suddenly and forced power-offs together, under five tabs. The chosen close shows the five minutes before it (temperatures, graphics power, RAM and VRAM), its log and a `.zip` export without your user name, computer name, folders or command arguments. "Collect last 5 min" keeps the current minutes.
 - **Thermal**, **Battery** and **Power** start with their main figures in large numbers. Thermal draws one bar per sensor; Battery keeps its charge and watts per minute, so its graphs cover the last 24 hours; Power lists the processes with the highest estimated demand.
 - **Servers**: three cards per row with CPU and RAM bars and the state in words, and "Add server" from the desktop app. Checking the fingerprint of a new server stays in the terminal.
 - Every window of the menu (Settings, Overlay, Power, Alerts, Long-term history, Diagnostics, Language, System commands, Maintenance, About) has the design of the rest of the app, and says what to do when something cannot be read.
