@@ -507,7 +507,7 @@ class MacSysReader:
             label = "/" if system else os.path.basename(mount.rstrip("/")) or mount
             out.append({
                 "mount": mount,
-                "label": label[:14],
+                "label": label,
                 "used_gb": used / 1e9,
                 "total_gb": total / 1e9,
                 "percent": round(used * 100 / total),
