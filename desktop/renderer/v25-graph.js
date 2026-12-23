@@ -9,6 +9,7 @@
   const DEFAULT_CAPACITY = 900;
   const WINDOWS = Object.freeze({ '1m': 60, '3m': 180, '15m': 900 });
   const RESOURCES = new Set(['cpu', 'mem', 'gpu', 'disk', 'net', 'fan', 'bat', 'tmp']);
+  let gradients = 0;
 
   function round1(n) {
     const r = Math.round(n * 10) / 10;
@@ -166,6 +167,26 @@
     return { line: lineSegs.join(' '), area: areaSegs.join(' '), count };
   }
 
+  // Range that follows the data, in steps of 5 so it does not move every second. `floor` fixes the bottom.
+  function zoomRange(samples, floor) {
+    const seen = samples.filter((v) => typeof v === 'number' && Number.isFinite(v));
+    if (!seen.length) return null;
+    const min = floor === undefined ? Math.floor(Math.min(...seen) / 5) * 5 : floor;
+    return { min, max: Math.max(min + 10, Math.ceil(Math.max(...seen) / 5) * 5) };
+  }
+
+  // The unit of a scale label: '100 °C' gives '°C'; a label that is no number gives none.
+  function unitOf(label) {
+    const m = /^[\d.,]+\s*(\D.*)$/.exec(String(label || '').trim());
+    return m ? m[1] : '';
+  }
+
+  function agoText(seconds) {
+    const catalog = root && root.RogChartsCatalog;
+    if (catalog && typeof root.t === 'function') return catalog.agoText(seconds);
+    return seconds < 1 ? 'now' : `${seconds} s ago`;
+  }
+
   function gridLineSpecs(width, height, cols, rows) {
     const w = positiveOr(width, 600);
     const h = positiveOr(height, 100);
@@ -211,6 +232,7 @@
       thumb,
       cols: positiveOr(o.cols, 10),
       rows: positiveOr(o.rows, 5),
+      axis: Boolean(o.axis),
       min: finiteOr(o.min, 0),
       max: o.max,
       secondaryMin: o.secondaryMin !== undefined ? finiteOr(o.secondaryMin, 0) : finiteOr(o.min, 0),
@@ -339,16 +361,32 @@
       }
     }
 
+    let fill = 'var(--' + res + 'f)';
+    if (!cfg.thumb) {
+      gradients += 1;
+      const id = 'v25-graph-fill-' + gradients;
+      const gradient = createSvgEl(doc, 'linearGradient');
+      const ends = { id, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 0, y2: cfg.viewHeight };
+      for (const key of Object.keys(ends)) gradient.setAttribute(key, String(ends[key]));
+      for (const [offset, opacity] of [['0', '.42'], ['1', '.04']]) {
+        const stop = createSvgEl(doc, 'stop');
+        stop.setAttribute('offset', offset);
+        stop.setAttribute('style', 'stop-color: var(--' + res + '); stop-opacity: ' + opacity);
+        gradient.appendChild(stop);
+      }
+      svg.appendChild(gradient);
+      fill = 'url(#' + id + ')';
+    }
     const areaPath = createSvgEl(doc, 'path');
     areaPath.setAttribute('class', 'v25-graph-area');
     areaPath.setAttribute('d', '');
-    areaPath.setAttribute('style', 'fill: var(--' + res + 'f); stroke: none');
+    areaPath.setAttribute('style', 'fill: ' + fill + '; stroke: none');
     svg.appendChild(areaPath);
 
     const linePath = createSvgEl(doc, 'path');
     linePath.setAttribute('class', 'v25-graph-line');
     linePath.setAttribute('d', '');
-    linePath.setAttribute('style', 'fill: none; stroke: var(--' + res + '); stroke-width: 1.2');
+    linePath.setAttribute('style', 'fill: none; stroke: var(--' + res + '); stroke-width: ' + (cfg.thumb ? 1.2 : 1.8));
     linePath.setAttribute('vector-effect', 'non-scaling-stroke');
     svg.appendChild(linePath);
 
@@ -359,7 +397,7 @@
       line2Path.setAttribute('d', '');
       line2Path.setAttribute(
         'style',
-        'fill: none; stroke: var(--' + cfg.secondaryResource + '); stroke-width: 1.2; stroke-dasharray: 3 2'
+        'fill: none; stroke: var(--' + cfg.secondaryResource + '); stroke-width: 1.6; stroke-dasharray: 3 2'
       );
       line2Path.setAttribute('vector-effect', 'non-scaling-stroke');
       svg.appendChild(line2Path);
@@ -371,11 +409,19 @@
 
     const box = doc.createElement('div');
     box.className = 'v25-graph-box';
-    box.setAttribute('style', 'border: 1px solid var(--' + res + '); background: var(--view)');
     box.appendChild(svg);
+    let axis = null;
+    if (cfg.axis) {
+      axis = ['hi', 'lo'].map((end) => {
+        const el = doc.createElement('span');
+        el.className = 'v25-graph-axis v25-graph-' + end;
+        box.appendChild(el);
+        return el;
+      });
+    }
 
     if (cfg.mini) {
-      return { rootNode: box, areaPath, linePath, line2Path, labels: null };
+      return { rootNode: box, box, axis, areaPath, linePath, line2Path, labels: null };
     }
 
     const wrap = doc.createElement('div');
@@ -395,7 +441,66 @@
       labels.br = bot.right;
       wrap.appendChild(bot.row);
     }
-    return { rootNode: wrap, areaPath, linePath, line2Path, labels };
+    return { rootNode: wrap, box, axis, areaPath, linePath, line2Path, labels };
+  }
+
+  // Cursor line, dot and note. They are HTML because the drawing is stretched to its box, and they
+  // are made on the first visit, so a chart nobody points at costs nothing. read() gives what is drawn now.
+  function createCursor(doc, box, cfg, read) {
+    let els = null;
+    let at = null; // 0..1 across the chart, null while the pointer is away
+
+    function build() {
+      const make = (tag, cls) => {
+        const el = doc.createElement(tag);
+        el.className = cls;
+        return el;
+      };
+      els = { line: make('div', 'v25-graph-cursor'), dot: make('div', 'v25-graph-dot'), tip: make('div', 'v25-graph-tip') };
+      els.dot.style.background = 'var(--' + cfg.resource + ')';
+      for (const el of Object.values(els)) box.appendChild(el);
+    }
+
+    function paint() {
+      const { samples, second, min, max, unit, format } = read();
+      const n = samples ? samples.length : 0;
+      const show = at !== null && n > 1;
+      if (!els) {
+        if (!show) return;
+        build();
+      }
+      els.line.hidden = !show;
+      els.tip.hidden = !show;
+      els.dot.hidden = true;
+      if (!show) return;
+      const i = Math.round(at * (n - 1));
+      const ok = (v) => typeof v === 'number' && Number.isFinite(v);
+      const left = round1((i / (n - 1)) * 100) + '%';
+      els.line.style.left = left;
+      if (ok(samples[i])) {
+        els.dot.hidden = false;
+        els.dot.style.left = left;
+        els.dot.style.top = round1((1 - Math.max(0, Math.min(1, (samples[i] - min) / (max - min)))) * 100) + '%';
+      }
+      const text = (v) => (format ? format(v) : v.toFixed(Math.abs(v) >= 1000 ? 0 : 1));
+      const values = [samples[i], second ? second[i] : undefined].filter(ok).map(text).join(' / ');
+      const noData = root && typeof root.t === 'function' ? root.t('chart.no_sample') : 'no data';
+      // one sample per second, so the distance to the end is the age
+      els.tip.textContent = (values ? values + (unit && !format ? ' ' + unit : '') : noData) + ' · ' + agoText(n - 1 - i);
+      const width = box.getBoundingClientRect().width;
+      els.tip.style.left = Math.max(0, Math.min(width - els.tip.offsetWidth, at * width - els.tip.offsetWidth / 2)) + 'px';
+    }
+
+    if (typeof box.addEventListener === 'function') {
+      box.addEventListener('pointermove', (e) => {
+        const rect = box.getBoundingClientRect();
+        if (!rect.width) return;
+        at = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        paint();
+      });
+      box.addEventListener('pointerleave', () => { at = null; paint(); });
+    }
+    return { follow() { if (at !== null) paint(); } };
   }
 
   function createGraphController(rootEl, opts) {
@@ -408,6 +513,10 @@
     let linePath;
     let line2Path = null;
     let labels = null;
+    let axis = null;
+    let cursor = null;
+    let unit = o.unit || unitOf(o.tr);
+    let shown = { min: cfg.min, max: finiteOr(cfg.max, 100) };
 
     if (doc && (typeof doc.createElementNS === 'function' || typeof doc.createElement === 'function')) {
       const built = buildGraphDom(doc, cfg);
@@ -422,6 +531,8 @@
       linePath = built.linePath;
       line2Path = built.line2Path;
       labels = built.labels;
+      axis = built.axis;
+      if (built.box) cursor = createCursor(doc, built.box, cfg, () => ({ ...shown, unit, format: o.format }));
     } else if (typeof rootEl.querySelector === 'function') {
       rootEl.innerHTML = renderGraphSvg(o);
       areaPath = rootEl.querySelector('.v25-graph-area');
@@ -449,11 +560,19 @@
         const sec = secondarySamples ? buildGraphPaths(secondarySamples, sOpts) : { line: '' };
         line2Path.setAttribute('d', sec.line);
       }
+      shown = { samples: primarySamples, second: line2Path ? secondarySamples : null, min: pOpts.min, max: finiteOr(pOpts.max, 100) };
+      if (axis) {
+        axis[0].textContent = primary.count ? String(shown.max) : '';
+        axis[1].textContent = primary.count ? String(shown.min) : '';
+      }
+      if (cursor) cursor.follow();
       return primary;
     }
 
     function setLabels(next) {
-      if (!labels || !next) return;
+      if (!next) return;
+      if (next.tr !== undefined && !o.unit) unit = unitOf(next.tr);
+      if (!labels) return;
       if (labels.tl && next.tl !== undefined) labels.tl.textContent = String(next.tl);
       if (labels.tr && next.tr !== undefined) labels.tr.textContent = String(next.tr);
       if (labels.bl && next.bl !== undefined) labels.bl.textContent = String(next.bl);
@@ -467,6 +586,8 @@
       linePath = null;
       line2Path = null;
       labels = null;
+      axis = null;
+      cursor = null;
     }
 
     if (o.samples !== undefined || o.secondarySamples !== undefined) {
@@ -480,6 +601,7 @@
     WINDOWS,
     createRingBuffer,
     buildGraphPaths,
+    zoomRange,
     buildGridMarkup,
     renderGraphSvg,
     createGraphController,

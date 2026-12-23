@@ -544,6 +544,7 @@
               cols: 6,
               rows: 3,
               mini: true,
+              unit: '%',
               min: 0,
               max: 100,
             }));

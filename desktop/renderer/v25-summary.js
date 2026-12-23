@@ -18,6 +18,8 @@
   const HISTORY_CAPACITY = 900;
   const NET_CAPACITY = 180;
   const NET_WINDOW = 90;
+  // one colour per History chart, shared by its line and its number
+  const HISTORY_COLORS = { cpu_temp: 'cpu', cpu_power: 'mem', cpu_usage: 'tmp', gpu_temp: 'disk', gpu_power: 'net', gpu_usage: 'fan' };
 
   const I18N_FALLBACKS = {
     'summary.cpu': { en: 'CPU', es: 'CPU' },
@@ -53,7 +55,6 @@
     'summary.on_battery': { en: 'On battery', es: 'En batería' },
     'summary.limit_fmt': { en: 'limit {pct} %', es: 'límite {pct} %' },
     'summary.health_epp': { en: 'Health {health} · EPP {epp}', es: 'Salud {health} · EPP {epp}' },
-    'summary.fan_limit_hint': { en: 'Line marks your limit', es: 'La raya marca tu límite' },
     'summary.fan_limit_title': { en: 'Limit {pct} %', es: 'Límite {pct} %' },
     'summary.fan_limit': { en: 'limit {cap} of {max} rpm', es: 'límite {cap} de {max} rpm' },
     'fans.max_estimated': { en: 'maximum estimated', es: 'máximo estimado' },
@@ -832,12 +833,12 @@
     }).join('');
 
     const histSlots = [
-      ['cpu_temp', 'summary.cpu_temp', 'tmp'],
-      ['cpu_power', 'summary.cpu_power', 'cpu'],
-      ['cpu_usage', 'summary.cpu_usage', 'cpu'],
-      ['gpu_temp', 'summary.gpu_temp', 'gpu'],
-      ['gpu_power', 'summary.gpu_power', 'gpu'],
-      ['gpu_usage', 'summary.gpu_usage', 'gpu'],
+      ['cpu_temp', 'summary.cpu_temp', HISTORY_COLORS.cpu_temp],
+      ['cpu_power', 'summary.cpu_power', HISTORY_COLORS.cpu_power],
+      ['cpu_usage', 'summary.cpu_usage', HISTORY_COLORS.cpu_usage],
+      ['gpu_temp', 'summary.gpu_temp', HISTORY_COLORS.gpu_temp],
+      ['gpu_power', 'summary.gpu_power', HISTORY_COLORS.gpu_power],
+      ['gpu_usage', 'summary.gpu_usage', HISTORY_COLORS.gpu_usage],
     ].map(([id, key, res]) => '<div class="v25-sum-hcell">'
       + `<div class="v25-sum-hhead"><span class="v25-sum-hlbl" data-v25-lbl="${key}">${esc(tr(tFn, key, null, doc))}</span>`
       + `<span class="v25-sum-hval" data-v25-sum="hist-${id}" style="color: var(--${res})">—</span></div>`
@@ -899,8 +900,7 @@
       + '</section></div>'
 
       + '<div class="v25-sum-col-5"><section class="v25-card v25-sum-card">'
-      + `<div class="v25-sum-chead"><h3 class="v25-ch" data-v25-lbl="summary.fans">${esc(tr(tFn, 'summary.fans', null, doc))}</h3>`
-      + `<span class="v25-lb" data-v25-lbl="summary.fan_limit_hint">${esc(tr(tFn, 'summary.fan_limit_hint', null, doc))}</span></div>`
+      + `<div class="v25-sum-chead"><h3 class="v25-ch" data-v25-lbl="summary.fans">${esc(tr(tFn, 'summary.fans', null, doc))}</h3></div>`
       + '<div class="v25-sum-rows" data-v25-sum="fans-list"></div>'
       + '</section></div>'
 
@@ -967,12 +967,12 @@
     };
 
     const graphSpecs = [
-      { id: 'cpu_temp', resource: 'tmp', min: 0, max: 100, tr: '100 °C', height: 74 },
-      { id: 'cpu_power', resource: 'cpu', min: 0, max: 45, tr: '45 W', height: 74, floor: 45, unit: 'W' },
-      { id: 'cpu_usage', resource: 'cpu', min: 0, max: 100, tr: '100 %', height: 74 },
-      { id: 'gpu_temp', resource: 'gpu', min: 0, max: 100, tr: '100 °C', height: 74 },
-      { id: 'gpu_power', resource: 'gpu', min: 0, max: 115, tr: '115 W', height: 74, floor: 115, unit: 'W' },
-      { id: 'gpu_usage', resource: 'gpu', min: 0, max: 100, tr: '100 %', height: 74 },
+      { id: 'cpu_temp', unit: '°C', zoom: true },
+      { id: 'cpu_power', unit: 'W', zoom: true, floor: 0 },
+      { id: 'cpu_usage', unit: '%' },
+      { id: 'gpu_temp', unit: '°C', zoom: true },
+      { id: 'gpu_power', unit: 'W', zoom: true, floor: 0 },
+      { id: 'gpu_usage', unit: '%' },
     ];
 
     const ctrls = {};
@@ -981,11 +981,14 @@
       if (host) {
         ctrls[spec.id] = graphApi.createGraphController(host, {
           document: doc,
-          resource: spec.resource,
-          height: spec.height,
-          min: spec.min,
-          max: spec.max,
-          tr: spec.tr,
+          resource: HISTORY_COLORS[spec.id],
+          height: 92,
+          cols: 1,
+          rows: 4,
+          axis: true,
+          unit: spec.unit,
+          min: 0,
+          max: 100,
         });
       }
     }
@@ -1000,15 +1003,8 @@
         mini: true,
         min: 0,
         max: 10,
+        format: (v) => fmtRate(v, ''),
       });
-    }
-
-    function dynamicPowerMax(samples, floor) {
-      let peak = floor;
-      for (let i = 0; i < samples.length; i += 1) {
-        if (isNum(samples[i]) && samples[i] > peak) peak = samples[i];
-      }
-      return Math.max(floor, Math.ceil(peak / 10) * 10);
     }
 
     function renderGraphs() {
@@ -1017,13 +1013,7 @@
         const ctrl = ctrls[spec.id];
         if (!ctrl) continue;
         const samples = buffers[spec.id].slice(n);
-        if (spec.floor) {
-          const ceil = dynamicPowerMax(samples, spec.floor);
-          ctrl.setLabels({ tr: `${ceil} ${spec.unit}` });
-          ctrl.update(samples, null, { max: ceil });
-        } else {
-          ctrl.update(samples);
-        }
+        ctrl.update(samples, null, spec.zoom ? graphApi.zoomRange(samples, spec.floor) : null);
       }
       if (ctrls.net) {
         const rxSamples = buffers.net.slice(NET_WINDOW);

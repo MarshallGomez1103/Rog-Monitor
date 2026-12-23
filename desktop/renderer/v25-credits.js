@@ -114,8 +114,8 @@
   function renderCreditsHtml(translateFn) {
     const title = tr(translateFn, 'credits.title', { en: 'Credits', es: 'Créditos' });
     const intro = tr(translateFn, 'credits.intro', {
-      en: 'The design of Rog-Monitor is inspired by these applications. We borrow visual ideas; the code is ours. Thanks to the people who make them.',
-      es: 'El diseño de Rog-Monitor se inspira en estas aplicaciones. Tomamos ideas de cómo se ven; el código es nuestro. Gracias a quienes las hacen.',
+      en: 'These applications were only a visual inspiration: how a page, a graph or a theme can look. No code was taken from them: all the code is ours. Thanks to the people who make them.',
+      es: 'Estas aplicaciones fueron solo una inspiración visual: cómo puede verse una página, una gráfica o un tema. No se tomó código de ellas: todo el código es nuestro. Gracias a quienes las hacen.',
     });
     const cards = CREDITS_REFS.map((ref) => renderCardHtml(ref, translateFn)).join('');
     return '<section class="v25-credits-page" style="display: flex; flex-direction: column; gap: 14px">'

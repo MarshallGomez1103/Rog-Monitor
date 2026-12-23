@@ -12,9 +12,9 @@ html[data-theme="neon"],
   --card: #0b0b0d;
   --head: #000000;
   --fg: #eaeaea;
-  --dim: #8a8a8f;
+  --dim: #a0a0a6;
   --line: #1d1d22;
-  --grid: rgba(255, 255, 255, .035);
+  --grid: rgba(255, 255, 255, .07);
   --hov: rgba(255, 255, 255, .05);
   --selb: rgba(255, 47, 214, .14);
   --acc: #ff2fd6;
@@ -54,7 +54,7 @@ html[data-theme="dark"],
   --card: #36363a;
   --head: #303034;
   --fg: #ffffff;
-  --dim: rgba(255, 255, 255, .60);
+  --dim: rgba(255, 255, 255, .70);
   --line: rgba(255, 255, 255, .10);
   --grid: rgba(255, 255, 255, .08);
   --hov: rgba(255, 255, 255, .06);
@@ -74,14 +74,14 @@ html[data-theme="dark"],
   --cpuf: rgba(120, 174, 237, .28);
   --mem: #dc8add;
   --memf: rgba(220, 138, 221, .28);
-  --gpu: #f66151;
-  --gpuf: rgba(246, 97, 81, .28);
+  --gpu: #ff8071;
+  --gpuf: rgba(255, 128, 113, .28);
   --disk: #ffa348;
   --diskf: rgba(255, 163, 72, .26);
   --net: #5bc8d4;
   --netf: rgba(91, 200, 212, .24);
-  --fan: #c061cb;
-  --fanf: rgba(192, 97, 203, .26);
+  --fan: #b98cff;
+  --fanf: rgba(185, 140, 255, .26);
   --bat: #8ff0a4;
   --batf: rgba(143, 240, 164, .22);
   --tmp: #f8e45c;
@@ -96,7 +96,7 @@ html[data-theme="light"],
   --card: #ffffff;
   --head: #ffffff;
   --fg: rgba(0, 0, 6, .82);
-  --dim: rgba(0, 0, 6, .56);
+  --dim: rgba(0, 0, 6, .64);
   --line: rgba(0, 0, 6, .09);
   --grid: rgba(0, 0, 6, .07);
   --hov: rgba(0, 0, 6, .05);
@@ -118,13 +118,13 @@ html[data-theme="light"],
   --memf: rgba(192, 97, 203, .25);
   --gpu: #e01b24;
   --gpuf: rgba(237, 51, 59, .20);
-  --disk: #e66100;
+  --disk: #c25400;
   --diskf: rgba(255, 120, 0, .20);
-  --net: #1f8b9b;
+  --net: #187a88;
   --netf: rgba(33, 144, 164, .20);
   --fan: #813d9c;
   --fanf: rgba(145, 65, 172, .22);
-  --bat: #26a269;
+  --bat: #1a7f52;
   --batf: rgba(46, 194, 126, .22);
   --tmp: #946700;
   --tmpf: rgba(148, 103, 0, .20);
@@ -376,8 +376,60 @@ html[data-theme="neon"] .v25-num,
 }
 
 .v25-graph-box {
-  border: 1px solid currentColor;
+  position: relative;
+  border: 1px solid var(--line);
   background: var(--view);
+  cursor: crosshair;
+}
+
+.v25-graph-axis {
+  position: absolute;
+  left: 3px;
+  font-size: 11px;
+  line-height: 1;
+  padding: 1px 3px;
+  background: color-mix(in srgb, var(--view) 75%, transparent); /* a peak behind the number must not hide it */
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.v25-graph-hi { top: 5px; }
+.v25-graph-lo { bottom: 5px; }
+
+.v25-graph-cursor,
+.v25-graph-dot,
+.v25-graph-tip {
+  position: absolute;
+  pointer-events: none;
+}
+
+.v25-graph-cursor {
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--dim);
+}
+
+.v25-graph-dot {
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border: 2px solid var(--view);
+  border-radius: 50%;
+}
+
+.v25-graph-tip {
+  z-index: 5;
+  bottom: calc(100% + 4px);
+  padding: 4px 9px;
+  border: 1px solid var(--acc);
+  border-radius: 6px;
+  background: var(--view);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .v25-thumb {
@@ -792,13 +844,14 @@ body:has(.v25-app) {
 }
 
 .v25-sum-hlbl {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .v25-sum-hval {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   flex: none;
@@ -1292,6 +1345,7 @@ html[data-theme="neon"] .v25-credits-page h1 {
 .v25-fan-risk-ctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
 .v25-fan-in { width: 72px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); font-variant-numeric: tabular-nums; }
 .v25-fan-curve-svg { width: 100%; height: auto; display: block; }
+.v25-fan-axis { fill: var(--fg); font-size: 12px; font-variant-numeric: tabular-nums; }
 .v25-fan-risk-zone { fill: var(--bad, var(--gpu)); fill-opacity: 0.14; stroke: none; }
 .v25-fan-risk-line { stroke: var(--bad, var(--gpu)); stroke-width: 1.2; stroke-dasharray: 4 3; }
 .v25-fan-curve-line { fill: none; stroke: var(--fan); stroke-width: 2; }

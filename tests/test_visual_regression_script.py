@@ -105,15 +105,15 @@ def _valid_metrics(page: str) -> dict:
 
 
 class ScenarioMatrixTests(unittest.TestCase):
-    def test_build_scenarios_covers_all_18_pages_and_58_cases(self):
+    def test_build_scenarios_covers_all_19_pages_and_61_cases(self):
         scenarios = VR.build_scenarios()
         demo_scenarios = [s for s in scenarios if s.fixture == "v25-demo"]
-        self.assertEqual(len(demo_scenarios), 57)
+        self.assertEqual(len(demo_scenarios), 60)
         names = [s.name for s in demo_scenarios]
-        self.assertEqual(len(set(names)), 57)
+        self.assertEqual(len(set(names)), 60)
 
         expected_pages = {"sum", "cpu", "mem", "g0", "g1", "d0", "d1", "wifi", "eth", "ts", "wg", "cred"}
-        expected_pages |= {"thermal", "bat", "energy", "procs", "svc", "info"}
+        expected_pages |= {"fan1", "thermal", "bat", "energy", "procs", "svc", "info"}
         self.assertEqual({s.page for s in demo_scenarios}, expected_pages)
         for page in expected_pages:
             cases_1366 = [s for s in demo_scenarios if s.page == page and (s.width, s.height) == (1366, 768)]
@@ -124,8 +124,8 @@ class ScenarioMatrixTests(unittest.TestCase):
 
     def test_build_scenarios_includes_extreme_case(self):
         scenarios = VR.build_scenarios()
-        self.assertEqual(len(scenarios), 58)
-        self.assertEqual(len({s.name for s in scenarios}), 58)
+        self.assertEqual(len(scenarios), 61)
+        self.assertEqual(len({s.name for s in scenarios}), 61)
         extreme = [s for s in scenarios if s.fixture == "v25-extreme"]
         self.assertEqual(len(extreme), 1)
         self.assertEqual(extreme[0].name, "sum-neon-extreme-1366x768")

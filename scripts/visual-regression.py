@@ -2,7 +2,7 @@
 """Headless visual regression harness for the v25 renderer UI.
 
 Serves ``desktop/renderer/`` over an ephemeral read-only ``127.0.0.1:0`` HTTP
-server, renders the 58 theme/viewport/page scenarios using Chromium CDP or
+server, renders the 61 theme/viewport/page scenarios using Chromium CDP or
 WebKitGTK, enforces DOM/layout/zero-scroll assertions, and compares PNGs using
 a pure-Python stdlib PNG decoder and pixel differ.
 """
@@ -37,7 +37,7 @@ DEFAULT_BASELINE_ROOT = REPO_ROOT / "tests" / "visual-baselines"
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
 THEMES = ("neon", "dark", "light")
 IMPLEMENTED_PAGES = ("sum", "cpu", "mem", "g0", "g1", "d0", "d1", "wifi", "eth", "ts", "wg", "cred",
-                     "thermal", "bat", "energy", "procs", "svc", "info")
+                     "fan1", "thermal", "bat", "energy", "procs", "svc", "info")
 ZERO_SCROLL_PAGES = ("sum", "cred")
 
 PRELOAD_STUB_JS = """
@@ -66,6 +66,13 @@ PRELOAD_STUB_JS = """
     appInfo: () => Promise.resolve({ appVersion: '0.0.0', coreVersion: '0.0.0', repo: '' }),
     getSettings: () => Promise.resolve({ ok: false }),
     getAuraState: () => Promise.resolve({ ok: true, aura: { available: false } }),
+    getFanConfig: (profile) => {
+      const curve = { temps: [50, 58, 65, 72, 79, 86, 93, 100], pwms: [0, 40, 77, 110, 150, 190, 230, 255] };
+      return Promise.resolve({
+        ok: true, profile, curves: { cpu: curve, gpu: curve, mid: curve }, cap: {}, profile_caps: {},
+        max_rpm: {}, calibration: {},
+      });
+    },
     getThermalGuardian: () =>
       Promise.resolve({ ok: true, active: true, cpuCeiling: 95, gpuCeiling: 83 }),
     listAllProcs: () => Promise.resolve({
@@ -154,7 +161,7 @@ class EngineUnavailableError(RuntimeError):
 
 
 def build_scenarios() -> list[Scenario]:
-    """Return the 58 v25 scenarios (18 pages x 3 themes + sum 1920x1080 + extreme)."""
+    """Return the 61 v25 scenarios (19 pages x 3 themes + sum 1920x1080 + extreme)."""
     cases: list[Scenario] = []
     for page in IMPLEMENTED_PAGES:
         for theme in THEMES:

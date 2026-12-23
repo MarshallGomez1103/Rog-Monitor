@@ -504,6 +504,7 @@
       max: 10,
       tl: tr(translateFn, 'net.graph_throughput', null, doc),
       tr: '10 Mb/s',
+      format: (v) => fmtRate(v, ''),
     });
 
     function renderModel(model) {

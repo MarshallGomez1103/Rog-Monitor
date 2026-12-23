@@ -15,6 +15,8 @@ Flatpak, Plasma widget, Tauri shell); see `docs/roadmap.md`.
   `powermetrics`; `ioreg` and `ps` are run by absolute path with no shell.
 
 ### Added
+- Charts: move the cursor over any chart to read the value and how long ago it was. In Summary each chart has its own color, its axis follows the readings and its number is larger.
+- Readable text in the three themes: secondary text, colored numbers and the axis of the fan curve reach a contrast of 4.5 to 1, and a test keeps it that way.
 - Six new pages in the desktop app, in the same design as Summary: **Thermal** (every sensor and a 15 minute graph), **Battery** (charge, wear and charge limit), **Power** (watts and active profile), **Processes** (list or tree, end a process), **Startup & Services** (system and user services and startup apps, read only) and **System Info** (hardware, drivers and versions). A value that cannot be read shows "—"; a page that cannot be read says so and offers to try again.
 - Any graphics card, alone or together: Intel, AMD and NVIDIA each get their own page with their own readings.
 - Settings: a gear button in the top bar opens the settings at once, with startup and close first. The close button can quit, minimize, go to the tray or ask; without a tray the window minimizes instead of disappearing. Startup can be off, in the background or with the window open; an existing startup entry keeps working as before.
