@@ -70,3 +70,18 @@
 #power-modal .power-danger-head { font-size: 13px; letter-spacing: normal; text-transform: none; }
 #power-modal .power-danger-move { font-size: 13px; }
 #power-modal .power-thermal-toggle { display: flex; width: 100%; }
+
+/* ---------- Diagnostics ---------- */
+#diag-modal h3 { font-weight: 700; letter-spacing: normal; text-shadow: none; color: var(--fg); }
+#diag-modal .v25-card { flex: none; margin-top: 12px; }
+#diag-modal .v25-btn { align-self: flex-start; }
+#diag-modal .v25-kv-val { overflow-wrap: anywhere; }
+#diag-modal .diag-sub { color: var(--dim); font-weight: 400; }
+#diag-modal .diag-empty, #diag-modal .diag-hint { margin: 0; font-size: 13px; color: var(--dim); }
+#diag-modal .diag-kb-wrap { border-color: var(--line); border-radius: 8px; background: var(--card); }
+#diag-modal .diag-kb-wrap.kb-on { border-color: var(--acc); }
+#diag-modal .diag-key { border-color: var(--line); background: var(--btn); color: var(--fg); font-family: inherit; font-size: 12px; }
+#diag-modal .diag-key.pressed { border-color: var(--acc); background: var(--acc); color: var(--accfg); }
+#diag-modal .diag-kb-counter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; font-family: inherit; font-size: 13px; }
+#diag-modal .diag-sound-btns, #diag-modal .diag-display-btns { margin: 0; }
+#diag-display-overlay .diag-display-hint { padding: 6px 12px; border-radius: 8px; background: #000000; color: #ffffff; font-family: Inter, system-ui, sans-serif; font-size: 13px; letter-spacing: normal; }

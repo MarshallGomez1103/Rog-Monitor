@@ -65,6 +65,22 @@ if (window.i18n && typeof window.i18n.register === 'function') {
   });
 }
 
+/* Sentence case for the labels once stored in capitals; no internal names while waiting. */
+if (window.i18n && typeof window.i18n.register === 'function') {
+  const rows = {
+    'diag.waiting_backend': ['Aún no hay lecturas. Aparecen aquí cuando llegan las primeras.', 'No readings yet. They appear here when the first ones arrive.', 'Pas encore de mesures. Elles s’affichent ici dès les premières.', 'Ancora nessuna misura. Compaiono qui quando arrivano le prime.', 'Ainda não há leituras. Aparecem aqui quando chegarem as primeiras.', '暂无读数。收到第一批数据后会显示在这里。', 'まだ測定値はありません。最初の値が届くとここに表示されます。', '아직 측정값이 없습니다. 첫 값이 들어오면 여기에 표시됩니다.'],
+    'diag.kb_reset': ['Reiniciar', 'Reset', 'Réinitialiser', 'Azzera', 'Reiniciar', '重置', 'リセット', '초기화'],
+    'diag.kb_activate': ['Probar el teclado', 'Test the keyboard', 'Tester le clavier', 'Prova la tastiera', 'Testar o teclado', '测试键盘', 'キーボードをテスト', '키보드 테스트'],
+    'diag.sound_left': ['Izquierda', 'Left', 'Gauche', 'Sinistra', 'Esquerda', '左声道', '左', '왼쪽'],
+    'diag.sound_right': ['Derecha', 'Right', 'Droite', 'Destra', 'Direita', '右声道', '右', '오른쪽'],
+    'diag.sound_both': ['Ambos', 'Both', 'Les deux', 'Entrambi', 'Ambos', '两声道', '両方', '양쪽'],
+    'diag.display_start': ['Iniciar la prueba', 'Start test', 'Lancer le test', 'Avvia il test', 'Iniciar o teste', '开始测试', 'テスト開始', '테스트 시작'],
+  };
+  const dict = {};
+  for (const [key, [es, en, fr, it, pt, zh, ja, ko]] of Object.entries(rows)) dict[key] = { es, en, fr, it, pt, zh, ja, ko };
+  window.i18n.register(dict);
+}
+
 /* ============================================================
    DOM helpers
    ============================================================ */
@@ -80,7 +96,7 @@ function _diagFmt(v, decimals = 0, unit = '') {
 }
 
 function _buildInfoCards(stats) {
-  if (!stats) return `<p class="dim" style="padding:0.5rem">${_dt('diag.waiting_backend')}</p>`;
+  if (!stats) return `<p class="diag-empty">${_dt('diag.waiting_backend')}</p>`;
 
   const cpu   = stats.cpu   || {};
   const gpu   = stats.gpu   || {};
@@ -118,16 +134,11 @@ function _buildInfoCards(stats) {
     { label: _dt('diag.bios'),       value: dmi.bios_version || _dt('diag.no_data'), sub: dmi.product_name || '' },
   ];
 
-  return cards.map(({ label, value, sub, small }) => {
-    const text = String(value || '');
-    const long = !small && text.length > 24;
-    return `
-    <div class="diag-card-item">
-      <span class="diag-card-label">${label}</span>
-      <span class="diag-card-value${small ? ' small' : ''}${long ? ' long' : ''}">${value}</span>
-      ${sub ? `<span class="diag-card-sub">${sub}</span>` : ''}
-    </div>`;
-  }).join('');
+  return `<div class="v25-kv-list">` + cards.map(({ label, value, sub }) => `
+    <div class="v25-kv-row">
+      <span class="v25-kv-key">${label}</span>
+      <span class="v25-kv-val">${value}${sub ? ` <span class="diag-sub">${sub}</span>` : ''}</span>
+    </div>`).join('') + `</div>`;
 }
 
 /* ============================================================
@@ -195,42 +206,44 @@ function _buildDiagModal() {
     <div class="modal-card diag-card">
       <h3 id="diag-title" data-i18n="diag.title">${_dt('diag.title')}</h3>
 
-      <p class="diag-section-title" data-i18n="diag.info_section">${_dt('diag.info_section')}</p>
-      <div class="diag-cards-grid" id="diag-info-grid"></div>
+      <section class="v25-card">
+        <h4 class="v25-ch" data-i18n="diag.info_section">${_dt('diag.info_section')}</h4>
+        <div id="diag-info-grid"></div>
+      </section>
 
-      <p class="diag-section-title" data-i18n="diag.test_section">${_dt('diag.test_section')}</p>
+      <section class="v25-card">
+        <h4 class="v25-ch" data-i18n="diag.kb_title">${_dt('diag.kb_title')}</h4>
+        <p class="diag-hint" data-i18n="diag.kb_hint">${_dt('diag.kb_hint')}</p>
+        <button type="button" class="v25-btn sug" id="diag-kb-activate" data-i18n="diag.kb_activate">${_dt('diag.kb_activate')}</button>
+        <div class="diag-kb-wrap" id="diag-kb-wrap">
+          ${_buildKeyboard()}
+        </div>
+        <div class="diag-kb-counter">
+          <span data-i18n="diag.kb_count" data-i18n-vars='{"n":0}'>${_dt('diag.kb_count', { n: 0 })}</span>
+          <button type="button" class="v25-btn" id="diag-kb-reset" data-i18n="diag.kb_reset">${_dt('diag.kb_reset')}</button>
+          <span class="diag-kb-exit-hint" id="diag-kb-exit-hint" style="display:none" data-i18n="diag.kb_exit_hint">${_dt('diag.kb_exit_hint')}</span>
+        </div>
+      </section>
 
-      <!-- Keyboard test -->
-      <p class="sub" style="font-weight:700;margin:0 0 0.25rem" data-i18n="diag.kb_title">${_dt('diag.kb_title')}</p>
-      <p class="sub dim" style="margin:0 0 0.4rem" data-i18n="diag.kb_hint">${_dt('diag.kb_hint')}</p>
-      <div class="diag-kb-wrap" id="diag-kb-wrap">
-        ${_buildKeyboard()}
-        <button type="button" class="diag-kb-activate" id="diag-kb-activate" data-i18n="diag.kb_activate">${_dt('diag.kb_activate')}</button>
-      </div>
-      <div class="diag-kb-counter">
-        <span data-i18n="diag.kb_count" data-i18n-vars='{"n":0}'>${_dt('diag.kb_count', { n: 0 })}</span>
-        &nbsp;&nbsp;
-        <button class="ghost" id="diag-kb-reset" style="font-size:0.7rem;padding:0.15rem 0.6rem" data-i18n="diag.kb_reset">${_dt('diag.kb_reset')}</button>
-        <span class="dim diag-kb-exit-hint" id="diag-kb-exit-hint" style="display:none;margin-left:8px" data-i18n="diag.kb_exit_hint">${_dt('diag.kb_exit_hint')}</span>
-      </div>
+      <section class="v25-card">
+        <h4 class="v25-ch" data-i18n="diag.sound_title">${_dt('diag.sound_title')}</h4>
+        <p class="diag-hint" data-i18n="diag.sound_hint">${_dt('diag.sound_hint')}</p>
+        <div class="diag-sound-btns">
+          <button type="button" class="v25-btn" id="diag-snd-left" data-i18n="diag.sound_left">${_dt('diag.sound_left')}</button>
+          <button type="button" class="v25-btn" id="diag-snd-right" data-i18n="diag.sound_right">${_dt('diag.sound_right')}</button>
+          <button type="button" class="v25-btn" id="diag-snd-both" data-i18n="diag.sound_both">${_dt('diag.sound_both')}</button>
+        </div>
+      </section>
 
-      <!-- Sound test -->
-      <p class="sub" style="font-weight:700;margin:1rem 0 0.25rem" data-i18n="diag.sound_title">${_dt('diag.sound_title')}</p>
-      <p class="sub dim" style="margin:0 0 0.25rem" data-i18n="diag.sound_hint">${_dt('diag.sound_hint')}</p>
-      <div class="diag-sound-btns">
-        <button class="ghost" id="diag-snd-left"  data-i18n="diag.sound_left">${_dt('diag.sound_left')}</button>
-        <button class="ghost" id="diag-snd-right" data-i18n="diag.sound_right">${_dt('diag.sound_right')}</button>
-        <button class="ghost" id="diag-snd-both"  data-i18n="diag.sound_both">${_dt('diag.sound_both')}</button>
-      </div>
+      <section class="v25-card">
+        <h4 class="v25-ch" data-i18n="diag.display_title">${_dt('diag.display_title')}</h4>
+        <p class="diag-hint" data-i18n="diag.display_hint">${_dt('diag.display_hint')}</p>
+        <div class="diag-display-btns">
+          <button type="button" class="v25-btn" id="diag-display-start" data-i18n="diag.display_start">${_dt('diag.display_start')}</button>
+        </div>
+      </section>
 
-      <!-- Display test -->
-      <p class="sub" style="font-weight:700;margin:1rem 0 0.25rem" data-i18n="diag.display_title">${_dt('diag.display_title')}</p>
-      <p class="sub dim" style="margin:0 0 0.25rem" data-i18n="diag.display_hint">${_dt('diag.display_hint')}</p>
-      <div class="diag-display-btns">
-        <button class="ghost" id="diag-display-start" data-i18n="diag.display_start">${_dt('diag.display_start')}</button>
-      </div>
-
-      <button class="ghost modal-close" id="diag-close" style="margin-top:1.2rem" data-i18n="common.close">${_dt('common.close') !== 'common.close' ? _dt('common.close') : 'Cerrar'}</button>
+      <button class="ghost modal-close" id="diag-close" data-i18n="common.close">${_dt('common.close') !== 'common.close' ? _dt('common.close') : 'Cerrar'}</button>
     </div>
   </div>
 
@@ -349,6 +362,7 @@ let _diagKbActive   = false;     // ¿test de teclado activo? (clic para activar
 function _activateKb() {
   _diagKbActive = true;
   const wrap = _$('diag-kb-wrap'); if (wrap) wrap.classList.add('kb-on');
+  const start = _$('diag-kb-activate'); if (start) start.disabled = true;
   const hint = _$('diag-kb-exit-hint'); if (hint) hint.style.display = '';
 }
 function _deactivateKb() {
@@ -356,6 +370,7 @@ function _deactivateKb() {
   _diagKbPressed.clear();
   document.querySelectorAll('.diag-key.pressed').forEach((el) => el.classList.remove('pressed'));
   const wrap = _$('diag-kb-wrap'); if (wrap) wrap.classList.remove('kb-on');
+  const start = _$('diag-kb-activate'); if (start) start.disabled = false;
   const hint = _$('diag-kb-exit-hint'); if (hint) hint.style.display = 'none';
 }
 
@@ -462,7 +477,7 @@ function openDiag() {
   if (!modal) return;
   modal.classList.remove('hidden');
   _deactivateKb(); // el test de teclado arranca apagado; se activa con clic
-  try { if (typeof lastStats !== 'undefined' && lastStats) diagUpdateInfo(lastStats); } catch (_) {}
+  try { diagUpdateInfo(typeof lastStats !== 'undefined' ? lastStats : null); } catch (_) {}
   if (window.i18n && window.i18n.apply) window.i18n.apply(modal);
 }
 
