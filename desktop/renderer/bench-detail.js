@@ -304,7 +304,7 @@
         <p class="sub" id="benchd-sub"></p>
         <div class="benchd-body" id="benchd-body"></div>
         <div class="benchd-foot">
-          <button class="ghost" id="benchd-export" data-i18n="common.export">EXPORTAR</button>
+          <button class="ghost" id="benchd-export" data-i18n="benchpage.export">Exportar</button>
           <button class="ghost modal-close" id="benchd-close" data-i18n="bench.detail.close">Cerrar</button>
         </div>
       </div>
@@ -809,9 +809,10 @@
 
   async function exportItem(item) {
     if (!item || !window.rog || !window.rog.exportBenchmark) return;
-    const res = await window.rog.exportBenchmark(buildExport(item));
-    if (typeof toast !== 'function') return;
-    toast(!res.ok ? _t('bench.export_failed', { err: res.err })
+    let res = null;
+    try { res = await window.rog.exportBenchmark(buildExport(item)); } catch (_) { /* reported below */ }
+    if (typeof toast !== 'function' || /cancel/i.test(res?.err || '')) return; // the save dialog was closed
+    toast(!res?.ok ? _t('bench.export_failed', { err: _t('benchpage.export_hint') })
       : res.csvPath ? _t('bench.detail.exported_csv', { path: res.path, csv: res.csvPath })
       : _t('bench.exported', { path: res.path }));
   }
