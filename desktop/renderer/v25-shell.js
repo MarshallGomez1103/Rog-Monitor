@@ -560,7 +560,7 @@
         }[prof.toLowerCase()];
         // without CPU watts there is no total: the GPU alone would pass for one
         const cpuW = snap.rapl_available === false ? null : snap.cpu_watts;
-        const gpuW = gpus[0] && typeof gpus[0].power === 'number' ? gpus[0].power : 0;
+        const gpuW = Number((snap.gpu && snap.gpu.active ? snap.gpu.active : gpus[0] || {}).power) || 0;
         return {
           title: defaultTitle,
           subtitle: known ? tr(translateFn, known[0], known[1], doc) : prof || defaultSub,
@@ -1089,6 +1089,9 @@
         }
       }
       onThemeChanged(currentTheme);
+      const devices = sidebarEl && sidebarEl.querySelector('.v25-sidebar-title');
+      if (devices) devices.textContent = tr(translateFn, 'v25.nav.devices', { en: 'Devices', es: 'Dispositivos' }, doc);
+      lastVisibleSignature = null; // draw the list again: its headings have no other update
       updateSnapshot(snapshot);
     }
 
