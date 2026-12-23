@@ -79,6 +79,7 @@
     const stack = [];
     const returnTo = new Map();
     const watched = new WeakSet();
+    const focused = []; // the last few focused elements, oldest first
     const Observer = win.MutationObserver;
     const later = (fn) => (win.setTimeout ? win.setTimeout(fn, 0) : fn());
 
@@ -94,7 +95,10 @@
       if (open) closeButton(dialog, doc, win); // its module may have filled the card since
       if (open && idx === -1) {
         stack.push(dialog);
-        returnTo.set(dialog, doc.activeElement);
+        // A dialog that focused its own button before this ran: the opener is the focus before that.
+        const now = doc.activeElement;
+        const inside = now && dialog.contains(now);
+        returnTo.set(dialog, inside ? focused.filter((el) => !dialog.contains(el)).pop() : now);
         // The modal's code usually focuses its field/button right after opening: leave it.
         later(() => { if (isOpen(dialog) && !dialog.contains(doc.activeElement)) focusDialog(dialog); });
       } else if (!open && idx !== -1) {
@@ -152,6 +156,8 @@
     }
 
     function onFocusin(e) {
+      focused.push(e.target);
+      if (focused.length > 4) focused.shift();
       const open = openDialogs();
       if (!open.length || open.some((d) => d.contains(e.target))) return;
       focusDialog(topmost(open, stack));
