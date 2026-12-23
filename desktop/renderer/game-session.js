@@ -1295,7 +1295,7 @@
     // grilla Y + etiquetas
     ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
     ctx.lineWidth = 1; ctx.strokeStyle = grid;
-    const rows = big ? 5 : 4;
+    const rows = big ? 5 : Math.max(2, Math.min(4, Math.floor(plotH / 16))); // the 12 px labels need 16 px each
     for (let i = 0; i <= rows; i++) {
       const v = yMin + (ySpan * i) / rows;
       const y = toY(v);

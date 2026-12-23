@@ -140,6 +140,7 @@
 #game-session-modal .gs-cmp-nochart,
 #game-session-modal .gs-cmp-phrase,
 #game-session-modal .gs-compare-table,
+#game-session-modal .gs-cmp-head small,
 #gs-zoom-modal .gs-zoom-hint,
 #gs-zoom-modal .gs-legend { font-size: 12px; }
 
@@ -172,7 +173,11 @@
 #game-session-modal .gs-tip { font-family: inherit; }
 #game-session-modal .gs-tip,
 #gs-zoom-modal .gs-tip { font-size: 12px; }
-#game-session-modal .gs-cost-total b { text-shadow: none; }
+#game-session-modal .gs-cost-cell.gs-cost-total b { color: var(--fg); text-shadow: none; }
+#game-session-modal .gs-verdict { color: var(--fg); }
+/* the two sessions side by side, the table of differences under them at full width */
+@media (min-width: 821px) { #game-session-modal .gs-cmp-panels { grid-template-columns: 1fr 1fr; } }
+#game-session-modal .gs-cmp-panel-table { grid-column: 1 / -1; }
 #game-session-modal .gs-dim { opacity: 1; }
 /* the pulse faded the text under 4.5:1 */
 #game-session-modal .gs-recording-badge { animation: none; color: var(--bad); font-weight: 700; }

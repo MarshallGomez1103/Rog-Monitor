@@ -366,7 +366,7 @@
     if (!allVals.length) {
       ctx.fillStyle = dim;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('Sin datos para graficar', w / 2, padT + gh / 2);
+      ctx.fillText('—', w / 2, padT + gh / 2);
       return;
     }
 
@@ -520,7 +520,7 @@
       { title: _t('bench.detail.chart_cpu_temp'), unit: '°C',
         series: [
           { key: 'cpu_temp', color: accent, label: _t('bench.detail.series_cpu_avg') },
-          { key: 'cpu_package', color: accent2, label: _t('bench.detail.series_cpu_pkg') },
+          { key: 'cpu_package', color: green, label: _t('bench.detail.series_cpu_pkg') },
         ] },
       { title: _t('bench.detail.chart_cpu_power'), unit: ' W',
         series: [{ key: 'cpu_watts', color: green, label: _t('bench.detail.series_rapl') }] },
@@ -871,7 +871,7 @@
       ${splitBlock(item)}
       ${statsTable(item, isGpu)}
       ${conditionsBlock(item)}
-    `;
+    `.replace(/--/g, '—'); // a missing reading is a dash, as on every page
 
     modal.classList.remove('hidden');
     // dibujar tras el layout para que el canvas tenga tamaño real, y cablear
