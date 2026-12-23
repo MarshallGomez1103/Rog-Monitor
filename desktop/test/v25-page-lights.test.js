@@ -16,6 +16,9 @@
 //    what the page says (data, failure) must survive that, without going back to "Detecting".
 //  - styles/v25-lights.css: every selector starts with #page-light; the two columns are inside
 //    @media (min-width: 1200px).
+//  - Every button, including Try again and the ones in the profile rows, is translated and follows a
+//    language change.
+//  - A telemetry snapshot that carries aura replaces a failed or slow read: no error beside live data.
 // The fake DOM below has no pseudo-classes (:not, :scope) in selectors and no layout.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -654,7 +657,7 @@ test('card headings follow the chosen language', async () => {
   assert.match(pageText(app), /Keychron K2/, 'the data is still there');
 });
 
-test('no button is in capitals, in any language or state, and Apply is the main action', async () => {
+test('no button is in capitals or left in English, in any language or state, and Apply is the main action', async () => {
   const app = await bootApp({ aura: auraState({ setup: { needsSetup: true, statusHint: '' } }) });
   const check = (when) => {
     const list = buttons(app);
@@ -665,14 +668,38 @@ test('no button is in capitals, in any language or state, and Apply is the main 
       assert.ok(!shouting, `${when}: "${label}" is written in capitals`);
     }
   };
-  for (const lang of LANGS) {
-    await app.lang(lang);
-    check(lang);
-  }
-  await app.lang('en');
+  const row = () => buttons(app, app.el('aura-profile-list'));
+  const at = row().findIndex((b) => /^apply$/i.test(clean(textOf(b))));
+  assert.ok(at >= 0, 'a profile can be applied from the list');
+  const labels = () => ({
+    'Apply': clean(textOf(app.el('aura-apply'))),
+    'Save': clean(textOf(app.el('aura-save-profile'))),
+    'Enable Aura': clean(textOf(app.el('aura-setup'))),
+    'music': clean(textOf(app.el('aura-music'))),
+    'Apply in the profile list': clean(textOf(row()[at])),
+  });
+  const everyLanguage = async (state) => {
+    await app.lang('en');
+    check(`en, ${state}`);
+    const english = labels();
+    const seen = { en: english };
+    for (const lang of LANGS.slice(1)) {
+      await app.lang(lang);
+      check(`${lang}, ${state}`);
+      seen[lang] = labels();
+      for (const [name, label] of Object.entries(seen[lang])) {
+        assert.ok(label && label !== english[name], `${lang}, ${state}: ${name} is translated, got "${label}"`);
+      }
+    }
+    await app.lang('en');
+    return seen;
+  };
+
+  const off = await everyLanguage('music off');
   await app.click(app.el('aura-music'));
   assert.equal(app.calls.music.length, 1);
-  check('music on');
+  const on = await everyLanguage('music on');
+  for (const lang of LANGS) assert.notEqual(on[lang].music, off[lang].music, `${lang}: the button still says it stops the music`);
 
   for (const id of ['aura-apply', 'aura-music', 'aura-save-profile', 'aura-setup']) {
     assert.ok(app.el(id).classList.contains('v25-btn'), `#${id} has the new button look`);
@@ -775,6 +802,15 @@ for (const [name, read] of Object.entries(FAILURES)) {
     await app.tick({ aura: null });
     check('after the next snapshot');
 
+    const offered = buttons(app).length;
+    for (const lang of LANGS.slice(1)) {
+      await app.lang(lang);
+      assert.equal(buttons(app).length, offered, `${lang}: the retry is still offered`);
+      assert.doesNotMatch(pageText(app), /Try again/, `${lang}: Try again is translated`);
+    }
+    await app.lang('en');
+    check('back in English');
+
     const before = app.calls.read;
     app.reply.read = () => Promise.resolve({ ok: true, aura: auraState() });
     await app.click(tryAgain(app));
@@ -796,6 +832,19 @@ test('a read that never answers stops saying "Detecting" after 10 s and offers T
   app.reply.read = () => Promise.resolve({ ok: true, aura: auraState() });
   await app.click(tryAgain(app));
   assertDataShown(app);
+
+  // The telemetry snapshots carry the lighting too: good data there replaces the error.
+  const late = await bootApp({ read: never });
+  await late.wait(10500);
+  assert.ok(tryAgain(late), 'Try again is offered');
+  await late.tick({ aura: auraState() });
+  assertDataShown(late);
+
+  // And the 10 s limit never replaces data already on screen with an error.
+  const early = await bootApp({ read: never });
+  await early.tick({ aura: auraState() });
+  await early.wait(10500);
+  assertDataShown(early);
 });
 
 /* ---------- applying ---------- */
