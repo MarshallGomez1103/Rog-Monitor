@@ -123,6 +123,7 @@
     modal.setAttribute('aria-labelledby', 'lt-title');
     modal.innerHTML =
       '<div class="modal-card lt-card">' +
+      '<button class="ghost modal-close" type="button" id="lt-close"></button>' +
       '<h3 id="lt-title"></h3><p class="sub" id="lt-sub"></p>' +
       '<div class="lt-toolbar"><div class="v25-segs" role="group" id="lt-range">' +
       RANGES.map((r) => `<button type="button" class="hist-seg-btn v25-seg" data-range="${r}" aria-pressed="false"></button>`).join('') +
@@ -138,7 +139,7 @@
       '<div class="chart-row grid2 lt-charts" id="lt-disks"></div></div>' +
       '<div class="lt-settings"><label class="check-row" for="lt-enabled"><input type="checkbox" id="lt-enabled"> <span id="lt-enabled-label"></span></label>' +
       '<label class="lt-retention"><span id="lt-retention-label"></span> <select id="lt-retention"></select></label></div>' +
-      '<button class="ghost modal-close" type="button" id="lt-close"></button></div>';
+      '</div>';
     document.body.appendChild(modal);
     $m('#lt-range').addEventListener('click', (e) => {
       const b = e.target.closest('[data-range]');
@@ -296,7 +297,11 @@
     build();
     // From the menu the trigger is a button nobody can see: the focus goes back to where it was.
     const usable = trigger && (!trigger.getClientRects || trigger.getClientRects().length > 0);
-    if (modal.classList.contains('hidden')) returnFocus = usable ? trigger : document.activeElement;
+    const from = usable ? trigger : document.activeElement;
+    // An option of a menu that has just closed cannot take the focus: its button does.
+    const menu = from && from.closest && from.closest('[role="menu"]');
+    const menuButton = menu && document.querySelector(`[aria-controls="${menu.id}"]`);
+    if (modal.classList.contains('hidden')) returnFocus = menuButton || from;
     modal.classList.remove('hidden');
     texts();
     $m('#lt-close').focus({ preventScroll: true }); // the dialog opens at its top
