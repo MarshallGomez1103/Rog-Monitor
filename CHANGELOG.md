@@ -15,6 +15,10 @@ Flatpak, Plasma widget, Tauri shell); see `docs/roadmap.md`.
   `powermetrics`; `ioreg` and `ps` are run by absolute path with no shell.
 
 ### Added
+- **Events**, **Lighting**, **Benchmarks**, **Servers** and **Disk usage** open as pages with the design of the rest of the app, no longer as the previous dashboard or as dialogs. Leaving Servers closes its connections; leaving Disk usage cancels a running scan.
+- System Info: each fact takes one line, what cannot be read is named once at the end of its card, "Show sources" tells where each value comes from, and the long device list starts with the main ones.
+- Fans: the temperature and speed of each point of the curve are centered under their titles.
+- Power: "Plugged in" instead of an empty value on the charger, and the graph names its colors. Closing a process no longer opens a message; a failure still does.
 - Charts: move the cursor over any chart to read the value and how long ago it was. In Summary each chart has its own color, its number is larger, and the temperature and power axes follow the readings.
 - Readable text in the three themes: secondary text, colored numbers and the axis of the fan curve reach a contrast of 4.5 to 1, and a test keeps it that way.
 - Six new pages in the desktop app, in the same design as Summary: **Thermal** (every sensor and a 15 minute graph), **Battery** (charge, wear and charge limit), **Power** (watts and active profile), **Processes** (list or tree, end a process), **Startup & Services** (system and user services and startup apps, read only) and **System Info** (hardware, drivers and versions). A value that cannot be read shows "—"; a page that cannot be read says so, and Processes, Startup & Services and System Info offer to try again.
