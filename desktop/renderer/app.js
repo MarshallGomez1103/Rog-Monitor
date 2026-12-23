@@ -44,6 +44,29 @@ function dialogText(key, fallback, vars) {
 
 let activeConfirmResolve = null;
 
+// A read that has not answered after 10 s counts as failed.
+function within10s(promise) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 10000); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+// The "Try again" button of a dialog, made on first use and put right before `next`.
+function dialogRetry(id, next, onClick) {
+  let button = $(id);
+  if (!button) {
+    button = document.createElement('button');
+    button.id = id;
+    button.type = 'button';
+    button.className = 'ghost hidden';
+    button.dataset.i18n = 'config.retry';
+    button.textContent = t('config.retry');
+    button.addEventListener('click', onClick);
+    next.before(button);
+  }
+  return button;
+}
+
 function rogChoiceDialog({
   title,
   message,
@@ -117,7 +140,8 @@ function rogChoiceDialog({
       if (event.key === 'Enter' && event.repeat) { event.preventDefault(); return; }
       if (event.key === 'Escape') cleanup('cancel');
       // Enter on one of the buttons presses that button, so it answers for itself.
-      if (event.key === 'Enter' && ![okBtn, cancelBtn, altBtn, alt2Btn].includes(event.target)) cleanup('ok');
+      if (event.key === 'Enter' && ![okBtn, cancelBtn, altBtn, alt2Btn].includes(event.target)
+        && !event.target?.classList?.contains('modal-close')) cleanup('ok');
     };
 
     okBtn.addEventListener('click', onOk);
@@ -220,7 +244,6 @@ if (window.i18n && window.i18n.register) {
     'gpu.requested_pending': { es: 'Modo {mode} solicitado: {action}', en: '{mode} mode requested: {action}', fr: 'Mode {mode} demandé : {action}', it: 'Modalità {mode} richiesta: {action}', pt: 'Modo {mode} solicitado: {action}', zh: '已请求 {mode} 模式：{action}', ja: '{mode} モードを要求しました：{action}', ko: '{mode} 모드 요청됨: {action}' },
     'gpu.mode_active': { es: 'Modo {mode} activo', en: '{mode} mode active', fr: 'Mode {mode} actif', it: 'Modalità {mode} attiva', pt: 'Modo {mode} ativo', zh: '{mode} 模式已启用', ja: '{mode} モード有効', ko: '{mode} 모드 활성' },
     'gpu.mode_requested': { es: 'Modo {mode} solicitado', en: '{mode} mode requested', fr: 'Mode {mode} demandé', it: 'Modalità {mode} richiesta', pt: 'Modo {mode} solicitado', zh: '已请求 {mode} 模式', ja: '{mode} モードを要求しました', ko: '{mode} 모드 요청됨' },
-    'settings.read_failed': { es: 'No pude leer los ajustes: {err}', en: 'Could not read the settings: {err}', fr: 'Impossible de lire les réglages : {err}', it: 'Impossibile leggere le impostazioni: {err}', pt: 'Não consegui ler as definições: {err}', zh: '无法读取设置：{err}', ja: '設定を読み込めませんでした：{err}', ko: '설정을 읽을 수 없음: {err}' },
     'settings.save_failed': { es: 'Ajustes: {err}', en: 'Settings: {err}', fr: 'Réglages : {err}', it: 'Impostazioni: {err}', pt: 'Definições: {err}', zh: '设置：{err}', ja: '設定：{err}', ko: '설정: {err}' },
     'gpu.request_failed': { es: 'No se pudo: {err}', en: 'Could not do it: {err}', fr: 'Échec : {err}', it: 'Non riuscito: {err}', pt: 'Não foi possível: {err}', zh: '无法完成：{err}', ja: '実行できませんでした：{err}', ko: '실패: {err}' },
     'report.opening': { es: 'Abriendo GitHub… registro completo guardado en: {path}', en: 'Opening GitHub… full log saved to: {path}', fr: 'Ouverture de GitHub… journal complet enregistré dans : {path}', it: 'Apertura di GitHub… log completo salvato in: {path}', pt: 'A abrir o GitHub… registo completo guardado em: {path}', zh: '正在打开 GitHub… 完整日志已保存到：{path}', ja: 'GitHub を開いています… 完全なログの保存先：{path}', ko: 'GitHub 여는 중… 전체 로그 저장 위치: {path}' },
@@ -450,7 +473,7 @@ function applyAppearance() {
   document.querySelectorAll('#mode-seg button').forEach((b) =>
     setSegActive(b, b.dataset.mode === mode));
   document.querySelectorAll('.theme-card').forEach((c) => {
-    setSegActive(c, c.dataset.theme === realTheme);
+    setSegActive(c, c.dataset.theme ? c.dataset.theme === realTheme : mode === 'system');
     const def = THEMES.find(([id]) => id === c.dataset.theme);
     if (def) {
       const [bg, accent] = def[3];
@@ -2451,6 +2474,26 @@ function updateDoneKey(res) {
   return res.restart ? 'maint.status_updated_restart' : 'maint.status_updated';
 }
 
+if (window.i18n && window.i18n.register) {
+  window.i18n.register({
+    'dlg.save_apply': { es: 'Guardar y aplicar', en: 'Save and apply', fr: 'Enregistrer et appliquer', it: 'Salva e applica', pt: 'Guardar e aplicar', zh: '保存并应用', ja: '保存して適用', ko: '저장 및 적용' },
+    'dlg.maint_update': { es: 'Buscar actualización', en: 'Check for update', fr: 'Rechercher une mise à jour', it: 'Cerca aggiornamento', pt: 'Verificar atualização', zh: '检查更新', ja: '更新を確認', ko: '업데이트 확인' },
+    'dlg.maint_reinstall': { es: 'Reinstalar o reparar', en: 'Reinstall or repair', fr: 'Réinstaller ou réparer', it: 'Reinstalla o ripara', pt: 'Reinstalar ou reparar', zh: '重新安装或修复', ja: '再インストールまたは修復', ko: '재설치 또는 수리' },
+    'dlg.maint_uninstall': { es: 'Desinstalar', en: 'Uninstall', fr: 'Désinstaller', it: 'Disinstalla', pt: 'Desinstalar', zh: '卸载', ja: 'アンインストール', ko: '제거' },
+    'dlg.maint_sub': { es: 'Actualiza, reinstala o desinstala ROG Monitor. Tus configuraciones se guardan aparte y se conservan.', en: 'Update, reinstall or uninstall ROG Monitor. Your settings are stored apart and are kept.', fr: 'Mettez à jour, réinstallez ou désinstallez ROG Monitor. Vos réglages sont stockés à part et conservés.', it: 'Aggiorna, reinstalla o disinstalla ROG Monitor. Le impostazioni sono salvate a parte e vengono conservate.', pt: 'Atualize, reinstale ou desinstale o ROG Monitor. As configurações ficam guardadas à parte e são mantidas.', zh: '更新、重新安装或卸载 ROG Monitor。您的配置单独保存并予以保留。', ja: 'ROG Monitor の更新、再インストール、アンインストールを行います。設定は別に保存され、保持されます。', ko: 'ROG Monitor를 업데이트, 재설치 또는 제거합니다. 설정은 따로 저장되어 유지됩니다.' },
+    'dlg.maint_check_failed': { es: 'No se pudo buscar actualizaciones. Revisa la conexión y vuelve a intentarlo.', en: 'Updates could not be checked. Check your connection and try again.', fr: 'Impossible de rechercher des mises à jour. Vérifiez la connexion et réessayez.', it: 'Impossibile cercare aggiornamenti. Controlla la connessione e riprova.', pt: 'Não foi possível procurar atualizações. Verifique a ligação e tente novamente.', zh: '无法检查更新。请检查网络连接后重试。', ja: '更新を確認できませんでした。接続を確認して、もう一度お試しください。', ko: '업데이트를 확인할 수 없습니다. 연결을 확인하고 다시 시도하세요.' },
+    'dlg.maint_failed': { es: 'No terminó. ROG Monitor puede haber quedado a medias: vuelve a intentarlo.', en: 'It did not finish. ROG Monitor may be only partly changed: try again.', fr: 'L’opération n’est pas terminée. ROG Monitor n’est peut-être modifié qu’en partie : réessayez.', it: 'L’operazione non è terminata. ROG Monitor potrebbe essere modificato solo in parte: riprova.', pt: 'A operação não terminou. O ROG Monitor pode ter ficado alterado só em parte: tente novamente.', zh: '操作未完成。ROG Monitor 可能只完成了部分更改，请重试。', ja: '完了しませんでした。ROG Monitor の変更が一部だけの可能性があります。もう一度お試しください。', ko: '완료되지 않았습니다. ROG Monitor가 일부만 변경되었을 수 있으니 다시 시도하세요.' },
+    'dlg.about_failed': { es: 'No se pudo leer la versión. Vuelve a intentarlo.', en: 'The version could not be read. Try again.', fr: 'Impossible de lire la version. Réessayez.', it: 'Impossibile leggere la versione. Riprova.', pt: 'Não foi possível ler a versão. Tente novamente.', zh: '无法读取版本。请重试。', ja: 'バージョンを読み取れませんでした。もう一度お試しください。', ko: '버전을 읽을 수 없습니다. 다시 시도하세요.' },
+  });
+  for (const [selector, key] of [['#alerts-save', 'dlg.save_apply'], ['#maint-update', 'dlg.maint_update'],
+    ['#maint-reinstall', 'dlg.maint_reinstall'], ['#maint-uninstall', 'dlg.maint_uninstall'],
+    ['#maintenance-modal .sub[data-i18n="maint.sub"]', 'dlg.maint_sub']]) {
+    const el = document.querySelector(selector);
+    if (el?.dataset) el.dataset.i18n = key;
+  }
+  window.i18n.apply();
+}
+
 /* ---------- mantenimiento (actualizar / reinstalar / desinstalar) ---------- */
 function maintStatus(msg) {
   const el = $('maint-status');
@@ -2468,34 +2511,35 @@ $('maintenance-modal')?.addEventListener('click', (e) => {
 });
 $('maint-update')?.addEventListener('click', async () => {
   maintStatus(t('maint.status_checking'));
-  const res = await window.rog.checkUpdate();
-  if (!res.ok) { maintStatus(t('maint.status_check_failed', { err: res.err })); return; }
+  let res = null;
+  try { res = await within10s(window.rog.checkUpdate()); } catch (_) { /* reported below */ }
+  if (!res || !res.ok) { maintStatus(t('dlg.maint_check_failed')); return; }
   if (res.behind > 0) {
     maintStatus(t('maint.status_installing', { n: res.behind }));
-    const up = await window.rog.doUpdate();
-    maintStatus(up.ok ? t(updateDoneKey(up)) : t('maint.status_error', { err: up.err }));
+    let up = null;
+    try { up = await window.rog.doUpdate(); } catch (_) { /* reported below */ }
+    maintStatus(up && up.ok ? t(updateDoneKey(up)) : t('dlg.maint_failed'));
   } else {
     maintStatus(t('maint.status_current'));
   }
 });
 $('maint-reinstall')?.addEventListener('click', async () => {
   maintStatus(t('maint.status_reinstalling'));
-  const res = await window.rog.reinstallApp();
-  maintStatus(res.ok ? t('maint.status_reinstalled') : t('maint.status_error', { err: res.err || res.out }));
+  let res = null;
+  try { res = await window.rog.reinstallApp(); } catch (_) { /* reported below */ }
+  maintStatus(res && res.ok ? t('maint.status_reinstalled') : t('dlg.maint_failed'));
 });
 $('maint-uninstall')?.addEventListener('click', async () => {
   const purge = $('maint-purge').checked;
   const msg = purge
     ? t('confirm.uninstall_purge')
     : t('confirm.uninstall_keep');
-  if (!(await rogConfirm(msg + t('confirm.uninstall_pw_note'), { title: t('maint.uninstall_title') }))) return;
+  const options = { title: t('maint.uninstall_title'), okLabel: t('dlg.maint_uninstall') };
+  if (!(await rogConfirm(msg + t('confirm.uninstall_pw_note'), options))) return;
   maintStatus(t('maint.status_uninstalling'));
-  const res = await window.rog.uninstallApp({ purge });
-  if (res.ok) {
-    maintStatus(t('maint.status_uninstalled'));
-  } else {
-    maintStatus(t('maint.status_error', { err: res.err || 'could not uninstall' }));
-  }
+  let res = null;
+  try { res = await window.rog.uninstallApp({ purge }); } catch (_) { /* reported below */ }
+  maintStatus(res && res.ok ? t('maint.status_uninstalled') : t('dlg.maint_failed'));
 });
 
 /* ---------- wiring ---------- */
@@ -2544,18 +2588,37 @@ window.rog.onMusicStopped(() => {
 });
 /* Ayuda > Acerca de: la versión solo se muestra aquí (V22-D10). */
 let aboutInfo = null;
+let aboutFailed = false;
 function renderAbout() {
-  if (!aboutInfo) return;
-  $('about-version').textContent = t('about.version', { app: aboutInfo.appVersion, core: aboutInfo.coreVersion });
-  $('about-folder').textContent = t('about.folder', { repo: aboutInfo.repo });
+  $('about-version').textContent = aboutInfo
+    ? t('about.version', { app: aboutInfo.appVersion, core: aboutInfo.coreVersion })
+    : (aboutFailed ? t('dlg.about_failed') : '—');
+  $('about-folder').textContent = aboutInfo ? t('about.folder', { repo: aboutInfo.repo }) : '';
+  $('about-retry')?.classList.toggle('hidden', !aboutFailed);
 }
-window.rog.appInfo().then((info) => { aboutInfo = info; renderAbout(); });
-$('about-btn').addEventListener('click', () => { closeControlMenus(); renderAbout(); $('about-modal').classList.remove('hidden'); });
+async function loadAbout() {
+  aboutFailed = false;
+  renderAbout();
+  let info = null;
+  try { info = await within10s(window.rog.appInfo()); } catch (_) { /* reported below */ }
+  if (info && info.appVersion) aboutInfo = info;
+  aboutFailed = !aboutInfo;
+  if (aboutFailed) {
+    dialogRetry('about-retry', $('about-folder'), () => {
+      $('about-modal').focus(); // the button is about to hide: keep the keyboard inside the dialog
+      loadAbout();
+    });
+  }
+  renderAbout();
+}
+loadAbout();
+$('about-btn').addEventListener('click', () => {
+  closeControlMenus();
+  $('about-modal').classList.remove('hidden');
+  if (aboutInfo) renderAbout(); else loadAbout();
+});
 $('about-close').addEventListener('click', () => $('about-modal').classList.add('hidden'));
 $('about-modal').addEventListener('click', (e) => { if (e.target === $('about-modal')) $('about-modal').classList.add('hidden'); });
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('about-modal').classList.contains('hidden')) $('about-modal').classList.add('hidden');
-});
 window.addEventListener('resize', () => lastStats && update(lastStats));
 
 /* ---------- zoom (ctrl+wheel, ctrl +/-/0) ---------- */
@@ -2605,6 +2668,7 @@ function buildLangGrid() {
   if (!grid) return;
   const active = window.i18n ? window.i18n.get() : 'es';
   const langs = (window.i18n && window.i18n.LANG_META) || LANG_FALLBACK;
+  const focused = grid.contains?.(document.activeElement) ? document.activeElement.dataset.lang : '';
   grid.innerHTML = langs.map((l) => `
     <button class="lang-option${l.code === active ? ' active' : ''}" data-lang="${l.code}" type="button" aria-pressed="${l.code === active}">
       <span class="lang-flag">${l.code.toUpperCase()}</span>
@@ -2618,6 +2682,7 @@ function buildLangGrid() {
         setSegActive(b, b.dataset.lang === btn.dataset.lang));
     });
   });
+  if (focused) grid.querySelector(`[data-lang="${focused}"]`)?.focus();
 }
 
 $('lang-btn').addEventListener('click', () => {
@@ -2674,13 +2739,22 @@ function themeText(id, part, fallback) {
 function renderThemeGrid() {
   const grid = $('theme-grid');
   if (!grid) return;
-  grid.innerHTML = THEMES.map(([id, name, desc]) => `
-    <button class="theme-card" data-theme="${id}">
+  // Following the system is the fourth choice; the colour mode row only offered Light and Dark again.
+  $('mode-seg')?.classList.add('hidden');
+  const system = t('theme.system').replace(/^[^\p{L}]+/u, '');
+  grid.innerHTML = THEMES.map(([id, name]) => `
+    <button class="theme-card" type="button" data-theme="${id}">
       <span class="swatch"><i class="a"></i><i></i><i></i></span>
       <span class="name">${escapeHtml(themeText(id, 'name', name))}</span>
-      <span class="desc">${escapeHtml(themeText(id, 'desc', desc))}</span>
-    </button>`).join('');
-  grid.querySelectorAll('.theme-card').forEach((card) => {
+    </button>`).join('') + `
+    <button class="theme-card theme-system" type="button">
+      <span class="swatch"><i class="a"></i><i></i><i></i></span>
+      <span class="name">${escapeHtml(system)}</span>
+    </button>`;
+  grid.querySelector('.theme-system')?.addEventListener('click', () => {
+    document.querySelector('#mode-seg button[data-mode="system"]')?.click();
+  });
+  grid.querySelectorAll('.theme-card[data-theme]').forEach((card) => {
     card.addEventListener('click', () => {
       const nextTheme = card.dataset.theme;
       const nextMode = nextTheme === 'light' ? 'light' : 'dark';
@@ -2749,13 +2823,41 @@ const numOrNull = (id) => {
   return v === '' ? null : Number(v);
 };
 
-async function openAlertsModal() {
+const ALERT_FIELDS = ['set-cpu-temp-warn', 'set-gpu-temp-warn', 'set-cpu-power-warn', 'set-fan-stopped',
+  'set-cooldown', 'set-throttle-ms', 'set-cpu-c0', 'set-cpu-c1', 'set-cpu-c2', 'set-gpu-c0', 'set-gpu-c1', 'set-gpu-c2'];
+let alertsLoad = 0; // replies to an older load are dropped
+
+function lockAlerts(locked) {
+  for (const id of [...ALERT_FIELDS, 'alerts-save']) $(id).disabled = locked;
+}
+
+async function loadAlerts() {
+  const load = ++alertsLoad;
+  const retry = dialogRetry('alerts-retry', $('alerts-save'), () => {
+    $('alerts-modal').focus(); // the button is about to hide: keep the keyboard inside the dialog
+    loadAlerts();
+  });
+  // The message sits next to the buttons, so it is on screen however far the dialog is scrolled.
+  retry.before($('alerts-status'));
+  retry.classList.add('hidden');
   setAlertsStatus('');
-  const res = await window.rog.getSettings();
-  if (!res.ok) { toast(t('settings.read_failed', { err: res.err })); return; }
+  lockAlerts(true);
+  for (const id of ALERT_FIELDS) $(id).value = ''; // never an old value while reading
+  let res = null;
+  try { res = await within10s(window.rog.getSettings()); } catch (_) { /* reported below */ }
+  if (load !== alertsLoad) return;
+  if (!res || !res.ok) {
+    setAlertsStatus(t('config.load_failed'), 'status-dirty');
+    retry.classList.remove('hidden');
+    return;
+  }
   fillAlertsForm(res);
-  // v16: autoarranque y notificaciones se gestionan en #config-modal.
+  lockAlerts(false);
+}
+
+function openAlertsModal() {
   $('alerts-modal').classList.remove('hidden');
+  loadAlerts();
 }
 
 $('alerts-btn').addEventListener('click', openAlertsModal);
@@ -2787,10 +2889,10 @@ $('alerts-save').addEventListener('click', async () => {
     // v16: notificaciones se gestionan ahora en #config-modal (merge en backend).
   };
   setAlertsStatus(t('alerts.status_saving'), 'status-live');
-  const res = await window.rog.saveSettings(payload);
-  if (!res.ok) {
-    setAlertsStatus(res.err || t('alerts.status_save_failed'), 'status-dirty');
-    toast(t('settings.save_failed', { err: res.err }));
+  let res = null;
+  try { res = await window.rog.saveSettings(payload); } catch (_) { /* reported below */ }
+  if (!res || !res.ok) {
+    setAlertsStatus(t('alerts.status_save_failed'), 'status-dirty');
     return;
   }
   fillAlertsForm(res);
@@ -2841,7 +2943,7 @@ $('alerts-save').addEventListener('click', async () => {
     for (const id of ['set-autostart', 'set-close-action', 'set-notifications']) $(id).disabled = true;
     const read = async (method, show) => {
       let res = null;
-      try { res = await window.rog[method](); } catch (_) { /* reported below */ }
+      try { res = await within10s(window.rog[method]()); } catch (_) { /* reported below */ }
       if (load !== configLoad) return;
       if (res && res.ok) show(res);
       else showConfigError(true);
