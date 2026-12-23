@@ -888,11 +888,21 @@ const diskScan = createDiskScanManager({
   spawn, fs, command: PYTHON, env: PY_ENV, cwd: REPO,
   onProgress: (p) => sendToWin('disk-usage-progress', p),
   onDone: (d) => {
-    if (d && d.ok && d.result && typeof d.result.root === 'string') diskScanRoot = d.result.root;
+    if (d && d.ok && d.result && typeof d.result.root === 'string') diskScanRoots.add(d.result.root);
     sendToWin('disk-usage-done', d);
   },
 });
-let diskScanRoot = null; // folder of the last finished scan: the only place items can be trashed from
+// Folders of the finished scans (every disk is on screen at once): the only places items can be
+// looked at or trashed from.
+const diskScanRoots = new Set();
+function scanRootOf(target) {
+  if (/(^|[\\/])\.\.([\\/]|$)/.test(target)) return null;
+  const holds = (root) => {
+    const base = root.replace(/[\\/]?$/, '/');
+    return target.length > base.length && target.startsWith(base);
+  };
+  return [...diskScanRoots].filter(holds).sort((a, b) => b.length - a.length)[0] || null;
+}
 
 ipcMain.handle('disk-usage-pick-folder', async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(win || undefined, {
@@ -915,8 +925,9 @@ ipcMain.handle('disk-usage-trash', async (_e, payload) => {
   if (typeof target !== 'string' || !target || target.length > 4096 || target.includes('\0')) {
     return { ok: false, reason: 'invalid_path' };
   }
-  if (!diskScanRoot) return { ok: false, reason: 'no_scan' };
-  const res = await runJsonModule('rog_monitor.disk_trash', ['--root', diskScanRoot, '--path', target], 30000);
+  const root = scanRootOf(target);
+  if (!root) return { ok: false, reason: 'no_scan' };
+  const res = await runJsonModule('rog_monitor.disk_trash', ['--root', root, '--path', target], 30000);
   return res && typeof res === 'object' ? res : { ok: false, reason: 'trash_failed' };
 });
 
@@ -927,9 +938,21 @@ ipcMain.handle('disk-usage-reveal', async (_e, payload) => {
   if (typeof target !== 'string' || !target || target.length > 4096 || target.includes('\0')) {
     return { ok: false, reason: 'invalid_path' };
   }
-  if (!diskScanRoot) return { ok: false, reason: 'no_scan' };
-  const res = await runJsonModule('rog_monitor.disk_reveal', ['--root', diskScanRoot, '--path', target], 15000);
+  const root = scanRootOf(target);
+  if (!root) return { ok: false, reason: 'no_scan' };
+  const res = await runJsonModule('rog_monitor.disk_reveal', ['--root', root, '--path', target], 15000);
   return res && typeof res === 'object' ? res : { ok: false, reason: 'no_opener' };
+});
+
+// Which of the paths on screen are gone. lstat only; "no access" is not "missing".
+ipcMain.handle('disk-usage-check', async (_e, payload) => {
+  if (!payload || !Array.isArray(payload.paths)) return { ok: false, reason: 'invalid_path' };
+  if (!diskScanRoots.size) return { ok: false, reason: 'no_scan' };
+  const known = payload.paths.slice(0, 300).filter((p) => typeof p === 'string' && p.length <= 4096
+    && !p.includes('\0') && scanRootOf(p));
+  const gone = await Promise.all(known.map((p) => fs.promises.lstat(p)
+    .then(() => null, (e) => (e.code === 'ENOENT' || e.code === 'ENOTDIR' ? p : null))));
+  return { ok: true, missing: gone.filter(Boolean) };
 });
 
 /* ---------- settings (alert thresholds / colors) ---------- */

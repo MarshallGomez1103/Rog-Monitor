@@ -121,8 +121,9 @@ pub type Emit = Arc<dyn Fn(&str, Value) + Send + Sync>;
 pub struct DiskScan {
     current: Mutex<Option<Job>>,
     next_id: Mutex<u64>,
-    /// Folder of the last finished scan: the only place items can be trashed from.
-    last_root: Mutex<Option<String>>,
+    /// Folders of the finished scans (every disk is on screen at once): the only places
+    /// items can be looked at or trashed from.
+    roots: Mutex<Vec<String>>,
 }
 
 /// Arguments for `rog_monitor.disk_trash`, or the reason to refuse before spawning it.
@@ -134,6 +135,41 @@ pub fn trash_args(input: &Value, root: Option<&str>) -> Result<Vec<String>, &'st
     }
     let Some(root) = root else { return Err("no_scan") };
     Ok(vec!["--root".into(), root.to_string(), "--path".into(), p.to_string()])
+}
+
+/// The deepest scanned folder that holds `p`, if any.
+fn root_of<'a>(roots: &'a [String], p: &str) -> Option<&'a str> {
+    let path = Path::new(p);
+    if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
+        return None;
+    }
+    roots
+        .iter()
+        .filter(|r| path.starts_with(r) && path != Path::new(r))
+        .max_by_key(|r| r.len())
+        .map(String::as_str)
+}
+
+/// Which of these paths, inside a scanned folder, are gone. lstat only: "no access" is not "missing".
+fn check_paths(input: &Value, roots: &[String]) -> Value {
+    let Some(paths) = input["paths"].as_array() else { return json!({"ok": false, "reason": "invalid_path"}) };
+    if roots.is_empty() {
+        return json!({"ok": false, "reason": "no_scan"});
+    }
+    let gone = |p: &&str| {
+        std::fs::symlink_metadata(p).is_err_and(|e| {
+            // 20 = ENOTDIR: a folder above it became a file
+            e.kind() == std::io::ErrorKind::NotFound || (cfg!(unix) && e.raw_os_error() == Some(20))
+        })
+    };
+    let missing: Vec<&str> = paths
+        .iter()
+        .take(300)
+        .filter_map(Value::as_str)
+        .filter(|p| p.len() <= MAX_PATH_LENGTH && !p.contains('\0') && root_of(roots, p).is_some())
+        .filter(gone)
+        .collect();
+    json!({"ok": true, "missing": missing})
 }
 
 impl DiskScan {
@@ -166,7 +202,10 @@ impl DiskScan {
             let payload = match outcome {
                 Ok(result) => {
                     if let Some(r) = result["root"].as_str() {
-                        *me.last_root.lock().unwrap() = Some(r.to_string());
+                        let mut roots = me.roots.lock().unwrap();
+                        if !roots.iter().any(|known| known == r) {
+                            roots.push(r.to_string());
+                        }
                     }
                     done_payload(id, cancelled, Some(result), None, "", None)
                 }
@@ -195,8 +234,15 @@ impl DiskScan {
         json!({"ok": true, "id": job.id})
     }
 
-    pub fn last_root(&self) -> Option<String> {
-        self.last_root.lock().unwrap().clone()
+    /// The scanned folder that holds the path of a trash or reveal request.
+    pub fn root_for(&self, input: &Value) -> Option<String> {
+        let target = if input.is_object() { &input["path"] } else { input };
+        root_of(&self.roots.lock().unwrap(), target.as_str()?).map(str::to_string)
+    }
+
+    pub fn check(&self, input: &Value) -> Value {
+        let roots = self.roots.lock().unwrap().clone();
+        check_paths(input, &roots)
     }
 
     /// On app exit: the scan stops reading the disk.
@@ -219,6 +265,22 @@ mod tests {
         assert_eq!(trash_args(&json!({"path": "/home/u/a"}), None), Err("no_scan"));
         assert_eq!(trash_args(&json!({"path": "/home/u/a"}), Some("/home/u")).unwrap(), vec!["--root", "/home/u", "--path", "/home/u/a"]);
         assert!(trash_args(&json!("/home/u/a"), Some("/home/u")).is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn check_looks_only_inside_the_scanned_folders() {
+        let dir = std::env::temp_dir().join(format!("rog-du-check-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("here"), "x").unwrap();
+        let root = dir.to_string_lossy().into_owned();
+        let at = |name: &str| format!("{root}/{name}");
+        let asked = json!({"paths": [at("here"), at("gone"), at("here/below"), at("../gone"), "/elsewhere/gone", 5]});
+        let reply = check_paths(&asked, std::slice::from_ref(&root));
+        assert_eq!(reply["missing"], json!([at("gone"), at("here/below")]));
+        assert_eq!(check_paths(&asked, &[])["ok"], false);
+        assert_eq!(check_paths(&json!({"paths": "x"}), std::slice::from_ref(&root))["ok"], false);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
