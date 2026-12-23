@@ -562,7 +562,7 @@ test('guard: ten events at a time, and "Show 10 more" survives the live readings
   assert.equal(app.rows().length, 20);
   await app.click(app.button(/show 5 more/i));
   assert.equal(app.rows().length, 25);
-  assert.equal(app.button(/show \d+ more/i), null, 'nothing left to show');
+  assert.ok(!app.button(/show \d+ more/i), 'nothing left to show');
 });
 
 test('guard: Export writes every event, and nothing when there is none', async () => {

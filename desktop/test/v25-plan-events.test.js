@@ -467,17 +467,17 @@ async function bootApp({ storage = new Map(), rog = {} } = {}) {
   return app;
 }
 
-// The backend appends: oldest first.
-const event = (second, level, message, category, source) => [
-  `10:00:${String(second).padStart(2, '0')}`, level, message, category, { source, type: 'alert' },
+const NOW = Date.parse('2026-01-01T12:00:00Z') / 1000; // the clock of the harness
+// The backend appends: oldest first, each with the second it happened.
+const event = (second, level, message, category, source, ago = 9000 - second) => [
+  `10:00:${String(second).padStart(2, '0')}`, level, message, category, { source, type: 'alert', ts_epoch: NOW - ago },
 ];
 const EVENTS = [
-  event(1, 'crit', 'Package went past 95 degrees', 'thermal', 'cpu'),
-  event(2, 'warn', 'Spinner stood still', 'fan', 'fan'),
-  event(3, 'info', 'Pack fell under 20 percent', 'battery', 'power'),
+  event(1, 'crit', 'Package went past 95 degrees', 'thermal', 'cpu', 8000),
+  event(2, 'warn', 'Spinner stood still', 'fan', 'fan', 5000),
+  event(3, 'info', 'Pack fell under 20 percent', 'battery', 'power', 1800),
 ];
 
-const NOW = Date.parse('2026-01-01T12:00:00Z') / 1000; // the clock of the harness
 const samples = (over = () => ({})) => Array.from({ length: 30 }, (_, i) => ({
   t: -300 + i * 10, cpu_temp: 81, gpu_temp: 67, gpu_power: 96, ram_gib: 22.5, vram_gib: 6.1, ...over(i),
 }));
@@ -503,6 +503,7 @@ const LAST_SHUTDOWN = {
 const FORCED_EVENT = ['09:10:00', 'warn', 'The computer was turned off by force · Probably: the memory was filling up', 'info',
   { source: 'system', type: 'alert', key: 'forced_shutdown', ts_epoch: NOW - 2900 }];
 
+const NONE = { getIncidents: undefined, getIncidentLog: undefined, collectIncident: undefined, previewIncidentExport: undefined, exportIncident: undefined };
 const TABS = ['All', 'Shutdowns', 'Game closes', 'Thermal', 'System'];
 const tab = (name) => new RegExp(`^${name}$`, 'i');
 const CODE_NAMES = /getIncident|collectIncident|IncidentExport|exportIncident|is not a function|\bundefined\b|\bnull\b|\bNaN\b|_x9|\[object/;
@@ -590,6 +591,8 @@ test('the blocks in order: collect button, five tabs, list, the chosen close wit
 test('closes and today\'s events share one list, and each tab keeps its own kind', async () => {
   const app = await withCloses();
   assert.equal(app.rows().length, 6);
+  const newestFirst = [/Voidrunner/, /Pack fell/, /forced|unexpected|powered off|turned off/i, /Spinner/, /mapeditor/, /Package/];
+  newestFirst.forEach((what, i) => assert.match(words(app.rows()[i]), what, `row ${i}, newest first`));
   const kinds = [
     [/Voidrunner\.exe.*SIGSEGV|SIGSEGV.*Voidrunner\.exe/, /game closes/i],
     [/mapeditor/, /game closes/i],
@@ -625,7 +628,7 @@ test('click or Enter on another close shows it, and live readings keep the choic
   assert.equal(shown(app.dom.doc.getElementById('event-detail-modal')), false, 'a close is shown on the page, not in the help dialog');
 
   const reads = app.calls.filter(([name]) => name === 'getIncidents').length;
-  for (let i = 0; i < 5; i += 1) await app.tick([...EVENTS, event(10 + i, 'info', `Later entry ${i}`, 'power', 'power')]);
+  for (let i = 0; i < 5; i += 1) await app.tick([...EVENTS, event(10 + i, 'info', `Later entry ${i}`, 'power', 'power', 100 - i)]);
   assert.match(heading(app), /mapeditor/);
   assert.ok(row(app, /mapeditor/).contains(app.dom.root.activeElement), 'the focus stays on the row in use');
   assert.ok(app.calls.filter(([name]) => name === 'getIncidents').length - reads <= 1, 'the closes are not read again on every reading');
@@ -636,19 +639,30 @@ test('click or Enter on another close shows it, and live readings keep the choic
   assert.match(heading(app), /Voidrunner/);
 });
 
-test('a missing reading says why, and the graphs draw the readings of the chosen close', async () => {
+test('a missing reading says why, and each graph draws the readings of the chosen close', async () => {
   const graphs = (app) => card(app).querySelectorAll('[data-v25-ev="graph"]');
-  const full = await withCloses({ list: [CRASH] });
-  const flat = await withCloses({ list: [{ ...CRASH, samples: samples() }] });
-  assert.ok(graphs(full)[0].innerHTML !== graphs(flat)[0].innerHTML, 'other readings, another line');
+  // one close with level readings, then one for each reading that rises alone, with the graph that shows it
+  const rising = [['cpu_temp', 0], ['gpu_temp', 1], ['gpu_power', 2], ['ram_gib', 3], ['vram_gib', 3]];
+  const full = await withCloses({ list: [
+    { ...CRASH, samples: samples() },
+    ...rising.map(([key], n) => ({ ...CRASH, id: `rise-${n}`, ts: CRASH.ts - 100 * (n + 1), program: `rise-${key}`,
+      samples: samples((i) => ({ [key]: 5 + i })) })),
+  ] });
+  const drawn = (n) => graphs(full)[n].innerHTML.replace(/ id="[^"]*"|url\(#[^)]*\)/g, '');
+  const flat = [0, 1, 2, 3].map(drawn);
+  const flatLines = [lines(graphs(full)[1]), lines(card(full))];
+  for (const [key, n] of rising) {
+    await full.click(control(full, new RegExp(`rise-${key}`)));
+    assert.ok(drawn(n) !== flat[n], `graph ${n} draws ${key}`);
+  }
 
   const none = await withCloses({ list: [{ ...CRASH, samples: [] }] });
-  assert.ok(letters(added(lines(full.find('incident')), lines(none.find('incident')))) >= 10, 'no readings kept: it says so');
+  assert.ok(letters(added(flatLines[1], lines(none.find('incident')))) >= 10, 'no readings kept: it says so');
   assert.doesNotMatch(incidentText(none), CODE_NAMES);
 
   const asleep = await withCloses({ list: [{ ...CRASH, samples: samples(() => ({ gpu_temp: null, gpu_power: null })) }] });
   const gpu = graphs(asleep)[1];
-  assert.ok(added(lines(graphs(full)[1]), lines(gpu)).length > 0, 'the graphics graph says it has no reading');
+  assert.ok(added(flatLines[0], lines(gpu)).length > 0, 'the graphics graph says it has no reading');
   assert.doesNotMatch(words(gpu), /(^| )0 ?(°C|W)( |$)/);
   assert.doesNotMatch(incidentText(asleep), CODE_NAMES);
 });
@@ -667,6 +681,12 @@ test('a forced power-off is one of the closes, with its cause and what to do, no
   assert.match(text, /close heavy programs/i, 'what to do');
   assert.equal(app.text().match(/close heavy programs/gi).length, 1);
 
+  const alone = await withCloses({ rog: NONE, events: [FORCED_EVENT, EVENTS[2]], extra: { last_shutdown: LAST_SHUTDOWN } });
+  await alone.filter(tab('Shutdowns'));
+  assert.equal(alone.rows().length, 1, 'still a shutdown when the closes cannot be listed');
+  await alone.click(alone.rows()[0].querySelector('button') || alone.rows()[0]);
+  for (const fact of [/memory/i, /testrunner/, /close heavy programs/i]) assert.match(alone.text(), fact);
+
   const unknown = await withCloses({ list: [], events: [], extra: { last_shutdown: { state: 'unknown' } } });
   assert.match(unknown.text(), /could not be read/i, 'it says it cannot tell how the last session ended');
   assert.doesNotMatch(unknown.text(), /turned off by force/i);
@@ -676,17 +696,18 @@ test('"View log" shows the lines of the chosen close as text, and a failure says
   const asked = [];
   let answer = { ok: true, lines: ['voidrunner: <b>fault</b> at 0x0', 'kernel: segfault'] };
   const app = await withCloses({ rog: { getIncidentLog: (id) => { asked.push(id); return Promise.resolve(answer); } } });
-  assert.equal(app.find('log'), undefined, 'no log before asking');
+  assert.ok(!app.find('log'), 'no log before asking');
+  await app.click(control(app, /mapeditor/));
   const button = inCard(app, /^view log/i);
   button.focus();
   await app.click(button);
-  assert.deepEqual(asked, ['crash-7f3a']);
+  assert.deepEqual(asked, ['crash-01aa'], 'the log of the chosen close');
   const log = app.find('log');
   assert.ok(log, 'the log is shown');
   assert.match(words(log), /<b>fault<\/b>/);
   assert.match(words(log), /kernel: segfault/);
   await app.press(app.dom.root.activeElement, 'Escape');
-  assert.equal(app.find('log'), undefined, 'Escape closes it');
+  assert.ok(!app.find('log'), 'Escape closes it');
   assert.ok(app.dom.root.activeElement === app.inside('incident', /^view log/i), 'the focus returns to "View log"');
 
   answer = { ok: false, code: 'denied_x9' };
@@ -700,10 +721,12 @@ test('"Export (.zip)" shows what the file holds first, and writes only after tha
   const preview = [];
   const written = [];
   let result = { ok: true, path_name: 'closes-voidrunner.zip' };
+  let gone = true;
   const app = await withCloses({
     rog: {
       previewIncidentExport: (id) => {
         preview.push(id);
+        if (gone) return Promise.resolve({ ok: false, code: 'gone_x9' });
         return Promise.resolve({ ok: true, files: [
           { name: 'metrics.csv', bytes: 2048, what: 'Readings each second' },
           { name: 'summary.txt', bytes: 512, what: 'What happened, in words' },
@@ -722,17 +745,27 @@ test('"Export (.zip)" shows what the file holds first, and writes only after tha
   };
   const press = (box, label) => app.click(box.querySelectorAll('button').find((b) => shown(b) && label.test(words(b))));
 
+  const untouched = lines(app.dom.body);
+  await app.click(exportButton());
+  assert.ok(letters(added(untouched, lines(app.dom.body))) >= 10, 'says the file cannot be prepared');
+  assert.doesNotMatch(app.everything(), CODE_NAMES);
+  assert.equal(written.length, 0);
+  gone = false;
+  preview.length = 0;
+  await app.wait(7000);
+  await app.tick(EVENTS);
+
   const box = await start();
   assert.deepEqual(preview, ['crash-7f3a']);
   for (const part of [/metrics\.csv/, /Readings each second/, /summary\.txt/]) assert.match(words(box), part);
   assert.equal(written.length, 0, 'nothing is written yet');
   assert.ok(box.contains(app.dom.root.activeElement), 'the focus moves to it');
   await press(box, /cancel|close/i);
-  assert.equal(app.find('preview'), undefined);
+  assert.ok(!app.find('preview'), 'cancelling closes it');
 
   await start();
   await app.press(app.dom.root.activeElement, 'Escape');
-  assert.equal(app.find('preview'), undefined, 'Escape cancels');
+  assert.ok(!app.find('preview'), 'Escape cancels');
   assert.ok(app.dom.root.activeElement === exportButton(), 'the focus returns to "Export (.zip)"');
   assert.equal(written.length, 0);
 
@@ -778,6 +811,8 @@ test('"Collect last 5 min" keeps the minutes once and they appear; a failure say
   assert.equal(app.rows().length, 2, 'the kept minutes are in the list');
   assert.equal(app.find('saved').querySelectorAll('tr').filter((tr) => tr.querySelector('td')).length, 2);
   assert.doesNotMatch(app.text(), CODE_NAMES);
+  await app.click(control(app, /^(?!.*Voidrunner)/));
+  assert.doesNotMatch(incidentText(app), /\bclosed\b|crash|Voidrunner/i, 'kept minutes are not called a close');
 
   const before = lines(app.dom.body);
   await app.click(collect());
@@ -807,12 +842,11 @@ test('closes that cannot be read: events stay, a clear message, "Try again", no 
     answer = good;
     await app.click(retry);
     assert.equal(app.rows().length, 4, `${name}: the close appears after trying again`);
-    assert.equal(app.button(/try again/i), null, name);
+    assert.ok(!app.button(/try again/i), name);
   }
 
   const empty = await withCloses({ list: [] });
-  const none = { getIncidents: undefined, getIncidentLog: undefined, collectIncident: undefined, previewIncidentExport: undefined, exportIncident: undefined };
-  const absent = await withCloses({ rog: none });
+  const absent = await withCloses({ rog: NONE });
   assert.equal(absent.rows().length, 3);
   assert.ok(letters(added(lines(empty.page()), lines(absent.page()))) >= 15, 'says closes are not available');
   if (absent.button(/collect/i)) await absent.click(absent.button(/collect/i));
