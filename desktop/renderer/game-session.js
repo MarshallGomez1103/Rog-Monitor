@@ -1251,7 +1251,7 @@
 
     const dim = cv('--dim', '#8a8a8a');
     const grid = cv('--chart-grid', cv('--hair', '#333'));
-    ctx.font = '10px var(--mono, ui-monospace, monospace)';
+    ctx.font = '12px system-ui, sans-serif';
 
     // dominio X (viewport o rango completo)
     const allT = times.filter((t) => t != null);

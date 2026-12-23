@@ -361,7 +361,7 @@
 
     const dim = _cv('--dim', '#8a8a8a');
     const hair = _cv('--hair', '#333');
-    ctx.font = '10px system-ui, sans-serif';
+    ctx.font = '12px system-ui, sans-serif';
 
     if (!allVals.length) {
       ctx.fillStyle = dim;
