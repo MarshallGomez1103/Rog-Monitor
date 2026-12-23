@@ -595,6 +595,7 @@ async function boot({ lang = 'en' } = {}) {
   const app = {
     $, win, doc, calls, replies, wait, shown, nameOf, controls, t, userClick,
     theme: () => doc.documentElement.dataset.theme,
+    async hide(dialog) { dialog.classList.add('hidden'); await wait(); },
     argsOf: (name) => calls.filter((c) => c[0] === name).map((c) => c[1]),
     open: (id) => shown($(id)),
     // What a keyboard does: the key goes to the focused element; Enter also presses a button.
@@ -736,8 +737,8 @@ test('the close button of the close question answers cancel and the next questio
 
 test('the other dialogs of the page get the same close button at the start', async () => {
   const wrong = [];
+  const app = await boot();
   for (const id of ['ram-modal', 'vram-modal', 'allprocs-modal', 'fan-modal', 'overlay-modal', 'power-modal']) {
-    const app = await boot();
     const dialog = app.$(id);
     assert.ok(dialog, `#${id} exists`);
     dialog.classList.remove('hidden');
@@ -745,10 +746,11 @@ test('the other dialogs of the page get the same close button at the start', asy
     const close = app.closer(dialog);
     if (!close) {
       wrong.push(`${id}: starts with "${app.controls(dialog)[0] ? app.nameOf(app.controls(dialog)[0]) : 'nothing'}"`);
-      continue;
+    } else {
+      await app.userClick(close);
+      if (app.open(id)) wrong.push(`${id}: the close button does not close`);
     }
-    await app.userClick(close);
-    if (app.open(id)) wrong.push(`${id}: the close button does not close`);
+    await app.hide(dialog);
   }
   assert.deepEqual(wrong, []);
 });
@@ -757,12 +759,16 @@ test('the other dialogs of the page get the same close button at the start', asy
 
 // Every dialog of the menu and the confirmation, open, one at a time.
 async function eachDialog(lang, visit) {
+  const app = await boot({ lang });
   for (const [action, id] of Object.entries(SIMPLE_DIALOGS)) {
-    const app = await boot({ lang });
-    visit(app, await app.fromMenu(action), id);
-    if (action !== 'maintenance') continue;
-    await app.askUninstall();
-    visit(app, app.$('confirm-modal'), 'confirm-modal');
+    const dialog = await app.fromMenu(action);
+    visit(app, dialog, id);
+    if (action === 'maintenance') {
+      await app.askUninstall();
+      visit(app, app.$('confirm-modal'), 'confirm-modal');
+      await app.userClick(app.$('confirm-cancel'));
+    }
+    await app.hide(dialog);
   }
 }
 
@@ -770,7 +776,7 @@ const textsOf = (app, dialog) => dialog.querySelectorAll('h1, h2, h3, h4, button
 
 test('titles and buttons are in sentence case, with nothing before a title', async () => {
   const wrong = new Set();
-  for (const lang of ['en', 'es', 'fr', 'pt']) {
+  for (const lang of ['en', 'es', 'fr', 'it', 'pt']) {
     await eachDialog(lang, (app, dialog, id) => {
       for (const el of textsOf(app, dialog)) {
         const text = el.textContent.replace(/\s+/g, ' ').trim();
@@ -944,6 +950,11 @@ test('guard: every option of the dialogs is still there and still works', async 
   const last = (name) => app.argsOf(name).at(-1);
 
   await app.userClick(app.$('v25-settings-btn'));
+  const values = (id) => app.$(id).options.map((o) => o.value);
+  assert.deepEqual(values('set-autostart'), ['off', 'background', 'window']);
+  assert.deepEqual(values('set-close-action'), ['quit', 'minimize', 'tray', 'ask']);
+  const sizes = app.controls(app.$('config-modal')).map(app.nameOf).filter((n) => /^(A[−+]+|Normal)$/.test(n));
+  assert.deepEqual(sizes, ['A−', 'Normal', 'A+', 'A++'], 'the four text sizes');
   await choose('set-autostart', 'window');
   assert.equal(last('setAutostart'), 'window');
   await choose('set-close-action', 'tray');
