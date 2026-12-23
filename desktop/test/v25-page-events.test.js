@@ -15,7 +15,7 @@
 //  - Lost readings: app.js calls the page with update(null); the page then shows a line containing
 //    "not being updated" (translated) until readings come back.
 //  - Empty: "No events yet" plus a line saying what will appear. Before the first reading the page
-//    claims neither.
+//    claims neither, and after 10 s without one it stops looking like loading (the page's own timer).
 //  - The throttling help is a short note: under 240 characters in English.
 //  - index.html and i18n.js need no change: the page registers any new text with i18n.register.
 //
@@ -192,6 +192,12 @@ function createDom() {
       else this.append(...nodes);
     }
     removeChild(node) { this.detach(node); node.parentNode = null; return node; }
+    replaceChild(node, old) { this.insertBefore(node, old); return this.removeChild(old); }
+    cloneNode(deep) {
+      const copy = new El(this.tagName, this.attrs);
+      if (deep) copy.append(...this.nodes.map((n) => (n instanceof El ? n.cloneNode(true) : n.textContent)));
+      return copy;
+    }
     remove() { if (this.parentNode) this.parentNode.removeChild(this); }
     replaceChildren(...nodes) {
       for (const n of this.nodes) n.parentNode = null;
@@ -385,6 +391,9 @@ async function bootApp({ storage = new Map() } = {}) {
     createTextNode: dom.doc.createTextNode,
     createDocumentFragment: dom.doc.createDocumentFragment,
   });
+  // One document: what is bound through container.ownerDocument hears the same events.
+  dom.doc.addEventListener = stubDoc.addEventListener.bind(stubDoc);
+  dom.doc.removeEventListener = stubDoc.removeEventListener.bind(stubDoc);
 
   env.load(...BOOT.slice(0, -1));
   let shell = null;
@@ -616,6 +625,15 @@ test('before the first reading the page does not claim there are no events', asy
   assert.doesNotMatch(app.text(), /\bno events\b/i);
 });
 
+test('waiting for the first reading does not look like loading for ever', async () => {
+  const app = await bootApp();
+  await app.open();
+  const waiting = app.text();
+  await app.wait(11000);
+  assert.notEqual(app.text(), waiting, 'after 10 s the page says something else than while it waited');
+  assert.doesNotMatch(app.text(), /\bno events\b/i);
+});
+
 test('with no events it says "No events yet" and what will appear, until one arrives', async () => {
   const app = await withEvents([]);
   const empty = lines(app.page());
@@ -664,6 +682,8 @@ test('the empty state and the lost-readings notice are translated, with no raw k
     await app.tick([]);
     const empty = app.text();
     assert.doesNotMatch(empty, /no events yet/i, lang);
+    // Long lines only: short ones such as "CPU" or "Thermal throttling" are the same in some languages.
+    for (const line of english.empty.filter((l) => l.length >= 30)) assert.ok(!empty.includes(line), `${lang}: "${line}" is left in English`);
     assert.doesNotMatch(empty, RAW_KEY, lang);
     await app.wait(8000);
     const lost = app.text();
