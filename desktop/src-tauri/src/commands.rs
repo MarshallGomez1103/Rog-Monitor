@@ -1228,8 +1228,7 @@ mod tests {
         let got = fleet_add_args(&json!({"alias": "web 02; true", "target": "u@host", "identity": "/k id"}));
         assert_eq!(got.unwrap(), ["--fleet-add", "web 02; true", "u@host", "--fleet-key", "/k id"]);
         assert_eq!(fleet_add_args(&json!({"alias": "a", "target": "u@host"})).unwrap().len(), 3);
-        for bad in [json!(null), json!({"alias": "a"}), json!({"alias": "-a", "target": "u@host"}),
-            json!({"alias": "a", "target": "u@host", "identity": 1})] {
+        for bad in [json!(null), json!({"alias": "a"}), json!({"alias": "-a", "target": "u@host"}), json!({"alias": "a", "target": "u@host", "identity": 1})] {
             assert_eq!(fleet_add_args(&bad), None, "{bad}");
         }
     }
