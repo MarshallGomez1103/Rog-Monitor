@@ -427,9 +427,9 @@
   let attempt = 0; let deadline = null; // a new start or leaving makes older answers stale
   let watch = null; let checking = false;
   // results: one per scanned disk or folder, {key: the path asked for, result, view: open folder};
-  // queue: the disks still to scan after the current one.
+  // queue: the disks still to scan after the current one; failed: those that could not be, [{path, reason}].
   let state = { phase: 'idle', results: [], queue: [], all: false, scanId: null, progress: null, message: '', path: '',
-    mode: 'folders', selected: null, confirm: null, busy: false, activeKey: null, extra: false, retry: false };
+    mode: 'folders', selected: null, confirm: null, busy: false, activeKey: null, extra: false, retry: false, failed: [] };
   let disks = [];
   let pages = { files: 10, ext: 10, types: 10 };
   let unsubscribe = [];
@@ -503,7 +503,7 @@
   // What removeFromResult needs about a path: from the tree, or from the list of largest files.
   function itemAt(path) {
     const at = findNode(path);
-    if (at) return { path, size: at.node.size, mine: at.node.mine, kind: at.node.kind, files: at.node.files, dirs: at.node.dirs };
+    if (at) return { path, size: at.node.size, mine: at.node.mine, kind: at.node.kind, files: at.node.files, dirs: at.node.dirs, drill: drillable(at.node) };
     const entry = entryOf(path);
     const file = entry && (entry.result.top_files || []).find((f) => f && f.path === path);
     return file ? { path, size: file.size, mine: file.mine ? file.size : 0, kind: 'file' } : null;
@@ -550,7 +550,7 @@
     panel = el('div', { class: 'du-root' });
     head = el('div', { class: 'du-head' });
     const start = el('div', { class: 'v25-card du-start' });
-    const again = button('v25-btn sug', null, () => startScan(state.path, { all: state.all }), { id: 'du-again' });
+    const again = button('v25-btn sug', null, scanFailed, { id: 'du-again' });
     start.append(
       el('p', { class: 'du-intro', id: 'du-intro' }),
       el('div', { class: 'du-cancel-row' }),
@@ -1203,11 +1203,12 @@
     try { res = await rog.diskUsageTrash(item.path); } catch (_) { res = null; }
     state.busy = false;
     if (res && res.ok) {
-      const entry = entryOf(item.path);
+      // as it is now: a new scan may have finished meanwhile, with another size or already without it
+      const now = itemAt(item.path);
       // the folder on screen may be the one that was moved: then its parent stays open
-      if (entry) keepViews(() => removeFromResult(entry.result, item));
+      if (now) keepViews(() => removeFromResult(entryOf(item.path).result, now));
       state.selected = null;
-      state.message = text('trashed', { name: item.name, size: fmtBytes(item.size) });
+      state.message = text('trashed', { name: item.name, size: fmtBytes((now || item).size) });
     } else {
       state.message = trashErrorText(res && res.reason);
     }
@@ -1231,7 +1232,8 @@
       }
     }
     for (const node of panel.querySelectorAll('.du-can')) paths.push(node.getAttribute('data-path'));
-    return [...new Set(paths)].filter((p) => p && entryOf(p)).slice(0, CHECK_MAX);
+    // a name that is not valid text reaches the page changed: asking for it would always say "gone"
+    return [...new Set(paths)].filter((p) => p && !p.includes('\uFFFD') && entryOf(p)).slice(0, CHECK_MAX);
   }
 
   async function checkMissing() {
@@ -1251,6 +1253,12 @@
     if (missing.length) removeMissing(missing);
   }
 
+  // A chosen item with what the scan says of it now: something inside it may have left.
+  function refreshed(item) {
+    const now = itemAt(item.path);
+    return { ...item, ...now, pct: null, owner: (now && now.kind === 'dir' && ownerOf(now)) || item.owner };
+  }
+
   function removeMissing(missing) {
     const gone = (path) => missing.some((m) => path === m || inside(path, m));
     // what is inside a missing folder leaves with it
@@ -1265,7 +1273,12 @@
     if (!items.length && !asked) return;
     if (state.selected && gone(state.selected.path)) state.selected = null;
     keepViews(() => { for (const item of items) removeFromResult(entryOf(item.path).result, item); });
+    if (state.selected) state.selected = refreshed(state.selected);
     render();
+    if (state.confirm) {
+      const now = refreshed(state.confirm);
+      if (now.size !== state.confirm.size || now.files !== state.confirm.files) askTrash(now);
+    }
     if (asked && inPage) toMap();
   }
 
@@ -1334,11 +1347,43 @@
   /* ---------------------------------------------------- scanning */
   const NO_RETRY = ['cancelled', 'unavailable', 'virtual_fs', 'not_directory', 'invalid_path', 'not_absolute'];
   function fail(reason, focus = true) {
-    state = { ...state, phase: state.results.length ? 'done' : 'idle', retry: Boolean(state.path) && !NO_RETRY.includes(reason),
-      message: reason === 'silent' ? text('err_silent') : errorText(reason) };
+    // cancelling empties both lists: with something in them, the scan ended by itself
+    if (active && state.all && reason !== 'unavailable' && (reason !== 'cancelled' || state.queue.length || state.failed.length)) {
+      state.failed.push({ path: state.path, reason });
+      state.phase = 'done';
+      nextDisk(focus);
+      return;
+    }
+    showFailure([{ path: state.path, reason }], focus);
+  }
+
+  function showFailure(failed, focus) {
+    const say = ({ path, reason }) => {
+      const disk = state.all && failed === state.failed && disks.find((d) => d.mount === path);
+      return (disk ? `${diskTitle(disk)}: ` : '') + (reason === 'silent' ? text('err_silent') : errorText(reason));
+    };
+    state = { ...state, phase: state.results.length ? 'done' : 'idle', message: failed.map(say).join(' '),
+      retry: failed.some((f) => f.path && !NO_RETRY.includes(f.reason)) };
     render();
-    const f = focus && active && (state.retry ? $('#du-again') : $('#du-pick'));
+    const f = focus && active && !state.confirm && (state.retry ? $('#du-again') : $('#du-pick'));
     if (f) f.focus();
+  }
+
+  // After each disk of the chain, read or not: the next one, and at the end what could not be read.
+  function nextDisk(focus) {
+    const next = active ? state.queue.shift() : undefined;
+    if (next) { startScan(next, { all: true, quiet: true }); return; }
+    if (state.failed.length) { showFailure(state.failed, focus); return; }
+    render();
+    if (focus && !state.confirm) focusMap(state.results[0]);
+  }
+
+  // "Try again": the disks of the chain that failed, or the one folder.
+  function scanFailed() {
+    if (!state.all || !state.failed.length) return startScan(state.path, { all: state.all });
+    state.queue = state.failed.map((f) => f.path);
+    state.failed = [];
+    return startScan(state.queue.shift(), { all: true });
   }
 
   async function pickAndScan() {
@@ -1359,6 +1404,7 @@
     const mounts = disks.map((d) => d.mount);
     state.results = state.results.filter((e) => mounts.includes(e.key));
     state.queue = mounts.slice(1);
+    state.failed = [];
     return startScan(mounts[0], { all: true });
   }
 
@@ -1370,7 +1416,8 @@
     if (typeof rog.diskUsageStart !== 'function') { fail('unavailable'); return; }
     if (busy()) return;
     const mine = ++attempt;
-    state = { ...state, phase: 'starting', all, scanId: null, path, progress: null, message: '', retry: false };
+    state = { ...state, phase: 'starting', all, scanId: null, path, progress: null, message: '', retry: false,
+      failed: all ? state.failed : [] };
     render();
     if (!quiet) focusCancel();
     // only the answer to the start is timed: a running scan takes as long as it takes
@@ -1388,6 +1435,7 @@
   function cancelScan() {
     const rog = api();
     state.queue = [];
+    state.failed = [];
     if (typeof rog.diskUsageCancel === 'function') rog.diskUsageCancel();
     // cancelled before the start answered: there is no scan to wait for
     if (state.phase === 'starting') {
@@ -1411,8 +1459,8 @@
     if (!d || d.id !== state.scanId) return;
     const hadFocus = active && (panel.contains(doc.activeElement) || head.contains(doc.activeElement));
     const ok = Boolean(d.ok && d.result);
-    // a question about another disk stays when one disk of the chain finishes
-    if (panel && state.confirm && (!ok || !state.all || inside(state.confirm.path, d.result.root))) closeConfirm(false);
+    // a question about another disk stays when one disk of the chain finishes, read or not
+    if (panel && state.confirm && (!state.all || (ok && inside(state.confirm.path, d.result.root)))) closeConfirm(false);
     if (!ok) { fail(d.reason, hadFocus); return; }
     const entry = { key: state.path, result: d.result, view: [] };
     if (state.all) {
@@ -1424,10 +1472,7 @@
     if (state.selected && (!state.all || inside(state.selected.path, d.result.root))) state.selected = null;
     state = { ...state, phase: 'done', message: '', busy: false, retry: false };
     pages = { files: 10, ext: 10, types: 10 };
-    const next = active ? state.queue.shift() : undefined;
-    if (next) { startScan(next, { all: true, quiet: true }); return; }
-    render();
-    if (hadFocus) focusMap(state.results[0]);
+    nextDisk(hadFocus);
   }
 
   function init() {
