@@ -171,7 +171,7 @@
   cursor: pointer;
 }
 #page-light .light-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--fg); }
-#page-light .light-swatches input.light-custom { flex: none; width: 34px; height: 34px; min-height: 34px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: transparent; }
+#page-light .light-swatches input.light-custom { flex: none; min-width: 34px; max-width: 34px; width: 34px; height: 34px; min-height: 34px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: transparent; }
 #page-light .light-custom::-webkit-color-swatch-wrapper { padding: 0; }
 #page-light .light-custom::-webkit-color-swatch { border: 0; border-radius: 50%; }
 
