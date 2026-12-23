@@ -240,12 +240,12 @@
     // every text is written with textContent by render(), so the markup holds no strings
     container.innerHTML = '<header class="v25-page-head">'
       + '<h1 class="v25-page-title" data-v25-info="title"></h1>'
-      + '<button type="button" class="v25-btn" data-v25-info="sources" aria-pressed="false"></button>'
+      + `<button type="button" class="v25-btn" data-v25-info="sources" aria-pressed="false">${t('info.show_sources')}</button>`
       + '</header>'
       // the app turns text selection off; serials and versions are there to be copied
       + '<div class="v25-split" style="user-select:text">'
       + column(card('machine')
-        + card('software', 'drivers', '<div hidden><button type="button" class="v25-btn" data-v25-info="all" aria-expanded="false"></button></div>')
+        + card('software', 'drivers', `<div hidden><button type="button" class="v25-btn" data-v25-info="all" aria-expanded="false">${t('info.all_devices', { n: 0 })}</button></div>`)
         + card('displays', 'displays', '<div class="v25-lb" data-v25-info="scaled"></div>'))
       + column(card('age') + card('usage') + card('battery'))
       + '</div>';
