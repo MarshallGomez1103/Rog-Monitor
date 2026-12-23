@@ -112,14 +112,17 @@ PRELOAD_STUB_JS = """
     // demo replies: lights
     // demo replies: bench
     // demo replies: servers
-    onFleetUpdate: (cb) => { handlers.fleetFrame = cb; return () => { handlers.fleetFrame = null; }; },
+    onFleetUpdate: (cb) => { handlers.fleetFrame = cb; return () => { handlers.fleetFrame = null;
+      }; },
     onFleetState: () => noop,
     fleetStart: () => {
       setTimeout(() => handlers.fleetFrame && handlers.fleetFrame({ schema: 1, servers: [
         { alias: 'nas-home', host: '192.0.2.10', state: 'online', mode: 'full',
-          card: { cpu: 12.3, ram: 40, disk: 61, temp: 49, load: 0.52, uptime_h: 312.4, model: 'Xeon E-2224' },
+          card: { cpu: 12.3, ram: 40, disk: 61, temp: 49, load: 0.52, uptime_h: 312.4,
+            model: 'Xeon E-2224' },
           disks: [{ mount: '/srv/data', percent: 61, used_gb: 2440, total_gb: 4000, temp: 36 }],
-          procs: [{ pid: 812, name: 'nginx', cpu: 2.5, mem_mb: 100 }, { pid: 977, name: 'postgres', cpu: 1.1, mem_mb: 420 }],
+          procs: [{ pid: 812, name: 'nginx', cpu: 2.5, mem_mb: 100 }, { pid: 977,
+            name: 'postgres', cpu: 1.1, mem_mb: 420 }],
           alarms: [], limits: { cpu: 95, ram: 90, disk: 90, temp: 85 } },
         { alias: 'web-01', host: '192.0.2.24', state: 'online', mode: 'basic',
           card: { cpu: 71.8, ram: 83, disk: 93, temp: null, load: 3.4, uptime_h: 41.2 },
@@ -143,7 +146,8 @@ PRELOAD_STUB_JS = """
       const file = (name, gb, mine = gb) => ({ name, size: gb * G, mine: mine * G, kind: 'file' });
       const dir = (name, children) => ({
         name, kind: 'dir', children, files: children.length, dirs: 0,
-        size: children.reduce((n, c) => n + c.size, 0), mine: children.reduce((n, c) => n + c.mine, 0),
+        size: children.reduce((n, c) => n + c.size, 0), mine: children.reduce((n,
+          c) => n + c.mine, 0),
       });
       const tree = dir(path, [
         dir('Games', [file('world.pak', 58), file('textures.pak', 31), file('voices.pak', 9)]),
@@ -155,12 +159,16 @@ PRELOAD_STUB_JS = """
       ]);
       const top = (p, gb, mine = true) => ({ path: path + '/' + p, size: gb * G, mine });
       setTimeout(() => handlers.duDone && handlers.duDone({ id: 1, ok: true, result: {
-        root: path, total_bytes: tree.size, mine_bytes: tree.mine, files: 48213, dirs: 3911, elapsed_s: 8.4,
+        root: path, total_bytes: tree.size, mine_bytes: tree.mine, files: 48213, dirs: 3911,
+          elapsed_s: 8.4,
         partial: false, errors: { permission: 3 }, skipped: {}, tree,
-        top_files: [top('Games/world.pak', 58), top('VirtualMachines/test.qcow2', 40), top('Games/textures.pak', 31),
-          top('Videos/trip.mkv', 22), top('Videos/match.mp4', 14), top('shared/backup.tar', 12, false),
+        top_files: [top('Games/world.pak', 58), top('VirtualMachines/test.qcow2', 40),
+          top('Games/textures.pak', 31),
+          top('Videos/trip.mkv', 22), top('Videos/match.mp4', 14), top('shared/backup.tar', 12,
+            false),
           top('Games/voices.pak', 9), top('Downloads/system.iso', 6)],
-        extensions: [{ ext: 'pak', bytes: 98 * G, count: 3 }, { ext: 'qcow2', bytes: 40 * G, count: 1 },
+        extensions: [{ ext: 'pak', bytes: 98 * G, count: 3 }, { ext: 'qcow2', bytes: 40 * G,
+          count: 1 },
           { ext: 'mkv', bytes: 22 * G, count: 1 }, { ext: 'mp4', bytes: 14 * G, count: 1 },
           { ext: 'tar', bytes: 12 * G, count: 1 }, { ext: 'iso', bytes: 6 * G, count: 1 }],
       } }), 60);
