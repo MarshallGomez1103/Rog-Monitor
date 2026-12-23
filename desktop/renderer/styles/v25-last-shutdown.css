@@ -1,5 +1,10 @@
 /* Events page: how the last session ended */
 
+/* the page has no gap of its own between cards */
+#page-ev .v25-ls {
+  margin-bottom: 16px;
+}
+
 #page-ev .v25-ls[hidden] {
   display: none;
 }

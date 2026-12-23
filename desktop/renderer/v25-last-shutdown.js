@@ -139,7 +139,7 @@
       ko: '시스템을 업데이트하고 다시 시작하세요. 다시 발생하면 마지막 시스템 변경을 되돌리세요.',
     },
     'lastoff.advice.unrecorded': {
-      en: 'If it happens again, leave the app open before it does: it keeps the last minutes.',
+      en: 'To find the cause if it happens again, leave the app open: it keeps the last minutes.',
       es: 'Para saber la causa si vuelve a pasar, deja la app abierta: guarda los últimos minutos.',
       fr: 'Pour connaître la cause la prochaine fois, laissez l’application ouverte : elle garde les dernières minutes.',
       it: 'Per conoscere la causa la prossima volta, lascia l’app aperta: conserva gli ultimi minuti.',

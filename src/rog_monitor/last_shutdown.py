@@ -23,6 +23,7 @@ EVERY_S = 5
 KEEP_S = 600          # minutes of each boot that stay on disk
 SHOWN_S = 300         # minutes that travel with the report
 COMPACT_LINES = 200   # lines of this boot before the file is rewritten
+RISE_S = 270          # how far back a filling memory is looked for
 END_S = 120           # an orderly end is logged this close to the last entry
 JOURNAL_LINES = 4000
 TIMEOUT_S = 30
@@ -189,13 +190,13 @@ def _entries(text, current: str) -> list:
 
 def _memory_signal(samples, at):
     """(time, ram_from, ram_to, program) when memory was filling up at the end, else None."""
-    ram = [(s["ts"], s["ram"], s.get("top") or []) for s in samples if _num(s.get("ram")) is not None]
+    ram = [(s["ts"], s["ram"], s.get("top") or []) for s in samples
+           if _num(s.get("ram")) is not None and s["ts"] >= at - RISE_S]
     if not ram:
         return None
     peak = max(v for _t, v, _top in ram)
     end = next(i for i, (_t, v, _top) in enumerate(ram) if v == peak)  # when it got there
-    before = [row for row in ram[:end + 1] if row[0] >= ram[end][0] - 180]
-    low = min(before, key=lambda row: row[1])
+    low = min(ram[:end + 1], key=lambda row: row[1])
     rose = peak >= 70 and peak - low[1] >= 20 and at - ram[end][0] <= 90
     full = ram[-1][1] >= 95 and at - ram[-1][0] <= 60
     if not (full or (rose and ram[-1][1] >= peak - 5)):
@@ -378,7 +379,6 @@ class LastShutdown:
         samples = sorted((r for r in _read_box(DATA_DIR / BOX_NAME) if r["boot"].replace("-", "") == boot),
                          key=lambda r: r["ts"])
         at = max([end] + [r["ts"] for r in samples])  # the box reaches the disk sooner than the journal
-        samples = [r for r in samples if r["ts"] >= at - KEEP_S]
         return {"state": "forced", "id": boot, "at": at, **_cause(samples, entries, at),
                 "samples": [{k: v for k, v in r.items() if k != "boot"} for r in samples if r["ts"] >= at - SHOWN_S]}
 
