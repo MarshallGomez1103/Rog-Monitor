@@ -314,10 +314,8 @@
 #page-ev .evp-saved th,
 #page-ev .evp-saved td {
   padding: 6px 10px;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 

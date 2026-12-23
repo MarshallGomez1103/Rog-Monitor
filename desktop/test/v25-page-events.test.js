@@ -732,3 +732,22 @@ test('an open log stays open, with its focus, when a newer close arrives or its 
   assert.ok(!find('log'));
   assert.ok(app.dom.root.activeElement === find('incident').querySelector('[data-act="log"]'), 'the focus returns to "View log"');
 });
+
+test('closes without a first reading: after 10 s the list says it is not updated and offers "Try again"', async () => {
+  const app = await bootApp({ rog: {
+    getIncidents: () => Promise.resolve({ ok: true, incidents: [closeOf('old', 'mapeditor', 7000)], partial: [] }),
+  } });
+  await app.open();
+  assert.equal(app.rows().length, 1);
+  await app.wait(11000);
+  assert.match(app.text(), /not (being )?updated/i);
+  assert.ok(app.button(/^try again$/i));
+
+  await app.tick(EVENTS);
+  assert.equal(app.rows().length, 5);
+  assert.doesNotMatch(app.text(), /not (being )?updated/i);
+  assert.ok(!app.button(/^try again$/i));
+  await app.wait(4000);
+  await app.tick(EVENTS);
+  assert.ok(!app.button(/^try again$/i));
+});

@@ -9,6 +9,7 @@
   'use strict';
 
   const WAIT_MS = 10000;
+  const REREAD_MS = 60000; // the backend looks for new closes once a minute
 
   const TEXT = {
     'evpage.loading': {
@@ -813,6 +814,7 @@
     let state = can('getIncidents') ? 'idle' : 'absent'; // idle | reading | ok | error | absent
     let partial = false;
     let token = 0;
+    let readAt = 0;
     let report = null; // the forced power-off of last_shutdown
     let picked = null; // the close the user chose; the newest one until then
     let ramTotal = null;
@@ -920,9 +922,13 @@
     list.replaceChildren(waiting);
     const retry = button('v25-btn evp-retry', 'evpage.retry', () => root.location.reload());
     retry.hidden = true;
+    list.after(retry);
     const timer = root.setTimeout(() => {
-      if (!waiting.isConnected) return;
-      label(waiting, 'evpage.nothing');
+      if (waiting.isConnected) label(waiting, 'evpage.nothing');
+      else { // the closes are listed, today's events are not
+        lost = true;
+        paintStale();
+      }
       retry.hidden = false;
     }, WAIT_MS);
 
@@ -938,7 +944,8 @@
     function read() {
       if (!can('getIncidents')) return Promise.resolve();
       const mine = ++token;
-      state = 'reading';
+      readAt = Date.now();
+      if (state !== 'ok') state = 'reading'; // a later look says nothing until it answers
       paintNote();
       return ask('getIncidents').then((reply) => {
         if (mine !== token) return;
@@ -1001,6 +1008,7 @@
       panel = null;
       slot.replaceChildren();
       if (focus && opener) opener.focus();
+      paintCard(); // what arrived while it was open
     }
     incident.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || !panel) return;
@@ -1051,6 +1059,7 @@
     function openPanel(type) {
       const mine = { type, id: current().id, reply: null, busy: false };
       panel = mine;
+      picked = mine.id; // a newer close does not take the card away while this is read
       drawPanel();
       ask(type === 'log' ? 'getIncidentLog' : 'previewIncidentExport', mine.id).then((reply) => {
         if (panel !== mine) return;
@@ -1138,6 +1147,7 @@
 
     function paintCard() {
       const close = current();
+      if (panel && close && panel.id === close.id) return; // the log being read stays; closing it draws the card
       incident.hidden = !close;
       const sig = close ? JSON.stringify([close, lang(), ramTotal, gpuMax]) : '';
       if (sig === cardDrawn) return; // the same close: the log stays open and the focus where it is
@@ -1204,9 +1214,7 @@
         if (close.kind === 'manual') [name, why] = [t('evpage.kept_name'), t('evpage.why_kept')];
         const tr = make('tr');
         for (const text of [name, `${dayName(close.ts)} ${clock(close.ts)}`, why, t(close.saved ? 'evpage.pkg_saved' : 'evpage.pkg_none')]) {
-          const td = make('td', '', text);
-          td.setAttribute('title', text);
-          tr.append(td);
+          tr.append(make('td', '', text));
         }
         body.append(tr);
       }
@@ -1244,6 +1252,7 @@
         lost = snapshot === null;
         paintStale();
         if (!snapshot) return;
+        if (!waiting.isConnected) root.clearTimeout(timer);
         retry.hidden = true;
         ramTotal = snapshot.sys && snapshot.sys.ram_total_gb;
         gpuMax = snapshot.gpu && snapshot.gpu.active && snapshot.gpu.active.power_limit_w;
@@ -1252,6 +1261,7 @@
         shutdownNote.update({ last_shutdown: forced ? null : shutdown });
         if ((forced && forced.id) === (report && report.id)) {
           paintCard();
+          if (state === 'ok' && Date.now() - readAt >= REREAD_MS) read();
           return;
         }
         report = forced;
@@ -1263,6 +1273,7 @@
         paintStale();
         paintTabs();
         paintCollect();
+        closePanel();
         paint();
       },
       destroy() {
