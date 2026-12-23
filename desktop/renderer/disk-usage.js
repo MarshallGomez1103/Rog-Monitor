@@ -752,6 +752,10 @@
     const body = $('#du-body');
     body.textContent = '';
     if (!state.results.length) return;
+    // nothing on a disk that left can still be chosen or confirmed
+    for (const entry of state.results.filter(offline)) { entry.view = []; entry.others = null; }
+    if (state.confirm && offline(entryOf(state.confirm.path))) closeConfirm(false);
+    if (state.selected && offline(entryOf(state.selected.path))) state.selected = null;
     body.appendChild(figures());
     const maps = [];
     const info = el('div', { class: 'du-info', id: 'du-info', 'aria-live': 'polite' });
@@ -1095,7 +1099,7 @@
     if (!rows.length) { box.appendChild(el('p', { class: 'du-empty' }, text('empty'))); return box; }
     const table = el('table', { class: 'du-table', role: 'grid', 'aria-label': title });
     const header = el('tr');
-    for (const key of ['col_folder', ...(named ? ['col_disk'] : []), 'col_size', 'fig_files']) header.appendChild(el('th', { scope: 'col' }, text(key)));
+    for (const key of ['col_folder', ...(named ? ['col_disk'] : []), 'col_size', 'fig_files']) header.appendChild(el('th', { scope: 'col', class: key === 'col_disk' ? 'du-col-disk' : null }, text(key)));
     const thead = el('thead');
     thead.appendChild(header);
     const tbody = el('tbody');
@@ -1305,7 +1309,8 @@
 
   const toMap = () => {
     if (!active || state.confirm) return;
-    const to = busy() ? $('#du-cancel') : panel.querySelector('.du-map button') || $('#du-pick');
+    const to = busy() ? $('#du-cancel')
+      : panel.querySelector('.du-others .du-item') || panel.querySelector('.du-map button') || $('#du-pick');
     if (to) to.focus();
   };
 
@@ -1372,6 +1377,13 @@
 
   // A chosen item with what the scan says of it now: something inside it may have left.
   function refreshed(item) {
+    if (item.kind === 'other') {
+      const at = findNode(item.folder);
+      const group = at && grouped(at.node, item.compact);
+      if (!group) return null;
+      const name = blockLabel(group);
+      return { ...item, name, size: group.size, mine: group.mine, pct: null, owner: ownerOf(group), shown: `${item.folder} · ${name}` };
+    }
     const now = itemAt(item.path);
     return { ...item, ...now, pct: null, owner: (now && now.kind === 'dir' && ownerOf(now)) || item.owner };
   }
@@ -1388,7 +1400,7 @@
       closeConfirm(false);
     }
     if (!items.length && !asked) return;
-    if (state.selected && (state.selected.kind === 'other' || gone(state.selected.path))) state.selected = null;
+    if (state.selected && gone(state.selected.path)) state.selected = null;
     keepViews(() => { for (const item of items) removeFromResult(entryOf(item.path).result, item); });
     if (state.selected) state.selected = refreshed(state.selected);
     render();

@@ -701,3 +701,19 @@ test('folder hues cycle and extension shades are stable', () => {
   assert.ok(shades.size >= 2);
   for (const v of shades) assert.ok([0, 1, 2].includes(v));
 });
+
+test('UI: "Other" stays chosen when something else disappears', async () => {
+  let gone = [];
+  let tick = null;
+  const b = browser({ diskUsageCheck: async (paths) => ({ ok: true, missing: paths.filter((p) => gone.includes(p)) }) });
+  b.window.setInterval = (fn) => { tick = fn; return 1; };
+  b.enter();
+  await b.q('#du-pick').dispatch('click');
+  b.subs.done({ id: 1, ok: true, result: { ...RESULT, tree: mineTree(), top_files: [] } });
+  await b.q('.du-map .du-other').dispatch('click');
+  gone = ['/r/b.iso'];
+  await tick();
+  assert.equal(b.qa('.du-map button').length, 2);
+  assert.equal(b.q('.du-map .du-other').getAttribute('aria-pressed'), 'true');
+  assert.ok(b.q('.du-enter'));
+});

@@ -56,7 +56,7 @@
 #page-map .du-blk.du-selected { outline: 2px solid var(--fg); outline-offset: -3px; }
 #page-map .du-blk:focus-visible { outline: 2px solid var(--acc); outline-offset: -3px; }
 #page-map .du-blk[aria-disabled] { cursor: default; }
-#page-map .du-blk.du-other:not([aria-disabled]) { cursor: pointer; }
+#page-map .du-blk.du-other:not([aria-disabled]) { cursor: pointer; color: var(--fg); }
 #page-map .du-lab { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 8px 10px; font-size: 13px; font-weight: 700; line-height: 17px; }
 #page-map .du-lab small { font-family: inherit; font-size: 12px; font-weight: 400; color: color-mix(in srgb, var(--fg) 80%, transparent); }
 #page-map .du-t { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -91,7 +91,8 @@
 /* largest folders */
 #page-map .du-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
 #page-map .du-table th { text-align: left; padding: 6px 10px; font-size: 12px; font-weight: 700; color: var(--dim); }
-#page-map .du-table th:first-child { width: 46%; }
+#page-map .du-table th:first-child { width: 42%; }
+#page-map .du-table th.du-col-disk { width: 31%; } /* a disk model is a long name */
 #page-map .du-table td { padding: 6px 10px; border-top: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #page-map :is(.du-folder, .du-item) { cursor: pointer; }
 #page-map :is(.du-folder, .du-item):hover { background: var(--hov); }
