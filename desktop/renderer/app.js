@@ -3892,8 +3892,10 @@ function renderBenchRun() {
 
 async function runBenchmark(kind) {
   if (benchBusy) return;
-  if (!(await confirmT(kind === 'cpu' ? 'confirm.bench_cpu' : 'confirm.bench_gpu'))) return;
-  if (benchBusy) return;
+  const opener = document.activeElement;
+  const yes = await confirmT(kind === 'cpu' ? 'confirm.bench_cpu' : 'confirm.bench_gpu');
+  opener?.focus?.(); // the confirmation leaves the focus on the body
+  if (!yes || benchBusy) return;
   benchBusy = true;
   // calentamiento y repeticiones (opcionales; por defecto 5 s y 1: igual de rápido que antes)
   const opts = {
