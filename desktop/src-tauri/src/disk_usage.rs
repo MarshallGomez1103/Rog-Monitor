@@ -143,11 +143,7 @@ fn root_of<'a>(roots: &'a [String], p: &str) -> Option<&'a str> {
     if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
         return None;
     }
-    roots
-        .iter()
-        .filter(|r| path.starts_with(r) && path != Path::new(r))
-        .max_by_key(|r| r.len())
-        .map(String::as_str)
+    roots.iter().filter(|r| path.starts_with(r) && path != Path::new(r)).max_by_key(|r| r.len()).map(String::as_str)
 }
 
 /// Which of these paths, inside a scanned folder, are gone. lstat only: "no access" is not "missing".
