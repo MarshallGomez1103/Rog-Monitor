@@ -775,12 +775,7 @@
       spec('link', sp.linkGen && sp.linkWidth ? `PCIe ${sp.linkGen}.0 ×${sp.linkWidth}` : null);
       spec('vbios', sp.vbios);
 
-      if (rowRefs.slowdown) rowRefs.slowdown.hidden = !model.isDedicatedNvidia;
-      if (refs['spec-slowdown']) {
-        refs['spec-slowdown'].textContent = model.isDedicatedNvidia && isNum(sp.slowdownLimit)
-          ? `${Math.round(sp.slowdownLimit)} °C`
-          : noData;
-      }
+      spec('slowdown', model.isDedicatedNvidia && isNum(sp.slowdownLimit) ? `${Math.round(sp.slowdownLimit)} °C` : null);
 
       if (refs['spec-boot_hours']) {
         // one line: only the hours show; the (i) button says where they come from
