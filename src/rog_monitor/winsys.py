@@ -737,6 +737,10 @@ class WinSysReader:
             uptime = self.api.uptime_s()
         except OSError:
             uptime = None
+        try:
+            extra["processes"] = len(self.api.processes()) or None
+        except OSError:
+            pass
         return {
             **ram, **swap, **extra,
             "rx_mbps": None if rx is None else rx * 8 / 1_000_000,

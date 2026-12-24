@@ -563,6 +563,7 @@ class MacSysReader:
         uptime = None if self._boot is None else max(0.0, time.time() - self._boot)
         return {
             **ram, **swap, **BLANK,
+            "processes": len(_safe(self.api.pids) or ()) or None,
             "rx_mbps": None if rx is None else rx * 8 / 1_000_000,
             "tx_mbps": None if tx is None else tx * 8 / 1_000_000,
             "disks": self._disks(),

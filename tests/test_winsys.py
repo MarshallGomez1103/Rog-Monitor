@@ -281,6 +281,15 @@ class Readers(unittest.TestCase):
         self.assertEqual(out["uptime_h"], 2.0)
         self.assertEqual(set(out), set(app._sys_unavailable()))
 
+    def test_sys_counts_the_processes_of_the_snapshot(self):
+        out = winsys.WinSysReader(self.api, None, disk_usage=usage).read()
+        self.assertEqual(out["processes"], 5)
+        for broken in (mock.Mock(side_effect=OSError("snap")), mock.Mock(return_value=[])):
+            self.api.processes = broken
+            out = winsys.WinSysReader(self.api, None, disk_usage=usage).read()
+            broken.assert_called_once_with()
+            self.assertIsNone(out["processes"])  # unknown, never 0
+
     def test_sys_without_memory_is_none(self):
         self.api.fail.add("memory")
         out = winsys.WinSysReader(self.api, None, disk_usage=usage).read()
