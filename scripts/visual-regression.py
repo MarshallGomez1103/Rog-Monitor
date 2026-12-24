@@ -215,7 +215,7 @@ PRELOAD_STUB_JS = """
         asus: {
           available: true,
           effects: [
-            effect('static', 'Static'), effect('breathe', 'Breathe', { colours: 2, speed: true }),
+            effect('static', 'Static'), effect('breathe', 'Breathe', { speed: true }),
             effect('pulse', 'Pulse'), effect('rainbow-cycle', 'Color Cycle', { speed: true }),
             effect('rainbow-wave', 'Rainbow', { speed: true, direction: true }),
           ],
@@ -363,6 +363,18 @@ PRELOAD_STUB_JS = """
       return Promise.resolve({ ok: true, id: 1, path });
     },
     // demo replies: dialogs
+    // demo replies: memory users
+    memoryUsers: (target) => Promise.resolve({
+      ok: true, target, state: 'ok', own_only: target === 'integrated', shared: target === 'integrated',
+      total_mb: target === 'dedicated' ? 8188 : 32000,
+      programs: (target === 'ram'
+        ? [['firefox', 14, 3480], ['code', 9, 1720], ['Voidrunner.exe', 1, 1510], ['discord', 6, 820],
+          ['plasmashell', 1, 640], ['steam', 4, 520], ['kwin_wayland', 1, 410], ['node', 3, 260],
+          ['dolphin', 1, 150], ['pipewire', 2, 96], ['konsole', 1, 62], ['baloo_file', 1, 48]]
+        : target === 'dedicated' ? [['Voidrunner.exe', 1, 5240], ['kwin_wayland', 1, 310], ['firefox', 2, 188]]
+        : [['kwin_wayland', 1, 420], ['firefox', 3, 260], ['plasmashell', 1, 180], ['discord', 1, 74]])
+        .map(([name, count, mb]) => ({ name, count, mb })),
+    }),
     getSettings: () => Promise.resolve({
       ok: true, ui_prefs_migrated: true, notifications: true, close_action: 'quit',
       // The theme of the captured URL: without it the saved settings would turn every theme neon.

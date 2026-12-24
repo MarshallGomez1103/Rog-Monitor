@@ -301,6 +301,12 @@ ipcMain.handle('get-drivers', () => runJsonModule('rog_monitor.drivers', ['--jso
 // Services and autostart apps, read only. Up to four commands of 5 s each, so more than 20 s.
 ipcMain.handle('list-services', () => runJsonModule('rog_monitor.services', ['--json'], 25000));
 
+// Which programs use the RAM or the video memory; asked only while that page is open.
+const MEMORY_TARGETS = new Set(['ram', 'integrated', 'dedicated']);
+ipcMain.handle('memory-users', (_e, target) => (MEMORY_TARGETS.has(target)
+  ? runJsonModule('rog_monitor.memory_users', ['--json', '--target', target], 8000)
+  : { ok: false }));
+
 ipcMain.handle('list-all-procs', () =>
   runJsonModule('rog_monitor', ['--procs-all'], 8000));
 

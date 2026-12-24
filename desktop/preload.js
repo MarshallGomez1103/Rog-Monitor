@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('rog', {
   killProcess: (pid) => ipcRenderer.invoke('kill-process', pid),
   listAllProcs: () => ipcRenderer.invoke('list-all-procs'),
   listServices: () => ipcRenderer.invoke('list-services'),
+  memoryUsers: (target) => ipcRenderer.invoke('memory-users', target),
   setRecording: (on) => ipcRenderer.invoke('set-recording', on),
   exportEvents: (text) => ipcRenderer.invoke('export-events', text),
   getFanConfig: (profile) => ipcRenderer.invoke('get-fan-config', profile),

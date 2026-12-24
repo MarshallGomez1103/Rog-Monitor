@@ -816,6 +816,12 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
         "get-drivers" => run_json_module(ctx, "rog_monitor.drivers", &sv(&["--json"]), 20000).await,
         // More than the four 5 s commands of the reader, so a hung one still ends as a partial reply.
         "list-services" => run_json_module(ctx, "rog_monitor.services", &sv(&["--json"]), 25000).await,
+        "memory-users" => match a0.as_str() {
+            Some(t @ ("ram" | "integrated" | "dedicated")) => {
+                run_json_module(ctx, "rog_monitor.memory_users", &sv(&["--json", "--target", t]), 8000).await
+            }
+            _ => json!({"ok": false}),
+        },
         "history-query" => run_json_module(ctx, "rog_monitor.history_store", &sv(&["query", "--range", history_range(&a0)]), 15000).await,
         "history-export" => {
             let r = history_range(&a0);

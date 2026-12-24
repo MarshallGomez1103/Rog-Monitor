@@ -374,6 +374,13 @@
     };
 
     container.innerHTML = renderPageSkeleton(translateFn, doc, shellApi);
+    const users = root && root.RogV25MemoryUsers ? root.RogV25MemoryUsers.create({
+      container: container.querySelector('.v25-split-main'),
+      target: 'ram',
+      document: doc,
+      window: win,
+      t: translateFn,
+    }) : null;
 
     const refs = {};
     if (typeof container.querySelectorAll === 'function') {
@@ -567,6 +574,7 @@
     }
 
     function refreshLabels() {
+      if (users) users.refreshLabels();
       if (typeof container.querySelectorAll === 'function') {
         for (const el of container.querySelectorAll('[data-v25-mem-lbl]')) {
           const k = el.getAttribute('data-v25-mem-lbl');
@@ -604,6 +612,7 @@
       update,
       refreshLabels,
       destroy() {
+        if (users) users.destroy();
         if (usageCtrl) usageCtrl.destroy();
         if (swapCtrl) swapCtrl.destroy();
         if (typeof container.replaceChildren === 'function') container.replaceChildren();

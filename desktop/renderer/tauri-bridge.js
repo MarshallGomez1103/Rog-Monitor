@@ -60,7 +60,7 @@
     appInfo: 'app-info', appQuit: 'app-quit', getAutostart: 'get-autostart',
     setAutostart: 'set-autostart', setFanConfigMulti: 'set-fan-config-multi',
     getGamingCap: 'get-gaming-cap', setGamingCap: 'set-gaming-cap', reinstallApp: 'reinstall-app',
-    uninstallApp: 'uninstall-app', killProcess: 'kill-process', listAllProcs: 'list-all-procs', listServices: 'list-services',
+    uninstallApp: 'uninstall-app', killProcess: 'kill-process', listAllProcs: 'list-all-procs', listServices: 'list-services', memoryUsers: 'memory-users',
     setRecording: 'set-recording', exportEvents: 'export-events', getFanConfig: 'get-fan-config',
     setFanConfig: 'set-fan-config', fanBenchmark: 'fan-benchmark', reportIssue: 'report-issue',
     recordError: 'record-error', getErrorLog: 'get-error-log', diskHealth: 'disk-health',

@@ -15,6 +15,11 @@ Flatpak, Plasma widget, Tauri shell); see `docs/roadmap.md`.
   `powermetrics`; `ioreg` and `ps` are run by absolute path with no shell.
 
 ### Added
+- **Memory and graphics pages**: the programs that use the RAM and the video memory, grouped by program. It is read only while the page is open, and never wakes a sleeping card.
+- **CPU, Memory, Network and Battery**: running processes and threads, open files, thermal ceiling, committed memory, zram, the installed memory modules, and the Wi-Fi link speed and signal. A row the computer has no source for is not listed.
+- **Graphics pages**: Vulkan and OpenGL versions, architecture, maximum clocks, power state and, where the card publishes them, video BIOS, PCI Express link and hours under load. An integrated Intel card shows the shared memory and the engines used by your programs.
+- **Disk usage**: "Other" can be opened to see what it groups, with the same actions as the map. Disks are named by their model, "Scan again" repeats what was scanned, and a disk that is no longer mounted says so.
+- **Lighting**: Breathing applies on keyboards whose tool requires a second colour, Off only turns the lights off, a colour chosen while the music plays shows at once, sensitivity goes down to 10 %, and a refused mode is named, with the tool's message under Details.
 - **Disk usage**: every disk is scanned in turn and shown side by side, with the largest folders of all of them. Files and folders can be selected and moved to the trash after one question; what is removed outside the app leaves the page by itself.
 - **Lighting**: mode, colour, devices and saved profiles on one page, with live frequency bars. The band, sensitivity, rainbow and zones change while the music plays.
 - Sidebar: each row has a name and one reading, disks are named by their model, network speeds read as on the Network page, and the theme button shows a palette. Long disk names are no longer cut.
