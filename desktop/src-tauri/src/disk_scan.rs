@@ -34,7 +34,9 @@ pub const DEFAULT_MAX_ENTRIES: u64 = 5_000_000;
 const TOP_FILES: usize = 50;
 const TOP_EXTENSIONS: usize = 30;
 /// Entries listed inside all the "other" nodes of one scan.
-const OTHER_ITEMS_MAX: usize = 100_000;
+const OTHER_ITEMS_MAX: usize = 300_000;
+/// Their JSON, the same limit as the Python scanner, so both list the same.
+const OTHER_ITEMS_BYTES: usize = 27_000_000;
 /// A longer list stops once OTHER_EXPLAINED % of its folder has a name.
 const OTHER_ITEMS_MIN: usize = 200;
 const OTHER_EXPLAINED: u64 = 95;
@@ -349,10 +351,11 @@ pub struct Scanner<'a> {
     seen_inodes: HashSet<(u64, u64)>,
     top_files: BinaryHeap<Reverse<(u64, u64, String, bool)>>,
     ext: HashMap<String, (u64, u64)>,
-    /// Min-heap of (folder size, id of its "other" node): the lists of the smallest folders leave first.
-    lists: BinaryHeap<Reverse<(u64, u64)>>,
+    /// Min-heap of (folder size, id of its "other" node, bytes): the lists of the smallest folders leave first.
+    lists: BinaryHeap<Reverse<(u64, u64, usize)>>,
     items: HashMap<u64, Vec<Value>>,
     listed: usize,
+    listed_bytes: usize,
     others: u64,
     seq: u64,
     stop: Option<&'static str>,
@@ -389,6 +392,7 @@ impl<'a> Scanner<'a> {
             lists: BinaryHeap::new(),
             items: HashMap::new(),
             listed: 0,
+            listed_bytes: 0,
             others: 0,
             seq: 0,
             stop: None,
@@ -571,12 +575,15 @@ impl<'a> Scanner<'a> {
             named += n["size"].as_u64().unwrap_or(0);
             items.push(n);
         }
+        let weight: usize = items.iter().map(listed_bytes).sum();
         self.listed += items.len();
+        self.listed_bytes += weight;
         self.items.insert(self.others, items);
-        self.lists.push(Reverse((total, self.others)));
-        while self.listed > OTHER_ITEMS_MAX {
-            let Some(Reverse((_, id))) = self.lists.pop() else { break };
+        self.lists.push(Reverse((total, self.others, weight)));
+        while self.listed > OTHER_ITEMS_MAX || self.listed_bytes > OTHER_ITEMS_BYTES {
+            let Some(Reverse((_, id, weight))) = self.lists.pop() else { break };
             self.listed -= self.items.remove(&id).map_or(0, |list| list.len());
+            self.listed_bytes -= weight;
         }
     }
 
@@ -729,6 +736,11 @@ impl<'a> Scanner<'a> {
 
 /// Where a node is: the key and the index of every step from the root.
 type NodePath = Vec<(&'static str, usize)>;
+
+/// About what a listed entry weighs in the JSON result: its name plus its fixed fields.
+fn listed_bytes(node: &Value) -> usize {
+    node["name"].as_str().map_or(0, str::len) + if node["kind"] == "file" { 64 } else { 128 }
+}
 
 /// Puts into every "other" node the entries it lists.
 fn attach_items(node: &mut Value, items: &mut HashMap<u64, Vec<Value>>) {

@@ -10,8 +10,8 @@ counted, not raised. A time budget, an entry budget and a cancel callback stop t
 the partial tree is still returned (``partial: true`` + ``stop_reason``).
 
 The result keeps the top N children per folder. The rest is grouped as one ``other`` node, which
-lists them in ``items`` (at least 95 % of the folder; past 100 000 in the whole scan the smallest
-folders lose their list); the 50 largest files and a per-extension summary are kept too. Every
+lists them in ``items`` (at least 95 % of the folder; past 300 000 in the whole scan, or fewer with
+very long names, the smallest folders lose their list); the 50 largest files and a per-extension summary are kept too. Every
 node also carries ``mine``: the bytes that belong to the user running the scan (POSIX: owner uid;
 Windows: inside the user's profile), so the UI can tell the user's own files from system files.
 It never deletes or writes anything.
@@ -58,7 +58,8 @@ DEFAULT_MAX_SECONDS = 120.0
 DEFAULT_MAX_ENTRIES = 5_000_000
 TOP_FILES = 50
 TOP_EXTENSIONS = 30
-OTHER_ITEMS_MAX = 100_000  # entries listed inside all the "other" nodes of one scan
+OTHER_ITEMS_MAX = 300_000  # entries listed inside all the "other" nodes of one scan
+OTHER_ITEMS_BYTES = 27_000_000  # their JSON: the desktop app drops a result line over 32 MB
 OTHER_ITEMS_MIN = 200  # a longer list stops once OTHER_EXPLAINED % of its folder has a name
 OTHER_EXPLAINED = 95
 MAX_SAMPLES = 20
@@ -195,9 +196,10 @@ class DiskScanner:
         self.clock = clock
         self.is_mine = owner or default_owner()
         self.max_listed = max(0, int(max_listed))
-        # min-heap (folder size, seq, other node): the lists of the smallest folders leave first
-        self._lists: list[tuple[int, int, dict]] = []
+        # min-heap (folder size, seq, other node, bytes): the lists of the smallest folders leave first
+        self._lists: list[tuple[int, int, dict, int]] = []
         self._listed = 0
+        self._listed_bytes = 0
         # counters
         self.entries = 0
         self.bytes = 0
@@ -380,10 +382,14 @@ class DiskScanner:
                 named += n['size']
                 items.append(n)
             other['items'] = items
-            heapq.heappush(self._lists, (total, self._next_seq(), other))
+            weight = sum(_listed_bytes(n) for n in items)
+            heapq.heappush(self._lists, (total, self._next_seq(), other, weight))
             self._listed += len(items)
-            while self._listed > self.max_listed:
-                self._listed -= len(heapq.heappop(self._lists)[2].pop('items'))
+            self._listed_bytes += weight
+            while self._listed > self.max_listed or self._listed_bytes > OTHER_ITEMS_BYTES:
+                _size, _seq, smallest, weight = heapq.heappop(self._lists)
+                self._listed -= len(smallest.pop('items'))
+                self._listed_bytes -= weight
         node['children'] = keep
         return node
 
@@ -467,6 +473,11 @@ class DiskScanner:
             'extensions_other': {'bytes': sum(v[0] for _k, v in rest), 'count': sum(v[1] for _k, v in rest),
                                  'kinds': len(rest)},
         }
+
+
+def _listed_bytes(node: dict) -> int:
+    """About what a listed entry weighs in the JSON result: its name plus its fixed fields."""
+    return len(node['name'].encode('utf-8', 'replace')) + (64 if node['kind'] == 'file' else 128)
 
 
 def prune_tree(tree: dict, max_nodes: int) -> int:
