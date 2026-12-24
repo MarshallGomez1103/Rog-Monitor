@@ -3325,8 +3325,8 @@ $('aura-mode-grid').addEventListener('click', async (e) => {
   if (musicModeActive) await stopMusic(); // another mode ends the music at once
 });
 function auraColourChosen() {
-  // While the music plays the colour goes to the keyboard at once; the rainbow would hide it.
-  if (musicModeActive) $('aura-music-rainbow').checked = false;
+  // While the music plays, or is starting, the colour goes to the keyboard at once; the rainbow would hide it.
+  if (musicModeActive || (musicStarting && musicWanted)) $('aura-music-rainbow').checked = false;
   saveAuraDraft(currentAuraFormState());
   renderMusicOptions();
   pushMusicOptionsSoon();

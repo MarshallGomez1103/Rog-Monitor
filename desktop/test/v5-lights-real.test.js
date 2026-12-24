@@ -123,6 +123,25 @@ test('a colour from the picker ends the rainbow, and stopping the music leaves t
   assert.equal(keyboard.restored.colour, '00ff00');
 });
 
+test('a colour chosen while the music is still starting is not hidden by the rainbow of the last time', async () => {
+  const { app, keyboard, play } = await bootMusic();
+  await app.click(app.el('aura-music-rainbow'));
+  assert.equal(app.el('aura-music-rainbow').checked, true);
+  const start = app.win.rog.setMusicMode;
+  let answer;
+  app.win.rog.setMusicMode = (p) => new Promise((resolve) => { answer = () => resolve(start(p)); });
+  const starting = app.click(modeTile(app, 'music'));
+  await settle();
+  app.win.rog.setMusicMode = start;
+  await app.click(swatch(app, YELLOW));
+  answer();
+  await starting;
+  await app.wait(500);
+  await play();
+  assert.equal(app.el('aura-music-rainbow').checked, false);
+  assert.equal(keyboard.colour, 'ffe600');
+});
+
 test('Breathing offers one colour and the keyboard accepts it', async () => {
   const sent = [];
   const app = await bootApp({ aura: read(), apply: (state) => {
