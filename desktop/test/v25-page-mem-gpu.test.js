@@ -313,6 +313,11 @@ test('gpu page handles NVIDIA dedicated, AMD Radeon, Intel iGPU, and sleeping dG
   assert.equal(cNv.querySelector('[data-v25-gpu="spec-slowdown"]').textContent, '75 °C');
   assert.equal(cNv.querySelector('[data-v25-gpu-row="slowdown"]').hidden, false);
   assert.equal(cNv.querySelector('[data-v25-gpu="spec-gpu_hours"]').textContent, '42.5 h · Rog-Monitor');
+  g1Nv.update({ ...nvSnap, power_control: { controls: {} } });
+  assert.equal(cNv.querySelector('[data-v25-gpu-row="slowdown"]').hidden, true, 'no limit was read: no row');
+  g1Nv.update({ ...nvSnap, power_control: { controls: { thermal_target: { key: 'thermal_target', value: 87 } } } });
+  assert.equal(cNv.querySelector('[data-v25-gpu-row="slowdown"]').hidden, false, 'the key the power reader sends');
+  assert.equal(cNv.querySelector('[data-v25-gpu="spec-slowdown"]').textContent, '87 °C');
   assert.ok(cNv.querySelectorAll('.v25-graph-line2').length >= 1);
   g1Nv.destroy();
 
@@ -624,5 +629,28 @@ test('mem page clamps overflowing composition, suppresses zero-width borders, sc
   assert.equal(container.querySelector('[data-v25-mem="seg-buf"]').style.width, '0%');
   assert.equal(container.querySelector('[data-v25-mem="seg-buf"]').style.borderRight, 'none');
   assert.equal(container.querySelector('[data-v25-mem="seg-cached"]').style.borderRight, 'none');
+  page.destroy();
+});
+
+test('gpu page asks for the versions again when a sleeping card wakes, and never lends it the processor temperature', async () => {
+  const { doc, container } = createFakeDom('page-g1');
+  let calls = 0;
+  const rog = { getGpuApis: async () => { calls += 1; return { cards: {} }; } };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const asleep = { cpu: { package: 71 }, gpu: { mode: 'Hybrid', active: null,
+    info: { state: 'asleep', reason_code: 'dgpu_asleep' } } };
+  const awake = { cpu: { package: 71 }, gpu: { mode: 'Hybrid', info: { state: 'active' },
+    active: { kind: 'discrete', vendor: 'nvidia', name: 'RTX 4060', util: 3 } } };
+  const page = PageGpu.createGpuPage({ index: 1, container, document: doc, rog, snapshot: asleep });
+  await settle();
+  page.update(asleep);
+  await settle();
+  assert.equal(calls, 1);
+  page.update(awake);
+  await settle();
+  page.update(awake);
+  await settle();
+  assert.equal(calls, 2);
+  assert.equal(container.querySelector('[data-v25-gpu="stat-temp"]').textContent, '—');
   page.destroy();
 });

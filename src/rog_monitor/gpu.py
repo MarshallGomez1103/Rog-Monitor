@@ -8,7 +8,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import drivers, gpu_clocks, hwmon
+from . import drivers, gpu_apis, gpu_clocks, hwmon
 from .cached import Cached
 from .power import RaplReader
 
@@ -128,6 +128,29 @@ def _pci_name(dev: Path) -> str | None:
     return None
 
 
+def display_cards() -> list[dict]:
+    """Every graphics card, from identity files of sysfs: reading them wakes nothing."""
+    return [{"path": dev, "pci_slot": dev.name, "vendor": vendor,
+             "device": hwmon.read_str(dev / "device"), "name": _pci_name(dev)}
+            for vendor in ("0x8086", "0x1002", "0x10de") for dev in _pci_display(vendor)]
+
+
+def _power_facts(dev: Path) -> dict:
+    """PCI power state and runtime power management; only what the kernel publishes."""
+    values = {"power_state": hwmon.read_str(dev / "power_state"),
+              "runtime_control": hwmon.read_str(dev / "power/control")}
+    return {key: value for key, value in values.items() if value}
+
+
+def _fan_facts(hw: Path) -> dict:
+    """The fan of a card that has its own (desktop cards)."""
+    pwm, top = hwmon.read_int(hw / "pwm1"), hwmon.read_int(hw / "pwm1_max")
+    if pwm is not None and top:
+        return {"fan_percent": round(pwm * 100 / top)}
+    rpm = hwmon.read_int(hw / "fan1_input")
+    return {} if rpm is None else {"fan_rpm": rpm}
+
+
 class IntelIgpuReader:
     """Intel GPU reader (integrated or discrete Arc) from i915 or xe sysfs without root."""
 
@@ -154,6 +177,12 @@ class IntelIgpuReader:
         self._last: tuple[int, float] | None = None
         hw = next(iter(sorted(glob.glob(f"{prefix}/sys/bus/pci/devices/{dev.name}/hwmon/hwmon*"))), None)
         self._hwmon = Path(hw) if hw else None
+        # The /proc of the same tree as this /sys. ponytail: i915 names only, xe publishes others.
+        root = str(dev).rpartition("/sys/bus/pci/devices/")[0] or "/"
+        self._root = Path(root)
+        self._clients = (gpu_apis.DrmClients(self._root / "proc")
+                         if kind == "integrated" and driver_name == "i915" else None)
+        self._eu: int | None = None
         # Only integrated Intel GPUs share the CPU package's uncore RAPL zone.
         self._rapl = RaplReader("uncore") if kind == "integrated" else None
         self._base = {
@@ -202,6 +231,31 @@ class IntelIgpuReader:
             round(total / 1048576) if total else None,
         )
 
+    def _execution_units(self) -> int | None:
+        if self._eu is None and self._clients:
+            try:
+                node = next(n for n in os.listdir(self._dev / "drm") if n.startswith("renderD"))
+            except (OSError, StopIteration):
+                return None
+            self._eu = gpu_apis.eu_total(self._root / "dev/dri" / node) or 0  # asked once
+        return self._eu
+
+    def _facts(self) -> dict:
+        """Facts listed only when the card gives them; read while it is awake."""
+        out = _power_facts(self._dev)
+        top = (hwmon.read_int(self._card / "gt_RP0_freq_mhz")
+               or hwmon.read_int(self._dev / "tile0/gt0/freq0/rp0_freq"))
+        if top:
+            out["max_clock_mhz"] = top
+        if self._clients:
+            out.update(self._clients.read(self._dev.name, time.monotonic()))
+        units = self._execution_units()
+        if units:
+            out["execution_units"] = units
+        if self._kind == "dedicated" and self._hwmon:
+            out.update(_fan_facts(self._hwmon))
+        return out
+
     def read(self) -> dict:
         asleep = _pci_asleep(self._dev)  # reading its own files would wake it
         if asleep:
@@ -223,6 +277,8 @@ class IntelIgpuReader:
             vram_used, vram_total = self._vram_pair()
             out["vram_used"] = vram_used
             out["vram_total"] = vram_total
+        if not asleep:
+            out.update(self._facts())
         return out
 
 
@@ -550,6 +606,11 @@ class GpuReader:
         }
         if edge is not None and junction is not None:
             out["hotspot"] = junction
+        out.update(_power_facts(pci))
+        out.update(_fan_facts(hw))
+        states = re.findall(r"(\d+)\s*mhz", hwmon.read_str(pci / "pp_dpm_sclk") or "", re.I)
+        if states:
+            out["max_clock_mhz"] = max(map(int, states))
         return out
 
     def _read_amd(self) -> dict | None:
