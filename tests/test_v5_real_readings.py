@@ -177,8 +177,10 @@ class RealReadings(unittest.TestCase):
                                    "total_page": 20 * GIB, "avail_page": 9 * GIB}
         api.fixed_drives.return_value = []
         api.uptime_s.return_value = 5.0
+        api.processes.return_value = [(4, "System"), (1200, "game.exe")]
         api.bios.return_value = {}
         win = winsys.WinSysReader(api).read()
+        self.assertEqual(win["processes"], 2)
         self.assertEqual((win["committed_gb"], win["commit_limit_gb"]), (11.0, 20.0))
         mac_api = mock.Mock()
         mac_api.memory.return_value = None
@@ -186,12 +188,15 @@ class RealReadings(unittest.TestCase):
         mac_api.net_bytes.return_value = (0, 0)
         mac_api.mounts.return_value = []
         mac_api.boot_time.return_value = None
+        mac_api.pids.return_value = [1, 300, 4321]
         mac_api.sysctl_str.return_value = None
         with mock.patch.object(macsys.os, "getloadavg", lambda: (1.0, 1.0, 1.0), create=True):
             mac = macsys.MacSysReader(mac_api).read()
         for key in NEW_KEYS:
             self.assertIn(key, win)
-            self.assertIsNone(mac[key], key)
+            if key != "processes":
+                self.assertIsNone(mac[key], key)
+        self.assertEqual(mac["processes"], 3)
 
 
 if __name__ == "__main__":
