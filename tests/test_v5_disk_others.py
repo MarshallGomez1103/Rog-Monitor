@@ -1,10 +1,11 @@
 """What the scanner groups as "other" is listed, so that it can be seen and opened."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from rog_monitor.disk_usage import scan
+from rog_monitor.disk_usage import DiskScanner, _Frame, prune_tree, scan
 
 
 def write(path: Path, blocks: int) -> None:
@@ -89,6 +90,32 @@ class OtherItemsTest(unittest.TestCase):
             got = self.many({'large': 90, 'middle': 60, 'small': 30}, max_listed=limit)
             self.assertEqual({k: v[1] for k, v in got.items()},
                              {'large': 70, 'middle': 40, 'small': small})
+
+    def full_disk(self, name_length: int) -> dict:
+        """300 folders with 1 000 files of 4 KiB each, closed by the scanner without a real disk."""
+        scanner = DiskScanner('/')
+        root = _Frame('/', '/', 0, 0)
+        for d in range(300):
+            frame = _Frame('/d', f'folder{d:03}', 1, 0)
+            frame.files, frame.total_files = 1000 * 4096, 1000
+            frame.heap = [(4096, i, f'{i:0{name_length}}', True) for i in range(1000)]
+            node = scanner._finish(frame)
+            root.dirs += node['size']
+            root.children.append(node)
+        tree = scanner._finish(root)
+        prune_tree(tree, scanner.max_nodes)
+        return tree
+
+    def test_folders_are_explained_when_a_scan_lists_far_more_than_100_000(self):
+        rows = list(explained(self.full_disk(14)))
+        self.assertEqual(len(rows), 286)  # the root itself stops at 95 % of its 300 folders
+        self.assertEqual([r for r in rows if r[1] < 95], [])
+
+    def test_long_names_never_make_the_result_too_large_to_read(self):
+        tree = self.full_disk(120)
+        weight = len(json.dumps(tree, separators=(',', ':')))
+        self.assertLess(weight, 32 * 1024 * 1024)  # the app drops a longer line and loses the scan
+        self.assertGreater(weight, 20 * 1024 * 1024)
 
 
 if __name__ == '__main__':
