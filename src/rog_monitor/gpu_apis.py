@@ -197,11 +197,11 @@ def _run_tool(binary: str, args: list[str], runner, which) -> tuple[str | None, 
     return proc.stdout, None
 
 
-def _query(cards: list[dict], runner, which) -> tuple[dict, dict]:
+def _query(cards: list[dict], apis: list[str], runner, which) -> tuple[dict, dict]:
     """({slot: {api: version}}, {api: reason}). Listing the devices opens every card."""
     found: dict[str, dict] = {}
     reasons = {}
-    for api in APIS:
+    for api in apis:
         if _asleep(cards):
             reasons[api] = "asleep"
             continue
@@ -233,8 +233,9 @@ def card_versions(cards: list[dict], *, cache_path: Path | None = None, runner=N
     except (OSError, ValueError, KeyError, TypeError):
         known = {}
     reasons: dict = {}
-    if any(not all(known.get(c["pci_slot"], {}).get(api) for api in APIS) for c in cards):
-        found, reasons = _query(cards, runner or subprocess.run, which or shutil.which)
+    missing = [api for api in APIS if any(not known.get(c["pci_slot"], {}).get(api) for c in cards)]
+    if missing:
+        found, reasons = _query(cards, missing, runner or subprocess.run, which or shutil.which)
         if found:
             for slot, values in found.items():
                 known.setdefault(slot, {}).update(values)

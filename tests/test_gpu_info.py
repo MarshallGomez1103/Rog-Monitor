@@ -13,6 +13,7 @@ from unittest import mock
 
 from rog_monitor import gpu_clocks
 from rog_monitor.gpu_info import GpuInfoReader, _read_nvml_info, main, parse_vulkan, parse_opengl
+from tests.test_v5_gpu_facts import DGPU, EGL, IGPU, VULKAN as TWO_CARDS, Machine
 
 VULKAN = '''Vulkan Instance Version: 1.3.280
 Devices:
@@ -332,6 +333,42 @@ class Cli(unittest.TestCase):
                 self.assertEqual(main(argv), 0)
             self.assertEqual(json.loads(output.getvalue()), {'state': 'disabled'})
             cls.assert_called_once_with(enabled='--no-gpu' not in argv)
+
+    def test_cli_apis_run_the_tools_once_per_driver_and_answer_from_the_cache(self):
+        machine = Machine(self)
+        first = machine.reply()
+        self.assertEqual(machine.commands, [['vulkaninfo', '--summary'], ['eglinfo', '-B']])
+        self.assertEqual(first['apis']['vulkan']['value'],
+                         'Raptor Lake-S UHD Graphics · 1.4.318; '
+                         'AD107M [GeForce RTX 4060 Max-Q / Mobile] · 1.4.312')
+        self.assertTrue(first['apis']['opengl']['supported'])
+        self.assertEqual(first['driver']['value'], '620.85.02')
+        machine.commands.clear()
+        second = machine.reply()
+        self.assertEqual(machine.commands, [])
+        self.assertEqual(second['cards'], first['cards'])
+        self.assertEqual(second['apis']['vulkan']['value'], first['apis']['vulkan']['value'])
+
+    def test_cli_apis_ask_again_only_for_the_api_the_cache_lacks(self):
+        machine = Machine(self)
+        broken = {'eglinfo'}
+
+        def run(argv, **kwargs):
+            tool = Path(argv[0]).name
+            machine.commands.append([tool])
+            if tool in broken:
+                raise subprocess.TimeoutExpired(argv, 4)
+            return subprocess.CompletedProcess(argv, 0, stdout=TWO_CARDS if tool == 'vulkaninfo' else EGL, stderr='')
+        machine.run = run
+        reply = machine.reply()
+        self.assertEqual(machine.commands, [['vulkaninfo'], ['eglinfo']])
+        self.assertFalse(reply['apis']['opengl']['supported'])
+        self.assertEqual(reply['cards'][DGPU]['opengl_reason'], 'failed')
+        machine.commands.clear()
+        broken.clear()
+        reply = machine.reply()
+        self.assertEqual(machine.commands, [['eglinfo']])
+        self.assertEqual((reply['cards'][IGPU]['vulkan'], reply['cards'][IGPU]['opengl']), ('1.4.318', '4.6'))
 
     def test_module_entrypoint_disabled_is_safe_without_patching_reader(self):
         output = io.StringIO()
