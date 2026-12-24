@@ -33,6 +33,11 @@ pub const DEFAULT_MAX_SECONDS: f64 = 120.0;
 pub const DEFAULT_MAX_ENTRIES: u64 = 5_000_000;
 const TOP_FILES: usize = 50;
 const TOP_EXTENSIONS: usize = 30;
+/// Entries listed inside all the "other" nodes of one scan.
+const OTHER_ITEMS_MAX: usize = 100_000;
+/// A longer list stops once OTHER_EXPLAINED % of its folder has a name.
+const OTHER_ITEMS_MIN: usize = 200;
+const OTHER_EXPLAINED: u64 = 95;
 const MAX_SAMPLES: usize = 20;
 const CHECK_EVERY: u64 = 256;
 const PROGRESS_INTERVAL_S: f64 = 0.25;
@@ -344,6 +349,11 @@ pub struct Scanner<'a> {
     seen_inodes: HashSet<(u64, u64)>,
     top_files: BinaryHeap<Reverse<(u64, u64, String, bool)>>,
     ext: HashMap<String, (u64, u64)>,
+    /// Min-heap of (folder size, id of its "other" node): the lists of the smallest folders leave first.
+    lists: BinaryHeap<Reverse<(u64, u64)>>,
+    items: HashMap<u64, Vec<Value>>,
+    listed: usize,
+    others: u64,
     seq: u64,
     stop: Option<&'static str>,
     started: Instant,
@@ -376,6 +386,10 @@ impl<'a> Scanner<'a> {
             seen_inodes: HashSet::new(),
             top_files: BinaryHeap::new(),
             ext: HashMap::new(),
+            lists: BinaryHeap::new(),
+            items: HashMap::new(),
+            listed: 0,
+            others: 0,
             seq: 0,
             stop: None,
             started: Instant::now(),
@@ -456,7 +470,7 @@ impl<'a> Scanner<'a> {
         }
         self.seq += 1;
         let item = (size, self.seq, name.to_string(), mine);
-        if frame.heap.len() < self.limits.top_n {
+        if frame.heap.len() < self.limits.top_n + OTHER_ITEMS_MAX {
             frame.heap.push(Reverse(item));
         } else if size > frame.heap.peek().map(|r| r.0 .0).unwrap_or(0) {
             let Reverse(out) = frame.heap.pop().unwrap();
@@ -547,8 +561,27 @@ impl<'a> Scanner<'a> {
         a.submit(pending[start..].iter().rev().map(|p| join(&frame.path, &p.0)));
     }
 
+    /// Lists the grouped entries of a folder, the biggest first, until 95 % of it has a name.
+    fn list(&mut self, rest: Vec<Value>, total: u64, mut named: u64) {
+        let mut items = Vec::new();
+        for n in rest.into_iter().take(OTHER_ITEMS_MAX) {
+            if items.len() >= OTHER_ITEMS_MIN && named * 100 >= total * OTHER_EXPLAINED {
+                break;
+            }
+            named += n["size"].as_u64().unwrap_or(0);
+            items.push(n);
+        }
+        self.listed += items.len();
+        self.items.insert(self.others, items);
+        self.lists.push(Reverse((total, self.others)));
+        while self.listed > OTHER_ITEMS_MAX {
+            let Some(Reverse((_, id))) = self.lists.pop() else { break };
+            self.listed -= self.items.remove(&id).map_or(0, |list| list.len());
+        }
+    }
+
     /// A finished frame becomes a node: top-N children + one 'other' node.
-    fn finish(&self, frame: Frame) -> Value {
+    fn finish(&mut self, frame: Frame) -> Value {
         let total = frame.own + frame.files + frame.dirs;
         let mut node = Map::new();
         node.insert("name".into(), json!(frame.name));
@@ -575,7 +608,10 @@ impl<'a> Scanner<'a> {
         let other_count = frame.other_count
             + rest.iter().map(|n| if n["kind"] == "file" { 1 } else { n["files"].as_u64().unwrap_or(0) + n["dirs"].as_u64().unwrap_or(0) + 1 }).sum::<u64>();
         if other_size > 0 || other_count > 0 {
-            keep.push(json!({"name": "", "size": other_size, "kind": "other", "count": other_count, "mine": other_mine}));
+            self.others += 1;
+            // "id" only ties the listed entries to this node; attach_items removes it
+            keep.push(json!({"name": "", "size": other_size, "kind": "other", "count": other_count, "mine": other_mine, "id": self.others}));
+            self.list(rest, total, total.saturating_sub(other_size));
         }
         node.insert("children".into(), Value::Array(keep));
         Value::Object(node)
@@ -624,6 +660,7 @@ impl<'a> Scanner<'a> {
             p(self.progress_payload(elapsed));
         }
         let mut tree = tree;
+        attach_items(&mut tree, &mut self.items);
         prune_tree(&mut tree, self.limits.max_nodes);
         Ok(self.result(root, tree, elapsed))
     }
@@ -690,18 +727,39 @@ impl<'a> Scanner<'a> {
     }
 }
 
+/// Where a node is: the key and the index of every step from the root.
+type NodePath = Vec<(&'static str, usize)>;
+
+/// Puts into every "other" node the entries it lists.
+fn attach_items(node: &mut Value, items: &mut HashMap<u64, Vec<Value>>) {
+    let Some(map) = node.as_object_mut() else { return };
+    if let Some(id) = map.remove("id").and_then(|v| v.as_u64()) {
+        if let Some(list) = items.remove(&id) {
+            map.insert("items".into(), Value::Array(list));
+        }
+    }
+    for key in ["children", "items"] {
+        if let Some(below) = map.get_mut(key).and_then(Value::as_array_mut) {
+            for child in below {
+                attach_items(child, items);
+            }
+        }
+    }
+}
+
 /// Keep at most `max_nodes` nodes, expanding the biggest folders first. A folder keeps all of its
-/// (already top-N) children or none of them (`collapsed: true`). Returns the number of nodes kept.
+/// (already top-N) children or none of them (`collapsed: true`). The folders listed inside "other"
+/// are expanded the same way (the scanner bounds that list). Returns the number of nodes kept.
 pub fn prune_tree(tree: &mut Value, max_nodes: usize) -> usize {
     let mut count = 1usize;
     let mut seq = 0u64;
     // (size, Reverse(seq)) max-heap = Python's min-heap on (-size, seq); the node is found by its index path
-    let mut heap: BinaryHeap<(u64, Reverse<u64>, Vec<usize>)> = BinaryHeap::new();
+    let mut heap: BinaryHeap<(u64, Reverse<u64>, NodePath)> = BinaryHeap::new();
     heap.push((tree["size"].as_u64().unwrap_or(0), Reverse(0), Vec::new()));
     while let Some((_size, _seq, path)) = heap.pop() {
         let mut node = &mut *tree;
-        for i in &path {
-            node = &mut node["children"][*i];
+        for (key, i) in &path {
+            node = &mut node[*key][*i];
         }
         let kids = node["children"].as_array().map(|a| a.len()).unwrap_or(0);
         if kids == 0 {
@@ -713,13 +771,24 @@ pub fn prune_tree(tree: &mut Value, max_nodes: usize) -> usize {
             continue;
         }
         count += kids;
-        for (i, kid) in node["children"].as_array().unwrap().iter().enumerate() {
-            let has_kids = kid["children"].as_array().is_some_and(|a| !a.is_empty());
-            if kid["kind"] == "dir" && has_kids {
+        let mut offer = |node: &Value, p: NodePath| {
+            let has_kids = node["children"].as_array().is_some_and(|a| !a.is_empty());
+            if node["kind"] == "dir" && has_kids {
                 seq += 1;
-                let mut p = path.clone();
-                p.push(i);
-                heap.push((kid["size"].as_u64().unwrap_or(0), Reverse(seq), p));
+                heap.push((node["size"].as_u64().unwrap_or(0), Reverse(seq), p));
+            }
+        };
+        for (i, kid) in node["children"].as_array().unwrap().iter().enumerate() {
+            let mut p = path.clone();
+            p.push(("children", i));
+            if kid["kind"] != "other" {
+                offer(kid, p);
+                continue;
+            }
+            for (j, item) in kid["items"].as_array().into_iter().flatten().enumerate() {
+                let mut q = p.clone();
+                q.push(("items", j));
+                offer(item, q);
             }
         }
     }
@@ -859,6 +928,23 @@ mod tests {
         assert_eq!(kids[0]["name"], json!("f4"));
         assert_eq!(kids[2]["kind"], json!("other"));
         assert_eq!(kids[2]["count"], json!(3));
+        let listed: Vec<&str> = kids[2]["items"].as_array().unwrap().iter().map(|i| i["name"].as_str().unwrap()).collect();
+        assert_eq!(listed, ["f2", "f1", "f0"]);
+        assert!(kids[2].get("id").is_none());
+    }
+
+    #[test]
+    fn a_long_list_stops_once_95_percent_has_a_name() {
+        let d = tempdir::Dir::new();
+        for i in 0..300 {
+            fs::write(d.path().join(format!("f{i}")), [b'z'; 4096]).unwrap();
+        }
+        let r = run(d.path(), 0, Limits::default());
+        let other = r["tree"]["children"].as_array().unwrap().last().unwrap();
+        let items = other["items"].as_array().unwrap();
+        let hidden = other["size"].as_u64().unwrap() - items.iter().map(|i| i["size"].as_u64().unwrap()).sum::<u64>();
+        assert!(hidden * 100 <= r["tree"]["size"].as_u64().unwrap() * 5);
+        assert!((OTHER_ITEMS_MIN..280).contains(&items.len()));
     }
 
     #[test]

@@ -8,7 +8,7 @@
 //  - #du-all: the page button that scans every disk of the readings (sys.disks: mount, label,
 //    block_dev, used_gb, total_gb), one after another, with diskUsageStart / onDiskUsageDone.
 //    With results on screen its text is "Scan again".
-//  - Each disk has its own .du-map; before it, a heading (h2/h3/h4) with block_dev and label.
+//  - Each disk has its own .du-map; before it, a heading (h2/h3/h4) with its model, else its label.
 //  - Each figure is a label element ("Scanned", "Files", "Time", "Free space") and its value
 //    inside one common parent. There is no cache number, so no "from cache".
 //  - A heading "Largest folders on all disks"; each of its rows is a .du-folder.
@@ -522,12 +522,12 @@ test('the page shows four figures, a map per disk, then the largest folders of a
   const headings = elements.filter((e) => /^H[234]$/.test(e.tagName) && app.dom.visible(e));
   const maps = elements.filter((e) => e.classList.contains('du-map') && app.dom.visible(e));
   assert.equal(maps.length, 2, 'one map per disk');
-  const heading = (dev, label) => headings.find((h) => h.textContent.includes(dev) && h.textContent.includes(label));
+  const heading = (name) => headings.find((h) => h.textContent.includes(name));
   const order = [
     ['the Scan again button', all(app)],
     ['Scanned', exact('Scanned')], ['Files', exact('Files')], ['Time', exact('Time')], ['Free space', exact('Free space')],
-    ['the heading of the first disk', heading('nvme0n1', 'home')], ['the first map', maps[0]],
-    ['the heading of the second disk', heading('nvme1n1', 'vault')], ['the second map', maps[1]],
+    ['the heading of the first disk', heading('home')], ['the first map', maps[0]],
+    ['the heading of the second disk', heading('vault')], ['the second map', maps[1]],
     ['Largest folders on all disks', headings.find((h) => /Largest folders on all disks/i.test(h.textContent))],
     ['the first folder row', folderRows(app)[0]],
   ];
@@ -543,18 +543,18 @@ test('the page shows four figures, a map per disk, then the largest folders of a
   assert.doesNotMatch(app.shown('map'), /from cache/i, 'the scanner has no such number');
 
   let card = maps[0];
-  while (card && !card.textContent.includes('nvme0n1')) card = card.parentNode;
-  assert.ok(card && !card.textContent.includes('nvme1n1'), 'each disk has its own card');
+  while (card && !card.textContent.includes('home')) card = card.parentNode;
+  assert.ok(card && !card.textContent.includes('vault'), 'each disk has its own card');
   assert.match(app.dom.textOf(card), /525|564/, 'used');
   assert.match(app.dom.textOf(card), /951|1\s?021/, 'of total');
 
   const names = ['games', 'videos', 'docs', 'vms', 'shared'];
   const rows = folderRows(app).map((r) => app.dom.textOf(r));
   assert.deepEqual(rows.map((r) => names.find((n) => r.includes(`/${n}`))), names, 'largest first, from both disks');
-  assert.match(rows[0], /nvme1n1/);
+  assert.match(rows[0], /vault/);
   assert.match(rows[0], /500 GiB/);
   assert.match(rows[0], /61\s?204/);
-  assert.match(rows[1], /nvme0n1/);
+  assert.match(rows[1], /home/);
 
   for (const lang of ['es', 'fr', 'it', 'pt', 'zh', 'ja', 'ko']) {
     app.win.i18n.set(lang);

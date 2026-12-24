@@ -258,7 +258,7 @@ test('UI: the panel button opens the page; scan with progress, result, drill-dow
   assert.equal(level1.length, 3);
   assert.match(level1[0].getAttribute('aria-label'), /^a, /);
   assert.equal(level1[1].getAttribute('aria-disabled'), null); // a file: it can be selected
-  assert.equal(level1[2].getAttribute('aria-disabled'), 'true'); // "other": nothing to do
+  assert.equal(level1[2].getAttribute('aria-disabled'), null); // "other": it opens into its list
   assert.match(b.q('.du-other').title, /du\.other/);
   assert.ok(b.qa('.du-blk').length > 3); // anidados
   assert.ok(b.qa('.du-blk').every((n) => n.style.left.endsWith('px')));
@@ -700,4 +700,20 @@ test('folder hues cycle and extension shades are stable', () => {
   const shades = new Set(['mp4', 'mkv', 'avi', 'mov', 'webm', 'jpg', 'png', 'gif', 'py', 'js'].map(M.extShade));
   assert.ok(shades.size >= 2);
   for (const v of shades) assert.ok([0, 1, 2].includes(v));
+});
+
+test('UI: "Other" stays chosen when something else disappears', async () => {
+  let gone = [];
+  let tick = null;
+  const b = browser({ diskUsageCheck: async (paths) => ({ ok: true, missing: paths.filter((p) => gone.includes(p)) }) });
+  b.window.setInterval = (fn) => { tick = fn; return 1; };
+  b.enter();
+  await b.q('#du-pick').dispatch('click');
+  b.subs.done({ id: 1, ok: true, result: { ...RESULT, tree: mineTree(), top_files: [] } });
+  await b.q('.du-map .du-other').dispatch('click');
+  gone = ['/r/b.iso'];
+  await tick();
+  assert.equal(b.qa('.du-map button').length, 2);
+  assert.equal(b.q('.du-map .du-other').getAttribute('aria-pressed'), 'true');
+  assert.ok(b.q('.du-enter'));
 });

@@ -108,6 +108,13 @@
     col_folder: ['Carpeta', 'Folder', 'Dossier', 'Cartella', 'Pasta', '文件夹', 'フォルダー', '폴더'],
     col_disk: ['Disco', 'Disk', 'Disque', 'Disco', 'Disco', '磁盘', 'ディスク', '디스크'],
     col_size: ['Tamaño', 'Size', 'Taille', 'Dimensione', 'Tamanho', '大小', 'サイズ', '크기'],
+    col_name: ['Nombre', 'Name', 'Nom', 'Nome', 'Nome', '名称', '名前', '이름'],
+    col_type: ['Tipo', 'Type', 'Type', 'Tipo', 'Tipo', '类型', '種類', '유형'],
+    left_one: ['1 elemento pequeño más ({size}) no aparece en la lista.', '1 more small item ({size}) is not listed.', '1 autre petit élément ({size}) n’est pas dans la liste.', '1 altro piccolo elemento ({size}) non è nell’elenco.', '1 outro item pequeno ({size}) não está na lista.', '另有 1 个小项目（{size}）未列出。', '他に小さな項目が 1 件（{size}）あり、一覧にはありません。', '작은 항목 1개({size})는 목록에 없습니다.'],
+    left_n: ['{n} elementos pequeños más ({size}) no aparecen en la lista.', '{n} more small items ({size}) are not listed.', '{n} autres petits éléments ({size}) ne sont pas dans la liste.', 'Altri {n} piccoli elementi ({size}) non sono nell’elenco.', 'Outros {n} itens pequenos ({size}) não estão na lista.', '另有 {n} 个小项目（{size}）未列出。', '他に小さな項目が {n} 件（{size}）あり、一覧にはありません。', '작은 항목 {n}개({size})는 목록에 없습니다.'],
+    offline: ['Este disco no está conectado.', 'This disk is not connected.', 'Ce disque n’est pas connecté.', 'Questo disco non è collegato.', 'Este disco não está ligado.', '此磁盘未连接。', 'このディスクは接続されていません。', '이 디스크는 연결되어 있지 않습니다.'],
+    scan_one: ['Escanear el disco', 'Scan the disk', 'Analyser le disque', 'Analizza il disco', 'Analisar o disco', '扫描磁盘', 'ディスクをスキャン', '디스크 분석'],
+    disk_label: ['Disco:', 'Disk:', 'Disque :', 'Disco:', 'Disco:', '磁盘：', 'ディスク：', '디스크:'],
     enter: ['Abrir', 'Open', 'Ouvrir', 'Apri', 'Abrir', '打开', '開く', '열기'],
     extra: ['Archivos más grandes y extensiones', 'Largest files and extensions', 'Plus gros fichiers et extensions', 'File più grandi ed estensioni', 'Maiores ficheiros e extensões', '最大的文件和扩展名', '大きいファイルと拡張子', '가장 큰 파일과 확장자'],
     one_file: ['1 archivo', '1 file', '1 fichier', '1 file', '1 ficheiro', '1 个文件', '1 ファイル', '파일 1개'],
@@ -244,13 +251,31 @@
     return out;
   }
 
+  // What a node holds: a folder its children, "other" the entries it lists.
+  const kidsOf = (node) => (node && (node.kind === 'other' ? node.items : node.children)) || [];
+  // How many files and folders an entry stands for, as the scanner counts them in "other".
+  const entriesOf = (node) => {
+    if (node.kind === 'other') return node.count || 0;
+    return node.kind === 'dir' ? (node.files || 0) + (node.dirs || 0) + 1 : 1;
+  };
+
   function nodeAt(tree, path) {
     let n = tree;
     for (const i of path || []) {
-      if (!n || !Array.isArray(n.children) || !n.children[i]) return null;
-      n = n.children[i];
+      n = kidsOf(n)[i];
+      if (!n) return null;
     }
-    return n;
+    return n || null;
+  }
+
+  // The indices from a folder to its child called `name`: one step, or two when "other" lists it.
+  function stepsTo(node, name) {
+    const kids = (node && node.children) || [];
+    const at = kids.findIndex((c) => c && c.kind !== 'other' && c.name === name);
+    if (at >= 0) return [at];
+    const rest = kids.findIndex((c) => c && c.kind === 'other');
+    const listed = rest < 0 ? -1 : kidsOf(kids[rest]).findIndex((c) => c.name === name);
+    return listed < 0 ? null : [rest, listed];
   }
 
   // Absolute path of a node from the scan root and the chain of names.
@@ -330,6 +355,7 @@
       seen.add(mount);
       const gb = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) * 1e9 : null);
       out.push({ mount, label: String(d.label || mount.slice(mount.lastIndexOf('/') + 1) || mount),
+        model: typeof d.model === 'string' ? d.model.trim() : '',
         dev: typeof d.block_dev === 'string' ? d.block_dev : '', used: gb(d.used_gb), total: gb(d.total_gb) });
     }
     return out;
@@ -381,24 +407,27 @@
     const chain = [res.tree];
     let node = res.tree; let found = null; let other = null;
     for (let k = 0; k < names.length; k++) {
-      const kids = Array.isArray(node.children) ? node.children : [];
-      const idx = kids.findIndex((c) => c && c.kind !== 'other' && c.name === names[k]);
-      if (idx < 0) { other = kids.find((c) => c && c.kind === 'other') || null; break; }
-      if (k === names.length - 1) { found = { parent: node, idx }; break; }
-      node = kids[idx]; chain.push(node);
+      const steps = stepsTo(node, names[k]);
+      if (!steps) { other = kidsOf(node).find((c) => c && c.kind === 'other') || null; break; }
+      if (steps.length === 2) { node = node.children[steps[0]]; chain.push(node); }
+      const list = kidsOf(node);
+      const idx = steps[steps.length - 1];
+      if (k === names.length - 1) { found = { list, idx }; break; }
+      node = list[idx]; chain.push(node);
     }
     for (const n of chain) {
       n.size = Math.max(0, n.size - size);
       if (typeof n.mine === 'number') n.mine = Math.max(0, n.mine - mine);
       if (typeof n.files === 'number') n.files = Math.max(0, n.files - files);
       if (typeof n.dirs === 'number') n.dirs = Math.max(0, n.dirs - dirs);
+      if (n.kind === 'other') n.count = Math.max(0, (n.count || 0) - files - dirs);
     }
     if (other) {
       other.size = Math.max(0, other.size - size);
       if (typeof other.mine === 'number') other.mine = Math.max(0, other.mine - mine);
       other.count = Math.max(0, (other.count || 0) - 1);
     }
-    if (found) found.parent.children.splice(found.idx, 1);
+    if (found) found.list.splice(found.idx, 1);
     res.total_bytes = res.tree.size;
     if (typeof res.mine_bytes === 'number') res.mine_bytes = Math.max(0, res.mine_bytes - mine);
     if (typeof res.files === 'number') res.files = Math.max(0, res.files - files);
@@ -426,12 +455,15 @@
   let panel = null; let doc = null; let head = null; let active = false; let initialized = false;
   let attempt = 0; let deadline = null; // a new start or leaving makes older answers stale
   let watch = null; let checking = false;
+  let readings = 0; // how many lists of disks have arrived
   // results: one per scanned disk or folder, {key: the path asked for, result, view: open folder};
   // queue: the disks still to scan after the current one; failed: those that could not be, [{path, reason}].
   let state = { phase: 'idle', results: [], queue: [], all: false, scanId: null, progress: null, message: '', path: '',
-    mode: 'folders', selected: null, confirm: null, busy: false, activeKey: null, extra: false, retry: false, failed: [] };
+    mode: 'folders', selected: null, confirm: null, busy: false, activeKey: null, extra: false, retry: false, failed: [],
+    again: null }; // the one folder or disk "Scan again" repeats; null = every disk
   let disks = [];
-  let pages = { files: 10, ext: 10, types: 10 };
+  const firstPages = () => ({ files: 10, ext: 10, types: 10, others: 50 });
+  let pages = firstPages();
   let unsubscribe = [];
   let resizeObserver = null;
 
@@ -465,22 +497,34 @@
 
   /* ---------------------------------------------------- the scanned trees */
   const inside = (path, dir) => path.startsWith(dir === '/' ? '/' : dir + '/');
-  const entryOf = (path) => state.results.filter((e) => inside(path, e.result.root))
+  const entryOf = (path) => state.results.filter((e) => path === e.result.root || inside(path, e.result.root))
     .sort((a, b) => b.result.root.length - a.result.root.length)[0] || null;
   const drillable = (node) => Boolean(node && node.kind === 'dir' && Array.isArray(node.children) && node.children.length);
 
-  function openNames(entry) {
-    return entry.view.map((_, k) => nodeAt(entry.result.tree, entry.view.slice(0, k + 1)).name);
-  }
+  // The names along a way down; "other" on the way has none.
+  const namesOf = (entry, view) => view.map((_, k) => nodeAt(entry.result.tree, view.slice(0, k + 1)).name).filter(Boolean);
+  const openNames = (entry) => namesOf(entry, entry.view);
   const openPath = (entry) => joinPath(entry.result.root, openNames(entry));
+
+  // The way down to what is on screen: the disk, its folders, and "Other" where the way goes through it.
+  function trail(entry) {
+    const steps = [{ label: entry.result.root, view: [], others: null }];
+    entry.view.forEach((_, k) => {
+      const node = nodeAt(entry.result.tree, entry.view.slice(0, k + 1));
+      if (node.kind === 'other') steps.push({ label: text('cat_other'), view: entry.view.slice(0, k), others: { compact: false } });
+      else steps.push({ label: node.name, view: entry.view.slice(0, k + 1), others: null });
+    });
+    if (entry.others) steps.push({ label: text('cat_other'), view: entry.view, others: entry.others });
+    return steps;
+  }
 
   // Indices of a chain of folder names; stops at the last one that is still there.
   function indicesOf(tree, names) {
     const view = [];
     for (const name of names) {
-      const at = (nodeAt(tree, view).children || []).findIndex((c) => c.kind === 'dir' && c.name === name);
-      if (at < 0) break;
-      view.push(at);
+      const steps = stepsTo(nodeAt(tree, view), name);
+      if (!steps || nodeAt(tree, view.concat(steps)).kind !== 'dir') break;
+      view.push(...steps);
     }
     return view;
   }
@@ -488,14 +532,15 @@
   function findNode(path) {
     const entry = entryOf(path);
     if (!entry) return null;
-    const names = path.slice(entry.result.root === '/' ? 1 : entry.result.root.length + 1).split('/');
+    const base = entry.result.root;
+    const names = path === base ? [] : path.slice(base === '/' ? 1 : base.length + 1).split('/');
     const indices = [];
     let node = entry.result.tree;
     for (const name of names) {
-      const at = (node.children || []).findIndex((c) => c && c.kind !== 'other' && c.name === name);
-      if (at < 0) return null;
-      indices.push(at);
-      node = node.children[at];
+      const steps = stepsTo(node, name);
+      if (!steps) return null;
+      indices.push(...steps);
+      node = nodeAt(entry.result.tree, indices);
     }
     return { entry, node, indices };
   }
@@ -535,13 +580,19 @@
   }
 
   /* ---------------------------------------------------- the disks of the readings */
-  const diskFor = (entry) => disks.find((d) => d.mount === entry.key || d.mount === entry.result.root) || null;
+  const diskFor = (entry) => disks.find((d) => d.mount === entry.key || d.mount === entry.result.root) || entry.disk || null;
+  // A scanned disk that the readings no longer list: what was read of it cannot be acted on.
+  const offline = (entry) => Boolean(entry && entry.on) && !disks.some((d) => d.mount === entry.on.mount);
+  const online = () => state.results.filter((e) => !offline(e));
   const diskHolding = (path) => disks.filter((d) => d.mount === path || inside(path, d.mount))
     .sort((a, b) => b.mount.length - a.mount.length)[0] || null;
   const gb = (bytes) => fmtCount(bytes / 1e9);
   const usedOf = (d) => (d && d.used != null && d.total != null
     ? text('used_of', { used: gb(d.used), total: gb(d.total) }) : '—');
-  const diskTitle = (d) => (d.dev ? `${d.dev} · ${d.label}` : d.label);
+  const nameOf = (d) => d.model || d.label;
+  // By its model, as in the sidebar; two disks of one model add their label.
+  const diskTitle = (d) => (d.label !== nameOf(d) && disks.some((o) => o.mount !== d.mount && nameOf(o) === nameOf(d))
+    ? `${nameOf(d)} · ${d.label}` : nameOf(d));
 
   /* ---------------------------------------------------- page */
   function build(host) {
@@ -578,14 +629,15 @@
     const inField = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     if ((e.key === 'Backspace' && !inField) || (e.key === 'ArrowUp' && e.altKey)) {
       const entry = activeEntry();
-      if (entry && entry.view.length && state.mode === 'folders') { e.preventDefault(); goTo(entry, entry.view.length - 1); }
+      const steps = entry && state.mode === 'folders' ? trail(entry) : [];
+      if (steps.length > 1) { e.preventDefault(); goTo(entry, steps[steps.length - 2]); }
     }
   }
 
   // The disk the keys and the bar speak about: the last one used, else the one with a folder open.
   function activeEntry() {
     return state.results.find((e) => e.key === state.activeKey)
-      || state.results.find((e) => e.view.length) || state.results[0] || null;
+      || state.results.find((e) => e.view.length || e.others) || state.results[0] || null;
   }
 
   const busy = () => state.phase === 'starting' || state.phase === 'scanning';
@@ -597,9 +649,11 @@
     const row = el('div', { class: 'du-actions' });
     row.appendChild(button(primary ? 'v25-btn sug' : 'v25-btn', text(state.results.length ? 'again' : 'pick'),
       pickAndScan, { id: 'du-pick' }));
+    // after one folder, "Scan again" repeats that folder: all the disks keep a button of their own
+    if (state.again && disks.length > 1) row.appendChild(button('v25-btn', text('scan_all'), scanAll, { id: 'du-every' }));
     if (disks.length) {
       const group = el('div', { class: 'du-disks', role: 'group', 'aria-labelledby': 'du-disks-label' });
-      group.appendChild(el('span', { class: 'du-disks-label', id: 'du-disks-label' }, text('disks')));
+      group.appendChild(el('span', { class: 'du-disks-label', id: 'du-disks-label' }, text(disks.length === 1 ? 'disk_label' : 'disks')));
       for (const d of disks) {
         const tip = text('scan_disk', { mount: d.mount, used: fmtBytes(d.used), total: fmtBytes(d.total) });
         const db = button('v25-btn du-disk', null, () => { state.queue = []; return startScan(d.mount); }, { title: tip, 'aria-label': tip });
@@ -627,9 +681,9 @@
       }
       head.appendChild(switcher);
     }
-    if (disks.length) {
+    if (disks.length || state.again) {
       const all = button(state.results.length ? 'v25-btn du-all' : 'v25-btn sug du-all',
-        text(state.results.length ? 'scan_again' : 'scan_all'), scanAll, { id: 'du-all' });
+        text(state.results.length ? 'scan_again' : disks.length === 1 ? 'scan_one' : 'scan_all'), scanAgain, { id: 'du-all' });
       all.disabled = busy();
       head.appendChild(all);
     }
@@ -667,7 +721,9 @@
     if (!heldId && !heldPath) return;
     const back = heldId ? panel.querySelector('#' + heldId) || head.querySelector('#' + heldId)
       : [...panel.querySelectorAll('.du-can')].find((n) => n.tagName === held.tagName && n.getAttribute('data-path') === heldPath);
-    if (back && !back.disabled) back.focus();
+    // the bar went with what it spoke about: the keyboard goes to the map
+    if (heldId && heldId.startsWith('du-info-') && (!back || $('#du-info').hidden)) toMap();
+    else if (back && !back.disabled) back.focus();
   }
 
   function figure(label, value) {
@@ -697,6 +753,10 @@
     const body = $('#du-body');
     body.textContent = '';
     if (!state.results.length) return;
+    // nothing on a disk that left can still be chosen or confirmed
+    for (const entry of state.results.filter(offline)) { entry.view = []; entry.others = null; }
+    if (state.confirm && offline(entryOf(state.confirm.path))) closeConfirm(false);
+    if (state.selected && offline(entryOf(state.selected.path))) state.selected = null;
     body.appendChild(figures());
     const maps = [];
     const info = el('div', { class: 'du-info', id: 'du-info', 'aria-live': 'polite' });
@@ -747,23 +807,33 @@
     const res = entry.result;
     const disk = diskFor(entry);
     const card = el('section', { class: 'v25-card du-disk-card', 'data-key': entry.key });
-    card.appendChild(disk ? cardHead(diskTitle(disk), usedOf(disk)) : cardHead(res.root, fmtBytes(res.total_bytes)));
+    const gone = offline(entry);
+    card.appendChild(disk ? cardHead(diskTitle(disk), gone ? '' : usedOf(disk)) : cardHead(res.root, fmtBytes(res.total_bytes)));
+    if (gone) {
+      card.appendChild(el('p', { class: 'du-wait' }, text('offline')));
+      grid.appendChild(card);
+      return () => {};
+    }
+    // an open list closes by itself when what it listed is gone
+    const group = entry.others && grouped(nodeAt(res.tree, entry.view), entry.others.compact);
+    if (!group) entry.others = null;
 
-    const names = openNames(entry);
+    const steps = trail(entry);
     const crumbs = el('nav', { class: 'du-crumbs', 'aria-label': text('path') });
-    crumbs.hidden = !entry.view.length;
-    [res.root, ...names].forEach((label, k) => {
-      const last = k === names.length;
-      const b = button('du-crumb', label, last ? null : () => goTo(entry, k), { 'aria-current': last ? 'location' : null });
-      b.title = joinPath(res.root, names.slice(0, k));
+    crumbs.hidden = steps.length === 1;
+    steps.forEach((step, k) => {
+      const last = k === steps.length - 1;
+      const b = button('du-crumb', step.label, last ? null : () => goTo(entry, step), { 'aria-current': last ? 'location' : null });
+      b.title = joinPath(res.root, namesOf(entry, step.view));
       if (last) b.disabled = true;
       crumbs.appendChild(b);
       if (!last) crumbs.appendChild(el('span', { class: 'du-sep', 'aria-hidden': 'true' }, '/'));
     });
-    if (entry.view.length) {
-      crumbs.prepend(button('v25-btn du-up', '↑', () => goTo(entry, entry.view.length - 1), { 'aria-label': text('up'), title: text('up') }));
+    if (steps.length > 1) {
+      crumbs.prepend(button('v25-btn du-up', '↑', () => goTo(entry, steps[steps.length - 2]), { 'aria-label': text('up'), title: text('up') }));
     }
-    const map = el('div', { class: 'du-map', role: 'group', 'aria-label': text('map_label', { path: openPath(entry) }) });
+    const map = group ? otherList(entry, group)
+      : el('div', { class: 'du-map', role: 'group', 'aria-label': text('map_label', { path: openPath(entry) }) });
     card.append(crumbs, map);
 
     const notes = el('ul', { class: 'du-notes' });
@@ -775,7 +845,50 @@
     grid.appendChild(card);
 
     // the hues of the second disk start where the first one's usually end
-    return () => drawMap(card, map, entry, index * 6);
+    return group ? () => {} : () => drawMap(card, map, entry, index * 6);
+  }
+
+  // The "Other" block of a folder, as the small or the big map draws it.
+  const grouped = (folder, compact) => kidsOf(compact ? compactNode(folder) : folder).find((c) => c.kind === 'other');
+
+  // What "Other" stands for, as a list in the place of the map, with the actions of the map.
+  function otherList(entry, group) {
+    const folder = openPath(entry);
+    const items = kidsOf(group);
+    const box = el('div', { class: 'du-others' });
+    const table = el('table', { class: 'du-table', role: 'grid', 'aria-label': text('other', { n: fmtCount(group.count || 0) }) });
+    const header = el('tr');
+    for (const key of ['col_name', 'col_type', 'col_size']) header.appendChild(el('th', { scope: 'col' }, text(key)));
+    const thead = el('thead');
+    thead.appendChild(header);
+    const tbody = el('tbody');
+    for (const node of items.slice(0, pages.others)) {
+      const path = joinPath(folder, [node.name]);
+      const item = { path, name: node.name, size: node.size, mine: node.mine, kind: node.kind, files: node.files,
+        dirs: node.dirs, owner: ownerOf(node), trashable: true, drill: drillable(node) };
+      const tr = el('tr', { class: 'du-item du-can', tabindex: '0', 'data-path': path });
+      tr.append(el('td', { title: path }, node.name),
+        el('td', null, node.kind === 'dir' ? text('col_folder') : text('cat_' + fileCategory(node.name))),
+        el('td', null, fmtBytes(node.size)));
+      pickable(tr, item);
+      tbody.appendChild(tr);
+    }
+    table.append(thead, tbody);
+    if (items.length) box.appendChild(table);
+    if (items.length > pages.others) {
+      box.appendChild(button('v25-btn du-more', text('more', { n: Math.min(50, items.length - pages.others) }), () => {
+        const first = pages.others;
+        pages.others += 50;
+        render();
+        panel.querySelectorAll('.du-item')[first]?.focus();
+      }));
+    }
+    const left = (group.count || 0) - items.reduce((n, c) => n + entriesOf(c), 0);
+    if (left > 0) {
+      const size = fmtBytes(Math.max(0, group.size - items.reduce((n, c) => n + c.size, 0)));
+      box.appendChild(el('p', { class: 'du-left' }, text(left === 1 ? 'left_one' : 'left_n', { n: fmtCount(left), size })));
+    }
+    return box;
   }
 
   function blockLabel(node) {
@@ -807,9 +920,9 @@
     const shown = item.shown || item.path || item.name || '';
     box.append(el('div', { class: 'du-info-path', title: shown }, shown),
       el('div', { class: 'du-info-meta' }, meta.join(' · ')));
-    if (item.drill) box.appendChild(button('v25-btn du-enter', text('enter'), () => openFolder(item.path)));
+    if (item.drill) box.appendChild(button('v25-btn du-enter', text('enter'), () => openItem(item), { id: 'du-info-enter' }));
     if (item.path && !state.busy && api() && typeof api().diskUsageReveal === 'function') {
-      box.appendChild(button('v25-btn du-reveal', text('reveal'), () => revealItem(item, box)));
+      box.appendChild(button('v25-btn du-reveal', text('reveal'), () => revealItem(item, box), { id: 'du-info-reveal' }));
     }
     if (!item.trashable || state.busy || state.mode !== 'folders') return;
     // fail closed: only what the scan says is the user's can be moved
@@ -818,7 +931,8 @@
       box.appendChild(el('div', { class: 'du-info-note' }, text(why)));
       return;
     }
-    box.appendChild(button('v25-btn dang du-trash', text(item.kind === 'dir' ? 'trash_folder' : 'trash_file'), () => askTrash(item)));
+    box.appendChild(button('v25-btn dang du-trash', text(item.kind === 'dir' ? 'trash_folder' : 'trash_file'),
+      () => askTrash(item), { id: 'du-info-trash' }));
   }
 
   function folderItem(entry) {
@@ -867,13 +981,13 @@
     node.addEventListener('click', (e) => { e.stopPropagation(); select(item); });
     node.addEventListener('dblclick', (e) => {
       e.stopPropagation();
-      if (item.drill) openFolder(item.path);
+      if (item.drill) openItem(item);
     });
     node.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       if (node.tagName === 'BUTTON' && e.key === ' ') return; // the button's own click selects
       e.preventDefault();
-      if (e.key === 'Enter' && item.drill) openFolder(item.path); else select(item);
+      if (e.key === 'Enter' && item.drill) openItem(item); else select(item);
     });
   }
 
@@ -883,11 +997,13 @@
     const named = kids.filter((c) => c.kind !== 'other').sort((a, b) => b.size - a.size);
     const small = named.filter((c, i) => i >= TOP_FOLDERS && c.size < node.size * MIN_SHARE);
     if (small.length < 2) return node;
-    const rest = kids.filter((c) => c.kind === 'other').concat(small);
+    const scanned = kids.filter((c) => c.kind === 'other');
+    const rest = scanned.concat(small);
     const sum = (k) => rest.reduce((n, c) => n + (Number(c[k]) || 0), 0);
     return { ...node, children: named.filter((c) => !small.includes(c)).concat({
       name: '', kind: 'other', size: sum('size'), mine: sum('mine'),
-      count: small.length + rest.reduce((n, c) => n + (c.kind === 'other' ? c.count || 0 : 0), 0),
+      count: rest.reduce((n, c) => n + entriesOf(c), 0),
+      items: small.concat(...scanned.map(kidsOf)).sort((a, b) => b.size - a.size),
     }) };
   }
 
@@ -924,21 +1040,22 @@
       const other = node.kind === 'other';
       // level 1: buttons (keyboard); inner levels: mouse only (the keyboard goes in through the parent)
       const tag = b.depth === 1 ? 'button' : 'div';
+      // "Other" is chosen by the path of its folder with a slash at the end, which no entry has
       const item = {
-        path: fullPath, name: blockLabel(node), size: node.size, mine: node.mine, kind: node.kind,
-        files: node.files, dirs: node.dirs, pct, owner, trashable: !other, drill: drillable(node),
+        path: other ? joinPath(fullPath, ['']) : fullPath, folder: other ? fullPath : null, compact,
+        name: blockLabel(node), size: node.size, mine: node.mine, kind: node.kind,
+        files: node.files, dirs: node.dirs, pct, owner, trashable: !other, drill: other || drillable(node),
         shown: other ? `${fullPath} · ${blockLabel(node)}` : fullPath,
       };
       const blk = el(tag, {
-        class: `du-blk du-${node.kind} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''}${other ? '' : ' du-can'}`
+        class: `du-blk du-${node.kind} du-d${Math.min(b.depth, 3)}${b.header ? ' du-has-head' : ''} du-can`
           + (node.kind === 'file' ? ' du-cat-' + fileCategory(node.name) + ' du-sh-' + extShade(extensionOf(node.name)) : '')
           + ' du-fc-' + folderHue(b.path[0] + hue)
           + (owner === 'sys' ? ' du-own-sys' : owner === 'mixed' ? ' du-own-mixed' : ''),
         type: tag === 'button' ? 'button' : null,
         title: tip,
-        'data-path': other ? null : fullPath,
+        'data-path': item.path,
         'aria-label': tag === 'button' ? `${blockLabel(node)}, ${fmtBytes(node.size)}, ${pct} %${owner ? ', ' + ownerText(owner) : ''}` : null,
-        'aria-disabled': tag === 'button' && other ? 'true' : null,
       });
       blk.style.left = b.x + 'px'; blk.style.top = b.y + 'px';
       blk.style.width = b.w + 'px'; blk.style.height = b.h + 'px';
@@ -953,8 +1070,7 @@
       const hover = (e) => { e.stopPropagation(); showInfo(item); };
       blk.addEventListener('mouseover', hover);
       blk.addEventListener('focus', hover);
-      if (other) blk.addEventListener('click', (e) => e.stopPropagation());
-      else pickable(blk, item);
+      pickable(blk, item);
       map.appendChild(blk);
     }
     const info = $('#du-info');
@@ -975,13 +1091,16 @@
 
   function folderTable() {
     const box = el('section', { class: 'v25-card du-largest' });
-    const title = text(state.all ? 'largest' : 'largest_one');
+    const scans = online();
+    const title = text(scans.length > 1 ? 'largest' : 'largest_one');
     box.appendChild(el('h3', { class: 'v25-ch' }, title));
-    const rows = largestFolders(state.results);
+    const rows = largestFolders(scans);
+    // with one disk a column that repeats its name says nothing
+    const named = disks.length !== 1;
     if (!rows.length) { box.appendChild(el('p', { class: 'du-empty' }, text('empty'))); return box; }
     const table = el('table', { class: 'du-table', role: 'grid', 'aria-label': title });
     const header = el('tr');
-    for (const key of ['col_folder', 'col_disk', 'col_size', 'fig_files']) header.appendChild(el('th', { scope: 'col' }, text(key)));
+    for (const key of ['col_folder', ...(named ? ['col_disk'] : []), 'col_size', 'fig_files']) header.appendChild(el('th', { scope: 'col', class: key === 'col_disk' ? 'du-col-disk' : null }, text(key)));
     const thead = el('thead');
     thead.appendChild(header);
     const tbody = el('tbody');
@@ -990,9 +1109,10 @@
       const item = { path, name: path.slice(path.lastIndexOf('/') + 1), size: node.size, mine: node.mine, kind: 'dir',
         files: node.files, dirs: node.dirs, owner: ownerOf(node), trashable: true, drill: drillable(node) };
       const tr = el('tr', { class: 'du-folder du-can', tabindex: '0', 'data-path': path });
-      tr.append(el('td', { class: 'du-folder-path', title: path }, path),
-        el('td', null, (disk && (disk.dev || disk.label)) || '—'),
-        el('td', null, fmtBytes(node.size)),
+      const diskName = disk ? diskTitle(disk) : '—';
+      tr.append(el('td', { class: 'du-folder-path', title: path }, path));
+      if (named) tr.append(el('td', { title: diskName }, diskName));
+      tr.append(el('td', null, fmtBytes(node.size)),
         el('td', null, node.files == null ? '—' : fmtCount(node.files)));
       pickable(tr, item);
       tbody.appendChild(tr);
@@ -1099,7 +1219,7 @@
   }
 
   function renderSide(side) {
-    const files = state.results.flatMap((entry) => {
+    const files = online().flatMap((entry) => {
       const under = openPath(entry);
       return filesUnder(entry.result.top_files, under).map((f) => ({ f, under, total: nodeAt(entry.result.tree, entry.view).size }));
     }).sort((a, b) => b.f.size - a.f.size);
@@ -1139,7 +1259,7 @@
   /* ---------------------------------------------------- show in the file manager */
   async function revealItem(item, box) {
     let res = null;
-    try { res = await api().diskUsageReveal(item.path); } catch (_) { res = null; }
+    try { res = await api().diskUsageReveal(item.folder || item.path); } catch (_) { res = null; }
     if (res && res.ok) return;
     const note = el('div', { class: 'du-info-note' },
       text(res && res.reason === 'missing' ? 'err_reveal_missing' : 'err_reveal'));
@@ -1190,7 +1310,8 @@
 
   const toMap = () => {
     if (!active || state.confirm) return;
-    const to = busy() ? $('#du-cancel') : panel.querySelector('.du-map button') || $('#du-pick');
+    const to = busy() ? $('#du-cancel')
+      : panel.querySelector('.du-others .du-item') || panel.querySelector('.du-map button') || $('#du-pick');
     if (to) to.focus();
   };
 
@@ -1226,14 +1347,28 @@
     for (const entry of state.results) {
       const names = openNames(entry);
       const here = joinPath(entry.result.root, names);
-      if (names.length) paths.push(here);
+      if (names.length) paths.push(here, ...topOf(entry));
       for (const c of nodeAt(entry.result.tree, entry.view).children || []) {
         if (c && c.kind !== 'other') paths.push(joinPath(here, [c.name]));
       }
     }
     for (const node of panel.querySelectorAll('.du-can')) paths.push(node.getAttribute('data-path'));
     // a name that is not valid text reaches the page changed: asking for it would always say "gone"
-    return [...new Set(paths)].filter((p) => p && !p.includes('\uFFFD') && entryOf(p)).slice(0, CHECK_MAX);
+    // "Other" (slash at the end) is not a file, and a disk that left is not an emptied one
+    return [...new Set(paths)].filter((p) => p && !p.endsWith('/') && !p.includes('\uFFFD') && entryOf(p) && !offline(entryOf(p)))
+      .slice(0, CHECK_MAX);
+  }
+
+  const topOf = (entry) => (entry.result.tree.children || []).filter((c) => c && c.kind !== 'other')
+    .map((c) => joinPath(entry.result.root, [c.name]));
+
+  // Everything gone at once: an unplugged disk, until two later readings still list it.
+  // ponytail: a single item at the root leaves at once; checking the root itself would tell a moved item from a disk that left.
+  function unplugged(entry, missing) {
+    const top = topOf(entry).filter((p) => !p.includes('\uFFFD'));
+    if (!entry.on || top.length < 2 || !top.every((p) => missing.includes(p))) { entry.emptyAt = null; return false; }
+    entry.emptyAt = entry.emptyAt ?? readings;
+    return readings < entry.emptyAt + 2;
   }
 
   async function checkMissing() {
@@ -1249,12 +1384,20 @@
     checking = false;
     // no answer, or a scan started meanwhile: nothing is taken off the page
     if (mine !== attempt || !idle() || !res || !res.ok || !Array.isArray(res.missing)) return;
-    const missing = res.missing.filter((p) => paths.includes(p));
+    const left = state.results.filter((e) => offline(e) || unplugged(e, res.missing));
+    const missing = res.missing.filter((p) => paths.includes(p) && !left.includes(entryOf(p)));
     if (missing.length) removeMissing(missing);
   }
 
   // A chosen item with what the scan says of it now: something inside it may have left.
   function refreshed(item) {
+    if (item.kind === 'other') {
+      const at = findNode(item.folder);
+      const group = at && grouped(at.node, item.compact);
+      if (!group) return null;
+      const name = blockLabel(group);
+      return { ...item, name, size: group.size, mine: group.mine, pct: null, owner: ownerOf(group), shown: `${item.folder} · ${name}` };
+    }
     const now = itemAt(item.path);
     return { ...item, ...now, pct: null, owner: (now && now.kind === 'dir' && ownerOf(now)) || item.owner };
   }
@@ -1321,20 +1464,25 @@
   }
 
   /* ---------------------------------------------------- open a folder and go back */
-  // The first block of the card of one scan.
-  function focusMap(entry) {
+  // The first block, or row, of the card of one scan; `wanted` names a block to prefer.
+  function focusMap(entry, wanted) {
     const card = [...panel.querySelectorAll('.du-disk-card')].find((c) => c.getAttribute('data-key') === entry.key);
-    const first = (card && card.querySelector('.du-map button')) || $('#du-pick');
+    const first = (card && ((wanted && card.querySelector(wanted))
+      || card.querySelector('.du-map button') || card.querySelector('.du-item') || card.querySelector('.du-up'))) || $('#du-pick');
     if (first) first.focus();
   }
 
-  function showFolder(entry, view) {
+  function showFolder(entry, view, others = null) {
+    // closing a list leaves the keyboard on the block it came from
+    const closed = entry.others && !others && view.length === entry.view.length;
     entry.view = view;
+    entry.others = others;
     state.selected = null;
     state.activeKey = entry.key;
     pages.files = 10;
+    pages.others = 50;
     render();
-    focusMap(entry);
+    focusMap(entry, closed ? '.du-map .du-other' : null);
   }
 
   function openFolder(path) {
@@ -1342,7 +1490,14 @@
     if (at && drillable(at.node) && !state.confirm) showFolder(at.entry, at.indices);
   }
 
-  const goTo = (entry, level) => showFolder(entry, entry.view.slice(0, level));
+  // Into a folder, or into the list of what "Other" groups.
+  function openItem(item) {
+    if (item.kind !== 'other') { openFolder(item.path); return; }
+    const at = findNode(item.folder);
+    if (at && !state.confirm) showFolder(at.entry, at.indices, { compact: item.compact });
+  }
+
+  const goTo = (entry, step) => showFolder(entry, step.view, step.others);
 
   /* ---------------------------------------------------- scanning */
   const NO_RETRY = ['cancelled', 'unavailable', 'virtual_fs', 'not_directory', 'invalid_path', 'not_absolute'];
@@ -1408,6 +1563,17 @@
     return startScan(mounts[0], { all: true });
   }
 
+  // "Scan again" repeats the last scan: the one folder or disk, else every disk.
+  function scanAgain() {
+    if (!state.again) return scanAll();
+    if (state.results.some((e) => e.key === state.again && offline(e))) {
+      state.message = text('offline');
+      render();
+      return undefined;
+    }
+    return startScan(state.again);
+  }
+
   const focusCancel = () => { const c = active && $('#du-cancel'); if (c) c.focus(); };
 
   // all: part of "scan every disk"; quiet: the next one of the chain, the focus stays where it is.
@@ -1462,7 +1628,9 @@
     // a question about another disk stays when one disk of the chain finishes, read or not
     if (panel && state.confirm && (!state.all || (ok && inside(state.confirm.path, d.result.root)))) closeConfirm(false);
     if (!ok) { fail(d.reason, hadFocus); return; }
-    const entry = { key: state.path, result: d.result, view: [] };
+    const disk = disks.find((x) => x.mount === state.path || x.mount === d.result.root) || null;
+    // on: the disk that holds what was scanned, a whole disk or one of its folders
+    const entry = { key: state.path, result: d.result, view: [], others: null, disk, on: disk || diskHolding(d.result.root) };
     if (state.all) {
       const order = (e) => disks.findIndex((disk) => disk.mount === e.key);
       state.results = state.results.filter((e) => e.key !== entry.key).concat(entry).sort((a, b) => order(a) - order(b));
@@ -1470,8 +1638,8 @@
       state.results = [entry];
     }
     if (state.selected && (!state.all || inside(state.selected.path, d.result.root))) state.selected = null;
-    state = { ...state, phase: 'done', message: '', busy: false, retry: false };
-    pages = { files: 10, ext: 10, types: 10 };
+    state = { ...state, phase: 'done', message: '', busy: false, retry: false, again: state.all ? null : state.path };
+    pages = firstPages();
     nextDisk(hadFocus);
   }
 
@@ -1540,8 +1708,9 @@
   function setDisks(list) {
     const next = diskShortcuts(list);
     const same = next.length === disks.length
-      && next.every((d, i) => d.mount === disks[i].mount && d.label === disks[i].label && d.dev === disks[i].dev);
+      && next.every((d, i) => d.mount === disks[i].mount && d.label === disks[i].label && d.model === disks[i].model);
     disks = next;
+    readings += 1;
     if (!same && !busy()) render();
   }
 
