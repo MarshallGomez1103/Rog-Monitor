@@ -297,6 +297,83 @@ test('a disk that is no longer mounted says so instead of "empty"', posix, async
   assert.ok(p.qa('.du-disk-card')[1].querySelector('.du-map button'), 'connected again: its map is back');
 });
 
+test('a disk is not taken for an empty one when the check comes before the next reading', posix, async () => {
+  const [a, b] = [folder(FILES), folder(FILES)];
+  const disks = [{ mount: a, label: 'home' }, { mount: b, label: 'usb' }];
+  const p = page(disks);
+  await p.click(p.button('Scan all disks'));
+  await p.answer(scanOf(a, 20));
+  await p.answer(scanOf(b, 20));
+  const card = () => p.qa('.du-disk-card')[1];
+  const blocks = card().querySelectorAll('.du-map button').length;
+  p.log.gone = Object.keys(FILES).map((f) => `${b}/${f.split('/')[0]}`);
+  await p.check();
+  assert.doesNotMatch(card().textContent, /empty/);
+  p.window.RogDiskUsage.setDisks([disks[0]]);
+  assert.match(card().textContent, /This disk is not connected\./);
+  p.log.gone = [];
+  p.window.RogDiskUsage.setDisks(disks);
+  assert.equal(card().querySelectorAll('.du-map button').length, blocks, 'connected again: the whole map is back');
+});
+
+test('a disk unplugged while one of its folders is open keeps its map', posix, async () => {
+  const [a, b] = [folder(FILES), folder(FILES)];
+  const disks = [{ mount: a, label: 'home' }, { mount: b, label: 'usb' }];
+  const p = page(disks);
+  await p.pick(scanOf(b, 20));
+  const blocks = p.qa('.du-map button').length;
+  await p.block('mods').dispatch('dblclick');
+  assert.ok(p.block('skin.pak'));
+  p.log.gone = [...Object.keys(FILES), ...Object.keys(FILES).map((f) => f.split('/')[0])].map((f) => `${b}/${f}`);
+  await p.check();
+  p.window.RogDiskUsage.setDisks([disks[0]]);
+  assert.match(p.q('.du-disk-card').textContent, /This disk is not connected\./);
+  p.log.gone = [];
+  p.window.RogDiskUsage.setDisks(disks);
+  assert.equal(p.qa('.du-map button').length, blocks, 'connected again: the whole map is back');
+});
+
+test('a scanned folder of an unplugged disk says it is not connected', posix, async () => {
+  const [a, b] = [folder(FILES), folder({ 'pics/one.jpg': 5, 'pics/two.jpg': 9 })];
+  const disks = [{ mount: a, label: 'home' }, { mount: b, label: 'usb' }];
+  const p = page(disks);
+  await p.pick(scanOf(`${b}/pics`, 20));
+  p.log.gone = [`${b}/pics/one.jpg`, `${b}/pics/two.jpg`];
+  p.window.RogDiskUsage.setDisks([disks[0]]);
+  await p.check();
+  assert.match(p.q('.du-disk-card').textContent, /This disk is not connected\./);
+  p.log.gone = [];
+  p.window.RogDiskUsage.setDisks(disks);
+  assert.ok(p.block('one.jpg') && p.block('two.jpg'));
+});
+
+test('a folder emptied on a connected disk becomes empty after two more readings', posix, async () => {
+  const a = folder(FILES);
+  const disks = [{ mount: a, label: 'home' }];
+  const p = page(disks);
+  await p.pick(scanOf(a, 20));
+  p.log.gone = Object.keys(FILES).map((f) => `${a}/${f.split('/')[0]}`);
+  await p.check();
+  p.window.RogDiskUsage.setDisks(disks);
+  await p.check();
+  assert.ok(p.block('games'), 'one reading is not enough: it may be older than the unplugging');
+  p.window.RogDiskUsage.setDisks(disks);
+  await p.check();
+  assert.match(p.q('.du-disk-card').textContent, /This folder is empty\./);
+});
+
+test('"Other" with nothing listed says how much it holds and keeps the keyboard in the card', posix, async () => {
+  const root = folder(FILES);
+  const p = page();
+  const res = scanOf(root, 3);
+  delete res.tree.children.find((c) => c.kind === 'other').items;
+  await p.pick(res);
+  await openOthers(p);
+  assert.equal(p.q('.du-others table'), null, 'no header over an empty table');
+  assert.match(p.q('.du-left').textContent, /^5 more small items/);
+  assert.ok(p.q('.du-disk-card').contains(p.document.activeElement));
+});
+
 test('the keyboard stays on the bottom bar when another item disappears', posix, async () => {
   const root = folder(FILES);
   const p = page();

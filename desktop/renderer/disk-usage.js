@@ -455,6 +455,7 @@
   let panel = null; let doc = null; let head = null; let active = false; let initialized = false;
   let attempt = 0; let deadline = null; // a new start or leaving makes older answers stale
   let watch = null; let checking = false;
+  let readings = 0; // how many lists of disks have arrived
   // results: one per scanned disk or folder, {key: the path asked for, result, view: open folder};
   // queue: the disks still to scan after the current one; failed: those that could not be, [{path, reason}].
   let state = { phase: 'idle', results: [], queue: [], all: false, scanId: null, progress: null, message: '', path: '',
@@ -581,7 +582,7 @@
   /* ---------------------------------------------------- the disks of the readings */
   const diskFor = (entry) => disks.find((d) => d.mount === entry.key || d.mount === entry.result.root) || entry.disk || null;
   // A scanned disk that the readings no longer list: what was read of it cannot be acted on.
-  const offline = (entry) => Boolean(entry && entry.disk) && !disks.some((d) => d.mount === entry.disk.mount);
+  const offline = (entry) => Boolean(entry && entry.on) && !disks.some((d) => d.mount === entry.on.mount);
   const online = () => state.results.filter((e) => !offline(e));
   const diskHolding = (path) => disks.filter((d) => d.mount === path || inside(path, d.mount))
     .sort((a, b) => b.mount.length - a.mount.length)[0] || null;
@@ -873,7 +874,7 @@
       tbody.appendChild(tr);
     }
     table.append(thead, tbody);
-    box.appendChild(table);
+    if (items.length) box.appendChild(table);
     if (items.length > pages.others) {
       box.appendChild(button('v25-btn du-more', text('more', { n: Math.min(50, items.length - pages.others) }), () => {
         const first = pages.others;
@@ -1346,7 +1347,7 @@
     for (const entry of state.results) {
       const names = openNames(entry);
       const here = joinPath(entry.result.root, names);
-      if (names.length) paths.push(here);
+      if (names.length) paths.push(here, ...topOf(entry));
       for (const c of nodeAt(entry.result.tree, entry.view).children || []) {
         if (c && c.kind !== 'other') paths.push(joinPath(here, [c.name]));
       }
@@ -1356,6 +1357,18 @@
     // "Other" (slash at the end) is not a file, and a disk that left is not an emptied one
     return [...new Set(paths)].filter((p) => p && !p.endsWith('/') && !p.includes('\uFFFD') && entryOf(p) && !offline(entryOf(p)))
       .slice(0, CHECK_MAX);
+  }
+
+  const topOf = (entry) => (entry.result.tree.children || []).filter((c) => c && c.kind !== 'other')
+    .map((c) => joinPath(entry.result.root, [c.name]));
+
+  // Everything gone at once: an unplugged disk, until two later readings still list it.
+  // ponytail: a single item at the root leaves at once; checking the root itself would tell a moved item from a disk that left.
+  function unplugged(entry, missing) {
+    const top = topOf(entry).filter((p) => !p.includes('\uFFFD'));
+    if (!entry.on || top.length < 2 || !top.every((p) => missing.includes(p))) { entry.emptyAt = null; return false; }
+    entry.emptyAt = entry.emptyAt ?? readings;
+    return readings < entry.emptyAt + 2;
   }
 
   async function checkMissing() {
@@ -1371,7 +1384,8 @@
     checking = false;
     // no answer, or a scan started meanwhile: nothing is taken off the page
     if (mine !== attempt || !idle() || !res || !res.ok || !Array.isArray(res.missing)) return;
-    const missing = res.missing.filter((p) => paths.includes(p) && !offline(entryOf(p)));
+    const left = state.results.filter((e) => offline(e) || unplugged(e, res.missing));
+    const missing = res.missing.filter((p) => paths.includes(p) && !left.includes(entryOf(p)));
     if (missing.length) removeMissing(missing);
   }
 
@@ -1454,7 +1468,7 @@
   function focusMap(entry, wanted) {
     const card = [...panel.querySelectorAll('.du-disk-card')].find((c) => c.getAttribute('data-key') === entry.key);
     const first = (card && ((wanted && card.querySelector(wanted))
-      || card.querySelector('.du-map button') || card.querySelector('.du-item'))) || $('#du-pick');
+      || card.querySelector('.du-map button') || card.querySelector('.du-item') || card.querySelector('.du-up'))) || $('#du-pick');
     if (first) first.focus();
   }
 
@@ -1614,8 +1628,9 @@
     // a question about another disk stays when one disk of the chain finishes, read or not
     if (panel && state.confirm && (!state.all || (ok && inside(state.confirm.path, d.result.root)))) closeConfirm(false);
     if (!ok) { fail(d.reason, hadFocus); return; }
-    const entry = { key: state.path, result: d.result, view: [], others: null,
-      disk: disks.find((disk) => disk.mount === state.path || disk.mount === d.result.root) || null };
+    const disk = disks.find((x) => x.mount === state.path || x.mount === d.result.root) || null;
+    // on: the disk that holds what was scanned, a whole disk or one of its folders
+    const entry = { key: state.path, result: d.result, view: [], others: null, disk, on: disk || diskHolding(d.result.root) };
     if (state.all) {
       const order = (e) => disks.findIndex((disk) => disk.mount === e.key);
       state.results = state.results.filter((e) => e.key !== entry.key).concat(entry).sort((a, b) => order(a) - order(b));
@@ -1695,6 +1710,7 @@
     const same = next.length === disks.length
       && next.every((d, i) => d.mount === disks[i].mount && d.label === disks[i].label && d.model === disks[i].model);
     disks = next;
+    readings += 1;
     if (!same && !busy()) render();
   }
 
