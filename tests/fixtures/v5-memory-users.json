@@ -1,0 +1,28 @@
+{
+  "ram": {
+    "ok": true, "target": "ram", "state": "ok", "own_only": false, "shared": false, "total_mb": 16384,
+    "programs": [
+      {"name": "blender", "count": 1, "mb": 2048.0},
+      {"name": "firefox", "count": 3, "mb": 1400.0},
+      {"name": "plasmashell", "count": 1, "mb": 600.0},
+      {"name": "kwin_wayland", "count": 1, "mb": 500.0},
+      {"name": "discord", "count": 1, "mb": 450.0},
+      {"name": "steam", "count": 1, "mb": 300.0},
+      {"name": "code", "count": 2, "mb": 200.0},
+      {"name": "ptyxis", "count": 1, "mb": 120.0},
+      {"name": "pipewire", "count": 1, "mb": 80.0},
+      {"name": "dolphin", "count": 1, "mb": 70.0},
+      {"name": "baloo_file", "count": 1, "mb": 60.0},
+      {"name": "konsole", "count": 1, "mb": 50.0},
+      {"name": "xdg-portal", "count": 1, "mb": 40.0}
+    ]
+  },
+  "integrated": {
+    "ok": true, "target": "integrated", "state": "ok", "own_only": true, "shared": true, "total_mb": 16384,
+    "programs": [{"name": "firefox", "count": 1, "mb": 256.0}]
+  },
+  "dedicated": {
+    "ok": true, "target": "dedicated", "state": "ok", "own_only": true, "shared": false, "total_mb": 8192,
+    "programs": [{"name": "blender", "count": 1, "mb": 1024.0}]
+  }
+}
