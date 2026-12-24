@@ -34,7 +34,10 @@ pub const DEFAULT_MAX_ENTRIES: u64 = 5_000_000;
 const TOP_FILES: usize = 50;
 const TOP_EXTENSIONS: usize = 30;
 /// Entries listed inside all the "other" nodes of one scan.
-const OTHER_ITEMS_MAX: usize = 20_000;
+const OTHER_ITEMS_MAX: usize = 100_000;
+/// A longer list stops once OTHER_EXPLAINED % of its folder has a name.
+const OTHER_ITEMS_MIN: usize = 200;
+const OTHER_EXPLAINED: u64 = 95;
 const MAX_SAMPLES: usize = 20;
 const CHECK_EVERY: u64 = 256;
 const PROGRESS_INTERVAL_S: f64 = 0.25;
@@ -346,9 +349,10 @@ pub struct Scanner<'a> {
     seen_inodes: HashSet<(u64, u64)>,
     top_files: BinaryHeap<Reverse<(u64, u64, String, bool)>>,
     ext: HashMap<String, (u64, u64)>,
-    /// The biggest grouped entries of the whole scan: a min-heap of (size, seq, id of its "other" node).
-    listed: BinaryHeap<Reverse<(u64, u64, u64)>>,
-    listed_nodes: HashMap<u64, Value>,
+    /// Min-heap of (folder size, id of its "other" node): the lists of the smallest folders leave first.
+    lists: BinaryHeap<Reverse<(u64, u64)>>,
+    items: HashMap<u64, Vec<Value>>,
+    listed: usize,
     others: u64,
     seq: u64,
     stop: Option<&'static str>,
@@ -382,8 +386,9 @@ impl<'a> Scanner<'a> {
             seen_inodes: HashSet::new(),
             top_files: BinaryHeap::new(),
             ext: HashMap::new(),
-            listed: BinaryHeap::new(),
-            listed_nodes: HashMap::new(),
+            lists: BinaryHeap::new(),
+            items: HashMap::new(),
+            listed: 0,
             others: 0,
             seq: 0,
             stop: None,
@@ -556,15 +561,22 @@ impl<'a> Scanner<'a> {
         a.submit(pending[start..].iter().rev().map(|p| join(&frame.path, &p.0)));
     }
 
-    /// Keeps a grouped entry while it is among the biggest ones.
-    fn list(&mut self, item: Value, other: u64) {
-        self.seq += 1;
-        self.listed.push(Reverse((item["size"].as_u64().unwrap_or(0), self.seq, other)));
-        self.listed_nodes.insert(self.seq, item);
-        if self.listed.len() > OTHER_ITEMS_MAX {
-            if let Some(Reverse((_, seq, _))) = self.listed.pop() {
-                self.listed_nodes.remove(&seq);
+    /// Lists the grouped entries of a folder, the biggest first, until 95 % of it has a name.
+    fn list(&mut self, rest: Vec<Value>, total: u64, mut named: u64) {
+        let mut items = Vec::new();
+        for n in rest.into_iter().take(OTHER_ITEMS_MAX) {
+            if items.len() >= OTHER_ITEMS_MIN && named * 100 >= total * OTHER_EXPLAINED {
+                break;
             }
+            named += n["size"].as_u64().unwrap_or(0);
+            items.push(n);
+        }
+        self.listed += items.len();
+        self.items.insert(self.others, items);
+        self.lists.push(Reverse((total, self.others)));
+        while self.listed > OTHER_ITEMS_MAX {
+            let Some(Reverse((_, id))) = self.lists.pop() else { break };
+            self.listed -= self.items.remove(&id).map_or(0, |list| list.len());
         }
     }
 
@@ -599,9 +611,7 @@ impl<'a> Scanner<'a> {
             self.others += 1;
             // "id" only ties the listed entries to this node; attach_items removes it
             keep.push(json!({"name": "", "size": other_size, "kind": "other", "count": other_count, "mine": other_mine, "id": self.others}));
-            for n in rest {
-                self.list(n, self.others);
-            }
+            self.list(rest, total, total.saturating_sub(other_size));
         }
         node.insert("children".into(), Value::Array(keep));
         Value::Object(node)
@@ -650,13 +660,7 @@ impl<'a> Scanner<'a> {
             p(self.progress_payload(elapsed));
         }
         let mut tree = tree;
-        let mut items: HashMap<u64, Vec<Value>> = HashMap::new();
-        for Reverse((_, seq, other)) in std::mem::take(&mut self.listed) {
-            if let Some(node) = self.listed_nodes.remove(&seq) {
-                items.entry(other).or_default().push(node);
-            }
-        }
-        attach_items(&mut tree, &mut items);
+        attach_items(&mut tree, &mut self.items);
         prune_tree(&mut tree, self.limits.max_nodes);
         Ok(self.result(root, tree, elapsed))
     }
@@ -723,12 +727,14 @@ impl<'a> Scanner<'a> {
     }
 }
 
-/// Puts into every "other" node the entries it lists, the biggest first.
+/// Where a node is: the key and the index of every step from the root.
+type NodePath = Vec<(&'static str, usize)>;
+
+/// Puts into every "other" node the entries it lists.
 fn attach_items(node: &mut Value, items: &mut HashMap<u64, Vec<Value>>) {
     let Some(map) = node.as_object_mut() else { return };
     if let Some(id) = map.remove("id").and_then(|v| v.as_u64()) {
-        if let Some(mut list) = items.remove(&id) {
-            list.sort_by(|a, b| b["size"].as_u64().cmp(&a["size"].as_u64()).then_with(|| a["name"].as_str().cmp(&b["name"].as_str())));
+        if let Some(list) = items.remove(&id) {
             map.insert("items".into(), Value::Array(list));
         }
     }
@@ -748,7 +754,7 @@ pub fn prune_tree(tree: &mut Value, max_nodes: usize) -> usize {
     let mut count = 1usize;
     let mut seq = 0u64;
     // (size, Reverse(seq)) max-heap = Python's min-heap on (-size, seq); the node is found by its index path
-    let mut heap: BinaryHeap<(u64, Reverse<u64>, Vec<(&'static str, usize)>)> = BinaryHeap::new();
+    let mut heap: BinaryHeap<(u64, Reverse<u64>, NodePath)> = BinaryHeap::new();
     heap.push((tree["size"].as_u64().unwrap_or(0), Reverse(0), Vec::new()));
     while let Some((_size, _seq, path)) = heap.pop() {
         let mut node = &mut *tree;
@@ -765,7 +771,7 @@ pub fn prune_tree(tree: &mut Value, max_nodes: usize) -> usize {
             continue;
         }
         count += kids;
-        let mut offer = |node: &Value, p: Vec<(&'static str, usize)>| {
+        let mut offer = |node: &Value, p: NodePath| {
             let has_kids = node["children"].as_array().is_some_and(|a| !a.is_empty());
             if node["kind"] == "dir" && has_kids {
                 seq += 1;
@@ -925,6 +931,20 @@ mod tests {
         let listed: Vec<&str> = kids[2]["items"].as_array().unwrap().iter().map(|i| i["name"].as_str().unwrap()).collect();
         assert_eq!(listed, ["f2", "f1", "f0"]);
         assert!(kids[2].get("id").is_none());
+    }
+
+    #[test]
+    fn a_long_list_stops_once_95_percent_has_a_name() {
+        let d = tempdir::Dir::new();
+        for i in 0..300 {
+            fs::write(d.path().join(format!("f{i}")), [b'z'; 4096]).unwrap();
+        }
+        let r = run(d.path(), 0, Limits::default());
+        let other = r["tree"]["children"].as_array().unwrap().last().unwrap();
+        let items = other["items"].as_array().unwrap();
+        let hidden = other["size"].as_u64().unwrap() - items.iter().map(|i| i["size"].as_u64().unwrap()).sum::<u64>();
+        assert!(hidden * 100 <= r["tree"]["size"].as_u64().unwrap() * 5);
+        assert!((OTHER_ITEMS_MIN..280).contains(&items.len()));
     }
 
     #[test]
