@@ -151,6 +151,7 @@ def _ram_elsewhere(system: str) -> dict:
 
         api = macsys.MacApi()
         reader, total = macsys.MacProcReader(api), api.memory().get("total")
+        reader._ps.refresh_now()  # other users' programs: a single read cannot wait for a later one
     reader.read()
     sizes: dict[str, tuple[int, int]] = {}
     for row in reader.top_memory(100_000):
@@ -174,11 +175,23 @@ def _card(target: str) -> tuple[str, Path] | None:
         "dedicated": ([("nvidia", d) for d in nvidia] + [("amd", d) for d in amd
                       if d not in amd_apu] + [("intel", d) for d in arc]),
     }
+    if nvidia and arc and not igpu and not amd:
+        cards["integrated"] = [("intel", arc[0])]  # as in gpu.py: it takes the first page
     if cards[target]:
         return cards[target][0]
     only = cards["integrated"] + cards["dedicated"]
     # a computer with a single card shows it as the first one, whatever its sort
     return only[0] if target == "integrated" and len(only) == 1 else None
+
+
+def _uses_ram(vendor: str, dev: Path) -> bool:
+    """True for a chip without memory of its own: the first page also shows a dedicated card
+    when there is no integrated one. amdgpu publishes the load of the memory and of the PCI
+    link only for dedicated cards (Vega 10 has just the second one)."""
+    if vendor == "intel":
+        return dev.name == "0000:00:02.0"
+    own_memory = any((dev / name).exists() for name in ("mem_busy_percent", "pcie_bw"))
+    return vendor == "amd" and not own_memory
 
 
 def _kib(value: str) -> int:
@@ -234,7 +247,7 @@ def _video(target: str, proc: Path) -> dict:
     if gpu._pci_asleep(dev):  # asking the driver would wake it
         return _reply(target, "asleep")
     table = _processes(proc)
-    own_only, shared = vendor != "nvidia", target == "integrated" and vendor != "nvidia"
+    own_only, shared = vendor != "nvidia", target == "integrated" and _uses_ram(vendor, dev)
     if vendor == "nvidia":
         try:
             amounts: dict[int, int] = {}
