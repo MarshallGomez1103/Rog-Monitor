@@ -156,6 +156,7 @@
     const el = node('section', 'v25-card v25-mu', container);
     el.setAttribute('data-v25-mu', target);
     const title = node('h2', 'v25-ch', el);
+    title.setAttribute('tabindex', '-1'); // takes the focus of a control that leaves
     const status = node('div', 'v25-mu-status', el);
     const note = node('p', 'v25-mu-note', status);
     note.setAttribute('role', 'status');
@@ -235,6 +236,7 @@
     }
 
     function render() {
+      const focused = el.contains(doc.activeElement) ? doc.activeElement : null;
       const programs = data && data.state === 'ok' ? data.programs : [];
       el.hidden = Boolean(data && data.state === 'none'); // no such card on this computer
       write(title, t(vram ? 'memusers.title_vram' : 'memusers.title_ram'));
@@ -252,9 +254,12 @@
       const buttons = shown.map(fillRow);
       const same = buttons.length === list.children.length && buttons.every((b, i) => list.children[i] === b);
       if (!same) {
+        const at = held ? [...list.children].indexOf(held.button) : -1;
         list.replaceChildren();
         buttons.forEach((button) => list.appendChild(button));
-        if (held && buttons.includes(held.button)) held.button.focus({ preventScroll: true });
+        // a program that left the list hands the focus to the row now in its place
+        const next = held && (buttons.includes(held.button) ? held.button : buttons[Math.min(at, buttons.length - 1)]);
+        if (next) next.focus({ preventScroll: true });
       }
       head.hidden = !shown.length;
       list.hidden = !shown.length;
@@ -269,6 +274,7 @@
       more.hidden = programs.length <= FIRST;
       write(more, all ? t('memusers.show_less') : t('memusers.show_all', { n: programs.length }));
       more.setAttribute('aria-expanded', String(all));
+      if (focused && (focused.hidden || !el.contains(doc.activeElement))) title.focus({ preventScroll: true });
     }
 
     function done(token, reply) {

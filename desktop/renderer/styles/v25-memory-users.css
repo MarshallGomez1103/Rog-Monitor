@@ -29,6 +29,8 @@
 }
 .v25-mu-row:hover { background: var(--hov); }
 .v25-mu-row:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; border-radius: 6px; }
+.v25-mu .v25-ch { align-self: flex-start; }
+.v25-mu .v25-ch:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 6px; }
 .v25-mu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .v25-mu-num { text-align: right; white-space: nowrap; }
 .v25-mu-bar { display: block; height: 4px; }
