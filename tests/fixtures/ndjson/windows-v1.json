@@ -159,7 +159,25 @@
       "bios_version": "1.0",
       "product_name": "Laptop"
     },
-    "trim": null
+    "trim": null,
+    "processes": null,
+    "threads": null,
+    "fds": null,
+    "committed_gb": null,
+    "commit_limit_gb": null,
+    "shared_gb": null,
+    "zram_active": null,
+    "zram_used_gb": null,
+    "zram_ratio": null,
+    "mem_speed_mts": null,
+    "mem_speed_rated_mts": null,
+    "mem_slots_used": null,
+    "mem_slots_total": null,
+    "mem_type": null,
+    "mem_form_factor": null,
+    "hw_reserved_mb": null,
+    "mem_modules": null,
+    "mem_dmi_failed": null
   },
   "procs": [
     {

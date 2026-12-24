@@ -13,7 +13,7 @@ const VIRTUAL_ROOTS = ['/proc', '/sys', '/dev', '/run'];
 // /run/media/<user>/<label>.
 const REAL_UNDER_VIRTUAL = ['/run/media'];
 const MAX_PATH_LENGTH = 4096;
-const RESULT_MAX_BUFFER = 32 * 1024 * 1024; // the trimmed tree weighs < 1 MB; ample headroom
+const RESULT_MAX_BUFFER = 32 * 1024 * 1024; // the scanner keeps its result under this
 const KILL_GRACE_MS = 3000;
 const HARD_TIMEOUT_MS = 180000; // the scanner stops on its own at 120 s; this is the safety net
 
