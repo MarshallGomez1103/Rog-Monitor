@@ -61,7 +61,8 @@ class CpuInfoReader:
 
     def _collect(self):
         fields = ('model', 'sockets', 'physical_cores', 'logical_cpus',
-                  'performance_cores', 'efficiency_cores', 'microcode', 'base_ghz', 'max_ghz')
+                  'performance_cores', 'efficiency_cores', 'microcode', 'base_ghz', 'max_ghz',
+                  'tjmax')
         info = dict.fromkeys(fields)
         source = dict.fromkeys((*fields, 'caches', 'cache_totals_kib',
                                 'virtualization.supported', 'virtualization.firmware_enabled',
@@ -159,6 +160,16 @@ class CpuInfoReader:
             if values:
                 info[field] = round(max(values) / 1_000_000, 6)
                 source[field] = f'sysfs:cpufreq/{filename}'
+
+        # the package ceiling: temp1 of the CPU sensor, critical or else maximum
+        for chip in sorted((self.sys_root / 'class/hwmon').glob('hwmon*')):
+            if _text(chip / 'name') not in ('coretemp', 'k10temp', 'zenpower'):
+                continue
+            raw = _uint(_text(chip / 'temp1_crit')) or _uint(_text(chip / 'temp1_max'))
+            if raw:
+                info['tjmax'] = raw // 1000
+                source['tjmax'] = f'sysfs:hwmon/{_text(chip / "name")}/temp1'
+                break
 
         flags = set().union(*(row.get('flags', '').split() for row in rows))
         supported = bool(flags & {'vmx', 'svm'}) if any('flags' in row for row in rows) else None

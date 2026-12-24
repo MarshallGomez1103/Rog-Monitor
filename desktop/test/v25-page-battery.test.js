@@ -572,7 +572,7 @@ test('partial: each missing value is a dash, never 0, and the rest stays', () =>
       noJunk(p.container.textContent);
     }
   }
-  assert.match(mount(snap({ cycle_count: 0 })).value('cycles'), /^(0|—)$/, 'unreported cycles');
+  assert.equal(mount(snap({ cycle_count: 0 })).value('cycles'), 'Not reported by this battery');
   assert.match(mount(snap({ capacity: 0 })).value('charge'), percent(0));
 });
 

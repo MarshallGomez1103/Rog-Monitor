@@ -93,6 +93,14 @@
     'cpu.uptime_m': { en: '{m} min', es: '{m} min' },
   };
 
+  const TEXT = {
+    'cpu.log_denied': {
+      en: 'Log not readable', es: 'Registro sin acceso', fr: 'Journal inaccessible', it: 'Registro inaccessibile',
+      pt: 'Registro sem acesso', zh: '无法读取日志', ja: 'ログを読めません', ko: '로그를 읽을 수 없음',
+    },
+  };
+  if (root && root.i18n && typeof root.i18n.register === 'function') root.i18n.register(TEXT);
+
   function isNum(v) {
     return typeof v === 'number' && Number.isFinite(v);
   }
@@ -149,7 +157,7 @@
     if (i18nStrings && i18nStrings[lang] && i18nStrings[lang][key]) {
       return formatVars(i18nStrings[lang][key], vars);
     }
-    const entry = I18N_FALLBACKS[key];
+    const entry = I18N_FALLBACKS[key] || TEXT[key];
     const fb = typeof entry === 'string' ? entry : ((entry && (entry[lang] || entry.en)) || '');
     return fb ? formatVars(fb, vars) : key;
   }
@@ -276,7 +284,7 @@
 
     const pl1 = readControlVal(controls, ['pl1', 'ppt_pl1_spl']);
     const pl2 = readControlVal(controls, ['pl2', 'ppt_pl2_sppt']);
-    const thermalCeiling = numOrNull(cpu.tjmax)
+    const thermalCeiling = numOrNull(cpu.tjmax) ?? numOrNull(info.tjmax)
       ?? readControlVal(controls, ['cpu_temp_target', 'cpu_thermal_target']);
 
     const loadRaw = Array.isArray(sys.load_avg) ? sys.load_avg
@@ -334,7 +342,12 @@
         throttleMs: numOrNull(cpu.throttle_ms),
         load,
         bootHours,
+        bootDenied: provFields.some((f) => f && f.id === 'boot_count' && f.note === 'journal_no_access'),
+        // the log is read in the background: its figures join the snapshot about a minute in
+        bootPending: provFields.length > 0 && !provFields.some((f) => f && f.id === 'boot_count'),
       },
+      // the system readings arrived, so a count that is missing has no source on this computer
+      read: isNum(sys.ram_total_gb) || isNum(sys.uptime_s),
     };
   }
 
@@ -390,7 +403,7 @@
 
   function renderPageSkeleton(tFn, doc, shellApi) {
     const statCells = STAT_KEYS.map(([id, key]) => (
-      '<div class="v25-stat-cell">'
+      `<div class="v25-stat-cell" data-v25-cpu-row="${id}">`
       + `<span class="v25-lb" data-v25-cpu-lbl="${key}">${esc(tr(tFn, key, null, doc))}</span>`
       + `<span class="v25-stat-val" data-v25-cpu="stat-${id}">—</span>`
       + '</div>'
@@ -401,7 +414,7 @@
 
     const specRows = SPEC_KEYS.map(([id, key]) => {
       const tipHtml = id === 'boot_hours' ? ` ${infoBtn}` : '';
-      return '<div class="v25-kv-row">'
+      return `<div class="v25-kv-row" data-v25-cpu-row="${id}">`
         + `<dt class="v25-kv-key"><span data-v25-cpu-lbl="${key}">${esc(tr(tFn, key, null, doc))}</span>${tipHtml}</dt>`
         + `<dd class="v25-kv-val" data-v25-cpu="spec-${id}">—</dd>`
         + '</div>';
@@ -481,6 +494,12 @@
     if (typeof container.querySelectorAll === 'function') {
       for (const el of container.querySelectorAll('[data-v25-cpu]')) {
         refs[el.getAttribute('data-v25-cpu')] = el;
+      }
+    }
+    const rows = {};
+    if (typeof container.querySelectorAll === 'function') {
+      for (const el of container.querySelectorAll('[data-v25-cpu-row]')) {
+        rows[el.getAttribute('data-v25-cpu-row')] = el;
       }
     }
 
@@ -677,6 +696,20 @@
           hidden.textContent = ` · ${source}`;
           refs['spec-boot_hours'].appendChild(hidden);
         }
+        if (sp.bootHours === null && sp.bootDenied) {
+          refs['spec-boot_hours'].textContent = tr(translateFn, 'cpu.log_denied', null, doc);
+        }
+      }
+
+      const gone = {
+        processes: s.processes === null,
+        threads: s.threads === null,
+        fds: s.fds === null,
+        thermal_ceiling: sp.thermalCeiling === null,
+        boot_hours: sp.bootHours === null && !sp.bootDenied && !sp.bootPending,
+      };
+      for (const [id, missing] of Object.entries(gone)) {
+        if (rows[id]) rows[id].hidden = model.read && missing;
       }
     }
 

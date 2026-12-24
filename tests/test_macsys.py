@@ -272,6 +272,15 @@ class Readers(unittest.TestCase):
                                       "bios_version": None, "product_name": "Mac14,2"})
         self.assertEqual(set(out), set(app._sys_unavailable()))
 
+    def test_sys_counts_the_processes(self):
+        self.api.pids = lambda: [1, 300, 400]
+        self.assertEqual(macsys.MacSysReader(self.api).read()["processes"], 3)
+        for broken in (mock.Mock(side_effect=OSError("libproc")), mock.Mock(return_value=[])):
+            self.api.pids = broken
+            out = macsys.MacSysReader(self.api).read()
+            broken.assert_called_once_with()
+            self.assertIsNone(out["processes"])  # unknown, never 0
+
     def test_sys_without_memory_or_swap_is_none(self):
         self.api.fail.add("memory")
         self.api.swap = mock.Mock(side_effect=OSError("vm.swapusage"))

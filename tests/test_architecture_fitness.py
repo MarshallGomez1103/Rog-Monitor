@@ -44,6 +44,7 @@ MODULE_LAYERS: dict[str, str] = {
     "gpu_pathtrace": "readers_collectors",
     "hwmon": "readers_collectors",
     "macsys": "readers_collectors",
+    "memory_info": "readers_collectors",
     "native_bench": "readers_collectors",
     "openrgb_music": "readers_collectors",
     "platform_profile": "readers_collectors",

@@ -15,7 +15,7 @@
 //       The graph card says the current CPU and graphics temperatures.
 //   Battery (data-v25-battery): "graph" (charge), "power-graph", the limit card ("limit-switch":
 //       <button role="switch" aria-checked>, and "limit-bar" as wide as the limit), then the figures
-//       charge, state, health, cycles, power, limit. "cycles-note" explains a reported 0.
+//       charge, state, health, cycles, power, limit. A reported 0 cycles is said in the figure.
 //       The switch is on while the limit is under 100; off asks for 100, on asks for 80.
 //       While on screen the page asks rog.historyQuery('24h') and draws
 //       reply.battery.{pct,watts} over reply.t (epoch s). The graph says the span it really has.
@@ -311,7 +311,7 @@ test('Battery: the two graphs and the limit, then charge, state, health, cycles,
   assert.ok(p.card('limit-switch').contains(p.get('limit-input')), 'the number field is with the switch');
   assert.match(p.get('power-graph').textContent, /power/i);
 
-  assert.match(p.value('power'), /^0\s*W$/, '0 W is a reading');
+  assert.match(p.value('power'), /^0\s*W · not charging$/, '0 W is a reading');
   const plugged = p.value('state');
   assert.ok(plugged && plugged !== DASH);
   p.page.update(battery({ on_ac: false, status: 'Discharging', watts: 22.6 }));
@@ -322,18 +322,12 @@ test('Battery: the two graphs and the limit, then charge, state, health, cycles,
   assert.equal(p.value('power'), DASH);
 });
 
-test('Battery: a firmware that reports 0 cycles is called not reliable', () => {
-  for (const [lang, words] of [['en', /not reliable/i], ['es', /no es (confiable|fiable)/i]]) {
+test('Battery: a firmware that reports 0 cycles is said not to report them', () => {
+  for (const [lang, words] of [['en', /not reported by this battery/i], ['es', /no los informa/i]]) {
     const p = mount('battery', battery({ cycle_count: 0 }), { lang });
-    const note = p.get('cycles-note');
-    assert.ok(p.shown(note), lang);
-    assert.match(note.textContent, /firmware[^.]*\b0\b/i, lang);
-    assert.match(note.textContent, words, lang);
-    for (const cycles of [212, null]) {
-      p.page.update(battery({ cycle_count: cycles }));
-      const now = p.get('cycles-note');
-      assert.ok(!p.shown(now) || !now.textContent.trim(), `${lang}: no note for ${cycles}`);
-    }
+    assert.match(p.value('cycles'), words, lang);
+    p.page.update(battery({ cycle_count: 212 }));
+    assert.equal(p.value('cycles'), '212', lang);
   }
 });
 
