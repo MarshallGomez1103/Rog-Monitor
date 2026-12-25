@@ -568,14 +568,19 @@ impl<'a> Scanner<'a> {
     /// Lists the grouped entries of a folder, the biggest first, until 95 % of it has a name.
     fn list(&mut self, rest: Vec<Value>, total: u64, mut named: u64) {
         let mut items = Vec::new();
+        let mut weight = 0;
         for n in rest.into_iter().take(OTHER_ITEMS_MAX) {
             if items.len() >= OTHER_ITEMS_MIN && named * 100 >= total * OTHER_EXPLAINED {
                 break;
             }
+            // room for the lists of the folders above it
+            if weight + listed_bytes(&n) > OTHER_ITEMS_BYTES * 9 / 10 {
+                break;
+            }
             named += n["size"].as_u64().unwrap_or(0);
+            weight += listed_bytes(&n);
             items.push(n);
         }
-        let weight: usize = items.iter().map(listed_bytes).sum();
         self.listed += items.len();
         self.listed_bytes += weight;
         self.items.insert(self.others, items);

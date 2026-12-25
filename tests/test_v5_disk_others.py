@@ -91,6 +91,11 @@ class OtherItemsTest(unittest.TestCase):
             self.assertEqual({k: v[1] for k, v in got.items()},
                              {'large': 70, 'middle': 40, 'small': small})
 
+    def test_one_huge_folder_keeps_the_start_of_its_list(self):
+        with mock.patch('rog_monitor.disk_usage.OTHER_ITEMS_BYTES', 40_000):  # its whole list weighs more
+            _share, listed = self.many({'cache': 1000})['cache']
+        self.assertGreater(listed, 400)
+
     def full_disk(self, name_length: int) -> dict:
         """300 folders with 1 000 files of 4 KiB each, closed by the scanner without a real disk."""
         scanner = DiskScanner('/')

@@ -376,13 +376,16 @@ class DiskScanner:
             keep.append(other)
             items: list[dict] = []
             named = total - other_size
+            weight = 0
             for n in rest[:self.max_listed]:
                 if len(items) >= OTHER_ITEMS_MIN and named * 100 >= total * OTHER_EXPLAINED:
                     break
+                if weight + _listed_bytes(n) > OTHER_ITEMS_BYTES * 9 // 10:
+                    break  # room for the lists of the folders above it
                 named += n['size']
+                weight += _listed_bytes(n)
                 items.append(n)
             other['items'] = items
-            weight = sum(_listed_bytes(n) for n in items)
             heapq.heappush(self._lists, (total, self._next_seq(), other, weight))
             self._listed += len(items)
             self._listed_bytes += weight
