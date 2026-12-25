@@ -143,6 +143,7 @@ test('the start-with-the-computer entry says Rog-Monitor; its file and an older 
 test('the Tauri shell names its window, tray and dialogs Rog-Monitor', () => {
   const app = read('src-tauri', 'src', 'app.rs');
   assert.ok(app.includes('.title("Rog-Monitor")'), 'main window');
+  assert.ok(app.includes('.title("Rog-Monitor Overlay")'), 'overlay window');
   assert.ok(app.includes('"title", "Rog-Monitor"'), 'tray menu');
   assert.ok(app.includes('.tooltip("Rog-Monitor")'), 'tray tooltip');
   for (const file of ['app.rs', 'commands.rs']) {
