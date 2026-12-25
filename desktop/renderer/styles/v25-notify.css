@@ -1,0 +1,85 @@
+/* Messages in the bottom right corner (v25-notify.js). Above every dialog; outside the page shell,
+   so the font and the motion rule are set here. */
+.v25-notes {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  font-family: Inter, 'Adwaita Sans', Cantarell, system-ui, sans-serif;
+}
+
+.v25-notes .v25-note {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: 0 0 0 1px var(--line), 0 10px 24px rgba(0, 0, 0, .5);
+}
+
+html[data-theme="light"] .v25-notes .v25-note {
+  box-shadow: 0 0 0 1px var(--line), 0 10px 24px rgba(0, 0, 0, .18);
+}
+
+.v25-notes .v25-note-ico { flex: none; width: 16px; line-height: 0; color: var(--acc); }
+.v25-notes .v25-note-ok .v25-note-ico { color: var(--ok); }
+.v25-notes .v25-note-warn .v25-note-ico { color: var(--warn); }
+.v25-notes .v25-note-error .v25-note-ico { color: var(--bad); }
+
+.v25-notes .v25-note-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 17px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.v25-notes .v25-note-title { display: block; font-size: 13px; font-weight: 700; }
+.v25-notes .v25-note-detail { display: block; color: var(--dim); }
+
+/* 24 px targets that do not make the message taller */
+.v25-notes button {
+  flex: none;
+  min-height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.v25-notes .v25-note-action {
+  margin: -4px -8px -4px -4px;
+  padding: 0 4px;
+  color: var(--acc);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.v25-notes .v25-note-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -4px -4px 0;
+  color: var(--dim);
+}
+
+.v25-notes .v25-note-x:hover,
+.v25-notes .v25-note-action:hover { background: var(--hov); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .v25-notes .v25-note { animation: v25-note-in .15s ease-out; }
+  @keyframes v25-note-in { from { opacity: 0; transform: translateY(10px); } }
+}
