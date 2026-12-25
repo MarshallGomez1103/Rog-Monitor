@@ -70,14 +70,14 @@
   "ko": "잘못된 JSON: {err}"
  },
  "config_not_rog": {
-  "es": "Ese archivo no es una configuración de ROG Monitor.",
-  "en": "That file is not a ROG Monitor configuration.",
-  "fr": "Ce fichier n’est pas une configuration de ROG Monitor.",
-  "it": "Quel file non è una configurazione di ROG Monitor.",
-  "pt": "Esse ficheiro não é uma configuração do ROG Monitor.",
-  "zh": "该文件不是 ROG Monitor 配置。",
-  "ja": "このファイルは ROG Monitor の設定ではありません。",
-  "ko": "이 파일은 ROG Monitor 구성이 아닙니다."
+  "es": "Ese archivo no es una configuración de Rog-Monitor.",
+  "en": "That file is not a Rog-Monitor configuration.",
+  "fr": "Ce fichier n’est pas une configuration de Rog-Monitor.",
+  "it": "Quel file non è una configurazione di Rog-Monitor.",
+  "pt": "Esse ficheiro não é uma configuração do Rog-Monitor.",
+  "zh": "该文件不是 Rog-Monitor 配置。",
+  "ja": "このファイルは Rog-Monitor の設定ではありません。",
+  "ko": "이 파일은 Rog-Monitor 구성이 아닙니다."
  },
  "config_empty": {
   "es": "El archivo no traía configuraciones.",

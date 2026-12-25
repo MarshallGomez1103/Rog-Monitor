@@ -49,9 +49,9 @@ function readInstalledVersion(libexec = LIBEXEC, fsImpl = fs) {
 }
 
 const NEEDS_INSTALL_MSG =
-  'Falta instalar o actualizar la integración de sistema de ROG Monitor: ' +
+  'Falta instalar o actualizar la integración de sistema de Rog-Monitor: ' +
   'REINSTALAR / REPARAR (Mantenimiento) o `sudo bash scripts/install-system.sh`. / ' +
-  'ROG Monitor system integration is missing or outdated: use REINSTALL / REPAIR ' +
+  'Rog-Monitor system integration is missing or outdated: use REINSTALL / REPAIR ' +
   '(Maintenance) or `sudo bash scripts/install-system.sh`.';
 
 // Un archivo/directorio de sistema debe ser de root y no escribible por otros.
