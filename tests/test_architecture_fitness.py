@@ -24,6 +24,7 @@ MODULE_LAYERS: dict[str, str] = {
     "flatpak_host": "shared",
     "graph": "shared",
     "history": "shared",
+    "hw_names": "shared",
     "keys": "shared",
     "osinfo": "shared",
     # Translation catalog aggregating view/TUI label tables

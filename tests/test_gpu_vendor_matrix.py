@@ -187,7 +187,7 @@ class MatrixCase(unittest.TestCase):
 
 class IntelPlusNvidiaUnchangedTests(MatrixCase):
     IGPU = {
-        "vendor": "intel", "kind": "integrated", "name": "Raptor Lake-S UHD Graphics",
+        "vendor": "intel", "kind": "integrated", "name": "Intel UHD Graphics",
         "driver": "i915", "pci_slot": "0000:00:02.0", "shared_memory": True, "temp": None,
         "util": None, "util_source": "awake", "clock_mhz": 1550, "power": 1.2,
     }

@@ -339,8 +339,7 @@ class Cli(unittest.TestCase):
         first = machine.reply()
         self.assertEqual(machine.commands, [['vulkaninfo', '--summary'], ['eglinfo', '-B']])
         self.assertEqual(first['apis']['vulkan']['value'],
-                         'Raptor Lake-S UHD Graphics · 1.4.318; '
-                         'AD107M [GeForce RTX 4060 Max-Q / Mobile] · 1.4.312')
+                         'Intel UHD Graphics · 1.4.318; RTX 4060 Laptop · 1.4.312')
         self.assertTrue(first['apis']['opengl']['supported'])
         self.assertEqual(first['driver']['value'], '620.85.02')
         machine.commands.clear()
