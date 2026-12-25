@@ -118,7 +118,7 @@ pub fn start_mode(args: &[String]) -> Start {
 
 pub fn create_main_window(app: &AppHandle, start: Start) -> tauri::Result<WebviewWindow> {
     let mut b = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
-        .title("ROG Monitor")
+        .title("Rog-Monitor")
         .inner_size(1320.0, 860.0)
         .min_inner_size(980.0, 640.0)
         .background_color(tauri::window::Color(0x0b, 0x0d, 0x10, 0xff))
@@ -242,14 +242,14 @@ pub fn real_quit(app: &AppHandle) {
 // ---------- tray ----------
 
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let title = MenuItem::with_id(app, "title", "ROG Monitor", false, None::<&str>)?;
+    let title = MenuItem::with_id(app, "title", "Rog-Monitor", false, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let toggle = MenuItem::with_id(app, "toggle", "Mostrar / Ocultar", true, None::<&str>)?;
     let ov = MenuItem::with_id(app, "overlay", "Overlay: mostrar / ocultar", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir / Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&title, &sep, &toggle, &ov, &quit])?;
     let mut b = TrayIconBuilder::with_id("rog-tray")
-        .tooltip("ROG Monitor")
+        .tooltip("Rog-Monitor")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id().as_ref() {

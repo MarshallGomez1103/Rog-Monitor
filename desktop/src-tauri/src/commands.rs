@@ -808,7 +808,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             st.killer
                 .terminate(&a0, uid, Path::new("/proc"), |id| async move {
                     let (msg, ok, cancel) = procs::confirm_text(&lang, &id.name, id.pid);
-                    app::confirm(&handle, MessageDialogKind::Warning, "ROG Monitor", &msg, &ok, &cancel).await
+                    app::confirm(&handle, MessageDialogKind::Warning, "Rog-Monitor", &msg, &ok, &cancel).await
                 })
                 .await
         }
@@ -830,7 +830,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
             let out = path.to_string_lossy().into_owned();
             run_json_module(ctx, "rog_monitor.history_store", &sv(&["export", "--range", r, "--out", &out]), 60000).await
         }
-        "disk-usage-pick-folder" => match app::pick_folder_dialog(&app, "ROG Monitor", ctx.home.clone()).await {
+        "disk-usage-pick-folder" => match app::pick_folder_dialog(&app, "Rog-Monitor", ctx.home.clone()).await {
             Some(p) => json!({"ok": true, "path": p.to_string_lossy()}),
             None => json!({"ok": false, "cancelled": true}),
         },
@@ -882,7 +882,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
         "incidents-preview" => run_json_module(ctx, "rog_monitor.incidents", &sv(&["preview", "--id", &s(&a0)]), 40000).await,
         "incidents-export" => {
             let default = ctx.documents_dir().join(format!("rog-monitor-incident-{}.zip", stamp_date()));
-            let Some(path) = app::save_dialog(&app, "ROG Monitor", default, ("Zip", &["zip"])).await else {
+            let Some(path) = app::save_dialog(&app, "Rog-Monitor", default, ("Zip", &["zip"])).await else {
                 return json!({"ok": false, "code": "cancelled"});
             };
             let out = path.to_string_lossy().into_owned();
@@ -911,7 +911,7 @@ pub async fn dispatch(app: AppHandle, sender: String, channel: String, args: Vec
                 let content = [
                     "[Desktop Entry]".to_string(),
                     "Type=Application".into(),
-                    "Name=ROG Monitor".into(),
+                    "Name=Rog-Monitor".into(),
                     "Comment=Monitor de hardware para portátiles ASUS ROG".into(),
                     format!("Exec=\"{exe}\"{flag}"),
                     format!("Icon={icon}"),
@@ -1206,7 +1206,7 @@ async fn install_system_integration(app: &AppHandle, ctx: &Ctx) -> Value {
          e instala/reinicia el servicio de ventiladores.\nRevisa el script antes si quieres: es el único código del repo que corre como root.\n\n\
          It runs {i} as root: it copies the helpers to /usr/local/libexec/rog-monitor and the Python package to /usr/local/lib/rog-monitor (root-owned). Review it first if you wish."
     );
-    let yes = app::confirm(app, MessageDialogKind::Info, "ROG Monitor", &detail, "Instalar / Install", "Cancelar / Cancel").await;
+    let yes = app::confirm(app, MessageDialogKind::Info, "Rog-Monitor", &detail, "Instalar / Install", "Cancelar / Cancel").await;
     if yes != Some(true) {
         return json!({"ok": false, "cancelled": true, "err": "cancelado / cancelled"});
     }

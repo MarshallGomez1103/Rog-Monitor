@@ -17,9 +17,9 @@ pub const SYSTEM_PATH: [&str; 6] = ["/usr/local/sbin", "/usr/local/bin", "/usr/s
 pub const HELPERS: [&str; 6] =
     ["rog-ctl.sh", "apply-power-control.sh", "apply-gpu-clocks.sh", "calibrate-fans.sh", "enable-asusd.sh", "rog-monitor-safe-mode.sh"];
 
-pub const NEEDS_INSTALL_MSG: &str = "Falta instalar o actualizar la integración de sistema de ROG Monitor: \
+pub const NEEDS_INSTALL_MSG: &str = "Falta instalar o actualizar la integración de sistema de Rog-Monitor: \
 REINSTALAR / REPARAR (Mantenimiento) o `sudo bash scripts/install-system.sh`. / \
-ROG Monitor system integration is missing or outdated: use REINSTALL / REPAIR \
+Rog-Monitor system integration is missing or outdated: use REINSTALL / REPAIR \
 (Maintenance) or `sudo bash scripts/install-system.sh`.";
 
 /// PATH for unprivileged processes: the system first, the user's directories AT THE END.
