@@ -3170,9 +3170,9 @@ $('alerts-save').addEventListener('click', async () => {
   if (window.i18n && window.i18n.register) {
     window.i18n.register({
       'topbar.alerts_title':  { es:'Alertas / Umbrales: avisos y colores por temperatura y potencia', en:'Alerts / Thresholds: warnings and colors by temperature and power', fr:'Alertes / Seuils : avertissements et couleurs par température et puissance', it:'Avvisi / Soglie: avvisi e colori per temperatura e potenza', pt:'Alertas / Limiares: avisos e cores por temperatura e potência', zh:'警报/阈值：按温度和功率的提醒与颜色', ja:'アラート / しきい値：温度と電力による警告と色', ko:'경고 / 임계값: 온도 및 전력별 알림과 색상' },
-      'topbar.config':        { es:'CONFIGURACIÓN', en:'CONFIGURATION', fr:'CONFIGURATION', it:'CONFIGURAZIONE', pt:'CONFIGURAÇÃO', zh:'配置', ja:'設定', ko:'구성' },
+      'topbar.config':        { es:'Configuración', en:'Settings', fr:'Configuration', it:'Configurazione', pt:'Configuração', zh:'配置', ja:'設定', ko:'구성' },
       'topbar.config_title':  { es:'Configuración: idioma, apariencia, autoarranque y notificaciones', en:'Configuration: language, appearance, autostart and notifications', fr:'Configuration : langue, apparence, démarrage automatique et notifications', it:'Configurazione: lingua, aspetto, avvio automatico e notifiche', pt:'Configuração: idioma, aparência, início automático e notificações', zh:'配置：语言、外观、开机启动和通知', ja:'設定：言語、外観、自動起動、通知', ko:'구성: 언어, 모양, 자동 시작 및 알림' },
-      'topbar.quit':          { es:'SALIR', en:'QUIT', fr:'QUITTER', it:'ESCI', pt:'SAIR', zh:'退出', ja:'終了', ko:'종료' },
+      'topbar.quit':          { es:'Salir', en:'Quit', fr:'Quitter', it:'Esci', pt:'Sair', zh:'退出', ja:'終了', ko:'종료' },
       'topbar.quit_title':    { es:'Cerrar ROG Monitor por completo (sale de la bandeja y detiene el monitor)', en:'Quit ROG Monitor completely (leaves the tray and stops the monitor)', fr:'Quitter complètement ROG Monitor (quitte la zone de notification et arrête le moniteur)', it:'Chiudi completamente ROG Monitor (esce dalla tray e ferma il monitor)', pt:'Fechar o ROG Monitor por completo (sai da bandeja e para o monitor)', zh:'完全退出 ROG Monitor（离开托盘并停止监控）', ja:'ROG Monitor を完全に終了（トレイから抜けてモニターを停止）', ko:'ROG Monitor 완전히 종료 (트레이에서 나가고 모니터 중지)' },
       'config.title':         { es:'Configuración', en:'Configuration', fr:'Configuration', it:'Configurazione', pt:'Configuração', zh:'配置', ja:'設定', ko:'구성' },
       'config.sub':           { es:'Inicio con el equipo, cierre de la ventana, notificaciones y apariencia. Los cambios se guardan al momento. El idioma está en el menú.', en:'Startup, closing the window, notifications and appearance. Changes are saved as you make them. The language is in the menu.', fr:'Démarrage, fermeture de la fenêtre, notifications et apparence. Les changements sont enregistrés aussitôt. La langue se trouve dans le menu.', it:'Avvio, chiusura della finestra, notifiche e aspetto. Le modifiche vengono salvate subito. La lingua è nel menu.', pt:'Início, fecho da janela, notificações e aparência. As alterações são guardadas na hora. O idioma está no menu.', zh:'开机启动、关闭窗口、通知和外观。更改会立即保存。语言在菜单中切换。', ja:'起動、ウィンドウを閉じる動作、通知、外観。変更はすぐに保存されます。言語はメニューで変更できます。', ko:'시작, 창 닫기, 알림 및 모양. 변경 사항은 바로 저장됩니다. 언어는 메뉴에서 바꿉니다.' },
@@ -4798,9 +4798,9 @@ function updateV25Thumbnails(stats) {
     { id: 'power', labelKey: 'topbar.power', fallback: { en: 'Power', es: 'Energía' } },
     { id: 'alerts', labelKey: 'topbar.alerts', fallback: { en: 'Alerts', es: 'Alertas' } },
     { id: 'longterm', labelKey: 'lt.title', fallback: { en: 'Long-term history', es: 'Historial a largo plazo' } },
-    { id: 'diag', labelKey: 'topbar.diag', fallback: { en: 'Diagnostics', es: 'Diagnóstico' } },
+    { id: 'diag', labelKey: 'v25.menu.diag', fallback: { en: 'Diagnostics', es: 'Diagnóstico' } },
     { id: 'lang', labelKey: 'topbar.lang', fallback: { en: 'Language', es: 'Idioma' } },
-    { id: 'commands', labelKey: 'topbar.commands', fallback: { en: 'System Commands', es: 'Comandos del sistema' } },
+    { id: 'commands', labelKey: 'v25.menu.commands', fallback: { en: 'System commands', es: 'Comandos del sistema' } },
     { id: 'maintenance', labelKey: 'topbar.maintenance', fallback: { en: 'Maintenance', es: 'Mantenimiento' } },
     { id: 'report', labelKey: 'topbar.report', fallback: { en: 'Report a problem', es: 'Reportar un error' } },
     { id: 'about', labelKey: 'topbar.about', fallback: { en: 'About', es: 'Acerca de' } },

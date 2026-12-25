@@ -20,8 +20,8 @@
       pt: 'Perfil', zh: '配置', ja: 'プロファイル', ko: '프로파일',
     },
     'energy.profile_power_saver': {
-      en: 'Saver', es: 'Ahorro', fr: 'Économie', it: 'Risparmio',
-      pt: 'Economia', zh: '省电', ja: '省エネ', ko: '절약',
+      en: 'Silent', es: 'Silencioso', fr: 'Silencieux', it: 'Silenzioso',
+      pt: 'Silencioso', zh: '静音', ja: '静音', ko: '저소음',
     },
     'energy.profile_balanced': {
       en: 'Balanced', es: 'Balanceado', fr: 'Équilibré', it: 'Bilanciato',
