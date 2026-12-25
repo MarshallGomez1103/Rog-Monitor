@@ -8,7 +8,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import drivers, gpu_apis, gpu_clocks, hwmon
+from . import drivers, gpu_apis, gpu_clocks, hw_names, hwmon
 from .cached import Cached
 from .power import RaplReader
 
@@ -641,4 +641,7 @@ class GpuReader:
             if asleep and not info["active"] and not self._nvidia_pci:  # NVIDIA: gpu_info tells
                 info["dgpu"] = asleep
             info["igpu"] = self._igpu.read() if self._igpu else self._read_amd_igpu()
+            for card in (info["active"], info["igpu"], info.get("dgpu")):
+                if card and card.get("name"):  # readers keep the system's text
+                    card["name"] = hw_names.clean(card["name"])
         return info

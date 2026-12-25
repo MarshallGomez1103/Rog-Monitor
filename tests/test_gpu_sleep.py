@@ -211,7 +211,7 @@ class IntelIgpuTests(FakePciCase):
         self.assertEqual(second["active"], {"vendor": "nvidia", **nvidia})
         self.assertIsNone(first["igpu"]["util"])  # a rate needs two samples
         self.assertEqual(second["igpu"], {
-            "vendor": "intel", "kind": "integrated", "name": "Raptor Lake-S UHD Graphics",
+            "vendor": "intel", "kind": "integrated", "name": "Intel UHD Graphics",
             "driver": None, "pci_slot": self.SLOT, "shared_memory": True, "temp": None,
             "util": 25, "util_source": "awake", "clock_mhz": 1550, "power": 0.8})
 

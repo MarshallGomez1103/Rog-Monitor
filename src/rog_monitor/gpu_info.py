@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import time
 
-from . import gpu, gpu_apis, gpu_clocks, hwmon
+from . import gpu, gpu_apis, gpu_clocks, hw_names, hwmon
 
 _FIELDS = {'driver': None, 'cuda': None, 'util_overall': '%', 'encoder': '%', 'decoder': '%',
            'pcie_gen': 'generation', 'pcie_gen_max': 'generation', 'pcie_width': 'lanes',
@@ -248,6 +248,18 @@ class GpuInfoReader:
         return result
 
 
+def _shown_names(cards, nvidia_awake):
+    """{pci slot: name}, the same one the sensor readers show for that card."""
+    names = {card['pci_slot']: card['name'] for card in cards}
+    first = next((card['pci_slot'] for card in cards if card['vendor'] == '0x10de'), None)
+    if first and nvidia_awake:  # the driver's own name, asked only to a card that is awake
+        try:
+            names[first] = gpu_clocks.read_telemetry()['name'] or names[first]
+        except (OSError, AttributeError, gpu_clocks.NvmlError):
+            pass
+    return {slot: hw_names.clean(name) or slot for slot, name in names.items()}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Read GPU details without waking suspended devices.')
     parser.add_argument('--json', action='store_true', help='print GPU details as JSON')
@@ -258,12 +270,14 @@ def main(argv=None):
     if args.apis and not args.no_gpu:  # the graphics tools run only for what the cache lacks
         cards = gpu.display_cards()
         versions = gpu_apis.card_versions(cards)
+        result = reader.read()
+        names = _shown_names(cards, result['state'] == 'active')
         apis = {}
         for name in gpu_apis.APIS:
-            known = [f"{card['name'] or card['pci_slot']} · {versions[card['pci_slot']][name]}"
+            known = [f"{names[card['pci_slot']]} · {versions[card['pci_slot']][name]}"
                      for card in cards if versions[card['pci_slot']][name]]
             apis[name] = _metric('; '.join(known) or None, None, f'tool:{name}', time.time())
-        result = {**reader.read(), 'apis': apis, 'cards': versions, 'load': gpu_apis.load_hours()}
+        result.update(apis=apis, cards=versions, load=gpu_apis.load_hours())
     else:
         result = reader.read_apis() if args.apis else reader.read()
     print(json.dumps(result, allow_nan=False))

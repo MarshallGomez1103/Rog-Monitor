@@ -4,6 +4,7 @@ import copy
 import re
 from pathlib import Path
 
+from . import hw_names
 
 MAX_CPU_ID = 65535
 
@@ -76,7 +77,8 @@ class CpuInfoReader:
                     row[key.strip()] = value.strip()
             rows.append(row)
         for field, key in (('model', 'model name'), ('microcode', 'microcode')):
-            values = sorted({row[key] for row in rows if row.get(key)})
+            shown = hw_names.clean if field == 'model' else str
+            values = sorted({shown(row[key]) for row in rows if row.get(key)})
             if values:
                 info[field] = ', '.join(values)
                 source[field] = f'procfs:cpuinfo/{key}'

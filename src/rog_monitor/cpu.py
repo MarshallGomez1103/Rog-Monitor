@@ -6,7 +6,7 @@ import re
 import statistics
 from pathlib import Path
 
-from . import hwmon
+from . import hw_names, hwmon
 
 CPUFREQ = Path("/sys/devices/system/cpu/cpufreq")
 THROTTLE_GLOB = "/sys/devices/system/cpu/cpu*/thermal_throttle/package_throttle_count"
@@ -78,7 +78,7 @@ class CpuReader:
         # other machines: Intel package thermal zone or the SoC sensor (ARM).
         self.dev = hwmon.find(chips, *_CPU_HWMON_CHIPS)
         self._allow_rescan = bool(chips or os.environ.get("ROG_SYSFS_ROOT", "").strip())
-        self.model = self._model_name()
+        self.model = hw_names.clean(self._model_name())
         self._throttle_files = sorted(glob.glob(THROTTLE_GLOB))[:1]
         self._throttle_ms_files = [
             str(Path(p).with_name(THROTTLE_MS)) for p in self._throttle_files
