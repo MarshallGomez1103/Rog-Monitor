@@ -6,6 +6,7 @@
   'use strict';
 
   const PATHS = {
+    warn: 'M8 2.5L14.5 13.5H1.5zM8 6.5v3.5M8 12h.01',
     sum: 'M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5h-4.5zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5h-4.5z',
     srv: 'M2.5 2.5h11v4h-11zM2.5 9.5h11v4h-11zM5 4.5h.01M5 11.5h.01',
     cpu: 'M4 4h8v8h-8zM6.5 6.5h3v3h-3zM6 1.5v2.5M10 1.5v2.5M6 12v2.5M10 12v2.5M1.5 6h2.5M1.5 10h2.5M12 6h2.5M12 10h2.5',

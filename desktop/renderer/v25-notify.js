@@ -123,6 +123,7 @@
     card.addEventListener('mouseenter', () => { hover = true; pause(); });
     card.addEventListener('mouseleave', () => { hover = false; run(); });
     card.addEventListener('focusin', (e) => {
+      if (!card.contains(root.document.activeElement)) return; // an open dialog already took the focus back
       if (!stack.contains(e.relatedTarget)) back = e.relatedTarget;
       focus = true;
       pause();

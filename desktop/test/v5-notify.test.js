@@ -184,6 +184,8 @@ test('the same key shows one message and pushes no other one out', () => {
   assert.deepEqual(page.shown(), ['two', 'three', 'update 90 %']);
   first.close();
   assert.deepEqual(page.shown(), ['two', 'three', 'update 90 %'], 'the replaced handle closes nothing else');
+  page.escape();
+  assert.deepEqual(page.shown(), ['two', 'three'], 'Escape still closes the newest one');
 });
 
 test('a message leaves after 5 seconds, or after 8 when it has a button', () => {

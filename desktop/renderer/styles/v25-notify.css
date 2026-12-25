@@ -38,6 +38,8 @@ html[data-theme="light"] .v25-notes .v25-note {
 .v25-notes .v25-note-text {
   flex: 1;
   min-width: 0;
+  max-height: 30vh; /* a long error never pushes its title and X off the screen */
+  overflow-y: auto;
   font-size: 12px;
   line-height: 1.4;
   white-space: pre-line;
