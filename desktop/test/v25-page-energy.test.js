@@ -486,8 +486,8 @@ test('whole-machine watts appear only on battery power, never on the charger', (
 test('profile is named with the words used on screen', () => {
   const p = mount(snap({ asus_profile: 'quiet', ppd_profile: 'power-saver' }));
   const saver = () => {
-    assert.match(p.value('profile'), /saver/i);
-    assert.doesNotMatch(p.value('profile'), /quiet|power[-_ ]saver|silent|eco/i);
+    assert.match(p.value('profile'), /silent/i);
+    assert.doesNotMatch(p.value('profile'), /quiet|power[-_ ]saver|saver|eco/i);
   };
   saver();
   p.page.update(snap({ asus_profile: 'quiet', ppd_profile: null }));
@@ -502,7 +502,7 @@ test('profile is named with the words used on screen', () => {
   assert.equal(p.value('profile'), DASH);
 
   const es = mount(snap({ asus_profile: 'quiet', ppd_profile: 'power-saver' }), 'es');
-  assert.match(es.value('profile'), /ahorro/i);
+  assert.match(es.value('profile'), /silencioso/i);
 });
 
 test('loading and empty snapshots show dashes, no zeros and no error', () => {
