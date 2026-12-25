@@ -247,7 +247,7 @@ class Stream(unittest.TestCase):
         self.assertEqual(card["disk"], max(d["percent"] for d in self.snap["sys"]["disks"]))
         self.assertEqual(card["temp"], 69.0)
         self.assertAlmostEqual(card["uptime_h"], 1.0, places=1)
-        self.assertEqual(card["model"], "13th Gen Intel(R) Core(TM) i7-13650HX")
+        self.assertEqual(card["model"], "Intel Core i7-13650HX")
 
     def test_card_survives_missing_sections(self):
         card = fleet.card({"schema": 1})

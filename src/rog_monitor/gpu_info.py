@@ -249,7 +249,7 @@ class GpuInfoReader:
 
 
 def _shown_names(cards, nvidia_awake):
-    """{pci slot: name}, the same one the sensor readers show for that card."""
+    """{pci slot: name}; an awake NVIDIA card has the name its page shows."""
     names = {card['pci_slot']: card['name'] for card in cards}
     first = next((card['pci_slot'] for card in cards if card['vendor'] == '0x10de'), None)
     if first and nvidia_awake:  # the driver's own name, asked only to a card that is awake

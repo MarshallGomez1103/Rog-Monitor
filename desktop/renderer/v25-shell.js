@@ -477,7 +477,7 @@
     switch (page.id) {
       case 'sum': {
         const cpuName = snap.cpu && snap.cpu.model ? String(snap.cpu.model) : '';
-        return { title: defaultTitle, subtitle: cpuName || defaultSub, value: '' };
+        return { title: defaultTitle, subtitle: cpuName.replace(/^Intel Core (?=i\d)/, '') || defaultSub, value: '' };
       }
       case 'cpu': {
         const cpu = snap.cpu || {};
@@ -556,8 +556,8 @@
         // the system's power profile wins over the firmware one, as on the profile buttons
         const prof = String(snap.ppd_profile || snap.asus_profile || '');
         const known = {
-          'power-saver': ['profile.power_saver', { en: 'Saver', es: 'Ahorro' }],
-          quiet: ['profile.power_saver', { en: 'Saver', es: 'Ahorro' }],
+          'power-saver': ['profile.power_saver', { en: 'Silent', es: 'Silencioso' }],
+          quiet: ['profile.power_saver', { en: 'Silent', es: 'Silencioso' }],
           balanced: ['profile.balanced', { en: 'Balanced', es: 'Balanceado' }],
           performance: ['profile.performance', { en: 'Performance', es: 'Rendimiento' }],
         }[prof.toLowerCase()];

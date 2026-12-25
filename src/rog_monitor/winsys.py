@@ -23,6 +23,7 @@ import string
 import time
 import urllib.request
 
+from . import hw_names
 from .cached import Cached
 from .memory_info import BLANK
 
@@ -436,7 +437,7 @@ def _delta_pct(prev, now) -> float | None:
 class WinCpuReader:
     def __init__(self, api, sensors: LhmSource | None = None):
         self.api, self.sensors = api, sensors
-        self.model = self._safe(api.cpu_name) or "CPU"
+        self.model = hw_names.clean(self._safe(api.cpu_name) or "CPU")
         self._prev = self._safe(api.system_times)
         self._prev_cores = self._safe(api.per_cpu_times) or []
 
@@ -568,7 +569,7 @@ class WinGpuReader:
         vendor = "nvidia" if "nvidia" in low or "geforce" in low else (
             "amd" if "amd" in low or "radeon" in low else ("intel" if "intel" in low else None))
         return {
-            "vendor": vendor, "name": hw, "temp": temp, "util": util,
+            "vendor": vendor, "name": hw_names.clean(hw), "temp": temp, "util": util,
             "power": s.pick("gpu", "Power", "GPU Package", "GPU Power", "GPU Core"),
             "vram_used": s.pick("gpu", "SmallData", "GPU Memory Used", "D3D Dedicated Memory Used"),
             "vram_total": s.pick("gpu", "SmallData", "GPU Memory Total"),

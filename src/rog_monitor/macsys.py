@@ -28,6 +28,7 @@ import struct
 import subprocess
 import time
 
+from . import hw_names
 from .cached import Cached
 from .memory_info import BLANK
 
@@ -368,7 +369,7 @@ def _busy_pct(prev, now) -> float | None:
 class MacCpuReader:
     def __init__(self, api):
         self.api = api
-        self.model = _safe(api.sysctl_str, "machdep.cpu.brand_string") or "CPU"
+        self.model = hw_names.clean(_safe(api.sysctl_str, "machdep.cpu.brand_string") or "CPU")
         self._prev = _safe(api.cpu_ticks) or []
         # hw.cpufrequency only exists on Intel Macs; Apple Silicon does not publish the frequency.
         hz = _safe(api.sysctl_int, "hw.cpufrequency")
@@ -694,7 +695,7 @@ def gpu_from_ioreg(rows: list[dict], fallback_name: str | None = None) -> dict |
     vram_used = num("vramUsedBytes")
     vram_total = num("VRAM,totalMB")
     return {
-        "vendor": vendor, "name": name,
+        "vendor": vendor, "name": hw_names.clean(name),
         "temp": num("Temperature(C)"),  # only some AMD GPUs publish it; Apple Silicon does not
         "util": util,
         "power": None,  # GPU watts: powermetrics (root)

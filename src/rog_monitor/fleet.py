@@ -30,6 +30,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import hw_names
 from .config import CONFIG_DIR
 
 FLEET_FILE = CONFIG_DIR / "fleet.json"
@@ -419,6 +420,6 @@ def card(snap):
         "temp": max(temps) if temps else None,
         "load": _num(load_avg[0]) if load_avg else None,
         "uptime_h": uptime / 3600 if uptime is not None else None,
-        "model": _text(_get(snap, "cpu", "model")),
+        "model": hw_names.clean(_text(_get(snap, "cpu", "model"))),
         "version": _text(snap.get("version")),
     }
