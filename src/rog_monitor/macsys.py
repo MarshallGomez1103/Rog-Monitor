@@ -439,7 +439,7 @@ class MacCpuInfoReader:
             if value is not None:
                 info[field], source[field] = value, f"sysctl:{key}"
 
-        put("model", _safe(api.sysctl_str, "machdep.cpu.brand_string"),
+        put("model", hw_names.clean(_safe(api.sysctl_str, "machdep.cpu.brand_string")),
             "machdep.cpu.brand_string")
         put("sockets", _safe(api.sysctl_int, "hw.packages"), "hw.packages")
         put("physical_cores", _safe(api.sysctl_int, "hw.physicalcpu"), "hw.physicalcpu")

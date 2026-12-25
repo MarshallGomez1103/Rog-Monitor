@@ -37,7 +37,7 @@ installed as root and no port may be opened.
 - The fleet does not touch fan control, the privileged helper or anything on the local
   machine beyond its two files in the config folder.
 
-## Addition (2026-12-25): detail on demand and keys accepted in the app
+## Addition (2026-12-25): detail on demand and keys accepted in the app (decided, not built yet)
 
 5. **Full detail for at most 4 servers.** The stream sends every server as a card (state,
    main figures, processor history). The app asks for the full snapshot of the servers it
