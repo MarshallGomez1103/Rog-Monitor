@@ -64,7 +64,7 @@ esac
 
 printf '\n✓ Listo.\n'
 printf '  Terminal:  monitor\n'
-printf '  Escritorio: busca "ROG Monitor" en el menú o en el escritorio.\n'
+printf '  Escritorio: busca "Rog-Monitor" en el menú o en el escritorio.\n'
 printf '\nDesinstalar cuando quieras:\n  bash %s/uninstall.sh           (conserva tus configuraciones)\n' "$REPO"
 printf '  bash %s/uninstall.sh --purge   (borra también las configuraciones)\n' "$REPO"
 printf '\nRescate desde TTY si algo se traba:\n  sudo bash %s/scripts/rog-monitor-safe-mode.sh disable\n' "$REPO"
