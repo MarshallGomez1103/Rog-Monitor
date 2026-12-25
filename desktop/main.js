@@ -115,7 +115,9 @@ let musicMode = {
 
 // Taskbar identity: app name + desktop-file match so KDE/GNOME show
 // "ROG Monitor" with its icon instead of a generic "Electron" window.
-app.setName('ROG Monitor');
+app.setName('Rog-Monitor');
+// Electron names the data folder after the app: keep the one installed copies already use (settings, one-instance lock).
+if (!process.argv.some((a) => a.startsWith('--user-data-dir='))) app.setPath?.('userData', path.join(app.getPath('appData'), 'ROG Monitor'));
 if (process.platform === 'linux') {
   app.setDesktopName('rog-monitor.desktop');
 }
@@ -253,7 +255,7 @@ async function installSystemIntegration() {
     buttons: ['Instalar / Install', 'Cancelar / Cancel'],
     defaultId: 1,
     cancelId: 1,
-    title: 'ROG Monitor',
+    title: 'Rog-Monitor',
     message: 'Instalar la integración de sistema (root) / Install system integration (root)',
     detail:
       `Se ejecutará con permisos de administrador:\n  /usr/bin/pkexec /usr/bin/bash ${installer}\n\n` +
@@ -913,7 +915,7 @@ function scanRootOf(target) {
 
 ipcMain.handle('disk-usage-pick-folder', async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(win || undefined, {
-    title: 'ROG Monitor', defaultPath: os.homedir(), properties: ['openDirectory', 'dontAddToRecent'],
+    title: 'Rog-Monitor', defaultPath: os.homedir(), properties: ['openDirectory', 'dontAddToRecent'],
   });
   if (canceled || !filePaths || !filePaths[0]) return { ok: false, cancelled: true };
   return { ok: true, path: filePaths[0] };
@@ -1349,7 +1351,7 @@ ipcMain.handle('kill-process', (_e, pid) => terminateProcess(pid, {
     const configured = readAppConfig().lang;
     const lang = configured && configured !== 'auto' ? configured : app.getLocale();
     const { response } = await dialog.showMessageBox(win || undefined, {
-      type: 'warning', title: 'ROG Monitor',
+      type: 'warning', title: 'Rog-Monitor',
       message: processActionText('confirm.kill_proc', lang, target),
       buttons: [processActionText('common.ok', lang), processActionText('common.cancel', lang)],
       defaultId: 1, cancelId: 1, noLink: true,
@@ -1585,7 +1587,7 @@ function createWindow() {
     show: !startup.hasStartupFlag(process.argv),
     backgroundColor: '#0b0d10',
     autoHideMenuBar: true,
-    title: 'ROG Monitor',
+    title: 'Rog-Monitor',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -1682,9 +1684,9 @@ function createTray() {
   } catch (_) {
     return; // sin bandeja disponible: la app sigue funcionando normalmente
   }
-  tray.setToolTip('ROG Monitor');
+  tray.setToolTip('Rog-Monitor');
   const menu = Menu.buildFromTemplate([
-    { label: 'ROG Monitor', enabled: false },
+    { label: 'Rog-Monitor', enabled: false },
     { type: 'separator' },
     { label: 'Mostrar / Ocultar', click: toggleMainWindow },
     { label: 'Overlay: mostrar / ocultar', click: toggleOverlay },

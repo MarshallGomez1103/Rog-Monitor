@@ -311,7 +311,7 @@ test('registers core IPC handlers and app lifecycle handles ready, tray, window,
   // Tray exists and menu toggles window + overlay
   const tray = ctx.getTray();
   assert.ok(tray);
-  assert.equal(tray.tooltip, 'ROG Monitor');
+  assert.equal(tray.tooltip, 'Rog-Monitor');
   tray.events.click();
   assert.equal(win.visible, false);
   tray.events.click();

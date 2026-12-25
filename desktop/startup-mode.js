@@ -28,7 +28,7 @@ function entryText(mode, { command, icon }) {
   return [
     '[Desktop Entry]',
     'Type=Application',
-    'Name=ROG Monitor',
+    'Name=Rog-Monitor',
     'Comment=Monitor de hardware para portátiles ASUS ROG',
     `Exec=${quoted(command)}${mode === 'background' ? ' --background' : ''}`,
     `Icon=${icon}`,
