@@ -15,6 +15,9 @@ Flatpak, Plasma widget, Tauri shell); see `docs/roadmap.md`.
   `powermetrics`; `ioreg` and `ps` are run by absolute path with no shell.
 
 ### Added
+- Processor and graphics names are short ("Intel Core i7-13650HX", "RTX 4060 Laptop", "Intel UHD Graphics") in the app, the terminal app and `--json`.
+- The app has one name everywhere, Rog-Monitor. Settings stay in the same folder.
+- The power profiles are called Silent, Balanced and Performance, and the menu is no longer in capitals.
 - **Memory and graphics pages**: the programs that use the RAM and the video memory, grouped by program. It is read only while the page is open, and never wakes a sleeping card.
 - **CPU, Memory, Network and Battery**: running processes and threads, open files, thermal ceiling, committed memory, zram, the installed memory modules, and the Wi-Fi link speed and signal. A row the computer has no source for is not listed.
 - **Graphics pages**: Vulkan and OpenGL versions, architecture, maximum clocks, power state and, where the card publishes them, video BIOS, PCI Express link and hours under load. An integrated Intel card shows the shared memory and the engines used by your programs.
