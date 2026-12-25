@@ -101,7 +101,7 @@ test('colour only at thresholds and always with text: hot -> amber, crit -> red,
 });
 
 test('profile, stale data, compact line and tooltip', () => {
-  assert.strictEqual(L.profileLabel('power-saver', 'es'), 'AHORRO');
+  assert.strictEqual(L.profileLabel('power-saver', 'es'), 'Silencioso');
   assert.strictEqual(L.profileLabel('custom', 'es'), 'custom');
   assert.strictEqual(L.profileLabel(null, 'es'), '—');
   assert.strictEqual(L.isStale(0, 99999, 5), false);
@@ -112,9 +112,9 @@ test('profile, stale data, compact line and tooltip', () => {
   assert.strictEqual(L.compactLine(s), '62° 51°');
   assert.strictEqual(L.compactLine(L.parseSummary('{"schema":1,"cpu":{"temp":40}}')), '40°');
   assert.strictEqual(L.compactLine(null), '—');
-  assert.strictEqual(L.tooltipText(s, 'en'), 'CPU 62° · 3%\nGPU 51° · 2%\nProfile PERFORMANCE');
+  assert.strictEqual(L.tooltipText(s, 'en'), 'CPU 62° · 3%\nGPU 51° · 2%\nProfile Performance');
   const hot = L.parseSummary(JSON.stringify({ ...SUMMARY, gpu: {}, cpu: { temp: 93, usage: 80, level: 'crit' } }));
-  assert.strictEqual(L.tooltipText(hot, 'es'), 'CPU 93° · 80% (crítico)\nPerfil PERFORMANCE');
+  assert.strictEqual(L.tooltipText(hot, 'es'), 'CPU 93° · 80% (crítico)\nPerfil Rendimiento');
   assert.strictEqual(L.tooltipText(null, 'ja'), 'データなし');
 });
 
