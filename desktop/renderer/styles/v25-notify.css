@@ -39,7 +39,7 @@ html[data-theme="light"] .v25-notes .v25-note {
   flex: 1;
   min-width: 0;
   font-size: 12px;
-  line-height: 17px;
+  line-height: 1.45;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
