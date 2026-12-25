@@ -118,7 +118,7 @@ function windowOptions(size, preload) {
   return {
     width: size.width,
     height: size.height,
-    title: 'ROG Overlay',
+    title: 'Rog-Monitor Overlay',
     frame: false,
     transparent: true,
     resizable: false,

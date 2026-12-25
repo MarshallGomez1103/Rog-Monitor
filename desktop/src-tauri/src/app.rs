@@ -309,7 +309,7 @@ pub fn push_overlay_config(app: &AppHandle) {
 fn create_overlay(app: &AppHandle) -> tauri::Result<()> {
     let size = overlay::fit_size(state(app).overlay_fit.lock().unwrap().as_ref());
     let win = WebviewWindowBuilder::new(app, OVERLAY, WebviewUrl::App("overlay.html".into()))
-        .title("ROG Overlay")
+        .title("Rog-Monitor Overlay")
         .inner_size(size.0, size.1)
         .decorations(false)
         .transparent(true)

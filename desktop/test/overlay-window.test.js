@@ -86,7 +86,7 @@ test('windowOptions: transparente, sin foco, sin barra de tareas, siempre encima
   assert.strictEqual(o.height, 40);
   for (const k of ['transparent', 'skipTaskbar', 'alwaysOnTop']) assert.strictEqual(o[k], true, k);
   for (const k of ['frame', 'focusable', 'resizable', 'movable', 'hasShadow']) assert.strictEqual(o[k], false, k);
-  assert.strictEqual(o.title, 'ROG Overlay');
+  assert.strictEqual(o.title, 'Rog-Monitor Overlay');
   assert.strictEqual(o.webPreferences.preload, '/x/preload.js');
   assert.strictEqual(o.webPreferences.contextIsolation, true);
   assert.strictEqual(o.webPreferences.nodeIntegration, false);
