@@ -648,6 +648,12 @@ body:has(.v25-app) {
   background: var(--hov);
 }
 
+/* Painted before the scripts move them into the shell: the previous layout never shows. */
+body > main,
+body > #statusbar {
+  display: none;
+}
+
 #legacy-workspace > main {
   padding: 0;
   max-width: none;
