@@ -36,3 +36,20 @@ installed as root and no port may be opened.
 - What needs root on the server (full SMART) shows as unavailable; `sudo` is never asked.
 - The fleet does not touch fan control, the privileged helper or anything on the local
   machine beyond its two files in the config folder.
+
+## Addition (2026-12-25): detail on demand and keys accepted in the app
+
+5. **Full detail for at most 4 servers.** The stream sends every server as a card (state,
+   main figures, processor history). The app asks for the full snapshot of the servers it
+   has open (`focus`), and a fifth is refused, so 50 servers stay cheap. A snapshot is cut
+   to a fixed list of fields and lengths before it leaves the reader: a server is outside
+   data and cannot add fields or make a line grow.
+6. **Fifteen minutes of history, in memory only.** One point every 15 s, 60 at most, `null`
+   where there was no reading. Nothing about a server is written to disk, and it is lost
+   when the stream stops.
+7. **Connections stay open only while the Servers page is open.** Elsewhere the app shows
+   the last value and its age.
+8. **A key can be accepted in the app, against the fingerprint that was shown.** The app
+   scans, shows type and SHA256, and the person compares them. On accept it scans again
+   and saves the key only if the same fingerprint comes back. A server whose saved key
+   changed has no accept button: it must be removed first. Point 4 does not change.
